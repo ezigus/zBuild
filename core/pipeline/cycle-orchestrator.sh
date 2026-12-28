@@ -153,7 +153,7 @@ _cycle_iter_dispatch() {
     # #2543 (ADR-021 §2): set when a member ends this round for an earlier one.
     _CYCLE_ITER_ENDED_FOR_EARLIER=0
     # #2640: members that ran this round unbroken; one held back (`<member>:<names>`).
-    _CYCLE_ROUND_PASSED=" "; _CYCLE_ROUND_BROKE=""; _CYCLE_ITER_NOT_RUN=""; _CYCLE_ROUND_SKIPPED=""
+    _CYCLE_ROUND_PASSED=" "; _CYCLE_ROUND_BROKE=""; _CYCLE_ROUND_BROKE_ANY=""; _CYCLE_ITER_NOT_RUN=""; _CYCLE_ROUND_SKIPPED=""
 
     if ! declare -F cycle_dispatch_stage >/dev/null 2>&1; then
         error "cycle_orchestrator: no cycle_dispatch_stage hook registered (F2 wires this)"

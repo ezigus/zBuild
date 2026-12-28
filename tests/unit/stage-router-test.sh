@@ -36,6 +36,11 @@
 # SR10 [change] a type that takes no status (the plan's title): the stage is
 #              shown it in full and owes it nothing, and no one is waited on
 #              for it
+# SR11 [change] one answer to what a stage still owes: for each stage, the
+#              records of others its message marks to answer (owes and due)
+#              are exactly those the engine waits on it for (ADR-077 §6)
+# SR12 [change] a record a stage's own finding names in about is its word on
+#              it: the engine does not wait on the stage for it
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -239,5 +244,22 @@ source "$REPO_ROOT/core/pipeline/loop-waits.sh"
 _zb_lw_done "$PROOT" "$STATE" || assert_fail "[SR10] the wait list is read" "${_ZB_LOOP_WAITS_WHY:-rc $?}"
 if [[ $'\n'"${_ZB_LW_WAITS:-}" == *$'\n'"$_ti "* ]]; then assert_fail "[SR10] no stage is waited on for it" "$(grep -F "$_ti " <<< "$_ZB_LW_WAITS")"
 else assert_pass "[SR10] no stage is waited on for it"; fi
+
+# ── SR11, SR12 ───────────────────────────────────────────────────────────────
+_zb_lw_done "$PROOT" "$STATE" || assert_fail "[SR11] the wait list is read" "${_ZB_LOOP_WAITS_WHY:-rc $?}"
+for _st in intake design test-author build test issue-acceptance lens-correctness lens-scope lens-tests lens-security; do
+    _others=" $(jq -rs --arg s "$_st" '[.[].records[]? | select(.by != $s) | .id] | join(" ")' "$ART"/*-output.json) "
+    _w=""
+    while IFS= read -r _l; do
+        [[ -n "$_l" && " ${_l#* } " == *" $_st "* && "$_others" == *" ${_l%% *} "* ]] && _w+="${_l%% *}"$'\n'
+    done <<< "$_ZB_LW_WAITS"
+    assert_eq "[SR11] $_st: what its message marks to answer is what the engine waits on it for" \
+        "$(sort <<< "$_w" | tr '\n' ' ' | sed 's/^ *//')" \
+        "$(_msg "$_st" | jq -r '(.owes + (.due // [])) | sort | map(. + " ") | join("")')"
+done
+_l12="$(grep -F "$_t " <<< "$_ZB_LW_WAITS" || true)"
+if [[ " ${_l12#* } " == *" test "* ]]; then
+    assert_fail "[SR12] test's finding names the test file in about: test is not waited on for it" "$(grep -F "$_t " <<< "$_ZB_LW_WAITS")"
+else assert_pass "[SR12] test's finding names the test file in about: test is not waited on for it"; fi
 
 print_test_results

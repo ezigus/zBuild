@@ -320,7 +320,7 @@ Required event types (lifted from legacy; carry forward):
 - `redaction.{applied,refused}`
 - `model.{route,outcome}`
 - `claim.{acquire,renew,release,expire}`
-- `cycle.{start,complete}` (a loop ends by its records; plateau and divergence are gone, ADR-077)
+- `cycle.{start,complete}` (a loop ends by its records, ADR-077, or when a round leaves the next the same input, ADR-021 §4)
 
 Schema-as-warn: unknown event types are logged with a warning but never block the pipeline.
 

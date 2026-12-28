@@ -202,10 +202,12 @@ def field($id; $f; $v):
   | if $i == null then {error: "no record \($id)"}
     # null removes the field (a note held again drops its reason, audit D6).
     else .records[$i] as $r | (if $v == null then null else fielderr(kind($r.kind); $r.kind; $f; $v) end) as $e
-      # A field changes what the record says: like a move, it voids the statuses given before it.
+      # A field changes what the record says: like a move, it voids the statuses given before it;
+      # one its kind measures again on every run is written over, no change (ADR-077 §5.4).
       | if $e != null then {error: $e} elif $r.fields[$f] == $v then {out: $id, store: .}
         else {out: $id, store: ((if $v == null then del(.records[$i].fields[$f]) else .records[$i].fields[$f] = $v end)
-          | .records[$i].history += [hist($r.state; "\($stamp).\($i).\(.records[$i].history | length)") + {field: $f}])} end end;
+          | if ((kind($r.kind).measured // []) | index([$f])) != null then .
+            else .records[$i].history += [hist($r.state; "\($stamp).\($i).\(.records[$i].history | length)") + {field: $f}] end)} end end;
 # An answer to a record, kept here: it never changes the record. It starts
 # with its stage, so no answer reads as a record ({"id":…,"kind":…}), and names
 # the record it answered ($of, birth above) besides its id. A stage answers its
@@ -307,9 +309,10 @@ _zb_rec_update() {
     [[ -f "${_rf[0]:-}" ]] || { _zb_rec_fail "no record rules in $_ZB_REC_RULES: nothing written"; return 3; }
     [[ -d "$_dir" ]] || { _res="$(mkdir -p "$_dir" 2>&1)" || { _zb_rec_fail "could not make $_dir: ${_res//$'\n'/ }"; return 3; }; }
     # The file is read whole (--rawfile; -R would split a character across its
-    # buffers) and parsed once; the rules are read as inputs.
+    # buffers) and parsed once; the rules are read as inputs. A write's stamp
+    # starts with its time in microseconds: which of two changes came first.
     _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -rc --rawfile zbraw "$_in" --arg by "$_by" --arg file "$_file" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
-        --arg stamp "$$.$BASHPID.$RANDOM$RANDOM$RANDOM" \
+        --arg stamp "${EPOCHREALTIME/[.,]/}.$$.$BASHPID.$RANDOM$RANDOM$RANDOM" \
         --argjson absent "$_absent" --argjson stale "$_stale" --argjson decl "$_decl" --arg dwhy "$_dwhy" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_JQ_KNOWN
         (if \$absent then {output: 1} else parsed(\$zbraw) | if length == 1 and (.[0] | type) == \"object\" and .[0].output == 1 and (.[0] | has(\"by\") or has(\"records\") | not) then .[0] else null end end) as \$zbv
         # #2754: a file with only its verdict gets its records part after it.

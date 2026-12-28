@@ -271,9 +271,10 @@ zb_rec_render_sections_v() {
         # full whatever its status, with each record it names, and marked (ADR-067 §2 §4).
         | ($v | map({key: .id, value: .}) | from_entries) as $byid | [$answers | splits("\\s+") | select(. != "")] as $al
         | ([$al[], ($al[] | $byid[.] // empty | .fields | objects | .. | strings | select($byid[.] != null))] | map({key: ., value: true}) | from_entries) as $jd
-        | ($v | stagesel($by; $self; ($sees | kindlist(0)); ($sees | kindlist(1)); $m; ($v | donemap(seenmap($seen); $m))) | map(if $jd[.r.id] then .how = "full" else . end)) as $sel
+        | ($v | donemap(seenmap($seen); $m)) as $dm
+        | ($v | stagesel($by; $self; ($sees | kindlist(0)); ($sees | kindlist(1)); $m; $dm) | map(if $jd[.r.id] then .how = "full" else . end)) as $sel
         | ($sel + (([$sel[].r.id | {key: ., value: true}] | from_entries) as $in | [$v[] | select($jd[.id] and ($in[.id] | not)) | {r: ., how: "full", g: .kind}])) as $items
-        | (if $aset == "1" then $al else [($sel | selowes($by), seldue($by))[]] end | map({key: ., value: true}) | from_entries) as $am
+        | (if $aset == "1" then $al else [($sel | selowes($by; $self; $dm), seldue($by; $self; $dm))[]] end | map({key: ., value: true}) | from_entries) as $am
         | ([$kt | split("\n")[] | capture("^- (?<k>[a-z-]+): (?<d>.*)$")? | {key: .k, value: .d}] | from_entries) as $desc
         | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi
             | [$gi[] | select(.how == "full") | .r] as $fu | [$gi[] | select(.how == "index") | .r] as $ix

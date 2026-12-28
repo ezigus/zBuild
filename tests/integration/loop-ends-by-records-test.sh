@@ -33,6 +33,21 @@
 # LR10 [change] (S19 of D-2) a member whose last try is unusable (its tries
 #              ran out) did not finish: the loop does not end converged, and the
 #              run fails
+# LR12 [change] the next round's input is what the records say and the
+#              repository: a round that only adds to a log ends the loop as LR11
+# LR13 [change] ...and a round that only commits to the repository does not:
+#              the loop goes on
+# LR14 [change] a last round that changed nothing ends out of rounds, as any
+#              last round does: the stop is for a round before it (ADR-021 §1)
+# LR15 [change] a round in which a member broke is not judged, whether or not
+#              that member must pass (ADR-021 §4)
+# LR16 [change] a member that broke and is not reached again does not keep
+#              later rounds from being judged: only a round it broke in is not
+# LR17 [change] an inner loop that ended unconverged finished: it broke only
+#              when a member of its last round did (ADR-021 §3 §4)
+# LR11 [change] a round in which no stage that ran made progress (ADR-021 §4)
+#              would give the next round the same input: the loop stops there,
+#              saying so, and the run fails
 # LR9 [change] (audit C3 of D-2) a linear run (no loop dispatched: cycles off)
 #              ends by the records too: a finding still open at its end fails
 #              the run, naming it and the stage it waits on
@@ -77,7 +92,7 @@ test:
 ask:
 EOF
 
-# _lr_plugin <id> <PX> <kinds> <body> [records line] — a plugin the runner dispatches.
+# _lr_plugin <id> <PX> <kinds> <body> [records line] [manifest tail] — a plugin the runner dispatches.
 # TEST_FAILS: the rounds in which test's finding for build stays open;
 # BUILD_VERDICT / TEST_VERDICT: the verdicts they write, never read;
 # TEST_DAMAGES: test leaves its records file unreadable.
@@ -117,6 +132,7 @@ outputs:
     type: stage-output.json@1
     format: json
     required: false
+${6:-}
 EOF
     zb_test_stage_of "$d/manifest.yaml"
     { printf 'lr_%s_run() {\n    local A; A="${ZBUILD_ARTIFACT_DIR:-$(dirname "$2")/artifacts}"; mkdir -p "$A"\n' "$1"
@@ -131,11 +147,19 @@ EOF
 _lr_plugin ask AK test '    local _t; zb_rec_new_v _t "$A/ask-output.json" ask test AKFLAG "the flag prints its value" > /dev/null
     stage_result_write "$A/ask-output.json" pass "the stub ask"'
 # shellcheck disable=SC2016
-_lr_plugin build BU change '    printf "build|\n" >> "$LOG"
+_LR_BUILD='    printf "build|\n" >> "$LOG"
+    [[ -z "${BUILD_LOG:-}" ]] || printf "run\n" >> "$A/build.log"
+    if [[ -n "${BUILD_COMMITS:-}" && -s "$A/build-output.json" ]]; then
+        printf "x\n" >> "$ZBUILD_REPO_ROOT/flag.txt"; git -C "$ZBUILD_REPO_ROOT" add flag.txt; git -C "$ZBUILD_REPO_ROOT" commit -qm "build round"
+    fi
+    if [[ -n "${BUILD_ENDS:-}" && -s "$A/build-output.json" ]]; then stage_result_write "$A/build-output.json" pass "the stub build" '"'"'{"ends_round": true}'"'"'; return 0; fi
+    if [[ -n "${BUILD_BREAKS:-}" && -s "$A/build-output.json" ]]; then stage_result_write "$A/build-output.json" timed_out "the stub build ran out of time"; return 1; fi
+    if [[ -n "${BUILD_IDLE:-}" && -s "$A/build-output.json" ]]; then stage_result_write "$A/build-output.json" pass "the stub build"; return 0; fi
     [[ -s "$A/build-output.json" ]] || zb_rec_answer "$A/build-output.json" build \
         "$(zb_rec_message engine build AKFLAG-1 AKFLAG-1 "$A/ask-output.json")" AKFLAG-1 holds "built to it" "{}" "$A/ask-output.json" > /dev/null
     local _c; zb_rec_new_v _c "$A/build-output.json" build change BUWORK "the change to core/flag.sh" "{\"files\": [\"core/flag.sh\"]}" > /dev/null
-    stage_result_write "$A/build-output.json" "${BUILD_VERDICT:-pass}" "the stub build"' "answers: [test]"
+    stage_result_write "$A/build-output.json" "${BUILD_VERDICT:-pass}" "the stub build"'
+_lr_plugin build BU change "$_LR_BUILD" "answers: [test]"
 # shellcheck disable=SC2016
 _lr_plugin test TE finding '    local _id _o n; n=$(( $(grep -c "^test|" "$LOG" || true) + 1 ))
     printf "test|%s\n" "$n" >> "$LOG"
@@ -150,6 +174,8 @@ _lr_plugin test TE finding '    local _id _o n; n=$(( $(grep -c "^test|" "$LOG" 
     elif [[ -n "$_o" ]]; then
         zb_rec_move "$A/test-output.json" test "$_o" closed
     fi
+    # TEST_BREAKS: it opens its finding, then runs out of time.
+    if [[ -n "${TEST_BREAKS:-}" ]]; then stage_result_write "$A/test-output.json" timed_out "the stub test ran out of time"; return 1; fi
     stage_result_write "$A/test-output.json" "${TEST_VERDICT:-pass}" "the stub test"
     [[ -z "${TEST_DAMAGES:-}" ]] || printf "{not json" > "$A/test-output.json"' "answers: [change]"
 
@@ -163,9 +189,49 @@ _run() {   # a real run: the loop's end in _OUTCOME, the run's in _END
     ( cd "$REPO" && bash "$REPO_ROOT/core/pipeline/runner.sh" --issue "$_ZB_ID" --template loop-records --no-resume ) \
         > "$TEST_TEMP_DIR/run.out" 2>&1
     _OUTCOME="$(jq -r 'select(.type == "cycle.complete" and .data.cycle_id == "build_loop") | .data.reason' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
+    _ITERS="$(jq -r 'select(.type == "cycle.complete" and .data.cycle_id == "build_loop") | .data.iter' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
     _END="$(jq -r 'select(.type == "pipeline.end") | "\(.data.status)|\(.data.reason // "")"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
 }
 _rounds() { grep -c '^test|' "$LOG" || true; }
+
+print_test_section "LR11: a round that changes nothing ends the loop"
+BUILD_IDLE=1 TEST_FAILS=9 _run
+assert_eq "[LR11] build changed nothing in round 2: the loop stops there" "2|no_progress" "$(grep -c '^build|' "$LOG" || true)|$_OUTCOME"
+assert_eq "[LR11] ...and the run fails" "failed" "${_END%%|*}"
+assert_contains "[LR11] ...saying why" "$(cat "$TEST_TEMP_DIR/run.out")" "no progress: same input, same result"
+
+print_test_section "LR12/LR13: the next round's input is the records and the repository"
+_lr_plugin build BU change "$_LR_BUILD" "answers: [test]" '  - id: build_log
+    path: ${artifact_dir}/build.log
+    type: build-log.txt@1
+    format: text
+    required: false'
+BUILD_IDLE=1 BUILD_LOG=1 TEST_FAILS=9 _run
+assert_eq "[LR12] build only adds to its log in round 2: the loop stops there" "2|no_progress" "$_ITERS|$_OUTCOME"
+_lr_plugin build BU change "$_LR_BUILD" "answers: [test]" 'capabilities:
+  writes_repository: true
+  produces_commits: true'
+BUILD_IDLE=1 BUILD_COMMITS=1 TEST_FAILS=9 _run
+assert_eq "[LR13] build only commits in each round: the loop goes on, out of rounds" "3|max_iterations" "$_ITERS|$_OUTCOME"
+_lr_plugin build BU change "$_LR_BUILD" "answers: [test]"
+
+print_test_section "LR14/LR15: when a round that changed nothing is not judged so"
+sed 's/^  max_iterations: 3$/  max_iterations: 2/' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
+BUILD_IDLE=1 TEST_FAILS=9 _run
+assert_eq "[LR14] the last round changed nothing: the loop is out of rounds, not stopped early" "2|max_iterations" "$_ITERS|$_OUTCOME"
+awk '{ print } /^build:$/ { print "  blocking: false" }' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
+BUILD_BREAKS=1 TEST_FAILS=9 _run
+assert_eq "[LR15] a member that need not pass broke: its next try may end otherwise, so the loop goes on" "3|max_iterations" "$_ITERS|$_OUTCOME"
+sed 's/^  max_iterations: 3$/  max_iterations: 4/' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
+BUILD_ENDS=1 TEST_BREAKS=1 TEST_FAILS=9 _run
+assert_eq "[LR16] test broke in round 1 and no later round reaches it: those rounds are judged, the third stops the loop" "3|no_progress" "$_ITERS|$_OUTCOME"
+awk '/^flow:$/ { print; print "  - ask"; print "  - outer_loop"; skip = 1; next }
+     skip && /^  - / { next } { skip = 0; print }
+     END { print "outer_loop:"; print "  type: cycle"; print "  flow:"; print "    - build_loop"; print "  max_iterations: 4"; print "  on_max: continue" }' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
+BUILD_IDLE=1 TEST_FAILS=99 _run
+assert_eq "[LR17] an inner loop that stops with no progress finished: the outer round is judged, and the outer loop stops too" "no_progress" \
+    "$(jq -r 'select(.type == "cycle.complete" and .data.cycle_id == "outer_loop") | .data.reason' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
+cp "$TPL" "$REPO/.zbuild/templates/loop-records.yaml"
 
 print_test_section "LR1: nothing waits after round 1"
 TEST_FAILS=0 _run

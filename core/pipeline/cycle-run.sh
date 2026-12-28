@@ -325,9 +325,7 @@ _cycle_orchestrator_run_body() {
             _CYCLE_TRAP_CYCLE_ID=''
             return 1
         fi
-        # Re-install (defensive — _cycle_iter_dispatch re-installs inside the
-        # per-stage loop but a stage might have left them cleared on the path
-        # out).
+        # Re-installed: a stage may have left them cleared on its way out.
         _cycle_install_traps
 
         local verdicts_blob="$_CYCLE_LAST_VERDICTS_BLOB"
@@ -336,8 +334,7 @@ _cycle_orchestrator_run_body() {
         # when nothing open waits on a stage in it — read from the records
         # (zb_loop_waits_v), never from a verdict or a stage's own words. The
         # history row says which: done, or waiting.
-        local h_verdict="waiting" h_status="complete" converged=1 _lw_ok=1
-        _CYCLE_LAST_WAITS_WHY=""
+        local h_verdict="waiting" h_status="complete" converged=1 _lw_ok=1; _CYCLE_LAST_WAITS_WHY=""
         if ! zb_loop_waits_v _CYCLE_LAST_WAITS "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "$state_dir" ${_lw_leaves[@]+"${_lw_leaves[@]}"}; then
             _lw_ok=0; h_verdict="unreadable"
             _CYCLE_LAST_WAITS_WHY="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
@@ -371,6 +368,8 @@ _cycle_orchestrator_run_body() {
         elif [[ "$converged" -eq 0 ]]; then
             _CYCLE_LAST_TERMINATED_REASON="converged"
             overall_status="complete"; term_outcome="converged"
+        elif _cycle_same_input "$cycle_id" "$iter" "$_CYCLE_MAX_ITER"; then   # ADR-021 §4: the next round's input is this one's
+            _CYCLE_LAST_TERMINATED_REASON="no_progress"; overall_status="max_iterations"; term_outcome="unconverged"
         elif _cycle_check_max_iterations "$iter" "$_CYCLE_MAX_ITER"; then
             # Out of rounds with something still waiting: unconverged, naming
             # what waits (_CYCLE_LAST_WAITS); on_max is honoured by the runner.

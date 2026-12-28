@@ -53,7 +53,7 @@ zb_run_records_files_v() {
 # cannot be read — never taken as nothing open.
 _zb_lw_done() {
     local _zld_root="$1" _zld_sd="$2" _zld_p _zld_seen="" _zld_mk="" _zld_done
-    _ZB_LW_WAITS=""; _ZB_LW_NOBODY=""; _ZB_LOOP_WAITS_WHY=""; _ZB_LW_OPEN_N=0; _ZB_LW_ALL_N=0
+    _ZB_LW_WAITS=""; _ZB_LW_NOBODY=""; _ZB_LOOP_WAITS_WHY=""; _ZB_LW_OPEN_N=0; _ZB_LW_ALL_N=0; _ZB_LW_SAID=""
     # The run's stages first: with none known, nothing is taken as done.
     if ! zb_records_seen_run_v _zld_seen || ! zb_records_makers_run_v _zld_mk; then
         _ZB_LOOP_WAITS_WHY="the run's stages cannot be read (no template)"; return 1
@@ -72,7 +72,7 @@ _zb_lw_done() {
     done
     if [[ -n "$_zld_key" && "$_zld_key" == "${_ZB_LW_MEMO_KEY:-}" ]]; then
         _ZB_LW_WAITS="$_ZB_LW_MEMO_WAITS"; _ZB_LW_NOBODY="$_ZB_LW_MEMO_NOBODY"
-        _ZB_LW_OPEN_N="$_ZB_LW_MEMO_OPEN"; _ZB_LW_ALL_N="$_ZB_LW_MEMO_ALL"; return 0
+        _ZB_LW_OPEN_N="$_ZB_LW_MEMO_OPEN"; _ZB_LW_ALL_N="$_ZB_LW_MEMO_ALL"; _ZB_LW_SAID="$_ZB_LW_MEMO_SAID"; return 0
     fi
     if ! zb_rec_done_v _zld_done _ZB_LW_WAITS _ZB_LW_NOBODY "$_zld_seen" "$_zld_mk" "${_zld_files[@]}" 2>/dev/null; then
         _ZB_LW_WAITS=""; _ZB_LW_NOBODY=""
@@ -81,7 +81,7 @@ _zb_lw_done() {
         done
         _ZB_LOOP_WAITS_WHY="the run's records files cannot be read together"; return 1
     fi
-    _ZB_LW_OPEN_N="$_ZB_REC_OPEN_N"; _ZB_LW_ALL_N="$_ZB_REC_ALL_N"
+    _ZB_LW_OPEN_N="$_ZB_REC_OPEN_N"; _ZB_LW_ALL_N="$_ZB_REC_ALL_N"; _ZB_LW_SAID="$_ZB_REC_SAID"; _ZB_LW_MEMO_SAID="$_ZB_LW_SAID"
     _ZB_LW_MEMO_KEY="$_zld_key"; _ZB_LW_MEMO_WAITS="$_ZB_LW_WAITS"; _ZB_LW_MEMO_NOBODY="$_ZB_LW_NOBODY"
     _ZB_LW_MEMO_OPEN="$_ZB_LW_OPEN_N"; _ZB_LW_MEMO_ALL="$_ZB_LW_ALL_N"
     return 0

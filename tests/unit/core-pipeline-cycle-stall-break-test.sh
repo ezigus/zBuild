@@ -91,7 +91,7 @@ assert_contains "[SPEC-1] the failure detail reaches the prompt" \
 assert_contains "[SPEC-1] and it is framed as findings to answer, not passive context" \
     "$_SUMMARY_BLOCK" "(verdict: fail)"
 
-print_test_section "SPEC-3: empty_diff + gate!=pass ⇒ runs ALL iters → rc=1, outcome unconverged (no early stall-break, #1208)"
+print_test_section "SPEC-3: empty_diff + gate!=pass ⇒ no verdict stall-break; the round that changed nothing ends the loop no_progress → rc=1, unconverged"
 # The run's stages again (SPEC-1 narrowed them): the loop reads its records by
 # them (audit C1).
 _TPL_STAGES=(); _TPL_CYCLES=(); load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
@@ -100,9 +100,12 @@ _GATE_VERDICT="fail"
 _run_cycle "stall"
 # #1850 (ADR-054 §4): was rc=2. The loop returns 1 and names the end.
 assert_eq "[SPEC-3] cycle rc=1, outcome unconverged (→review)" "1 unconverged" "$_RUN_RC ${_CYCLE_LAST_OUTCOME:-unset}"
-assert_eq "[SPEC-3] terminated reason is max_iterations (not stalled — early break removed)" \
-    "max_iterations" "${_CYCLE_LAST_TERMINATED_REASON:-}"
-assert_eq "[SPEC-3] ran ALL 3 iterations (no early terminator)" "3" "${_CYCLE_LAST_ITERATIONS:-}"
+# ADR-021 §4: round 2 left the records and the tree as round 1 did, so the next
+# round would run on the same input: the loop ends there, no_progress — never
+# stalled (the verdict-based stall-break stays gone).
+assert_eq "[SPEC-3] terminated reason is no_progress (not stalled — that early break stays removed)" \
+    "no_progress" "${_CYCLE_LAST_TERMINATED_REASON:-}"
+assert_eq "[SPEC-3] ran 2 iterations: the second changed nothing" "2" "${_CYCLE_LAST_ITERATIONS:-}"
 if grep -q 'cycle.stalled' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
     assert_fail "[SPEC-3] no cycle.stalled event (stall-break removed)" "cycle.stalled emitted"
 else
@@ -114,8 +117,8 @@ fi
 # gone). #1840 spent 45 min of tests and 68 min of gate on three identical trees.
 _disp() { grep -c '"cycle.member.dispatch.complete".*"member":"'"$1"'"' "$ZBUILD_EVENTS_JSONL" || true; }
 _skips() { jq -r --arg m "$1" 'select(.type == "cycle.member.skipped" and .data.stage == $m) | .data.iter' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tr '\n' ' '; }
-assert_eq "[SPEC-3b] the passing test member is dispatched exactly ONCE across 3 iterations" "1" "$(_disp test)"
-assert_eq "[SPEC-3c] iterations 2–3 skip it: nothing waits on it" "2 3 " "$(_skips test)"
+assert_eq "[SPEC-3b] the passing test member is dispatched exactly ONCE across the iterations" "1" "$(_disp test)"
+assert_eq "[SPEC-3c] iteration 2 skips it: nothing waits on it" "2 " "$(_skips test)"
 assert_eq "[SPEC-3c] …no verdict is copied from an earlier round" "0" "$(grep -c '"cycle.iteration.reused"' "$ZBUILD_EVENTS_JSONL" || true)"
 assert_eq "[SPEC-3d] the FAILING gate (issue-acceptance) is dispatched once: its finding waits on build" "1" "$(_disp issue-acceptance)"
 

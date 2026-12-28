@@ -113,6 +113,13 @@ test_author_run() {
         stage_result_write "$art/test-author-output.json" timed_out "the author did not finish"
         return 1
     fi
+    # TA_OPENS: it passes having opened a record that waits on it; TA_IDLE: in
+    # the other rounds it passes writing nothing.
+    if [[ " ${TA_OPENS:-} " == *" ${ZBUILD_CYCLE_ITER:-0} "* ]]; then
+        zb_test_turn "$art" test-author open test
+        stage_result_write "$art/test-author-output.json" pass "tests written, one still open"; return 0
+    fi
+    if [[ -n "${TA_IDLE:-}" ]]; then stage_result_write "$art/test-author-output.json" pass "nothing to add"; return 0; fi
     if [[ " ${TA_FAILS:-} " == *" ${ZBUILD_CYCLE_ITER:-0} "* ]]; then
         zb_test_turn "$art" test-author open test
         stage_result_write "$art/test-author-output.json" fail "no tests written this round"
@@ -242,6 +249,12 @@ assert_contains "[#2640/SPEC-1] ...saying build never ran because test-author di
     "$(jq -r 'select(.type == "cycle.complete") | .data.reason' "$EVENTS_JSONL" 2>/dev/null)" "not_run:build:test-author"
 assert_eq "[#2640/SPEC-1] ...in words" "ran out of rounds: build never ran — test-author failed" \
     "$(run_end_words "not_run:build:test-author")"
+
+print_test_section "a requirement that passes with its own record open, then changes nothing"
+TA_OPENS="1" TA_IDLE=1 _go
+assert_eq "[#2640/SPEC-1] build never runs" "0" "$(_count build)"
+assert_contains "[#2640/SPEC-1] ...and the loop says build never ran, not that a round changed nothing" \
+    "$(jq -r 'select(.type == "cycle.complete") | .data.reason' "$EVENTS_JSONL" 2>/dev/null)" "not_run:build:test-author"
 
 print_test_section "a requirement that passes"
 TA_FAILS="" _go

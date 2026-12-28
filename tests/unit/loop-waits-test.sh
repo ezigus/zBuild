@@ -40,6 +40,16 @@
 #              names and waits on them; once one of them answers it (fixed or
 #              wrong), it waits on its raiser. Which words answer and which
 #              re-point is the kind file's (config/records/finding.json).
+# LW22 [change] a measured field written again voids no status (ADR-077 §5.4)
+# LW21 [change] a field the kind measures again on every run is no input to
+#              the next round (ADR-021 §4)
+# LW20 [guard] an open finding stays its maker's word after what it is about
+#              changes (ADR-077 §6)
+# LW16 [change] a stage's own record naming another, no finding, counts as its
+#              word only since that record's latest change (ADR-077 §6 §7)
+# LW17 [change] ...nor a record of the stage's own in a gone state (removed)
+# LW18 [change] ...nor one stamped by an older engine, with no time in its stamp
+# LW19 [change] a round's input holds what each record waits on (ADR-021 §4)
 # LW15 [change] a not-mine that names no kind another stage makes (no fix, or
 #              its own kind) re-points nowhere: the finding still waits on the
 #              stage it was meant for
@@ -131,10 +141,12 @@ _w12="$( unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
     source "$REPO_ROOT/core/pipeline/template.sh"; load_template "$REPO_ROOT/config/templates/simple.yaml" > /dev/null 2>&1
     _ans "$A/build-output.json" build "$_fi12" fixed "$_lr12"
     _waits build review_lenses )"
-# (each lens sees the change and the tests since #2737: those wait on every lens)
+# (each lens sees the change and the tests since #2737: those wait on every lens,
+# but the change its own finding is about waits on no lens that raised one: that
+# finding is its word on it, ADR-077 §6)
 _l12="lens-security lens-performance lens-red-team lens-correctness lens-tests lens-scope lens-sre lens-rules"
 assert_eq "[LW12] build answered a lens's finding: it waits on the lens stage, not on build" \
-    "0|$(_set "BUWORK-1 $_l12"$'\n'"$_ch9 $_l12"$'\n'"TAFLAG-1 $_l12"$'\n'"RQFLAG-1 lens-scope"$'\n'"$_fi12 lens-correctness")" "$_w12"
+    "0|$(_set "BUWORK-1 $_l12"$'\n'"$_ch9 ${_l12/ lens-correctness/}"$'\n'"TAFLAG-1 $_l12"$'\n'"RQFLAG-1 lens-scope"$'\n'"$_fi12 lens-correctness")" "$_w12"
 zb_rec_move "$_lr12" lens-correctness "$_fi12" closed
 
 # ── LW11 ─────────────────────────────────────────────────────────────────────
@@ -200,19 +212,20 @@ mkdir -p "$T/lw14/artifacts"; _a14="$T/lw14/artifacts"; _f14="" _c14=""
 _c14="$(zb_test_change_record "$_a14" core/x.sh)"
 zb_rec_new_v _f14 "$_a14/test-output.json" test finding TENOTM "the change breaks the flag" \
     "$(jq -cn --arg i "$_c14" '{about: $i, fix: "change"}')" > /dev/null
+# The change waits on no stage for test: its own finding about it is its word on it (ADR-077 §6).
 _w14() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw14" design build test; local _rc=$?; printf '%s|%s' "$_rc" "$(_set "$_w")"; }
-assert_eq "[LW14] meant for build (the change's maker): it waits on build" "0|$_c14 test;$_f14 build" "$(_w14)"
+assert_eq "[LW14] meant for build (the change's maker): it waits on build" "0|$_f14 build" "$(_w14)"
 zb_rec_answer "$_a14/build-output.json" build "$(zb_rec_message engine build "$_f14" "$_f14" "$_a14/test-output.json")" \
     "$_f14" not-mine "the design part must change" '{"fix": "design-part"}' "$_a14/test-output.json" > /dev/null
-assert_eq "[LW14] build answered not-mine, fix: design-part: it waits on design, not on its raiser" "0|$_c14 test;$_f14 design" "$(_w14)"
+assert_eq "[LW14] build answered not-mine, fix: design-part: it waits on design, not on its raiser" "0|$_f14 design" "$(_w14)"
 zb_rec_answer "$_a14/design-output.json" design "$(zb_rec_message engine design "$_f14" "$_f14" "$_a14/test-output.json")" \
     "$_f14" fixed "the part now says it" '{}' "$_a14/test-output.json" > /dev/null
-assert_eq "[LW14] design answered fixed: it waits on its raiser" "0|$_c14 test;$_f14 test" "$(_w14)"
+assert_eq "[LW14] design answered fixed: it waits on its raiser" "0|$_f14 test" "$(_w14)"
 # The raiser judges it still stands (its test still fails): every answer
 # before that move is no longer current, not-mine too (lens review on D-1). A
 # closed finding is never reopened (D-3), so standing is the raiser's move.
 zb_rec_move "$_a14/test-output.json" test "$_f14" confirmed > /dev/null
-assert_eq "[LW14] still stands: an earlier not-mine no longer counts, it waits on build" "0|$_c14 test;$_f14 build" "$(_w14)"
+assert_eq "[LW14] still stands: an earlier not-mine no longer counts, it waits on build" "0|$_f14 build" "$(_w14)"
 
 # ── LW15 ─────────────────────────────────────────────────────────────────────
 # A not-mine that names no kind another stage makes re-points nowhere: the
@@ -225,7 +238,106 @@ for _nf in "" change; do
     zb_rec_answer "$_a15/build-output.json" build "$(zb_rec_message engine build "$_f15" "$_f15" "$_a15/test-output.json")" \
         "$_f15" not-mine "not mine" "$(jq -cn --arg f "$_nf" 'if $f == "" then {} else {fix: $f} end')" "$_a15/test-output.json" > /dev/null
     _w15=""; zb_loop_waits_v _w15 "$ZBUILD_PLUGINS_ROOT" "$T/lw15$_nf" design build test
-    assert_eq "[LW15] not-mine naming ${_nf:-no kind}: it still waits on build" "$(_set "$_c15 test"$'\n'"$_f15 build")" "$(_set "$_w15")"
+    assert_eq "[LW15] not-mine naming ${_nf:-no kind}: it still waits on build" "$(_set "$_f15 build")" "$(_set "$_w15")"
 done
+
+# ── LW16 ─────────────────────────────────────────────────────────────────────
+# A stage's own record naming another (no finding) is its word on it only since
+# that record's latest change, as an answer is (ADR-077 §6 §7): design
+# rewording a step after build's change names it waits on build again.
+mkdir -p "$T/lw16/artifacts"; _a16="$T/lw16/artifacts"; _s16="" _c16=""
+zb_rec_new_v _s16 "$_a16/design-output.json" design design-part DSSTEP "read the flag once" '{"type": "step", "areas": ["core"], "serves": ["DSSPEC-1"]}' > /dev/null
+zb_rec_new_v _c16 "$_a16/build-output.json" build change BUWORK "the change to core/x.sh" \
+    "$(jq -cn --arg s "$_s16" '{files: ["core/x.sh"], step: $s}')" > /dev/null
+_w16() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw16" build; printf '%s' "$(_set "$_w")"; }
+assert_eq "[LW16] build's change naming the step is its word on it" "" "$(_w16)"
+zb_rec_apply "$_a16/design-output.json" design "$(jq -cn --arg i "$_s16" '[{op: "reword", id: $i, at: "proposed", note: {text: "read the flag once, at start"}}]')" > /dev/null
+assert_eq "[LW16] ...until design rewords the step: it waits on build again" "$_s16 build" "$(_w16)"
+
+# ── LW20 ─────────────────────────────────────────────────────────────────────
+# An open finding is its maker's word on what it is about while it stands, even
+# once that record changed after it: its maker judges it again when it is
+# answered (ADR-077 §5.4 §6).
+mkdir -p "$T/lw20/artifacts"; _a20="$T/lw20/artifacts"; _c20="" _f20=""
+zb_rec_new_v _c20 "$_a20/build-output.json" build change BUWORK "the change to core/x.sh" '{"files": ["core/x.sh"]}' > /dev/null
+zb_rec_new_v _f20 "$_a20/test-output.json" test finding TENOTM "the flag test fails" \
+    "$(jq -cn --arg i "$_c20" '{about: $i, fix: "change"}')" > /dev/null
+zb_rec_apply "$_a20/build-output.json" build "$(jq -cn --arg i "$_c20" '[{op: "reword", id: $i, at: "open", note: {text: "the change to core/x.sh, read once"}}]')" > /dev/null
+assert_eq "[LW20] (setup) build reworded the change after the finding" "2" "$(jq '.records[0].history | length' "$_a20/build-output.json")"
+_w20=""; zb_loop_waits_v _w20 "$ZBUILD_PLUGINS_ROOT" "$T/lw20" build test
+assert_eq "[LW20] the change reworded after test's open finding about it: test is not waited on for it" "$_f20 build" "$(_set "$_w20")"
+
+# ── LW17 ─────────────────────────────────────────────────────────────────────
+# A record the stage removed is no word on what it named (its kind's gone states).
+mkdir -p "$T/lw17/artifacts"; _a17="$T/lw17/artifacts"; _r17="" _t17=""
+zb_rec_new_v _r17 "$_a17/intake-output.json" intake requirement RQFLAG "print the flag's value" > /dev/null
+zb_rec_new_v _t17 "$_a17/test-author-output.json" test-author test TAFLAG "the flag prints" \
+    "$(jq -cn --arg r "$_r17" '{requirements: [$r], file: "tests/flag-test.sh"}')" > /dev/null
+_w17() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw17" test-author; printf '%s' "$(_set "$_w")"; }
+assert_eq "[LW17] test-author's test naming the requirement is its word on it" "" "$(_w17)"
+zb_rec_move "$_a17/test-author-output.json" test-author "$_t17" removed > /dev/null
+assert_eq "[LW17] ...not once it removed that test: the requirement waits on it again" "$_r17 test-author" "$(_w17)"
+
+# ── LW18 ─────────────────────────────────────────────────────────────────────
+# A stamp an older engine wrote starts with no time (its process id): it is no
+# later than anything. The stamps are put as that engine wrote them.
+mkdir -p "$T/lw18/artifacts"; _a18="$T/lw18/artifacts"; _r18="" _t18=""
+zb_rec_new_v _r18 "$_a18/intake-output.json" intake requirement RQFLAG "print the flag's value" > /dev/null
+zb_rec_new_v _t18 "$_a18/test-author-output.json" test-author test TAFLAG "the flag prints" \
+    "$(jq -cn --arg r "$_r18" '{requirements: [$r], file: "tests/flag-test.sh"}')" > /dev/null
+for _f18 in intake:100 test-author:99999; do
+    _p18="$_a18/${_f18%%:*}-output.json"
+    jq --arg p "${_f18#*:}" '(.records[] | .born, .history[].stamp) |= ($p + "." + (split(".")[1:] | join(".")))' "$_p18" > "$_p18.new" && mv "$_p18.new" "$_p18"
+done
+_w18() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw18" test-author; printf '%s' "$(_set "$_w")"; }
+assert_eq "[LW18] a naming stamped by an older engine counts for nothing, whatever its process id" "$_r18 test-author" "$(_w18)"
+
+# ── LW19 ─────────────────────────────────────────────────────────────────────
+# The next round's input (ADR-021 §4) is what every record waits on too: a
+# not-mine answer re-pointing a finding to another kind is a new input.
+# shellcheck source=../../core/pipeline/cycle-progress.sh
+source "$REPO_ROOT/core/pipeline/cycle-progress.sh"
+mkdir -p "$T/lw19/artifacts"; _a19="$T/lw19/artifacts"; _f19=""
+_c19="$(zb_test_change_record "$_a19" core/x.sh)"
+zb_rec_new_v _f19 "$_a19/test-output.json" test finding TENOTM "the change breaks the flag" \
+    "$(jq -cn --arg i "$_c19" '{about: $i, fix: "change"}')" > /dev/null
+_nm19() { zb_rec_answer "$_a19/build-output.json" build "$(zb_rec_message engine build "$_f19" "$_f19" "$_a19/test-output.json")" \
+    "$_f19" not-mine "another kind must change" "{\"fix\": \"$1\"}" "$_a19/test-output.json" > /dev/null; }
+_round19() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw19" design build test test-author > /dev/null; _cycle_same_input lw19 "$1" 9 && echo same || echo moved; }
+_nm19 design-part; _round19 1 > /dev/null; _o19="$(_round19 2)"
+_nm19 test; _o19+="|$(_round19 3)"
+assert_eq "[LW19] the same records twice: the same input; re-pointed to another kind: a new one" "same|moved" "$_o19"
+
+# ── LW21 ─────────────────────────────────────────────────────────────────────
+# A field the kind measures again on every run (a finding's failure) is no
+# input: the same finding failing with other words (a temp folder, a time) is
+# the same input; its claim worded otherwise is not (ADR-021 §4, ADR-077 §1).
+mkdir -p "$T/lw21/artifacts"; _a21="$T/lw21/artifacts"; _f21=""
+_c21="$(zb_test_change_record "$_a21" core/x.sh)"
+zb_rec_new_v _f21 "$_a21/test-output.json" test finding TEFAIL "the flag test fails" \
+    "$(jq -cn --arg i "$_c21" '{about: $i, fix: "change", failure: "expected 0 got 1 (/tmp/tmp.Ab12Cd)"}')" > /dev/null
+_round21() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw21" build test > /dev/null; _cycle_same_input lw21 "$1" 9 && echo same || echo moved; }
+_round21 1 > /dev/null
+zb_rec_apply "$_a21/test-output.json" test "$(jq -cn --arg i "$_f21" '[{op: "field", id: $i, field: "failure", value: "expected 0 got 1 (/tmp/tmp.Zz98Yy)"}]')" > /dev/null
+_o21="$(_round21 2)"
+zb_rec_apply "$_a21/test-output.json" test "$(jq -cn --arg i "$_f21" '[{op: "reword", id: $i, at: "open", note: {text: "the flag test fails twice"}}]')" > /dev/null
+_o21+="|$(_round21 3)"
+assert_eq "[LW21] only the measured failure differs: the same input; the finding reworded: a new one" "same|moved" "$_o21"
+
+# ── LW22 ─────────────────────────────────────────────────────────────────────
+# A measured field written again changes nothing a status counts on: an answer
+# given before it stands, so the finding still waits on whom it did (ADR-077 §5.4).
+mkdir -p "$T/lw22/artifacts"; _a22="$T/lw22/artifacts"; _f22=""
+_c22="$(zb_test_change_record "$_a22" core/x.sh)"
+zb_rec_new_v _f22 "$_a22/test-output.json" test finding TEFAIL "the slow test is slow" \
+    "$(jq -cn --arg i "$_c22" '{about: $i, fix: "change", failure: "took 90 s"}')" > /dev/null
+zb_rec_answer "$_a22/build-output.json" build "$(zb_rec_message engine build "$_f22" "$_f22" "$_a22/test-output.json")" \
+    "$_f22" fixed "made it faster" "{}" "$_a22/test-output.json" > /dev/null
+_round22() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw22" build test > /dev/null; _W22="$_w"; _cycle_same_input lw22 "$1" 9 && echo same || echo moved; }
+_round22 1 > /dev/null
+zb_rec_apply "$_a22/test-output.json" test "$(jq -cn --arg i "$_f22" '[{op: "field", id: $i, field: "failure", value: "took 93 s"}]')" > /dev/null
+_o22="$(_round22 2)"; _round22 3 > /dev/null
+assert_eq "[LW22] the failure measured again after build's answer: the same input, still waiting on test" "same|$_f22 test" "$_o22|$_W22"
+assert_eq "[LW22] ...and the record shows the latest measure" "took 93 s" "$(jq -r '.records[0].fields.failure' "$_a22/test-output.json")"
 
 print_test_results
