@@ -59,6 +59,10 @@ assert_contains "[D1] ...saved as it goes" "$FLAT" "write it to this EXACT absol
 assert_contains "[D1] ...what the file holds counts" "$FLAT" "What the file holds when your time runs out still counts"
 assert_contains "[D1] a finding a design change would fix is design's" "$FLAT" "A finding is yours only if changing the plan would fix it."
 assert_contains "[D1] design does not debug code" "$FLAT" "a bug in the code, a test that does not run, a lint failure — and do not investigate them"
+# #2660's sweep: a finding of design's own (its check's none, fix: requirement)
+# answered not-mine with a fix: line is refused: An answer to a finding of yours has no fix: line.
+assert_contains "[D1] ...not-mine names the kind by a fix: line, but under a finding of design's own" "$FLAT" \
+    "name it on a fix: line, except under a finding of yours, which has no fix: line: there, name it in your answer's words"
 
 print_test_section "D2: no exhaustive read, and no file list to hunt for"
 if grep -qiE "EXHAUSTIVE" <<< "$P"; then

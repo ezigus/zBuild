@@ -183,9 +183,9 @@ def fieldval($kn; $key; $val):
             ($fc.val | ws) as $fx
             | if $fx == "" or any($fx | splits(" +"); . as $w | fixkinds | index($w) | not) then .probs += ["line \($k): each word of an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"] | .last = null
               else .ops[.cur].note.fix = $fx | .last = null end
-          # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it.
-          elif (notekeys | index($fkey)) != null and ($op.op == "answer" or $rules[$mine[$op.id].kind].fields[$fkey] == null
-                  or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true)))
+          # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it; under its own finding'"'"'s, when you may not set its fields, the move'"'"'s (#2660).
+          elif (notekeys | index($fkey)) != null and ($op.op == "answer" or ($op.op == "move" and isfinding($rules[$mine[$op.id].kind]) and $S.closes != true) or $rules[$mine[$op.id].kind].fields[$fkey] == null
+                  or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) and ((($rules[$mine[$op.id].kind].raiser_owes // []) | index($mine[$op.id].state)) == null)))
             then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
           elif $op.op == "answer" then .probs += ["line \($k): under an answer to a record you did not make, only why, accepted if, quote and fix"] | .last = null
           # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
@@ -197,7 +197,7 @@ def fieldval($kn; $key; $val):
           elif (linesfields | index($fkey)) != null and .lf["\(.cur)|\($fkey)"] != null then
             .lf["\(.cur)|\($fkey)"] as $j | .ops[$j].items += [$fc.val] | .last = {at: "item", i: $j}
           else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, items: [$fc.val], line: $k, ptext: ($op.note.text // null)}
-                        + (if ($mine[$op.id].set | index($fkey)) == null then {fresh: true} elif $S.edits != true then {again: true} else {} end)]
+                        + (if ($mine[$op.id].set | index($fkey)) == null then {fresh: true} elif $S.edits != true and ((($rules[$mine[$op.id].kind].raiser_owes // []) | index($mine[$op.id].state)) == null) then {again: true} else {} end)]
             | .lf["\(.cur)|\($fkey)"] = (.ops | length - 1)
             | .last = {at: "op", i: (.ops | length - 1)} end end
     elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a \"| \" line carries on the one above; leave out any sentence of your own"]
@@ -237,7 +237,7 @@ def fieldval($kn; $key; $val):
               else .ops[$i].fields[$f.key] = $fv.v end)
           | .ops[$i].kind = $kn | if isfinding($rules[$kn]) and $S.closes == true then .ops[$i].fields.raised = (.ops[$i].fields.check // "check") else . end end
       | .ops[$i] |= ({op, kind, code, text, fields, line} + (if .state != $rules[$kn].initial then {to: .state} else {} end)) end)
-# A field of the stage'"'"'s own record, typed once its wrapped lines are joined.
+# A field of the stage'"'"'s own record, typed once its wrapped lines are joined; one owed a move (rejudge) takes its fields anew (#2660).
 | reduce range(0; .ops | length) as $i (.;
     .ops[$i] as $o
     | if $o.op != "field" then . else
@@ -429,8 +429,8 @@ zb_rec_reply_take() {
                 _zb_rec_take_blank_step; case $? in 0) continue ;; 2) return 3 ;; esac
             fi
             _soft="$_left_new"; _held=""; [[ -z "$_hold" ]] && _held=1   # a left-out line: a note, but a new record is asked about (#2887)
-            # The last reply is held even with a status owed: what read is written.
-            if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ $_try -eq 2 && "$_ops" != "[]" ]]; }; then
+            # Held with the reader's problems too: the ask again names all (#2660).
+            if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ "$_ops" != "[]" ]]; }; then
                 _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
                 _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
                 ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "this stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }

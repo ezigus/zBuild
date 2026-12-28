@@ -27,6 +27,9 @@
 # DU8 [change] a question is not one of the design's decisions
 # DU9 [change] (audit A2) a confirmed question goes back to open when the
 #              issue's text changes, and the check judges it again
+# DU11 [change] a finding about a question is asked again in the words the
+#              question takes — confirmed, or retired — never "holds", which
+#              its reader refuses (#2660's sweep)
 # (#2678: design's questions are its records, judged by its validator)
 set -uo pipefail
 
@@ -112,6 +115,12 @@ assert_contains "[DU4] ...asked again, naming it" "$(awk 'BEGIN{RS="\x1e\n"} NR=
 _fresh; _run "$OK"$'\n\nDSASKQ-1: closed — a label holds it'
 assert_eq "[DU4] an answer quoting words not in the issue: not used, the question stays open" ":open:2" "$_DESIGN_VAL_OUTCOME:${FX%%|*}:$(_calls)"
 assert_contains "[DU4] ...the re-ask says so" "$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P_FILE")" "not in the issue"
+
+print_test_section "DU11: a finding about a question"
+_fresh; _run "$OK"$'\n\nDSCHCK: open — the comment is not named — ACCEPTED IF: the issue names it\nkind: finding\ncheck: untestable\nabout: DSASKQ-1\nquote: a new comment, or the ADR-064 one?'
+_a11="$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P_FILE" | tr -s '[:space:]' ' ')"
+assert_contains "[DU11] asked again in the question's own words: confirmed, or retired" "$_a11" "is about a question: a question is confirmed, or you retire it"
+assert_eq "[DU11] ...never holds, a word the question does not take" "0" "$(grep -c 'a question holds' <<< "$_a11" || true)"
 
 print_test_section "DU5: kept like the other parts"
 _fresh; _run "$OK"$'\n\n'"$ANSWERED"

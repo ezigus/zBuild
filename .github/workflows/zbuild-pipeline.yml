@@ -431,7 +431,8 @@ jobs:
             source "${ZBUILD_HOME:-$HOME/.local/share/zbuild}/scripts/lib/run-open-items.sh" 2>/dev/null || true
             if declare -F open_items_outbound >/dev/null 2>&1; then
               items="$(open_items_outbound "$ZBUILD_STATE_DIR")"
-              words="$(run_end_words "$(run_end_reason "$ZBUILD_STATE_DIR")" "$(open_items_count "$ZBUILD_STATE_DIR")")"
+              end_reason="$(run_end_reason "$ZBUILD_STATE_DIR")"
+              words="$(run_end_words "$end_reason" "$(open_items_count "$ZBUILD_STATE_DIR")" "$(run_end_why "$ZBUILD_STATE_DIR" "$end_reason")")"
             fi
           fi
           delim="ZBUILD_OPEN_ITEMS_$RANDOM$RANDOM"

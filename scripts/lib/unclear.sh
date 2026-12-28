@@ -49,11 +49,21 @@ the issue means, never about how to make it, and it never takes the place of a
 decision you can make yourself. It is shown to the people who can answer it."
 }
 
+# zb_question_close_form_v <var> — how a question is closed, in the one form
+# its reader holds it to (#2660: the writing call was shown another and refused).
+zb_question_close_form_v() {
+    local -n _zqc="$1"
+    _zqc="A question is closed saying answered: <the issue's words that answer it>, or not needed: <why>; for answered,
+quote the issue's own words that answer it:
+  <its id>: closed — answered: <the issue's words that answer it>
+  <its id>: closed — not needed: <why>"
+}
+
 # What a stage that works from the design parts is told instead (#2571 R5): it asks
 # the issue's owner nothing, and works to the reading a question took.
 # shellcheck disable=SC2034  # read by build's and test-author's prompts
 ZB_UNCLEAR_NOT_YOURS="What is unclear to you about what the issue or the design parts mean is for the design parts to settle, never you. Never decide the issue's meaning yourself.
-Work to the design parts. Work to the reading taken in a question under Records: one you think wrong is a finding of yours about that question, never a silent override. When the design parts leave something unclear, or a reading taken looks wrong to you, answer the finding it bears on, in your records:
+Work to the design parts. Work to the reading taken in a question under Records, and never override one in silence. When the design parts leave something unclear, or a reading taken looks wrong to you, answer the finding it bears on, in your records:
     <its id>: not-mine — the design parts must settle <what is unclear>: <why>
     fix: design-part"
 

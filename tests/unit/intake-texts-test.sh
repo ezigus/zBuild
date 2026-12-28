@@ -26,6 +26,9 @@
 #              though its own words did not, its source the parts in the same
 #              places of the new text; one whose part only moved place is
 #              untouched (its statuses still count)
+# IT8 [change] one in rejudge moved to open with its new words takes the
+#              source given with them (the issue's words changed, so may its
+#              parts); one not in rejudge keeps its set source (#2660)
 # IT7 [guard]  a body past the operating system's limit for one argument is
 #              still written (it reaches jq on a descriptor, never as one)
 # IT6 [change] hydrate's stage file creates issue texts and declares the
@@ -108,6 +111,16 @@ assert_eq "[IT5] its part only moved place: untouched — its state, its source 
     "open|HYTEXT-1:3|1|open|HYTEXT-1:5|1" \
     "$(jq -r '[.records[] | select(.id == "RQFLAG-1" or .id == "RQKEEP-1") | "\(.state)|\(.fields.source | join(","))|\(.history | length)"] | join("|")' "$F")"
 assert_eq "[IT5] ...one judged again takes the parts in the same places of the new text" "HYTEXT-2:7" "$(jq -r '.records[] | select(.id == "RQLAST-1") | .fields.source | join(",")' "$F")"
+# IT8 (#2660): the issue's words for one changed, so the parts it came from may
+# too: one in rejudge moved to open with its new words takes the source given
+# with them. Elsewhere a set source is not changed (ADR-077 §8).
+_reply_to "$F" $'RQLAST-1: open — Other last words.\nsource: HYTEXT-2:6, HYTEXT-2:7'
+assert_eq "[IT8] one in rejudge moved to open with its new words: the source given with them is its source" \
+    "open|Other last words.|HYTEXT-2:6,HYTEXT-2:7" \
+    "$(jq -r '.records[] | select(.id == "RQLAST-1") | "\(.state)|\(([.history[]? | .text // empty] | last) // .text)|\(.fields.source | join(","))"' "$F")"
+_reply_to "$F" $'RQFLAG-1: open — Add a flag.\nsource: HYTEXT-2:2'
+assert_eq "[IT8] ...one not in rejudge keeps its source: a set source is not changed" "HYTEXT-1:3" \
+    "$(jq -r '.records[] | select(.id == "RQFLAG-1") | .fields.source | join(",")' "$F")"
 _before="$(cat "$F" "$H")"
 _rc=0; _hw "$_issue2" || _rc=$?
 assert_eq "[IT4] written again unchanged: nothing changes" "0|same" "$_rc|$([[ "$(cat "$F" "$H")" == "$_before" ]] && echo same || echo changed)"

@@ -439,13 +439,16 @@ zb_record_form_v() {
     _zrf='A new record has a code and no number: the number is added for you. A record'"'"'s words go on its record line. A line starting with "| " carries on the line just above it, so a record'"'"'s "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record'"'"'s own line. Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.'
 }
 
-# zb_record_answer_form_v <var> <own kinds> [line under fixed] [own] — the
-# answer lines every stage that answers findings is shown, in one wording (ADR-068 §4);
-# not-mine and its fix: line only to a stage that makes one of the run's kinds
-# (a finding is for the kind it names, #2860), and not at all for a stage shown
-# only its own checks' findings (own).
+# zb_record_answer_form_v <var> <own kinds> [line under fixed] [own] [own close]
+# — the answer lines every stage that answers findings is shown, in one wording
+# (ADR-068 §4); not-mine and its fix: line only to a stage that makes one of the
+# run's kinds (a finding is for the kind it names, #2860), and not at all for a
+# stage shown only its own checks' findings (own). [own close]: how the stage's
+# reader takes a finding of its own, in place of fixed, wrong or closed (#2660).
 zb_record_answer_form_v() {
-    local -n _zraf="$1"; local other="" _fk="" _fl="" _fd="" _w _mk=0
+    local -n _zraf="$1"; local other="" _fk="" _fl="" _fd="" _w _mk=0 _own="A finding of yours: answer it fixed or wrong by its id, saying why, or close it once you no longer find it:
+<its id>: closed — <why you no longer find it>"
+    [[ -n "${5:-}" ]] && _own="$5"
     zb_run_fix_kinds_v _fk _fl _fd
     for _w in $2; do [[ " $_fk " == *" $_w "* ]] && _mk=1; done
     [[ "${4:-}" == own ]] || (( ! _mk )) || other="
@@ -458,8 +461,7 @@ $_fd"
 <its id>: wrong — <why it does not hold>
 What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's.
 Answer fixed for what you changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. A finding whose change is of your kind is yours, even when it needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.${other}
-A finding of yours: answer it fixed or wrong by its id, saying why, or close it once you no longer find it:
-<its id>: closed — <why you no longer find it>
+${_own}
 An answer to a finding of yours has no fix: line. While you still find it, leave it as it is."
 }
 

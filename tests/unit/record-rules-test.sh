@@ -54,9 +54,9 @@ _have="$(for _f in "$_rules"/*.json; do _k="${_f##*/}"; _k="${_k%.json}"
 
 _want="$(cat <<'RULES'
 kind change initial=open states=open,done,wrong,not-mine closed=done answers=holds
-move change open > done
-move change open > wrong
-move change open > not-mine
+move change open,wrong,not-mine > done
+move change open,done,not-mine > wrong
+move change open,done,wrong > not-mine
 move change done,wrong,not-mine > open
 field change step string
 field change files array

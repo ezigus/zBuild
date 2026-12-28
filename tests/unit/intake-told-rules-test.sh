@@ -14,12 +14,15 @@
 #              own item name, a check's finding answered by its id, rejudge
 #              intake's own, what the writing call does, a limit kept while the
 #              issue states it, the issue's own words, a question's quote and
-#              ASSUMED
+#              ASSUMED, how its own question is closed
 # TR3 [change] the check's rules: never the list, what a finding is about, a
 #              missing finding with no about line, how a question is closed,
-#              what the check does; a limit's wording is never a misread
+#              what the check does; a limit's wording is never a misread; a
+#              not-asked has no quote
 # TR4 [change] the answer form, every stage's: an answer to the stage's own
 #              check's finding carries no fix: line, as the reader refuses one
+# TR5 [change] the ask again names every refusal at once: the stage's own rules
+#              with the shared reader's (#2660 spent its one ask again on half)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -99,6 +102,8 @@ Q=$'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open �
 QL="$TEST_TEMP_DIR/qlist"; W=("$Q") C=('LOOP_COMPLETE'); _go "$QL"
 _row_w TR2 'RQASKQ-1: wrong — it is clear' \
     "the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, answers a finding of its checks (missing, misread, not-asked, already-true, contradicts-adr, gone) by its id, or closes a finding of its own" "$QL"
+# #2660's stop: the writing call closes its own question too, in the form its reader holds it to.
+_row_w TR2 'RQASKQ-1: closed — the issue is clear now' "is closed saying answered: <the issue's words that answer it>, or not needed: <why>" "$QL"
 _row_w TR2 'RQCODE-1: removed — not wanted' "is removed only once the issue no longer states it" "$(_with_list)"
 _row_w TR2 $'RQFLAG: open — Add a flag that prints\nsource: HYTEXT-1:2' "never a paraphrase or a part of a sentence"
 _row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding' "quote: <the issue's unclear words, copied as they are>"
@@ -119,6 +124,9 @@ _row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\n
     "copy the issue's own words"
 _row_c TR3 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1\nquote: Add a --flag option.' \
     "say what is wrong as a finding of type missing, misread or not-asked"
+# #2660's sweep: the finding block shows a quote: line, which a not-asked may not have.
+_row_c TR3 $'RQNOTA: open — a note on when to run it — ACCEPTED IF: it is not listed\nkind: finding\ntype: not-asked\nabout: RQPRNT-1\nquote: Print its value when set.' \
+    "a not-asked has no field quote"
 W=("$Q") C=('RQASKQ-1: closed — answered: words the issue never wrote' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cqa"
 _told TR3 "$CJ" "quote the issue's own words that answer it"
 W=("$Q") C=('RQASKQ-1: closed — because' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cq"
@@ -160,6 +168,18 @@ assert_eq "[TR4] ...and shows not-mine and its fix: line only under another stag
 _w1="$(_nth "$WJ" 1 | sed '/^## Records$/,/^## What you must not do$/d')"
 assert_eq "[TR4] intake's writing call, whose findings are all its own checks', is shown no fix: line and no not-mine" "0|0" \
     "$(grep -c '^ *fix:' <<< "$_w1")|$(grep -c 'not-mine' <<< "$_w1")"
+
+# ── TR5: every refusal at once ───────────────────────────────────────────────
+print_test_section "TR5: the ask again names every refusal, the stage's own with the reader's"
+# #2660: a status still owed (the shared reader's) and a question closed in
+# the wrong form (intake's own rule): the ask again named only the first, so
+# the one ask again was spent and the second ended the try.
+NOHOLD=1 W=("$Q") C=('RQASKQ-1: closed — because' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/both"
+_a5="$(grep -vxF -f <(printf '%s\n' "$(_nth "$CJ" 1)") <<< "$(_nth "$CJ" 2)")"
+assert_contains "[TR5] the ask again names the status still owed" "$(_flat "$_a5")" "is owed an answer"
+assert_contains "[TR5] ...and, in the same ask, the question closed in the wrong form" "$(_flat "$_a5")" \
+    "is closed saying answered: <the issue's words that answer it>, or not needed: <why>"
+NOHOLD=""
 
 cleanup_test_env
 print_test_results

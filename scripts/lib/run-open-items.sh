@@ -137,9 +137,11 @@ _open_items_n() {
 
 # Why the run stopped, in words: a known code is never shown; any other reason is, masked (#2607).
 run_end_words() {
-    local reason="${1:-}" n="${2:-0}" with=""
+    local reason="${1:-}" n="${2:-0}" with="" last=""
     [[ "$n" =~ ^[0-9]+$ ]] || n=0
     [[ "$n" -gt 0 ]] && with=" with $(_open_items_n "$n" "open item")"
+    # #2660: why the stage's last try failed, one line, masked and capped as any reason.
+    [[ -n "${3:-}" ]] && { _run_end_clean_v last "$3"; last=" — its last try: $last"; }
     case "$reason" in
         max_iterations)
             printf 'ran out of rounds%s' "$with" ;;
@@ -172,7 +174,7 @@ run_end_words() {
             local nr="${reason#not_run:}"
             printf 'ran out of rounds: %s never ran — %s failed%s' "${nr%%:*}" "${nr#*:}" "$with" ;;
         out_of_tries:*)
-            printf 'stopped: %s found no way forward in its tries%s' "${reason#out_of_tries:}" "$with" ;;
+            printf 'stopped: %s found no way forward in its tries%s%s' "${reason#out_of_tries:}" "$last" "$with" ;;
         stage_stopped:*)
             # #2582 (ADR-054 §5): `stage_stopped:<stage>:<the stage's reason>`.
             local s="${reason#stage_stopped:}"
@@ -217,14 +219,34 @@ run_end_words() {
             # dropped. A blank one is no reason.
             local r="${reason//[$'\n\r\t']/ }"
             if [[ -z "${r//[[:space:]]/}" ]]; then printf 'stopped before finishing%s' "$with"; return 0; fi
-            declare -F zbuild_mask_secrets_v >/dev/null 2>&1 \
-                || source "${BASH_SOURCE[0]%/*}/secret-patterns.sh" 2>/dev/null || true
-            # Not shown when it cannot be masked, as a stage's stop (_runner_stage_stop_word_v).
-            if declare -F zbuild_mask_secrets_v >/dev/null 2>&1; then zbuild_mask_secrets_v r "$r"
-            else r="its reason could not be cleaned, so it is not shown"; fi
-            (( ${#r} > 300 )) && r="${r:0:300}…"
+            _run_end_clean_v r "$r"
             printf 'stopped: %s%s' "$r" "$with" ;;
     esac
+}
+
+# _run_end_clean_v <var> <text> — a reason as a report shows it: one line,
+# credentials masked, capped at 300; not shown when it cannot be masked, as a
+# stage's stop (_runner_stage_stop_word_v).
+_run_end_clean_v() {
+    local -n _rec="$1"; _rec="${2//[$'\n\r\t']/ }"
+    declare -F zbuild_mask_secrets_v >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/secret-patterns.sh" 2>/dev/null || true
+    if declare -F zbuild_mask_secrets_v >/dev/null 2>&1; then zbuild_mask_secrets_v _rec "$_rec"
+    else _rec="its reason could not be cleaned, so it is not shown"; fi
+    (( ${#_rec} > 300 )) && _rec="${_rec:0:300}…"
+    return 0
+}
+
+# run_end_why <state_dir> <reason> — for a stage out of tries, the reason its
+# last try gave, from its output file; empty for any other stop, or when the
+# stage left none (#2660).
+run_end_why() {
+    local s="${2:-}" f
+    [[ "$s" == out_of_tries:?* ]] || return 0
+    s="${s#out_of_tries:}"; [[ "$s" =~ ^[A-Za-z0-9_-]+$ ]] || return 0
+    f="${1:-}/artifacts/$s-output.json"
+    [[ -f "$f" && ! -L "$f" ]] || return 0
+    jq -r '.reason // empty | strings' "$f" 2>/dev/null || true
 }
 
 # run_end_reason <state_dir> — the engine's code for why the run ended: the last

@@ -15,19 +15,25 @@
   "moves": [
     {
       "from": [
-        "open"
+        "open",
+        "wrong",
+        "not-mine"
       ],
       "to": "done"
     },
     {
       "from": [
-        "open"
+        "open",
+        "done",
+        "not-mine"
       ],
       "to": "wrong"
     },
     {
       "from": [
-        "open"
+        "open",
+        "done",
+        "wrong"
       ],
       "to": "not-mine"
     },
