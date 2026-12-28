@@ -138,6 +138,7 @@ _cycle_orchestrator_run_body() {
         done
     else
         local _pk _pfx="${cycle_id}:"
+        unset "_CYCLE_ROUND_INPUT[$cycle_id]"   # #2888: a run's first round has none before it
         for _pk in "${!_CYCLE_TIMEOUT_RUN_PERSIST[@]}"; do
             [[ "$_pk" == "${_pfx}"* ]] && unset "_CYCLE_TIMEOUT_RUN_PERSIST[$_pk]"
         done
@@ -334,7 +335,7 @@ _cycle_orchestrator_run_body() {
         # when nothing open waits on a stage in it — read from the records
         # (zb_loop_waits_v), never from a verdict or a stage's own words. The
         # history row says which: done, or waiting.
-        local h_verdict="waiting" h_status="complete" converged=1 _lw_ok=1; _CYCLE_LAST_WAITS_WHY=""
+        local h_verdict="waiting" h_status="complete" converged=1 _lw_ok=1 _cyc_end=""; _CYCLE_LAST_WAITS_WHY=""
         if ! zb_loop_waits_v _CYCLE_LAST_WAITS "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "$state_dir" ${_lw_leaves[@]+"${_lw_leaves[@]}"}; then
             _lw_ok=0; h_verdict="unreadable"
             _CYCLE_LAST_WAITS_WHY="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
@@ -368,17 +369,16 @@ _cycle_orchestrator_run_body() {
         elif [[ "$converged" -eq 0 ]]; then
             _CYCLE_LAST_TERMINATED_REASON="converged"
             overall_status="complete"; term_outcome="converged"
-        elif _cycle_same_input "$cycle_id" "$iter" "$_CYCLE_MAX_ITER"; then   # ADR-021 §4: the next round's input is this one's
-            _CYCLE_LAST_TERMINATED_REASON="no_progress"; overall_status="max_iterations"; term_outcome="unconverged"
-        elif _cycle_check_max_iterations "$iter" "$_CYCLE_MAX_ITER"; then
-            # Out of rounds with something still waiting: unconverged, naming
+        elif { _cyc_end=max_iterations; _cycle_same_input "$cycle_id" && _cyc_end=no_progress; } || _cycle_check_max_iterations "$iter" "$_CYCLE_MAX_ITER"; then
+            # ADR-021 §4: the next round's input is this one's (no_progress), or
+            # out of rounds with something still waiting: unconverged, naming
             # what waits (_CYCLE_LAST_WAITS); on_max is honoured by the runner.
             # #2640: the last round ended on a member one it requires held back.
             if [[ -n "${_CYCLE_ITER_NOT_RUN:-}" ]]; then
                 _CYCLE_LAST_TERMINATED_REASON="not_run:${_CYCLE_ITER_NOT_RUN}"
                 overall_status="max_iterations"; term_outcome="failed"
             else
-                _CYCLE_LAST_TERMINATED_REASON="max_iterations"
+                _CYCLE_LAST_TERMINATED_REASON="$_cyc_end"
                 overall_status="max_iterations"; term_outcome="unconverged"
             fi
         fi

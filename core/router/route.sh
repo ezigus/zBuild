@@ -13,19 +13,11 @@ _ZBUILD_ROOT="$(cd "$_ROUTER_DIR/../.." && pwd)"
 # repository; also its idempotence guard (_route_redact_prompt).
 _ZB_READ_ONLY_SCOPE_MARKER='## YOUR SCOPE (engine-provided)'
 
-# #2543 (ADR-021): the first sentence of the refusal core/router/tool-hook.sh
-# gives every tool once a call's time limit has passed. A call whose step
-# stream holds it was told its time is up: its done word is not taken.
-_ROUTE_TIME_UP_WORDS="Time is up: this call has reached its time limit."
-
-# _route_stream_told_time_up <stream_file> — rc 0 when the call was told its
-# time is up. Read by the shell, with no process.
-_route_stream_told_time_up() {
-    local _rst=""
-    [[ -s "${1:-}" ]] || return 1
-    IFS= read -r -d '' _rst < "$1" || true
-    [[ "$_rst" == *"$_ROUTE_TIME_UP_WORDS"* ]]
-}
+# #2543, #2888 (ADR-003 §5): a call was told its time is up when its hook,
+# refusing a tool for time, marked it (core/router/tool-hook.sh --told; the
+# mark is emptied before each call): never by words in its stream, which may
+# be a file it read. Its done word is then not taken.
+_route_call_told_time_up() { [[ -s "${_ROUTE_TIME_UP_MARK:-}" ]]; }
 
 # ─── _route_has_done_sentinel <sentinel> <text> ─────────────────────────────
 # rc 0 when some LINE of <text> is the sentinel once whitespace and punctuation
@@ -996,7 +988,7 @@ _route_to_model_loop_run() {
         # output + rc=124 → loop wasted iter 5 on already-complete code.
         # #2543 (ADR-021): not when the call was told its time is up — its
         # done word then answers that, not that the work is done.
-        if [[ $rc -eq 124 && -s "$json_file" ]] && ! _route_stream_told_time_up "$_stream_file"; then
+        if [[ $rc -eq 124 && -s "$json_file" ]] && ! _route_call_told_time_up; then
             local _rc124_result
             _rc124_result="$(jq -r '.result // empty' "$json_file" 2>/dev/null || true)"
             if _route_has_done_sentinel "$done_sentinel" "$_rc124_result"; then
@@ -1238,7 +1230,7 @@ _route_to_model_loop_run() {
     local _iter_done_sentinel="false" _iter_told_time_up="false"
     # #2543 (ADR-021, ADR-054 §5): a call told its time is up has not finished,
     # whatever its reply says — it ends router_timeout, as a killed call does.
-    if _route_stream_told_time_up "$_stream_file"; then
+    if _route_call_told_time_up; then
         _iter_told_time_up="true"
     elif _route_has_done_sentinel "$done_sentinel" "$result_text"; then
         _iter_done_sentinel="true"

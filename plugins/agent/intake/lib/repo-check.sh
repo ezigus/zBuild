@@ -46,10 +46,8 @@ repository as it is still need it? Answer only with records, one block each, a
 blank line after each.
 
 A requirement still needed — the repository does not do it yet, and no ADR
-forbids it — gets its status:
-<the requirement's id>: holds — <why it is still needed>
-
-A requirement that does not hold is a finding about it, its code RQ, then 3 or
+forbids it — holds: its why says why it is still needed. Your finding about
+one that does not hold has the code RQ, then 3 or
 4 capital letters or digits, a letter first, that say what it is about, with no number:
 RQCODE: open — <what is wrong> — ACCEPTED IF: <what the issue could ask instead, or: the requirement is dropped>
 type: <already-true, contradicts-adr or gone>
@@ -66,7 +64,7 @@ quote: <file> | <the line that shows it>
   or replaced, so it cannot be built as written.
 Nothing else: a requirement that does not hold is already-true, contradicts-adr
 or gone. Its about: a finding is about one requirement you were shown: about: <its id>.
-One each: each requirement shown has one answer: holds, or one finding about it.
+Never two findings about one requirement.
 
 Your findings from earlier are shown with the requirements, with the writing
 call's answers: read the answer and judge the requirement again — holds when
@@ -81,9 +79,9 @@ type: question
 quote: <the issue's words that cite it, copied as they are>
 A quote that is not the issue's words is left out, with a note — copy the issue's own words.
 A question goes to the person reviewing and does not stop the run: judge each
-requirement as above all the same. In all: the repository check answers each
-requirement it is shown, holds or a finding about it, and asks a question about
-an ADR the issue cites that does not match; nothing else.
+requirement as above all the same. In all: the repository check judges each
+requirement it is shown, and asks a question about an ADR the issue cites that
+does not match; nothing else.
 
 ${_rf}
 
@@ -150,11 +148,11 @@ _irc_hold() {
                   | ($o | .fields.fix = "requirement" | .text = "\($ab[0]) \($say[$t]): \($o.text)") as $n
                   | .claims += [$n | f_claim]
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}] end
-            else .hard += ["line \($o.line): the repository check answers each requirement it is shown, holds or a finding about it, and asks a question about an ADR the issue cites that does not match; nothing else"] end)
+            else .hard += ["line \($o.line): the repository check judges each requirement it is shown, and asks a question about an ADR the issue cites that does not match; nothing else"] end)
         | . as $st
-        | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: each requirement shown has one answer: holds, or one finding about it"]
-        | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: each requirement shown has one answer: holds, or one finding about it"]
-        | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it: each requirement shown has one answer: holds, or one finding about it"]
+        | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: one that does not hold gets no line of its own: a finding of yours about it is its answer"]
+        | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: it gets your status by its id when it holds"]
+        | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it: never two findings about one requirement"]
         | .soft = .qsoft
         | holdout([({held: (.held | keys), claims, qclaims, qbad: ((.qsoft | length) > 0)} | tojson),
             ([.quotes[] | "\(.line)\u001f\(.code)\u001f\(.type)\u001f\(.about)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")),
@@ -258,7 +256,7 @@ _intake_repo_check() {
         # Its own tier and limits (the stage file's tiers: and limits:), in its
         # prompt's budget line too.
         local -x ZBUILD_ROUTE_CALL=repo
-        framed="$(stage_prompt_compose_parts --fresh --answers "$owed${fo:+ $fo}" "$(_irc_prompt "" "" "$base" "$goal")")" \
+        framed="$(stage_prompt_compose_parts --check --answers "$owed${fo:+ $fo}" "$(_irc_prompt "" "" "$base" "$goal")")" \
             || { _INTAKE_REPO_OUTCOME=misconfigured _INTAKE_REPO_REASON="the prompt could not be composed from the engine's blocks"; return 1; }
         _ireq_tier_v tier
         # ADR-069: a quote is checked in the commit the branch began from, the

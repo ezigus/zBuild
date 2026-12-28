@@ -44,7 +44,7 @@ git -C "$REPO" init -q && git -C "$REPO" config user.email t@t && git -C "$REPO"
 printf 'seed\n' > "$REPO/seed.txt"; git -C "$REPO" add seed.txt; git -C "$REPO" commit -q -m seed
 
 A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
-RF="$TEST_TEMP_DIR/reply.txt" PROMPT="$TEST_TEMP_DIR/prompt.txt" ANSWER="$TEST_TEMP_DIR/answer.txt" WRITE="$TEST_TEMP_DIR/write.txt" CALLFAIL="$TEST_TEMP_DIR/fail.txt"
+CALLS="$TEST_TEMP_DIR/calls" RF="$TEST_TEMP_DIR/reply.txt" PROMPT="$TEST_TEMP_DIR/prompt.txt" ANSWER="$TEST_TEMP_DIR/answer.txt" WRITE="$TEST_TEMP_DIR/write.txt" CALLFAIL="$TEST_TEMP_DIR/fail.txt"
 : > "$CALLFAIL"
 printf 'the first prompt\n' > "$PROMPT"
 
@@ -56,7 +56,7 @@ printf 'the first prompt\n' > "$PROMPT"
 mkdir -p "$TEST_TEMP_DIR/bin"
 cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
-cat > /dev/null
+cat > /dev/null; printf 'call\n' >> "$CALLS"
 [[ -s "$WRITE" ]] && cp "$WRITE" "$RF"
 if [[ "$(cat "$CALLFAIL")" == turns ]]; then
     jq -n '{type:"result",subtype:"error_max_turns",is_error:true,result:"",usage:{input_tokens:5,output_tokens:3}}'; exit 1
@@ -68,7 +68,7 @@ chmod +x "$TEST_TEMP_DIR/bin/claude"
 
 # Run in a child shell, as the stage runs it; prints the records' words.
 _take() {
-    REC="$A/build-output-$1.json" RF="$RF" PROMPT="$PROMPT" ANSWER="$ANSWER" WRITE="$WRITE" CALLFAIL="$CALLFAIL" REPO="$REPO" \
+    : > "$CALLS"; CALLS="$CALLS" REC="$A/build-output-$1.json" RF="$RF" PROMPT="$PROMPT" ANSWER="$ANSWER" WRITE="$WRITE" CALLFAIL="$CALLFAIL" REPO="$REPO" \
     PATH="$TEST_TEMP_DIR/bin:$PATH" bash -c '
         source "$1/scripts/lib/helpers.sh"
         source "$1/core/event-bus/event-bus.sh"
@@ -104,16 +104,19 @@ done
 : > "$WRITE"
 
 # The first reply below has a good record and a line left out (a new record
-# with a number): the line is asked about again.
+# with a number): the line is asked about again (#2887: a new record left out is).
 print_test_section "LA3: a re-ask whose call failed"
 printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
 : > "$ANSWER"; : > "$WRITE"; printf '1\n' > "$CALLFAIL"
 assert_eq "[LA3] the first stands: its good record is kept" "0||a good record" "$(_take la3)"
+_calls() { wc -l < "$CALLS" | tr -d ' '; }
+assert_eq "[LA3] ...after the one re-ask, the model called once more" "1" "$(_calls)"
 
 print_test_section "LA4: a re-ask that gave only the stop word"
 printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
 printf 'LOOP_COMPLETE\n' > "$ANSWER"; : > "$WRITE"; : > "$CALLFAIL"
 assert_eq "[LA4] the first stands: its good record is kept" "0||a good record" "$(_take la4)"
+assert_eq "[LA4] ...after the one re-ask" "1" "$(_calls)"
 _i=0
 for _w in 'LOOP_COMPLETE.' '**LOOP_COMPLETE**'; do
     printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
@@ -125,11 +128,13 @@ print_test_section "LA5: a re-ask that timed out after writing part"
 printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
 : > "$ANSWER"; printf 'BUFIND: open — partial, cut off\n' > "$WRITE"; printf '124\n' > "$CALLFAIL"
 assert_eq "[LA5] the first stands; the part it wrote is never read" "0||a good record" "$(_take la5)"
+assert_eq "[LA5] ...after the one re-ask" "1" "$(_calls)"
 
 print_test_section "LA6: a re-ask that ran out of turns"
 printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
 : > "$ANSWER"; : > "$WRITE"; printf 'turns\n' > "$CALLFAIL"
 assert_eq "[LA6] the first stands; never unavailable" "0||a good record" "$(_take la6)"
+assert_eq "[LA6] ...after the one re-ask" "1" "$(_calls)"
 
 print_test_section "LA7: a re-ask a signal stopped"
 printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"

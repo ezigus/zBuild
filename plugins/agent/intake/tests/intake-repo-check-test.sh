@@ -88,7 +88,7 @@ _p="$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")"
 assert_contains "[IC1] it shows each requirement as intake's record" "$_p" "- RQEVNT-1 (answer this): every shape_floor event has a reason."
 assert_contains "[IC1] ...the second too" "$_p" "- RQSKIP-1 (answer this): a skip says it was a skip."
 assert_contains "[IC1] it holds the issue" "$_p" "R2: a skip says it was a skip."
-assert_contains "[IC1] it asks for holds on one still needed, in the record form" "$_p" "<the requirement's id>: holds — <why it is still needed>"
+assert_contains "[IC1] it asks for holds on one still needed, its why saying why (the form is the engine's, #2887)" "$_p" "forbids it — holds: its why says why it is still needed"
 assert_contains_lines "[IC1] ...and a finding of its type for one that is not" "$(cat "$_IC_PROMPT")" \
     $'RQCODE: open — <what is wrong> — ACCEPTED IF: <what the issue could ask instead, or: the requirement is dropped>\ntype: <already-true, contradicts-adr or gone>\nabout: <the requirement\'s id>\nquote: <file> | <the line that shows it>'
 assert_contains "[IC1] ...contradicts an ADR" "$_p" "contradicts-adr"

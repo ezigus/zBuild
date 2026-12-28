@@ -321,7 +321,7 @@ _build_steps_judge() {
     local _own; _own="THE ANSWERS — the change records marked answer this, under Records: each answers the step its step: field names."
     [[ -n "$list" ]] && _own+=$'\n\n'"THE WHOLE LINES — an answer that quotes part of a line is judged as the whole line:"$'\n'"$list"
     [[ -n "${_BSJ_GONE// }" ]] && _own+=$'\n'"$ZB_CHECK_GONE_RULE"
-    framed="$(stage_prompt_compose_text --fresh --answers "$ids${vids:+ $vids}" "$(_build_steps_judge_own)" "$_own" \
+    framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}" "$(_build_steps_judge_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }
     _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]" _BSJ_LEFT="" _BSJ_REC="$rec"
     local -x ZBUILD_ROUTE_CALL=check
@@ -407,10 +407,7 @@ Judge only these steps: add none of your own. A step
 does part of what the SPECs it serves say (its serves: field): an answer that does
 what the step says but breaks one of those SPECs does not hold.
 
-Answer each answer (each change record, by its id), one block
-each, a blank line after each:
-<its id>: holds — <why it holds>
-or a finding about it:
+Your finding about an answer looks like this:
 BUCHCK: open — <what the step asks that the line or the reason does not show> — ACCEPTED IF: <the step, in its own words>
 about: <its id>
 EOF

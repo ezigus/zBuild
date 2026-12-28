@@ -157,19 +157,57 @@ _reachability_revert_one() {
         [[ -n "$logfile" ]] && { cat "$lx/rev" "$lx/head" >> "$logfile" 2>/dev/null; _reachability_bound_log "$logfile"; }
     fi
 
+    # #2888 (ADR-069 §6): no test guards it, but a check of the suite that is
+    # no test file (its lint, ADR-078 §3) may: one passing with the change and
+    # failing without it guards it. Run only for a file no test guards, and
+    # never for code: a lint sees a code file's form, not what it does.
+    if (( ! found_flip )) && [[ -n "${ZB_SUITE_CHECK_FILES:-}" && -z "$red_at_head" && "$cut" -eq 0 && "$rr" -ne 1 && "$rh" -ne 1 ]] \
+        && ! _acceptance_is_code_file "$repo_root/$target"; then
+        _reachability_check_flip "$wt_dir" "$lx" "$logfile" "$target" "$repo_root"
+        case $? in 0) found_flip=1 ;; 2) cut=1 ;; 3) rr=1; pr="$ACC_RUN_PROBLEM" ;; esac   # a stopped or unusable check says so
+    fi
+
     git -C "$repo_root" worktree remove --force "$wt_dir" >/dev/null 2>&1 || true
     rm -rf "${wt_dir:?}" "${lx:?}" 2>/dev/null || true
 
-    if [[ ${#present[@]} -eq 0 ]]; then printf 'no_testfiles'
+    if [[ "$found_flip" -eq 1 ]]; then printf 'flip'   # a check guards it, test files or none
+    elif [[ ${#present[@]} -eq 0 ]]; then printf 'no_testfiles'
     elif [[ "$rh" -eq 1 ]]; then printf 'unusable_head %s' "$ph"
     elif [[ "$rr" -eq 1 ]]; then printf 'unusable %s' "$pr"
-    elif [[ "$found_flip" -eq 1 ]]; then printf 'flip'
     elif [[ -n "$red_at_head" ]]; then printf 'red %s' "$red_at_head"
     elif [[ "$cut" -eq 1 ]]; then printf 'interrupted'
     # No test passed on the new code: putting the file back shows nothing.
     elif [[ "$passed_at_head" -eq 0 ]]; then printf 'no_result'
     else printf 'none'
     fi
+}
+
+# _reachability_check_flip <worktree> <lines dir> <log> <target> <repo root> — rc 0 when a check in
+# ZB_SUITE_CHECK_FILES (the suite's checks that are no test file, named by the
+# test stage from its own result lines) fails in <worktree>, the file put back,
+# and passes in the same tree with the file's new version laid back: only the
+# file differs, so a check any put-back tree fails guards nothing. rc 1 none,
+# 2 a run stopped, 3 a run unusable (ACC_RUN_PROBLEM); its lines go to <log>.
+_reachability_check_flip() {
+    local target="$4" repo_root="$5"
+    local -a _cf=(); local -A _bad=(); local st f id _m t rc=0
+    read -r -a _cf <<< "$ZB_SUITE_CHECK_FILES"; mkdir -p "$2"; : > "$2/chead"
+    t="$(_acceptance_files_timeout "${ZBUILD_NEGCTL_TIMEOUT:-60}" "${_cf[@]}")"
+    acceptance_spec_run "$1" "$2/crev" "$3" "$t" "${_cf[@]}" || rc=$?
+    if (( rc == 0 )); then
+        while IFS=$'\t' read -r st f id _m; do [[ "$st" == failed ]] && _bad["$f"$'\t'"$id"]=1; done < "$2/crev"
+        (( ${#_bad[@]} )) || rc=-1
+    fi
+    if (( rc == 0 )); then
+        [[ "$target" != */* ]] || mkdir -p "$1/${target%/*}" 2>/dev/null
+        git -C "$repo_root" show "HEAD:$target" > "$1/$target" 2>/dev/null || rc=-1
+    fi
+    # The tree changed: never its cached run.
+    (( rc == 0 )) && { _ACCEPTANCE_RUN_CACHE_DIR="" acceptance_spec_run "$1" "$2/chead" "$3" "$t" "${_cf[@]}" || rc=$?; }
+    [[ -n "$3" ]] && cat "$2/crev" "$2/chead" >> "$3" 2>/dev/null
+    case "$rc" in 1) return 3 ;; 2) return 2 ;; 0) ;; *) return 1 ;; esac
+    while IFS=$'\t' read -r st f id _m; do [[ "$st" == passed && -n "${_bad["$f"$'\t'"$id"]:-}" ]] && return 0; done < "$2/chead"
+    return 1
 }
 
 # _reachability_print <outcome> <file> <fail_word> [pass_prefix] — the verdict

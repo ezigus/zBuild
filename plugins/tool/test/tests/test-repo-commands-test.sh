@@ -146,5 +146,22 @@ R="$(_fx ts8b 'test:
 _stage "$R" ts8b
 assert_eq "[TS8] a run that exits 1 and left no result is broken" "broken" "$(_out ts8b .outcome)"
 
+export ZBUILD_STAGE_SCRATCH="$TEST_TEMP_DIR/scratch-test"; mkdir -p "$ZBUILD_STAGE_SCRATCH"   # as the engine sets it at dispatch
+# ── TS9 (#2888, ADR-069 §6): the suite's checks that are no test file ──────
+# The stage names them from its own result lines (the lint is a test of the
+# file that declares it, ADR-078 §3), for the acceptance check's put-back.
+R="$(_fx ts9 "$STD" "passed${T}tests/a-test.sh${T}A"$'\n'"passed${T}package.json${T}lint"$'\n'"passed${T}tests/a-test.sh${T}B"$'\n')"
+ZB_SUITE_CHECK_FILES=""; _test_run_inner "" "$R" "$ART/ts9.json" >/dev/null 2>&1 || true
+assert_eq "[TS9] the stage names the suite's checks that are no test file, each once" "pass|package.json" "$(_out ts9 .outcome)|$ZB_SUITE_CHECK_FILES"
+# A later round that runs only some test files (a red one, so no full run
+# follows) still names the suite's checks: kept from its last full run.
+mkdir -p "$R/tests"; printf 'true\n' > "$R/tests/a-test.sh"; printf '%s' "failed${T}tests/a-test.sh${T}A"$'\n'"passed${T}package.json${T}lint"$'\n' > "$R/canned.txt"
+git -C "$R" add -A; git -C "$R" -c user.name=t -c user.email=t@t commit -qm red
+_test_run_inner "" "$R" "$ART/ts9.json" >/dev/null 2>&1 || true   # a full run that fails: the stage writes its red set
+printf '%s' "failed${T}tests/a-test.sh${T}A"$'\n' > "$R/canned.txt"; git -C "$R" -c user.name=t -c user.email=t@t commit -qam "red, lint not run"
+ZB_SUITE_CHECK_FILES=""; ZBUILD_TEST_RED_SET="$ART/test-red-set.json" _test_run_inner "" "$R" "$ART/ts9.json" >/dev/null 2>&1 || true
+assert_eq "[TS9] a round that ran only some test files names the checks of its last full run" "fail|package.json" "$(_out ts9 .outcome)|$ZB_SUITE_CHECK_FILES"
+assert_eq "[TS9] ...kept in the stage's scratch folder, never among its outputs (ADR-058 §2 §3)" "no" "$([[ -e "$ART/test-suite-checks.txt" ]] && echo yes || echo no)"
+
 cleanup_test_env
 print_test_results  # exits with $FAIL

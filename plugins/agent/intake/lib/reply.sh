@@ -85,16 +85,16 @@ _ireq_tier_v() {
 # fails, its reply cannot be used, or the write is refused (broken, in the
 # library's words).
 _ireq_take() {
-    local call="$1" file="$2" issue="$3" msg view owes prompt own rc=0 st
+    local call="$1" file="$2" issue="$3" msg view owes prompt own rc=0 st cf=""
     st="{\"by\":\"intake\",\"prefix\":\"${_IREQ_PX:-RQ}\",\"creates\":[\"requirement\",\"finding\"]"
     # The check is intake's validator: it closes intake's questions (ADR-077 step 8).
-    [[ "$call" == check ]] && st+=',"closes":true'
+    [[ "$call" == check ]] && { st+=',"closes":true'; cf=--check; }
     st+='}'
     _ireq_view_v msg view "$file" owes "$call" || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="its own records could not be read"; return 1; }
     if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own "$owes")"; fi
     # The issue's text and its records are under Records, each part numbered;
     # the call answers what its message owes (ADR-067 §2).
-    prompt="$(stage_prompt_compose_text --fresh --answers "$owes" "$own" \
+    prompt="$(stage_prompt_compose_text --fresh ${cf:+"$cf"} --answers "$owes" "$own" \
         "THE ISSUE and the requirements taken from it: their records under Records${view:+, yours among them}." "$(_ireq_limits)")" \
         || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }
     _IREQ_CALL="$call" _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""
@@ -109,6 +109,8 @@ _ireq_take() {
     while IFS= read -r _n; do
         [[ -n "$_n" ]] || continue
         if [[ "$_n" == *" quotes words that are not in the issue"* || "$_n" == *" is a question"* || "$_n" == *" has no quote:"* ]]; then _INTAKE_REQ_NOTES+="${_n%% — copy*} — left out"$'\n'
+        # A line the reader could not use: its record is left out (#2887).
+        elif [[ "$_n" =~ ^line\ [0-9]+:\  ]]; then _INTAKE_REQ_NOTES+="$_n — left out"$'\n'
         elif [[ "$_n" == *" is answered with words that are not in the issue"* ]]; then _INTAKE_REQ_NOTES+="${_n%% — quote*} — the close is left out; the question stays open"$'\n'
         else _INTAKE_REQ_NOTES+="${_n%% — copy*} — kept as the model wrote it"$'\n'; fi
     done <<< "$_ZB_REC_TAKE_NOTES"

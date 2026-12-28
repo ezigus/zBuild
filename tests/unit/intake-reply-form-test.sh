@@ -22,6 +22,8 @@
 #              "Do not" or "Never", it names none of the issue's own items
 #              (R1) — asked again once, naming each, then unusable; not the
 #              issue's own words — asked again once, then kept and noted
+# IR13 [change] (#2887) a requirement left out for a line the reader cannot use
+#              is noted as left out, never as kept
 # IR12 [change] (#2678) an edit is held as a creation is: a requirement made a
 #              limit by a later reply (limit: true under its line) is held to
 #              the limit's rule — asked again once, naming it, then unusable
@@ -213,6 +215,13 @@ _go "$A6c" > /dev/null
 W=('RQASKQ-1: closed — not needed: the writer closes it' 'LOOP_COMPLETE')
 _r="$(_go "$A6c" "$ISSUE2")"
 assert_eq "[IR6] the writing call may close its question (one rule, #2863)" "closed" "$(_rec '.records[] | select(.id == "RQASKQ-1") | .state' "$A6c")"
+
+# IR13 (#2887): a requirement on a line the reader cannot use is left out, and its note says so.
+W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQPRNT: open — Print its value when set.\nsource: HYTEXT-1:3\nnokey: y')
+C=('LOOP_COMPLETE')
+_r="$(_go "$TEST_TEMP_DIR/a13")"
+assert_eq "[IR13] a requirement with a line the reader cannot use is left out, its note saying so" "yes|no" \
+    "$(grep -q 'has no field nokey — left out' "$TEST_TEMP_DIR/notes" && echo yes || echo no)|$(grep -q 'kept as the model wrote it' "$TEST_TEMP_DIR/notes" && echo yes || echo no)"
 
 print_test_results
 exit $((FAIL > 0))

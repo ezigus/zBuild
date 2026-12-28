@@ -149,7 +149,7 @@ _cycle_member_unwaited_v() {
 
 # _cycle_round_note <member> <verdict> [status] — #2640 (ADR-021 §2): one that ran
 # unbroken (C2: its pass/fail not read); one that broke and blocks: round not done;
-# one that broke at all: the round is not judged for progress (ADR-021 §4).
+# one that broke at all is noted (an inner loop's broke list); every round is judged for progress (ADR-021 §4).
 _cycle_round_note() {
     _CYCLE_BROKE_LAST=" ${_CYCLE_BROKE_LAST:-}"; _CYCLE_BROKE_LAST="${_CYCLE_BROKE_LAST// $1 / }"; _CYCLE_BROKE_LAST="${_CYCLE_BROKE_LAST# }"
     if [[ "${3:-complete}" == complete && "$2" != error ]]; then _CYCLE_ROUND_PASSED+="$1 "

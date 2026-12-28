@@ -82,7 +82,7 @@ _design_write_outcome() {
     fi
     # #2680: its questions are its records; every report reads them there.
     stage_result_write "$dir/design-output.json" "$outcome" "$reason" \
-        "$(jq -nc --arg at "$_at" --arg sha "$_sha" --argjson w "${_wiring:-[]}" --arg n "${_DESIGN_VAL_NOTES:-}" '{authored_at: $at, authored_at_commit: $sha, wiring_files: $w}
+        "$(jq -nc --arg at "$_at" --arg sha "$_sha" --argjson w "${_wiring:-[]}" --arg n "${_DESIGN_TAKE_NOTES:-}${_DESIGN_VAL_NOTES:-}" '{authored_at: $at, authored_at_commit: $sha, wiring_files: $w}
             + ($n | split("\n") | map(select(length > 0)) | if length > 0 then {notes: .} else {} end)')" 2>/dev/null \
         || warn "_design_write_outcome: failed to write design-output.json (outcome=$outcome)"
 }

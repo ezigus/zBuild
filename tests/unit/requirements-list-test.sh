@@ -203,7 +203,7 @@ ZBUILD_REPO_ROOT="$_Q4" ZBUILD_ARTIFACT_DIR="$_S5/artifacts" _design_validate "$
 _P5="$(cat "$_PROMPT")"
 assert_contains "[Q5] the coverage prompt lists RQITEM-1 with its text, in Records" "$_P5" "- RQITEM-1 (answer this): the gate fails on a missing file"
 assert_contains "[Q5] and RQITEM-2, whose words mention a SPEC label" "$_P5" "- RQITEM-2 (answer this): the SPEC-2 label still passes"
-assert_contains "[Q5] and says the list is what to judge" "$_P5" "For every requirement under TO JUDGE"
+assert_contains "[Q5] and says the list is what to judge" "$_P5" "Every requirement under TO JUDGE"
 
 # ─── Q6: issue-acceptance ────────────────────────────────────────────────────
 print_test_section "Q6: issue-acceptance judges the list"

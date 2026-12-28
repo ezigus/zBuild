@@ -16,7 +16,8 @@
 # (max_turns: 0) timed out, G3 read its limit as the old default 25 and the
 # next round ran with 37 turns — then ran out of them, and running out of turns
 # stopped the run. T1/T3 now give the stage a limit (25) to escalate; T4 shows
-# no limit stays no limit; T5 shows running out of turns does not stop the loop.
+# no limit stays no limit; T5 shows running out of turns does not stop the loop;
+# T6 that a raised limit is new input to a round (#2888).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -75,8 +76,9 @@ cycle_dispatch_stage() {
     # C1: the loop ends by its records).
     # Each stand-in answers what waits on it, as its records would (D: a
     # member nothing waits on is skipped); one that timed out answers nothing.
+    # same (#2888): it changes nothing, and fails.
     if [[ "$stage" == test && "$v" == fail ]]; then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
-    elif [[ "$v" != timeout ]]; then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"; fi
+    elif [[ "$v" != timeout && "$v" != same ]]; then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"; fi
     case "$v" in
         timeout)
             _CYCLE_DISPATCH_VERDICT="error"
@@ -90,7 +92,7 @@ cycle_dispatch_stage() {
             _CYCLE_DISPATCH_STATUS="failed"
             _CYCLE_DISPATCH_REASON="router_out_of_turns"
             return 1 ;;
-        fail)
+        fail|same)
             _CYCLE_DISPATCH_VERDICT="fail"
             _CYCLE_DISPATCH_VERDICT_RAW="fail"
             _CYCLE_DISPATCH_STATUS="failed"
@@ -220,6 +222,20 @@ assert_eq "T5: ...no cycle.blocked" "0" "$_lacks_blocked"
 t5_iter2=""
 for rec in "${OBSERVED_OVERRIDES[@]}"; do [[ "$rec" == build:2:* ]] && t5_iter2="$rec" && break; done
 assert_eq "T5: ...and its next round gets more turns (25 + 50% = 37)" "build:2:37" "$t5_iter2"
+
+# ─── T6 (#2888, ADR-021 §4): a raised limit is input to the round it raises ──
+# Build changes nothing in round 1, and times out in round 2, so its limit is
+# raised for round 3: that is new input, and round 3 runs on it.
+_seed
+unset ZBUILD_ROUTER_MAX_TURNS_OVERRIDE
+export ZBUILD_ROUTER_MAX_TURNS=25
+load_template "$FIXT/cycle-max-iter.yaml"
+MOCK_PLAN="build:same,timeout,timeout;test:same,same,same"
+set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
+unset ZBUILD_ROUTER_MAX_TURNS
+t6_iter3=""
+for rec in "${OBSERVED_OVERRIDES[@]}"; do [[ "$rec" == build:3:* ]] && t6_iter3="$rec" && break; done
+assert_eq "T6: the round build's limit is raised for runs, on it" "build:3:37" "$t6_iter3"
 
 cleanup_test_env
 print_test_results
