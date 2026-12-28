@@ -1,1 +1,1 @@
-Task #2535: all 8 plan steps done. release.yml trimmed (comments only) to 490 lines for BUCHCK-2; release-yml, release-sh-scheduled and release-report-failure tests pass after it. BUCHCK-1 (ADR text) already fixed. Records written in scratch/build/build-reply.txt. Nothing left.
+Task #2535: all plan steps (1-10) done against the current design; open findings fixed. Release integration tests, versioning unit tests, lint-adr-enforced-by, lint-file-size and lint-bare-timeout pass. Records are in scratch/build/build-reply.txt. Nothing left.

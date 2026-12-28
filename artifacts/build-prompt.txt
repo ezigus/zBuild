@@ -262,7 +262,7 @@ A SPEC tagged doc has no test: make the doc say what it says.
 What has been done before you, by kind, as far as it is about what your
 job takes (ask, tests and change). Use what your job needs.
 
-Files this issue's work has changed so far: .github/workflows/release.yml, .github/workflows/zbuild-release-scheduled.yml, docs/adr/ADR-048-releases.md, scripts/lib/release-issue.sh, scripts/lib/release-notes.sh, scripts/lib/release-ship.sh, scripts/release-report-failure.sh, scripts/release.sh, tests/integration/release-report-failure-test.sh, tests/integration/release-sh-scheduled-test.sh, tests/integration/release-sh-ship-test.sh, tests/lib/release-gh-fake.sh
+Files this issue's work has changed so far: .github/workflows/release.yml, .github/workflows/zbuild-release-scheduled.yml, docs/adr/ADR-048-releases.md, scripts/lib/release-issue.sh, scripts/lib/release-lock.sh, scripts/lib/release-notes.sh, scripts/lib/release-ship.sh, scripts/lib/versioning/initiative-count.sh, scripts/release-report-failure.sh, scripts/release.sh, tests/integration/release-issue-test.sh, tests/integration/release-report-failure-test.sh, tests/integration/release-report-workflow-test.sh, tests/integration/release-sh-scheduled-test.sh, tests/integration/release-sh-ship-test.sh, tests/integration/release-version-count-test.sh, tests/lib/release-gh-fake.sh
 Record kinds and types in this run — what each is, and when to raise a finding about one (a finding names the kinds that must change and the ids of the records it is about):
 - design-part: how the change is made: each decision, each SPEC (a behaviour a test must show), each step of the work, the wiring, the checks it supersedes, and its title
   - words: proposed (one of the design parts in force), removed (taken out of the design parts), holds (checked and found right as it stands)
@@ -287,14 +287,14 @@ Answer each record shown in full by its id, with an answer word its section name
 
 ### design-part: how the change is made: each decision, each SPEC (a behaviour a test must show), each step of the work, the wiring, the checks it supersedes, and its title
 Answer each by its id: holds, or raise a finding about it
-- DSTITL-1: Give each weekly release its own issue, report failures on it and close it at publish; type: title; answered holds: the title names what the SPECs test; answered holds: the title names what the SPECs test: the release issue, failures reported on it, closing at publish
+- DSTITL-1: Give each weekly release its own issue, report failures on it and close it at publish; type: title; answered holds: the title matches the work; answered holds: the title matches the work.; answered holds: the tests are written to it and nothing in it conflicts with the requirements
   · DSDECI-1 (design-part, decision): Goal: each release has one issue titled Release v<version>. No existing part keeps an issue per rele…
-  · DSDECI-2 (design-part, decision): GitHub issue search is the outside thing that finds a release's issue. The search covers open and cl…
+  · DSDECI-2 (design-part, decision): The lookup lists the maintainer's issues, open and closed, without GitHub's search, and keeps only a…
   · DSDECI-3 (design-part, decision): Writing, commenting on and closing issues needs issues: write. A called workflow cannot hold more th…
   · DSDECI-4 (design-part, decision): A release's own issue is closed after its release tag, so the next release would count it as a close…
   · DSDECI-5 (design-part, decision): A failure never changes through its report: the report always exits 0 and runs only when the job has…
   · DSRISU-1 (design-part, spec): Preparing a release opens one issue titled with the release's version
-  · DSRLST-1 (design-part, spec): The release's issue lists the issues closed since the last release
+  · DSRLST-1 (design-part, spec): The release's issue lists the number and title of each issue closed since the last release
   · DSNOWN-1 (design-part, spec): A week whose only closed issue is the last release's own is empty
   · DSNLIS-1 (design-part, spec): An earlier release's own issue is not listed as work of the next release
   · DSRRRN-1 (design-part, spec): Running the same release again uses its issue
@@ -310,46 +310,72 @@ Answer each by its id: holds, or raise a finding about it
   · DSCADN-1 (design-part, spec): An early failure opens the issue under the version of the run's cadence
   · DSRFAK-1 (design-part, spec): A failure after prepare is commented on the issue prepare opened, even while search does not show it…
   · DSRFRX-1 (design-part, spec): A report that cannot reach GitHub leaves the job's own failure standing
-  · DSADRM-1 (design-part, spec): ADR-048 says each release has its own issue, with its title, what it lists (the issues closed since …
+  · DSADRM-1 (design-part, spec): ADR-048 says each release has its own issue: its title; that it is the one assigned to the maintaine…
   · DSADEN-1 (design-part, spec): ADR-048's Enforced by section names the tests of each release-issue statement
-  · DSSTEP-1 (design-part, step): Add the library that finds, opens, comments on and closes a release's issue.
-  · DSSTEP-2 (design-part, step): Leave issues whose whole title is a release title (Release v and a three or four part version) out o…
+  · DSSTEP-1 (design-part, step): In the release-issue library, find the release's issue by listing the maintainer's issues and matchi…
+  · DSSTEP-2 (design-part, step): Name the maintainer and leave out of the shared closed-issue fetch only the issues that have a relea…
   · DSSTEP-3 (design-part, step): In prepare, ensure the release's issue before the release branch is made, and append its number to G…
   · DSSTEP-4 (design-part, step): After the GitHub release is created, close the release's issue with a link, warning without failing …
   · DSSTEP-5 (design-part, step): Add the failure report: comment on ZBUILD_RELEASE_ISSUE when set, else find or open the issue for th…
-  · DSSTEP-6 (design-part, step): Grant issues write, end each job with a report step that runs on failure, give the first job's repor…
+  · DSSTEP-6 (design-part, step): Grant issues write, end each job with a report step that runs on failure (in the first job only outs…
   · DSSTEP-7 (design-part, step): Grant issues write in the weekly caller's permissions.
-  · DSSTEP-8 (design-part, step): Amend the Release issue statement and its Enforced by entry, naming the new behaviours' tests.
-  · DSWIRE-1 (design-part, wiring): The existing prepare, publish and workflow jobs call the release-issue code
+  · DSSTEP-8 (design-part, step): Amend the Release issue statement, the D statement of the version scheme and their Enforced by entri…
+  · DSWIRE-1 (design-part, wiring): The existing prepare, publish, version count and workflow jobs call the release-issue code
   · DSSRFR-1 (design-part, spec): A failure report whose issue search fails opens no issue and says why
   · DSMRGF-1 (design-part, spec): A failure while publishing a merged release is commented on the merged version's issue
+  · DSDECI-6 (design-part, decision): A release's own issue is one with the exact title that is also assigned to the maintainer. The repos…
+  · DSDECI-7 (design-part, decision): Looking again and opening are made one step by a short lock of the release issue's own, a second ref…
+  · DSDECI-8 (design-part, decision): A dry run is not a release and is documented as mutating nothing, so the report step does not run in…
+  · DSLONG-1 (design-part, spec): A list too long for GitHub's issue body still names every closed issue by number
+  · DSPOSE-1 (design-part, spec): Preparing does not take an outsider's issue of the same title as the release's own
+  · DSPOSF-1 (design-part, spec): A failure is not commented on an outsider's issue of the same title
+  · DSPOSC-1 (design-part, spec): Publishing leaves an outsider's issue of the release's title open
+  · DSPOSN-1 (design-part, spec): A closed issue titled like a release but not the maintainer's still counts as closed work
+  · DSNTFY-1 (design-part, spec): The issue prepare opens is assigned to the maintainer
+  · DSNTFR-1 (design-part, spec): The issue an early failure opens is assigned to the maintainer
+  · DSRACE-1 (design-part, spec): Preparing opens no issue while another run is opening the release's issue
+  · DSRACR-1 (design-part, spec): A failure report opens no issue while another run is opening the release's issue
+  · DSLAGR-1 (design-part, spec): A second run right after the issue was opened uses it, though search does not show it yet
+  · DSDRYR-1 (design-part, spec): A failed job of a dry run writes on no issue
+  · DSDCNT-1 (design-part, spec): An earlier release's own issue does not raise the next version's closed-issue count
+  · DSSTEP-9 (design-part, step): Subtract from D the release's own issues closed in the same window, failing as the count does when t…
+  · DSHELD-1 (design-part, spec): A failure is still reported when the release lock is held by another run or was left behind
+  · DSSTEP-10 (design-part, step): Let the lock functions take the name of the lock ref and name it in their messages, with the release…
 
 An earlier output (verdict: pass)
 
 ### test: a test file, and the requirements it proves
 Answer each by its id: holds, or raise a finding about it
   · TATEST-1 (test, test-file): the test file tests/integration/release-report-failure-test.sh
-  · TATEST-2 (test, test-file): the test file tests/integration/release-sh-scheduled-test.sh
+  · TATEST-3 (test, test-file): the test file tests/integration/release-issue-test.sh
+  · TATEST-4 (test, test-file): the test file tests/integration/release-report-workflow-test.sh
+  · TATEST-5 (test, test-file): the test file tests/integration/release-version-count-test.sh
 
 An earlier output (verdict: pass)
 
 Summary:
-- tests for DSRISU-1, DSRLST-1, DSNOWN-1, DSNLIS-1, DSRRRN-1, DSROLD-1, DSRSRF-1, DSRCLS-1, DSRCLF-1, DSRFRP-1, DSRYML-1, DSRYMP-1, DSSCHP-1, DSRFRO-1, DSCADN-1, DSRFAK-1, DSRFRX-1, DSADRM-1, DSADEN-1, DSSRFR-1, DSMRGF-1
+- tests for DSRISU-1, DSRLST-1, DSNOWN-1, DSNLIS-1, DSRRRN-1, DSROLD-1, DSRSRF-1, DSRCLS-1, DSRCLF-1, DSRFRP-1, DSRYML-1, DSRYMP-1, DSSCHP-1, DSRFRO-1, DSCADN-1, DSRFAK-1, DSRFRX-1, DSADRM-1, DSADEN-1, DSSRFR-1, DSMRGF-1, DSLONG-1, DSPOSE-1, DSPOSF-1, DSPOSC-1, DSPOSN-1, DSNTFY-1, DSNTFR-1, DSRACE-1, DSRACR-1, DSLAGR-1, DSDRYR-1, DSDCNT-1, DSHELD-1
 
 - the test files, and the requirements each covers:
-- tests/integration/release-sh-scheduled-test.sh — DSRISU-1, DSRLST-1, DSNOWN-1, DSNLIS-1, DSRRRN-1, DSRSRF-1, DSRCLS-1, DSRCLF-1, DSRFAK-1
-- tests/integration/release-report-failure-test.sh — DSROLD-1, DSRFRP-1, DSRYML-1, DSRYMP-1, DSSCHP-1, DSRFRO-1, DSCADN-1, DSRFRX-1, DSSRFR-1, DSMRGF-1
+- tests/integration/release-issue-test.sh — DSRISU-1, DSRLST-1, DSNOWN-1, DSNLIS-1, DSRRRN-1, DSRSRF-1, DSRCLS-1, DSRCLF-1, DSRFAK-1, DSLONG-1, DSPOSE-1, DSPOSC-1, DSPOSN-1, DSNTFY-1, DSRACE-1, DSLAGR-1
+- tests/integration/release-report-failure-test.sh — DSROLD-1, DSRFRP-1, DSRFRO-1, DSRFRX-1, DSSRFR-1, DSPOSF-1, DSNTFR-1, DSRACR-1, DSHELD-1
+- tests/integration/release-report-workflow-test.sh — DSRYML-1, DSRYMP-1, DSSCHP-1, DSCADN-1, DSMRGF-1, DSDRYR-1
+- tests/integration/release-version-count-test.sh — DSDCNT-1
 - Each [code] requirement's test must fail on the code from before this change, and pass with the change.
 
 ### change: the code written for one step (a design part): the step and the files changed
-Done, leave as is: BUSTEP-1, BUSTEP-2, BUSTEP-3, BUSTEP-4, BUSTEP-5, BUSTEP-6, BUSTEP-7, BUSTEP-8
+Done, leave as is: BUSTEP-1, BUSTEP-2, BUSTEP-3, BUSTEP-4, BUSTEP-5, BUSTEP-6, BUSTEP-7, BUSTEP-8, BUSTEP-9, BUSTEP-10
 
 ### finding: a problem with one record: what is wrong, the record it is about (about), the kinds that must change (fix: one, or several as words when you cannot tell which) and the files. Raise one when a record of a kind in this run is wrong by your own standard
 Answer each by its id: fixed, wrong or not-mine
-- BUCHCK-1: the amended Release issue statement says "A release's own issue is never counted or listed as a closed issue", but `_versioning_issues_since` in `scripts/lib/versioning/initiative-count.sh` takes the version's D from the `total_count` of every closed issue, release issues included. Only the empty-week count, the notes and the issue's list leave them out, and no test named in Enforced by shows that D does — ACCEPTED IF: the amended Release issue statement and its Enforced by entry claim only behaviour the code has and the named tests show (name what leaves release issues out: the empty-week skip, the notes and the issue's list); type: own-check; about BUSTEP-8; change must change; check: validator:step; judged: 1798495408196836.41658.9227.226741692818941.7.7; answered: fixed|the Release issue statement claims only that a release's own issue does not keep a week from being empty and is named by neither the notes nor the issue's list; it claims nothing about the version's D (an earlier try made the change); answered fixed: the Release issue statement claims only that a release's own issue does not keep a week from being empty and is named by neither the notes nor the issue's list; it claims nothing about the version's D (an earlier try made the change)
-- BUCHCK-2 (changed since you answered it): the step requires `release.yml` to stay under 500 lines, but the file is 515 lines; the `*.yml` entry in `config/file-size-never-shrink.txt` spares it from the lint and does not do what the step says — ACCEPTED IF: Grant issues write, end each job with a report step that runs on failure, give the first job's report the run's cadence as ZBUILD_VERSION_CADENCE and the Publish job's report --merged, keeping the file under 500 lines.; type: own-check; about BUSTEP-6; change must change; check: validator:step; judged: 1798496988359830.41658.96024.24578155498329.5.8; answered: fixed|release.yml is 490 lines, under 500, by shortening comments; no step changed; answered fixed: release.yml is 490 lines, under 500, by shortening comments; no step changed
-- IALDPW-1: a job of the release workflow that fails at its checkout, on either job, gets no comment and no issue is opened: the report step runs a script from the checkout that never happened, and no other step or job reports it — ACCEPTED IF: When any job of the release workflow fails, the release's issue gets a comment naming the failed job and linking to its run. — .github/workflows/release.yml | run: bash scripts/release-report-failure.sh publish --merged; type: unmet; about RQFAIL-1; change must change; answered fixed: each job checks out again when its checkout failed, so the report step has its script; no test case covers a failed checkout
-- IABODY-1: the new issue's body holds one line for every closed issue, with no bound against GitHub's limit on an issue body (65536 characters). The window can hold up to 999 issues, or every closed issue where there is no release tag. Past the limit the create is refused, prepare stops, and the failure report takes the same path, so the release gets no issue. The release notes already handle GitHub's body limit, and no design part names this one — ACCEPTED IF: Every weekly release has exactly one issue, titled `Release v<version>`, and it lists the issues closed since the last release, however many there are. — scripts/lib/release-issue.sh | [[ -n "$n" ]] && body+="- #${n} ${t}"$'\n'; type: unmet; about RQISS-1; change must change; answered fixed: a body over GitHub's 65536 characters lists the issue numbers alone, so every issue is still listed; checked by hand with 999 long titles, no test case covers it
+- BUCHCK-3: The step asks to amend the Enforced by entry of the D statement too. The D statement of §1 now says a release's own issue is left out, but the `§1 →` entry in ADR-048 still lists only `DSCOUNT-1`, `DSCOUNT-2`, `DSNOLESS-1` and `DSCFAIL-1` for `release-version-count-test.sh`. `DSDCNT-1`, which tests the new behaviour, is named only under the Release issue entry. — ACCEPTED IF: Amend the Release issue statement, the D statement of the version scheme and their Enforced by entries, naming the new behaviours' tests.; type: own-check; about BUSTEP-8; change must change; check: validator:step; judged: 1798499841191380.41658.12127.23562228022182.7.10
+- LYMENT-1 (confirmed): Closed issues' titles, which outsiders write, are copied as they are into the body of the new release issue, so an `@user` or `@team` in a title makes the release's token send a mention, and a `#n` makes a cross-reference. An author can close their own issue, which is enough for it to be listed. The release notes already copied titles into CHANGELOG.md and release bodies before this change; the issue body is a new place — ACCEPTED IF: listing the closed issues on the release's issue notifies nobody named in their titles. — scripts/lib/release-issue.sh | [[ -n "$n" ]] && body+="- #${n} ${t}"$'\n' nums+="- #${n}"$'\n'; type: finding; about BUSTEP-1; change must change; severity: low; category: injection; introduced: true; trigger: a closed issue's title contains an @-mention when a release is prepared; answered fixed: a zero-width space follows every @ in a listed title, so it mentions nobody
+- LRMENT-1 (confirmed): Titles of closed issues, which outsiders can write, are copied raw into the body of an issue the release's token opens. An `@name` or team mention in a title then notifies those people from the project's own bot. The issue body is the only new place; the failure and publish comments carry no outside text. — ACCEPTED IF: the release's issue lists the closed issues without their titles being able to mention anyone. — scripts/lib/release-issue.sh | [[ -n "$n" ]] && body+="- #${n} ${t}"$'\n' nums+="- #${n}"$'\n'; type: finding; about BUSTEP-1; change must change; severity: low; category: injection; introduced: true; trigger: a closed issue whose title holds an @mention; answered fixed: the same change: a listed title cannot mention anyone
+- LCDRY-1 (confirmed): A failed dry run writes to GitHub. The report step in the open-release-pr job runs on any failure, including a run started with dry_run true (by hand, from the Release or the weekly workflow). Prepare is skipped on a dry run, so no issue number has been handed on. The report therefore computes a version, opens a real "Release v<version>" issue if none exists, and comments the failure on it, although the run is releasing nothing and the weekly input promises "mutate nothing". The job's lock and unfinished-release steps are already skipped on a dry run. The publish job's report step is not affected, because that job never runs as a dry run. — ACCEPTED IF: a failed dry run opens no issue and comments on none, while a failed real release is still reported on its issue — .github/workflows/release.yml |         run: bash scripts/release-report-failure.sh open-release-pr; type: finding; about BUSTEP-6; change must change; severity: medium; category: logic; introduced: true; trigger: a dry run is dispatched and any step of it fails, for example the install or the dry-run validation; answered fixed: the first job's report step does not run in a dry run
+- LSADRL-1 (confirmed): ADR-048's new Release issue statement says the issue lists the closed issues as `- #<n> <title>`, but `release_issue_open` in scripts/lib/release-issue.sh drops every title and lists only `- #<n>` when the body passes 65536 characters. The statement and its Enforced by entry leave this case out. It is the only place the change builds the issue's list. — ACCEPTED IF: the amendment's account of what the release's issue lists matches what it lists in every case — docs/adr/ADR-048-releases.md | listing the issues closed since the last release (`- #<n> <title>`), and a rerun reuses it.; type: finding; about BUSTEP-8; change must change; severity: low; category: spec-drift; introduced: true; trigger: a release with so many or such long-titled closed issues that the list passes GitHub's issue body limit; answered fixed: the ADR now says numbers alone are listed when the list is too long for GitHub
+- LETMO-1 (confirmed): The new GitHub calls have no time limit. These are the issue search and create in release_issue_find and release_issue_open, the comment in release_issue_comment and the close in release_issue_close. The "Report the failure on the release's issue" step has no step limit in either job, open-release-pr or publish. A call that never answers in the report step keeps a failed job running to GitHub's job limit, so it ends as cancelled rather than with its own failure, and later releases wait behind it. The same hang in the publish path's search or close comes after `gh release create`, while the release lock is still held, and stalls the wiki publish. — ACCEPTED IF: a report or a close whose GitHub call never answers ends within a bounded time, says so, and leaves the job's own result standing — scripts/lib/release-issue.sh | "${ZBUILD_GH_CMD:-gh}" issue comment "$1" --body "$2" >/dev/null; type: finding; about BUSTEP-1; change must change; severity: medium; category: timeout; introduced: true; trigger: GitHub accepts the connection but never answers one of the new issue calls, during a failure report or while publishing; answered fixed: every issue call ends after a minute and is reported as failed, and both report steps have a five-minute limit
+- LEDRY-1 (confirmed): The failure report also runs on a dry run. The open-release-pr job's report step is gated only on `failure()`, while the steps that write to GitHub are gated on `inputs.dry_run != true`. A dry run that fails, for example in "Validate — dry-run pass" or "Install zbuild", opens a real `Release v<version>` issue, or comments on the existing one, without holding the release lock. Nothing closes an issue opened this way unless that exact version is later published. The job's "Check out again to report a failed checkout" step leads to the same report. — ACCEPTED IF: a dry run that fails leaves no release issue or comment behind, or the issue says a dry run's failure is to be reported — .github/workflows/release.yml | run: bash scripts/release-report-failure.sh open-release-pr; type: finding; about BUSTEP-6; change must change; severity: medium; category: side-effect; introduced: true; trigger: a workflow_dispatch with dry_run=true in which any step of the open-release-pr job fails; answered fixed: the same condition on the first job's report step
+- LUCONT-1 (confirmed): ADR-048 now contradicts itself. The new Release issue statement says a release's own issue does not keep a week from being empty and is not named in the release notes. The Empty week statement still says a week is skipped only when "no issue has closed", and the Publishing statement still says the notes list "every issue closed". Neither was amended. The rule is "ADRs must not contradict each other: a later decision amends the earlier ADR in the same PR" — ACCEPTED IF: the Empty week and Publishing statements agree with the Release issue statement about a release's own issue — docs/adr/ADR-048-releases.md | - **Empty week.** A week is skipped only when nothing has merged since the last release tag and no issue has closed, so merged work is released whether or not an issue closed. A failed closed-issue lookup is an unknown count, never zero, and stops the release.; type: finding; about BUSTEP-8; change must change; severity: low; category: spec-contradiction; introduced: true; trigger: a week whose only closed issue is the last release's own: it is skipped although an issue has closed, and that issue is left out of notes said to list every closed issue; answered fixed: the Empty week and Publishing statements now leave a release's own issue out
 
 An earlier output (verdict: pass)
 
@@ -378,8 +404,10 @@ Summary:
 Why your last try could not be used:
 design_steps_not_done
 
+Its last good output, from an earlier attempt (verdict: pass — build_complete)
+
 Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
-Task #2535: all 8 plan steps done. release.yml trimmed (comments only) to 490 lines for BUCHCK-2; release-yml, release-sh-scheduled and release-report-failure tests pass after it. BUCHCK-1 (ADR text) already fixed. Records written in scratch/build/build-reply.txt. Nothing left.
+Task #2535: all plan steps (1-10) done against the current design; open findings fixed. Release integration tests, versioning unit tests, lint-adr-enforced-by, lint-file-size and lint-bare-timeout pass. Records are in scratch/build/build-reply.txt. Nothing left.
 
 ## What you must not do
 
