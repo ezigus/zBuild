@@ -149,6 +149,12 @@ for _how in zb_rf_call zb_rf_loop; do
     if [[ "$(_event_lines)" == *withheld* ]]; then assert_fail "[#2660/DSSAYS-1] $_how: a masked result is not said to be withheld" "$(_event_lines)"
     else assert_pass "[#2660/DSSAYS-1] $_how: a masked result is not said to be withheld"; fi
     _said DSSAYS-1 "$_how"
+    # The event is one the event bus knows: its type is read back from what the
+    # router wrote (the router discards the bus's own unknown-type warning).
+    _type="$(_event_lines | jq -r '.type' 2>/dev/null)"
+    if [[ -n "$_type" ]] && eb_known_types_has "$_type" && ! eb_known_types_has "no.such.event"; then
+        assert_pass "[#2660/DSSAYS-1] $_how: the event is a registered type"
+    else assert_fail "[#2660/DSSAYS-1] $_how: the event is a registered type" "type: '${_type:-<no event>}'"; fi
     # A later call whose read held no secret says nothing.
     _post Read "$(_read_resp 'plain')"; rm -f "$RF_MOCK/stderr"
     ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || true
