@@ -108,6 +108,36 @@ _refused "[#2660/DSGBPT-1]" "Glob pattern ../elsewhere/*" "$(zb_rf_ask "$H" Glob
 _refused "[#2660/DSGBPT-1]" "Glob pattern climbing from its folder" \
     "$(zb_rf_ask "$H" Glob "$(jq -cn --arg p "$RF_R/scripts" '{pattern:"../../elsewhere/*", path:$p}')")"
 
+# ── DSABSL DSDOTS DSGREP DSGRDD DSGLOB DSGBDD DSGBPT: shifted fields ────────
+# Given — a call with read-files, and a text of the model's holding a character
+# that could split the hook's fields, each time followed by a folder deep inside
+# the repository (from there ".." stays inside), to move the path or the call's
+# folder the hook judges
+_deep="$RF_R/plugins/agent/x/tests"
+# _split <char code> <input json> <key> — that text, added to the end of <key>
+_split() {
+    jq -c --argjson c "$1" --arg d "$_deep" --arg k "$3" \
+        '([$c] | implode) as $s | .[$k] = ((.[$k] // "x") + ([range(8) | $s + $d] | add))' <<< "$2"
+}
+_shift() {  # <full tag> <label> <tool> <input json> <key>...
+    local tag="$1" label="$2" tool="$3" in="$4" k c; shift 4
+    for k in "$@"; do
+        for c in 0 9 10 28 29 30 31; do
+            assert_eq "$tag $label, character $c in $k: refused" "deny" \
+                "$(_dec "$(zb_rf_ask "$H" "$tool" "$(_split "$c" "$in" "$k")")")"
+        done
+    done
+}
+# When — the model asks to Read, Grep or Glob outside the places with it
+# Then — still refused
+_shift "[#2660/DSABSL-1]" "Read /etc/hosts" Read "$(_rd /etc/hosts)" pattern command model query url
+_shift "[#2660/DSDOTS-1]" "Read ../elsewhere/file.txt" Read "$(_rd ../elsewhere/file.txt)" pattern command model query url
+_shift "[#2660/DSGREP-1]" "Grep /etc" Grep "$(_gp /etc)" pattern glob
+_shift "[#2660/DSGRDD-1]" "Grep ../elsewhere" Grep "$(_gp ../elsewhere)" pattern glob
+_shift "[#2660/DSGLOB-1]" "Glob in /etc" Glob "$(_gl /etc)" pattern
+_shift "[#2660/DSGBDD-1]" "Glob in ../elsewhere" Glob "$(_gl ../elsewhere)" pattern
+_shift "[#2660/DSGBPT-1]" "Glob pattern ../elsewhere/*" Glob "$(_pat '../elsewhere/*')" pattern
+
 # ── DSEVRY ──────────────────────────────────────────────────────────────────
 # Given — a call whose only tool word is read-files, no old copy, no token
 _only="$(zb_rf_plugin onlyread 'read-files')"
