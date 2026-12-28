@@ -1,8 +1,178 @@
+unit: FAIL tests/integration/release-issue-test.sh
+
+[38;2;0;212;255m[1m  release.sh — each release's own issue (#2535)[0m
+[2m  ══════════════════════════════════════════[0m
+
+  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] prepare exits 0
+    [2mexpected: 0, got: 1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] it computed the version the setup gives
+    [2mexpected: 1.0.1.5, got: [0m
+  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] one issue is titled exactly 'Release v1.0.1.5'
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNTFY-1] the issue is assigned to the maintainer
+    [2mexpected: ezigus, got: [0m
+  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] prepare exits 0
+    [2mexpected: 0, got: 1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body has the line '- #101 add scheduled release workflow'
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body has the line '- #102 add --skip-if-no-issues flag'
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body has the line '- #103 write REL-F integration tests'
+    [2mexpected: 1, got: 0[0m
+  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] it does not name #90 (closed before, or open)
+  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] nor hold #90's title
+  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] it does not name #91 (closed before, or open)
+  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] nor hold #91's title
+  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] it does not name #92 (closed before, or open)
+  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] nor hold #92's title
+  [38;2;74;222;128m✓[0m [#2535/DSLONG-1] the titles alone pass GitHub's limit
+  [38;2;248;113;113m✗[0m [#2535/DSLONG-1] prepare exits 0 and the issue is opened
+    [2mexpected: 0:1, got: 1:0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSLONG-1] the body names every closed issue by number
+    [2mexpected: 0, got: 300[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] both runs exit 0
+    [2mexpected: 0:0, got: 1:1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] exactly one issue has the title
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] it was created once across both runs
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSLAGR-1] the second run exits 0
+    [2mexpected: 0, got: 1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSLAGR-1] there is still exactly one issue with the title
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPOSE-1] prepare exits 0 and there are two issues with the title
+    [2mexpected: 0:2, got: 1:1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPOSE-1] the release's own issue lists the closed work
+    [2moutput missing: #101[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRACE-1] the other run was holding one lock while opening the issue
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRACE-1] no issue is opened
+    [2mexpected: 0, got: never-ran[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRACE-1] the preparation fails
+    [2mexpected: yes, got: no[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRACE-1] naming the lock the other run holds
+    [2moutput missing: no lock was held[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRACE-1] the release ends with one issue
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1.4': the last release has its own issue
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the run exits 0
+    [2mexpected: 0, got: 1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the release is skipped
+    [2moutput missing: no issues closed since last release[0m
+  [38;2;74;222;128m✓[0m [#2535/DSNOWN-1] 'Release v1.0.1.4' alone: no VERSION is written
+  [38;2;74;222;128m✓[0m [#2535/DSNOWN-1] 'Release v1.0.1': the last release has its own issue
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1' alone: the run exits 0
+    [2mexpected: 0, got: 1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1' alone: the release is skipped
+    [2moutput missing: no issues closed since last release[0m
+  [38;2;74;222;128m✓[0m [#2535/DSNOWN-1] 'Release v1.0.1' alone: no VERSION is written
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] a title that only starts like a release's is work: not skipped
+    [2mexpected: 0:written, got: 1:absent[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] the previous release has its own issue and prepare exits 0
+    [2mexpected: 1:0, got: 0:1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] the new issue lists the real issue
+    [2moutput missing: #101[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] the notes list the real issue
+    [2moutput missing: add scheduled release workflow[0m
+  [38;2;74;222;128m✓[0m [#2535/DSNLIS-1] the new issue does not list the previous release's issue
+  [38;2;74;222;128m✓[0m [#2535/DSNLIS-1] nor do the notes
+  [38;2;248;113;113m✗[0m [#2535/DSPOSN-1] prepare exits 0
+    [2mexpected: 0, got: 1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPOSN-1] the release notes name it
+    [2moutput missing: issues/82)[0m
+  [38;2;74;222;128m✓[0m [#2535/DSRSRF-1] prepare exits non-zero
+  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] stderr names the release's issue it could not look up
+    [2moutput missing pattern: (release issue|release v[0-9])[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] and says why, with GitHub's reason
+    [2moutput missing: 502[0m
+  [38;2;74;222;128m✓[0m [#2535/DSRSRF-1] no issue has the title
+  [38;2;74;222;128m✓[0m [#2535/DSRSRF-1] no issue create call was made
+  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] 999 results: prepare exits 0 and opens the issue
+    [2mexpected: 0:1, got: 1:0[0m
+  [38;2;74;222;128m✓[0m [#2535/DSRSRF-1] 1000 results: prepare exits non-zero
+  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] 1000 results: stderr says the list is full
+    [2moutput missing pattern: (full|1000|incomplete)[0m
+  [38;2;74;222;128m✓[0m [#2535/DSRSRF-1] 1000 results: no issue is opened
+  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] prepare and publish exit 0
+    [2mexpected: 0:0, got: 1:1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] the release was created
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] the one issue is closed
+    [2mexpected: 1:CLOSED, got: 0:null[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] it holds a comment linking the release
+    [2moutput missing: no release[0m
+  [38;2;74;222;128m✓[0m [#2535/DSRCLF-1] publish fails when gh release create fails
+  [38;2;248;113;113m✗[0m [#2535/DSRCLF-1] the issue is still open
+    [2mexpected: OPEN, got: null[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPOSC-1] publish exits 0
+    [2mexpected: 0, got: 1[0m
+  [38;2;74;222;128m✓[0m [#2535/DSPOSC-1] that issue is still open
+  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] prepare and the report exit 0
+    [2mexpected: 0:0, got: 1:1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] the comment is on the issue prepare opened
+    [2moutput missing: https://github.example/ezigus/zBuild/actions/runs/4242[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] no second issue is opened
+    [2mexpected: 1, got: 0[0m
+
+[2m  ──────────────────────────────────────────[0m
+
+  [38;2;248;113;113m[1m46 of 65 tests failed[0m
+
+  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] prepare exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] it computed the version the setup gives
+  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] one issue is titled exactly 'Release v1.0.1.5'
+  [38;2;248;113;113m✗[0m [#2535/DSNTFY-1] the issue is assigned to the maintainer
+  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] prepare exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body has the line '- #101 add scheduled release workflow'
+  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body has the line '- #102 add --skip-if-no-issues flag'
+  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body has the line '- #103 write REL-F integration tests'
+  [38;2;248;113;113m✗[0m [#2535/DSLONG-1] prepare exits 0 and the issue is opened
+  [38;2;248;113;113m✗[0m [#2535/DSLONG-1] the body names every closed issue by number
+  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] both runs exit 0
+  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] exactly one issue has the title
+  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] it was created once across both runs
+  [38;2;248;113;113m✗[0m [#2535/DSLAGR-1] the second run exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSLAGR-1] there is still exactly one issue with the title
+  [38;2;248;113;113m✗[0m [#2535/DSPOSE-1] prepare exits 0 and there are two issues with the title
+  [38;2;248;113;113m✗[0m [#2535/DSPOSE-1] the release's own issue lists the closed work
+  [38;2;248;113;113m✗[0m [#2535/DSRACE-1] the other run was holding one lock while opening the issue
+  [38;2;248;113;113m✗[0m [#2535/DSRACE-1] no issue is opened
+  [38;2;248;113;113m✗[0m [#2535/DSRACE-1] the preparation fails
+  [38;2;248;113;113m✗[0m [#2535/DSRACE-1] naming the lock the other run holds
+  [38;2;248;113;113m✗[0m [#2535/DSRACE-1] the release ends with one issue
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1.4': the last release has its own issue
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the run exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the release is skipped
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1' alone: the run exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1' alone: the release is skipped
+  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] a title that only starts like a release's is work: not skipped
+  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] the previous release has its own issue and prepare exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] the new issue lists the real issue
+  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] the notes list the real issue
+  [38;2;248;113;113m✗[0m [#2535/DSPOSN-1] prepare exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSPOSN-1] the release notes name it
+  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] stderr names the release's issue it could not look up
+  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] and says why, with GitHub's reason
+  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] 999 results: prepare exits 0 and opens the issue
+  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] 1000 results: stderr says the list is full
+  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] prepare and publish exit 0
+  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] the release was created
+  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] the one issue is closed
+  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] it holds a comment linking the release
+  [38;2;248;113;113m✗[0m [#2535/DSRCLF-1] the issue is still open
+  [38;2;248;113;113m✗[0m [#2535/DSPOSC-1] publish exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] prepare and the report exit 0
+  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] the comment is on the issue prepare opened
+  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] no second issue is opened
+
 unit: FAIL tests/integration/release-report-failure-test.sh
 
 [38;2;0;212;255m[1m  release-report-failure.sh — a release failure is commented on the release's issue (#2535)[0m
 [2m  ══════════════════════════════════════════[0m
 
+  [38;2;248;113;113m✗[0m [#2535/DSRFRP-1] the release was prepared, opening its issue
+    [2mexpected: 0:1, got: 1:0[0m
   [38;2;248;113;113m✗[0m [#2535/DSRFRP-1] the report exits 0
     [2mexpected: 0, got: 1[0m
   [38;2;248;113;113m✗[0m [#2535/DSRFRP-1] the issue holds a comment with the job's name
@@ -23,23 +193,94 @@ unit: FAIL tests/integration/release-report-failure-test.sh
     [2moutput missing pattern: (could not|cannot|unable to|failed to|not) .*report[0m
   [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] no issue is opened
   [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] no issue create call was made
-  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] the run says the issue search failed
-    [2moutput missing: search[0m
+  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] the run names the release's issue it could not look up
+    [2moutput missing pattern: (release issue|release v[0-9])[0m
+  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] and says why, with GitHub's reason
+    [2moutput missing: 502[0m
   [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] 999 results, under the limit: the issue is opened
     [2mexpected: 1, got: 0[0m
   [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 1000 results: no issue is opened
   [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 1000 results: no issue create call was made
-  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] 1000 results: the run says why, naming the search
-    [2moutput missing: search[0m
+  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] 1000 results: the run says why, the list being full
+    [2moutput missing pattern: (full|1000|incomplete)[0m
+  [38;2;248;113;113m✗[0m [#2535/DSROLD-1] the release's issue was opened, then closed
+    [2mexpected: 0:0, got: 1:1[0m
   [38;2;248;113;113m✗[0m [#2535/DSROLD-1] the report exits 0
     [2mexpected: 0, got: 1[0m
   [38;2;248;113;113m✗[0m [#2535/DSROLD-1] the old closed issue gets the failure comment
     [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
   [38;2;74;222;128m✓[0m [#2535/DSROLD-1] no new issue is opened
-  [38;2;74;222;128m✓[0m [#2535/DSROLD-1] no issue create call was made
+  [38;2;74;222;128m✓[0m [#2535/DSROLD-1] the report makes no issue create call
   [38;2;74;222;128m✓[0m [#2535/DSROLD-1] the near-title issue is left untouched
+  [38;2;248;113;113m✗[0m [#2535/DSNTFR-1] the opened issue is assigned to the maintainer
+    [2mexpected: acme, got: [0m
+  [38;2;248;113;113m✗[0m [#2535/DSPOSF-1] the release was prepared, opening its own issue
+    [2mexpected: 0:2, got: 1:1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPOSF-1] the comment is on the release's own issue
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;74;222;128m✓[0m [#2535/DSPOSF-1] the outsider's issue has no comment
+  [38;2;74;222;128m✓[0m [#2535/DSHELD-1] the release lock was held when the report ran
+  [38;2;248;113;113m✗[0m [#2535/DSHELD-1] the release's issue is opened
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSHELD-1] it has a comment naming the failed job
+    [2moutput missing: publish[0m
+  [38;2;248;113;113m✗[0m [#2535/DSHELD-1] and linking to its run
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRACR-1] the report ran while the other run was opening the issue
+    [2mexpected: yes, got: no[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRACR-1] the report opens no issue
+    [2mexpected: 0, got: never-ran[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRACR-1] the report ends successfully
+    [2mexpected: 0, got: never-ran[0m
+tests/integration/release-report-failure-test.sh: line 216: /var/folders/yt/lq39xttx6x790xq4zysp_1_h0000gn/T/zbuild-files-par.XXXXXX.42rs8JLWfF/tmp/release-report-failure.h857zd/racr/out: No such file or directory
+  [38;2;248;113;113m✗[0m [#2535/DSRACR-1] with a warning
+    [2moutput missing pattern: (⚠|warn|could not|cannot)[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRACR-1] the release ends with one issue
+    [2mexpected: 1, got: 0[0m
+
+[2m  ──────────────────────────────────────────[0m
+
+  [38;2;248;113;113m[1m28 of 37 tests failed[0m
+
+  [38;2;248;113;113m✗[0m [#2535/DSRFRP-1] the release was prepared, opening its issue
+  [38;2;248;113;113m✗[0m [#2535/DSRFRP-1] the report exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSRFRP-1] the issue holds a comment with the job's name
+  [38;2;248;113;113m✗[0m [#2535/DSRFRP-1] the comment holds the run's link
+  [38;2;248;113;113m✗[0m [#2535/DSRFRO-1] the report exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSRFRO-1] the fake gh holds one issue titled 'Release v1.0.1.5'
+  [38;2;248;113;113m✗[0m [#2535/DSRFRO-1] the opened issue holds a comment naming the job
+  [38;2;248;113;113m✗[0m [#2535/DSRFRO-1] the comment holds the run's link
+  [38;2;248;113;113m✗[0m [#2535/DSRFRX-1] the report exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSRFRX-1] it warns that the failure could not be reported
+  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] the run names the release's issue it could not look up
+  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] and says why, with GitHub's reason
+  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] 999 results, under the limit: the issue is opened
+  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] 1000 results: the run says why, the list being full
+  [38;2;248;113;113m✗[0m [#2535/DSROLD-1] the release's issue was opened, then closed
+  [38;2;248;113;113m✗[0m [#2535/DSROLD-1] the report exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSROLD-1] the old closed issue gets the failure comment
+  [38;2;248;113;113m✗[0m [#2535/DSNTFR-1] the opened issue is assigned to the maintainer
+  [38;2;248;113;113m✗[0m [#2535/DSPOSF-1] the release was prepared, opening its own issue
+  [38;2;248;113;113m✗[0m [#2535/DSPOSF-1] the comment is on the release's own issue
+  [38;2;248;113;113m✗[0m [#2535/DSHELD-1] the release's issue is opened
+  [38;2;248;113;113m✗[0m [#2535/DSHELD-1] it has a comment naming the failed job
+  [38;2;248;113;113m✗[0m [#2535/DSHELD-1] and linking to its run
+  [38;2;248;113;113m✗[0m [#2535/DSRACR-1] the report ran while the other run was opening the issue
+  [38;2;248;113;113m✗[0m [#2535/DSRACR-1] the report opens no issue
+  [38;2;248;113;113m✗[0m [#2535/DSRACR-1] the report ends successfully
+  [38;2;248;113;113m✗[0m [#2535/DSRACR-1] with a warning
+  [38;2;248;113;113m✗[0m [#2535/DSRACR-1] the release ends with one issue
+
+unit: FAIL tests/integration/release-report-workflow-test.sh
+
+[38;2;0;212;255m[1m  release.yml — each failed release job reports itself (#2535)[0m
+[2m  ══════════════════════════════════════════[0m
+
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] release.yml parses to at least one job
-  [38;2;74;222;128m✓[0m [#2535/DSRYML-1] open-release-pr: the last step runs only when the job failed
+  [38;2;248;113;113m✗[0m [#2535/DSRYML-1] prepare, which opens the release's issue, exits 0
+    [2mexpected: 0, got: 1[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRYML-1] prepare opens the release's issue
+    [2moutput missing pattern: ^[0-9]+$[0m
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] open-release-pr: its condition is true for a failed job
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] open-release-pr: its condition is false for a job that succeeded, so no report is made
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] open-release-pr: the last step calls the report script with the job's name
@@ -48,7 +289,6 @@ unit: FAIL tests/integration/release-report-failure-test.sh
   [38;2;248;113;113m✗[0m [#2535/DSRYML-1] open-release-pr: the release's issue gets a comment naming the job
     [2moutput missing: open-release-pr[0m
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] open-release-pr: the report step gives gh the run's token
-  [38;2;74;222;128m✓[0m [#2535/DSRYML-1] publish: the last step runs only when the job failed
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] publish: its condition is true for a failed job
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] publish: its condition is false for a job that succeeded, so no report is made
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] publish: the last step calls the report script with the job's name
@@ -59,6 +299,10 @@ unit: FAIL tests/integration/release-report-failure-test.sh
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] publish: the report step gives gh the run's token
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] release.yml has a step that calls the report script
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] no report step can run for a job that has not failed
+  [38;2;74;222;128m✓[0m [#2535/DSRYML-1] open-release-pr: a failed checkout is followed by one that restores the scripts
+  [38;2;74;222;128m✓[0m [#2535/DSRYML-1] open-release-pr: and the report step still runs
+  [38;2;74;222;128m✓[0m [#2535/DSRYML-1] publish: a failed checkout is followed by one that restores the scripts
+  [38;2;74;222;128m✓[0m [#2535/DSRYML-1] publish: and the report step still runs
   [38;2;74;222;128m✓[0m [#2535/DSRYMP-1] open-release-pr: its token can write issues
   [38;2;74;222;128m✓[0m [#2535/DSRYMP-1] publish: its token can write issues
   [38;2;74;222;128m✓[0m [#2535/DSSCHP-1] the calling job grants issues write
@@ -67,6 +311,14 @@ unit: FAIL tests/integration/release-report-failure-test.sh
     [2mexpected: Release v1.1.0.0, got: [0m
   [38;2;248;113;113m✗[0m [#2535/DSCADN-1] patch run: the opened issue is titled 'Release v1.0.1.5'
     [2mexpected: Release v1.0.1.5, got: [0m
+  [38;2;74;222;128m✓[0m [#2535/DSDRYR-1] no issue is opened or commented on
+  [38;2;74;222;128m✓[0m [#2535/DSDRYR-1] no issue call writes anything
+  [38;2;248;113;113m✗[0m [#2535/DSDRYR-1] the release's issue exists before the dry run fails
+    [2mexpected: 1, got: 0[0m
+  [38;2;74;222;128m✓[0m [#2535/DSDRYR-1] with the release's issue there, no comment is added and no issue is opened
+  [38;2;74;222;128m✓[0m [#2535/DSDRYR-1] with the release's issue there, no issue call writes anything
+  [38;2;248;113;113m✗[0m [#2535/DSDRYR-1] not a dry run: the same failure is commented on that issue
+    [2moutput missing: open-release-pr[0m
   [38;2;248;113;113m✗[0m [#2535/DSMRGF-1] prepare exits 0
     [2mexpected: 0, got: 1[0m
   [38;2;74;222;128m✓[0m [#2535/DSMRGF-1] release.yml has a job that publishes a merged release
@@ -89,28 +341,18 @@ unit: FAIL tests/integration/release-report-failure-test.sh
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m29 of 54 tests failed[0m
+  [38;2;248;113;113m[1m19 of 43 tests failed[0m
 
-  [38;2;248;113;113m✗[0m [#2535/DSRFRP-1] the report exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSRFRP-1] the issue holds a comment with the job's name
-  [38;2;248;113;113m✗[0m [#2535/DSRFRP-1] the comment holds the run's link
-  [38;2;248;113;113m✗[0m [#2535/DSRFRO-1] the report exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSRFRO-1] the fake gh holds one issue titled 'Release v1.0.1.5'
-  [38;2;248;113;113m✗[0m [#2535/DSRFRO-1] the opened issue holds a comment naming the job
-  [38;2;248;113;113m✗[0m [#2535/DSRFRO-1] the comment holds the run's link
-  [38;2;248;113;113m✗[0m [#2535/DSRFRX-1] the report exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSRFRX-1] it warns that the failure could not be reported
-  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] the run says the issue search failed
-  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] 999 results, under the limit: the issue is opened
-  [38;2;248;113;113m✗[0m [#2535/DSSRFR-1] 1000 results: the run says why, naming the search
-  [38;2;248;113;113m✗[0m [#2535/DSROLD-1] the report exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSROLD-1] the old closed issue gets the failure comment
+  [38;2;248;113;113m✗[0m [#2535/DSRYML-1] prepare, which opens the release's issue, exits 0
+  [38;2;248;113;113m✗[0m [#2535/DSRYML-1] prepare opens the release's issue
   [38;2;248;113;113m✗[0m [#2535/DSRYML-1] open-release-pr: running that step exits 0
   [38;2;248;113;113m✗[0m [#2535/DSRYML-1] open-release-pr: the release's issue gets a comment naming the job
   [38;2;248;113;113m✗[0m [#2535/DSRYML-1] publish: running that step exits 0
   [38;2;248;113;113m✗[0m [#2535/DSRYML-1] publish: the release's issue gets a comment naming the job
   [38;2;248;113;113m✗[0m [#2535/DSCADN-1] minor run: the opened issue is titled 'Release v1.1.0.0'
   [38;2;248;113;113m✗[0m [#2535/DSCADN-1] patch run: the opened issue is titled 'Release v1.0.1.5'
+  [38;2;248;113;113m✗[0m [#2535/DSDRYR-1] the release's issue exists before the dry run fails
+  [38;2;248;113;113m✗[0m [#2535/DSDRYR-1] not a dry run: the same failure is commented on that issue
   [38;2;248;113;113m✗[0m [#2535/DSMRGF-1] prepare exits 0
   [38;2;248;113;113m✗[0m [#2535/DSMRGF-1] open-release-pr: its failure step exits 0
   [38;2;248;113;113m✗[0m [#2535/DSMRGF-1] open-release-pr: the merged version's issue gets a comment naming the job
@@ -121,170 +363,103 @@ unit: FAIL tests/integration/release-report-failure-test.sh
   [38;2;248;113;113m✗[0m [#2535/DSMRGF-1] publish: the comment links the run
   [38;2;248;113;113m✗[0m [#2535/DSMRGF-1] publish: no issue for another version is opened
 
-unit: FAIL tests/integration/release-sh-scheduled-test.sh
+unit: FAIL tests/integration/release-version-count-test.sh
 
-[38;2;0;212;255m[1m  release.sh --skip-if-no-issues + scheduled workflow (REL-F #1357)[0m
+[38;2;0;212;255m[1m  a release's last number counts the issues closed since A.B.0.0 (#2838)[0m
 [2m  ══════════════════════════════════════════[0m
 
-  [38;2;248;113;113m✗[0m [SPEC-1] --skip-if-no-issues exits rc=0 when D=0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [SPEC-2] --skip-if-no-issues prints skip notice when D=0
-    [2moutput missing: no issues closed since last release[0m
-  [38;2;248;113;113m✗[0m [SPEC-3] --skip-if-no-issues does NOT skip when D>0 (rc=0)
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [SPEC-3] VERSION file written — release proceeded, not skipped
-    [2mfile not found: /var/folders/yt/lq39xttx6x790xq4zysp_1_h0000gn/T/zbuild-files-par.XXXXXX.gBZ2Oul7p8/tmp/release-sh-scheduled.2RIbFF/sandbox-VERSION-spec3[0m
-  [38;2;248;113;113m✗[0m [SPEC-4] dry-run + --skip-if-no-issues D=0: exits rc=0 (skip wins)
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [SPEC-4] dry-run + --skip-if-no-issues D=0: prints skip notice
-    [2moutput missing: no issues closed since last release[0m
-  [38;2;74;222;128m✓[0m [SPEC-4] dry-run + --skip-if-no-issues D=0: 'planned version' absent (skip gate fired first)
-  [38;2;248;113;113m✗[0m [SPEC-5] dry-run + --skip-if-no-issues D>0: exits rc=0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [SPEC-5] dry-run + --skip-if-no-issues D>0: prints planned version
-    [2moutput missing: planned version:[0m
-  [38;2;74;222;128m✓[0m [SPEC-6] D>0: skip notice absent (only fires when D=0)
-  [38;2;74;222;128m✓[0m [SPEC-7] zbuild-release-scheduled.yml exists
-  [38;2;74;222;128m✓[0m [SPEC-7] workflow yml contains schedule/cron trigger
-  [38;2;74;222;128m✓[0m [SPEC-7] workflow defaults to Monday (DOW=1) in cron expression
-  [38;2;74;222;128m✓[0m [SPEC-8] workflow yml contains fork guard referencing ezigus/zBuild
-  [38;2;74;222;128m✓[0m [SPEC-9] scheduled workflow uses the one shared release.yml flow
-  [38;2;74;222;128m✓[0m [SPEC-10] scheduled workflow no longer cuts a release directly (no release.sh call)
-  [38;2;74;222;128m✓[0m [SPEC-11a] the call passes skip_if_no_issues: true (empty weeks no-op)
-  [38;2;74;222;128m✓[0m [SPEC-11b] the call passes auto_merge: true (PR merges on green → publish)
-  [38;2;74;222;128m✓[0m [SPEC-12a] release.yml cadence enum includes 'patch'
-  [38;2;74;222;128m✓[0m [SPEC-12b] release.yml declares the skip_if_no_issues input
-  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] prepare exits 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] the release computed a version
-    [2moutput missing pattern: ^[0-9]+(\.[0-9]+){2,3}$[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] the fake gh holds one issue titled exactly 'Release v'
-    [2mexpected: 1, got: 0[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] prepare exits 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body lists #101, closed after the last release's date
-    [2moutput missing pattern: #101([^0-9]|$)[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body lists #102, closed after the last release's date
-    [2moutput missing pattern: #102([^0-9]|$)[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body lists #103, closed after the last release's date
-    [2moutput missing pattern: #103([^0-9]|$)[0m
-  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] its body nowhere names #90 (closed before it, or still open)
-  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] its body does not hold #90's title
-  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] its body nowhere names #91 (closed before it, or still open)
-  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] its body does not hold #91's title
-  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] its body nowhere names #92 (closed before it, or still open)
-  [38;2;74;222;128m✓[0m [#2535/DSRLST-1] its body does not hold #92's title
-  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] prepare exited 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] the report exits 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] the comment is on the issue prepare opened
-    [2moutput missing: https://github.example/acme/widgets/actions/runs/4242[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] no second issue is opened for the release
-    [2mexpected: 1, got: 0[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] the first prepare exits 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] the rerun exits 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;74;222;128m✓[0m [#2535/DSRRRN-1] the rerun prepares the same version
-  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] the fake gh still holds exactly one issue with the title
-    [2mexpected: 1, got: 0[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] the release's issue was created once, across both runs
-    [2mexpected: 1, got: 0[0m
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the run exits 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the release is skipped
-    [2moutput missing: no issues closed since last release[0m
-  [38;2;74;222;128m✓[0m [#2535/DSNOWN-1] 'Release v1.0.1.4' alone: no VERSION is written
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1' alone: the run exits 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1' alone: the release is skipped
-    [2moutput missing: no issues closed since last release[0m
-  [38;2;74;222;128m✓[0m [#2535/DSNOWN-1] 'Release v1.0.1' alone: no VERSION is written
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] a title that only starts like a release's: the run exits 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] a title that only starts like a release's: the release is not skipped
-    [2mexpected: written, got: absent[0m
-  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] prepare exits 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] the new issue lists the real issue
-    [2moutput missing: #101[0m
-  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] the notes list the real issue
-    [2moutput missing: add scheduled release workflow[0m
-  [38;2;74;222;128m✓[0m [#2535/DSNLIS-1] the new issue does not list the previous release's issue
-  [38;2;74;222;128m✓[0m [#2535/DSNLIS-1] the notes do not list the previous release's issue
-  [38;2;74;222;128m✓[0m [#2535/DSRSRF-1] prepare exits non-zero (rc=1)
-  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] a status line on stderr names the search
-    [2moutput missing: search[0m
-  [38;2;74;222;128m✓[0m [#2535/DSRSRF-1] the fake gh holds no issue titled for the release
-  [38;2;74;222;128m✓[0m [#2535/DSRSRF-1] no issue create call was made
-  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] 999 results, under the limit: prepare exits 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] 999 results, under the limit: the issue is opened
-    [2mexpected: 1, got: 0[0m
-  [38;2;74;222;128m✓[0m [#2535/DSRSRF-1] 1000 results: prepare exits non-zero
-  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] 1000 results: a status line on stderr names the search
-    [2moutput missing: search[0m
-  [38;2;74;222;128m✓[0m [#2535/DSRSRF-1] 1000 results: no issue is opened
-  [38;2;74;222;128m✓[0m [#2535/DSRSRF-1] 1000 results: no issue create call was made
-  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] publish exits 0
-    [2mexpected: 0, got: 1[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] the release was created on the fake gh
-    [2mexpected: 1, got: 0[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] the issue is closed
-    [2mexpected: CLOSED, got: OPEN[0m
-  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] it holds a comment linking the release
-    [2moutput missing: null[0m
-  [38;2;74;222;128m✓[0m [#2535/DSRCLF-1] publish fails when gh release create fails (rc=1)
-  [38;2;74;222;128m✓[0m [#2535/DSRCLF-1] the issue is still open
+  [38;2;248;113;113m✗[0m [#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500
+    [2moutput missing: planned version: 1.2.2.521[0m
+  [38;2;248;113;113m✗[0m [#2838/DSNOLESS-1] the last number never gets smaller within 1.2
+    [2moutput missing: planned version: 1.2.2.30[0m
+  [38;2;248;113;113m✗[0m [#2838/DSCOUNT-2] with no release yet, every closed issue counts
+    [2moutput missing pattern: planned version: [0-9]+\.[0-9]+\.[0-9]+\.7$[0m
+  [38;2;74;222;128m✓[0m [#2838/DSCFAIL-1] a failed count plans no version
+  [38;2;248;113;113m✗[0m [#2838/DSCFAIL-1] and shows GitHub's reason
+    [2moutput missing: HTTP 502[0m
+  [38;2;74;222;128m✓[0m [#2838/DSCFAIL-1] an incomplete count plans no version
+  [38;2;248;113;113m✗[0m [#2535/DSDCNT-1] with the earlier release's own issue closed, the last number counts the other 4 only
+    [2mexpected: 1:CLOSED:4, got: 0:null:[0m
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m40 of 71 tests failed[0m
+  [38;2;248;113;113m[1m5 of 7 tests failed[0m
 
-  [38;2;248;113;113m✗[0m [SPEC-1] --skip-if-no-issues exits rc=0 when D=0
-  [38;2;248;113;113m✗[0m [SPEC-2] --skip-if-no-issues prints skip notice when D=0
-  [38;2;248;113;113m✗[0m [SPEC-3] --skip-if-no-issues does NOT skip when D>0 (rc=0)
-  [38;2;248;113;113m✗[0m [SPEC-3] VERSION file written — release proceeded, not skipped
-  [38;2;248;113;113m✗[0m [SPEC-4] dry-run + --skip-if-no-issues D=0: exits rc=0 (skip wins)
-  [38;2;248;113;113m✗[0m [SPEC-4] dry-run + --skip-if-no-issues D=0: prints skip notice
-  [38;2;248;113;113m✗[0m [SPEC-5] dry-run + --skip-if-no-issues D>0: exits rc=0
-  [38;2;248;113;113m✗[0m [SPEC-5] dry-run + --skip-if-no-issues D>0: prints planned version
-  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] prepare exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] the release computed a version
-  [38;2;248;113;113m✗[0m [#2535/DSRISU-1] the fake gh holds one issue titled exactly 'Release v'
-  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] prepare exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body lists #101, closed after the last release's date
-  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body lists #102, closed after the last release's date
-  [38;2;248;113;113m✗[0m [#2535/DSRLST-1] its body lists #103, closed after the last release's date
-  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] prepare exited 0
-  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] the report exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] the comment is on the issue prepare opened
-  [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] no second issue is opened for the release
-  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] the first prepare exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] the rerun exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] the fake gh still holds exactly one issue with the title
-  [38;2;248;113;113m✗[0m [#2535/DSRRRN-1] the release's issue was created once, across both runs
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the run exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the release is skipped
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1' alone: the run exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] 'Release v1.0.1' alone: the release is skipped
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] a title that only starts like a release's: the run exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSNOWN-1] a title that only starts like a release's: the release is not skipped
-  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] prepare exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] the new issue lists the real issue
-  [38;2;248;113;113m✗[0m [#2535/DSNLIS-1] the notes list the real issue
-  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] a status line on stderr names the search
-  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] 999 results, under the limit: prepare exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] 999 results, under the limit: the issue is opened
-  [38;2;248;113;113m✗[0m [#2535/DSRSRF-1] 1000 results: a status line on stderr names the search
-  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] publish exits 0
-  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] the release was created on the fake gh
-  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] the issue is closed
-  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] it holds a comment linking the release
+  [38;2;248;113;113m✗[0m [#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500
+  [38;2;248;113;113m✗[0m [#2838/DSNOLESS-1] the last number never gets smaller within 1.2
+  [38;2;248;113;113m✗[0m [#2838/DSCOUNT-2] with no release yet, every closed issue counts
+  [38;2;248;113;113m✗[0m [#2838/DSCFAIL-1] and shows GitHub's reason
+  [38;2;248;113;113m✗[0m [#2535/DSDCNT-1] with the earlier release's own issue closed, the last number counts the other 4 only
 
-unit: 0/2 passed
+unit: 0/4 passed
 passed	scripts/run-tests.sh	run
+failed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] prepare exits 0	expected: 0, got: 1
+failed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] it computed the version the setup gives	expected: 1.0.1.5, got: 
+failed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] one issue is titled exactly 'Release v1.0.1.5'	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSNTFY-1] the issue is assigned to the maintainer	expected: ezigus, got: 
+failed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] prepare exits 0	expected: 0, got: 1
+failed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] its body has the line '- #101 add scheduled release workflow'	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] its body has the line '- #102 add --skip-if-no-issues flag'	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] its body has the line '- #103 write REL-F integration tests'	expected: 1, got: 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name #90 (closed before, or open)
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #90's title
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name #91 (closed before, or open)
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #91's title
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name #92 (closed before, or open)
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #92's title
+passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the titles alone pass GitHub's limit
+failed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] prepare exits 0 and the issue is opened	expected: 0:1, got: 1:0
+failed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the body names every closed issue by number	expected: 0, got: 300
+failed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] both runs exit 0	expected: 0:0, got: 1:1
+failed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] exactly one issue has the title	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] it was created once across both runs	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSLAGR-1] the second run exits 0	expected: 0, got: 1
+failed	tests/integration/release-issue-test.sh	[#2535/DSLAGR-1] there is still exactly one issue with the title	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSPOSE-1] prepare exits 0 and there are two issues with the title	expected: 0:2, got: 1:1
+failed	tests/integration/release-issue-test.sh	[#2535/DSPOSE-1] the release's own issue lists the closed work	output missing: #101
+failed	tests/integration/release-issue-test.sh	[#2535/DSRACE-1] the other run was holding one lock while opening the issue	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSRACE-1] no issue is opened	expected: 0, got: never-ran
+failed	tests/integration/release-issue-test.sh	[#2535/DSRACE-1] the preparation fails	expected: yes, got: no
+failed	tests/integration/release-issue-test.sh	[#2535/DSRACE-1] naming the lock the other run holds	output missing: no lock was held
+failed	tests/integration/release-issue-test.sh	[#2535/DSRACE-1] the release ends with one issue	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4': the last release has its own issue	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the run exits 0	expected: 0, got: 1
+failed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the release is skipped	output missing: no issues closed since last release
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: no VERSION is written
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1': the last release has its own issue
+failed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the run exits 0	expected: 0, got: 1
+failed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the release is skipped	output missing: no issues closed since last release
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: no VERSION is written
+failed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] a title that only starts like a release's is work: not skipped	expected: 0:written, got: 1:absent
+failed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the previous release has its own issue and prepare exits 0	expected: 1:0, got: 0:1
+failed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the new issue lists the real issue	output missing: #101
+failed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the notes list the real issue	output missing: add scheduled release workflow
+passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the new issue does not list the previous release's issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] nor do the notes
+failed	tests/integration/release-issue-test.sh	[#2535/DSPOSN-1] prepare exits 0	expected: 0, got: 1
+failed	tests/integration/release-issue-test.sh	[#2535/DSPOSN-1] the release notes name it	output missing: issues/82)
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] prepare exits non-zero
+failed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] stderr names the release's issue it could not look up	output missing pattern: (release issue|release v[0-9])
+failed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] and says why, with GitHub's reason	output missing: 502
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] no issue has the title
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] no issue create call was made
+failed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 999 results: prepare exits 0 and opens the issue	expected: 0:1, got: 1:0
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: prepare exits non-zero
+failed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: stderr says the list is full	output missing pattern: (full|1000|incomplete)
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: no issue is opened
+failed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] prepare and publish exit 0	expected: 0:0, got: 1:1
+failed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the release was created	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue is closed	expected: 1:CLOSED, got: 0:null
+failed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] it holds a comment linking the release	output missing: no release
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] publish fails when gh release create fails
+failed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] the issue is still open	expected: OPEN, got: null
+failed	tests/integration/release-issue-test.sh	[#2535/DSPOSC-1] publish exits 0	expected: 0, got: 1
+passed	tests/integration/release-issue-test.sh	[#2535/DSPOSC-1] that issue is still open
+failed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] prepare and the report exit 0	expected: 0:0, got: 1:1
+failed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] the comment is on the issue prepare opened	output missing: https://github.example/ezigus/zBuild/actions/runs/4242
+failed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] no second issue is opened	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh	exited 46:   ✗ [#2535/DSRCLS-1] it holds a comment linking the release ⏎   ✗ [#2535/DSRCLF-1] the issue is still open ⏎   ✗ [#2535/DSPOSC-1] publish exits 0 ⏎   ✗ [#2535/DSRFAK-1] prepare and the report exit 0 ⏎   ✗ [#2535/DSRFAK-1] the comment is on the issue prepare opened ⏎   ✗ [#2535/DSRFAK-1] no second issue is opened
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the release was prepared, opening its issue	expected: 0:1, got: 1:0
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the report exits 0	expected: 0, got: 1
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the issue holds a comment with the job's name	output missing: publish
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the comment holds the run's link	output missing: https://github.example/acme/widgets/actions/runs/987654
@@ -296,123 +471,152 @@ failed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1] the rep
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1] it warns that the failure could not be reported	output missing pattern: (could not|cannot|unable to|failed to|not) .*report
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue is opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue create call was made
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] the run says the issue search failed	output missing: search
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] the run names the release's issue it could not look up	output missing pattern: (release issue|release v[0-9])
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] and says why, with GitHub's reason	output missing: 502
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 999 results, under the limit: the issue is opened	expected: 1, got: 0
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue is opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue create call was made
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: the run says why, naming the search	output missing: search
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: the run says why, the list being full	output missing pattern: (full|1000|incomplete)
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the release's issue was opened, then closed	expected: 0:0, got: 1:1
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the report exits 0	expected: 0, got: 1
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the old closed issue gets the failure comment	output missing: https://github.example/acme/widgets/actions/runs/987654
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] no new issue is opened
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] no issue create call was made
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the report makes no issue create call
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the near-title issue is left untouched
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] release.yml parses to at least one job
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the last step runs only when the job failed
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: its condition is true for a failed job
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: its condition is false for a job that succeeded, so no report is made
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the last step calls the report script with the job's name
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: running that step exits 0	expected: 0, got: 1
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the release's issue gets a comment naming the job	output missing: open-release-pr
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the report step gives gh the run's token
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the last step runs only when the job failed
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: its condition is true for a failed job
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: its condition is false for a job that succeeded, so no report is made
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the last step calls the report script with the job's name
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: running that step exits 0	expected: 0, got: 1
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the release's issue gets a comment naming the job	output missing: publish
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the report step gives gh the run's token
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] release.yml has a step that calls the report script
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] no report step can run for a job that has not failed
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYMP-1] open-release-pr: its token can write issues
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYMP-1] publish: its token can write issues
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSCHP-1] the calling job grants issues write
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSCADN-1] release.yml has one job that prepares the release
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSCADN-1] minor run: the opened issue is titled 'Release v1.1.0.0'	expected: Release v1.1.0.0, got: 
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSCADN-1] patch run: the opened issue is titled 'Release v1.0.1.5'	expected: Release v1.0.1.5, got: 
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] prepare exits 0	expected: 0, got: 1
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] release.yml has a job that publishes a merged release
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] open-release-pr: its failure step exits 0	expected: 0, got: 1
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] open-release-pr: the merged version's issue gets a comment naming the job	output missing: open-release-pr
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] open-release-pr: the comment links the run	output missing: https://github.example/acme/widgets/actions/runs/987654
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] open-release-pr: no issue for another version is opened	expected: Release v1.0.1.5, got: 
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] publish: its failure step exits 0	expected: 0, got: 1
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] publish: the merged version's issue gets a comment naming the job	output missing: publish
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] publish: the comment links the run	output missing: https://github.example/acme/widgets/actions/runs/987654
-failed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] publish: no issue for another version is opened	expected: Release v1.0.1.5, got: 
-failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 29:   ✗ [#2535/DSMRGF-1] open-release-pr: the comment links the run ⏎   ✗ [#2535/DSMRGF-1] open-release-pr: no issue for another version is opened ⏎   ✗ [#2535/DSMRGF-1] publish: its failure step exits 0 ⏎   ✗ [#2535/DSMRGF-1] publish: the merged version's issue gets a comment naming the job ⏎   ✗ [#2535/DSMRGF-1] publish: the comment links the run ⏎   ✗ [#2535/DSMRGF-1] publish: no issue for another version is opened
-failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-1] --skip-if-no-issues exits rc=0 when D=0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-2] --skip-if-no-issues prints skip notice when D=0	output missing: no issues closed since last release
-failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-3] --skip-if-no-issues does NOT skip when D>0 (rc=0)	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-3] VERSION file written — release proceeded, not skipped	file not found: /var/folders/yt/lq39xttx6x790xq4zysp_1_h0000gn/T/zbuild-files-par.XXXXXX.gBZ2Oul7p8/tmp/release-sh-scheduled.2RIbFF/sandbox-VERSION-spec3
-failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-4] dry-run + --skip-if-no-issues D=0: exits rc=0 (skip wins)	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-4] dry-run + --skip-if-no-issues D=0: prints skip notice	output missing: no issues closed since last release
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-4] dry-run + --skip-if-no-issues D=0: 'planned version' absent (skip gate fired first)
-failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-5] dry-run + --skip-if-no-issues D>0: exits rc=0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-5] dry-run + --skip-if-no-issues D>0: prints planned version	output missing: planned version:
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-6] D>0: skip notice absent (only fires when D=0)
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-7] zbuild-release-scheduled.yml exists
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-7] workflow yml contains schedule/cron trigger
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-7] workflow defaults to Monday (DOW=1) in cron expression
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-8] workflow yml contains fork guard referencing ezigus/zBuild
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-9] scheduled workflow uses the one shared release.yml flow
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-10] scheduled workflow no longer cuts a release directly (no release.sh call)
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-11a] the call passes skip_if_no_issues: true (empty weeks no-op)
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-11b] the call passes auto_merge: true (PR merges on green → publish)
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-12a] release.yml cadence enum includes 'patch'
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-12b] release.yml declares the skip_if_no_issues input
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRISU-1] prepare exits 0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRISU-1] the release computed a version	output missing pattern: ^[0-9]+(\.[0-9]+){2,3}$
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRISU-1] the fake gh holds one issue titled exactly 'Release v'	expected: 1, got: 0
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] prepare exits 0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body lists #101, closed after the last release's date	output missing pattern: #101([^0-9]|$)
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body lists #102, closed after the last release's date	output missing pattern: #102([^0-9]|$)
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body lists #103, closed after the last release's date	output missing pattern: #103([^0-9]|$)
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body nowhere names #90 (closed before it, or still open)
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body does not hold #90's title
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body nowhere names #91 (closed before it, or still open)
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body does not hold #91's title
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body nowhere names #92 (closed before it, or still open)
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body does not hold #92's title
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRFAK-1] prepare exited 0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRFAK-1] the report exits 0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRFAK-1] the comment is on the issue prepare opened	output missing: https://github.example/acme/widgets/actions/runs/4242
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRFAK-1] no second issue is opened for the release	expected: 1, got: 0
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRRRN-1] the first prepare exits 0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRRRN-1] the rerun exits 0	expected: 0, got: 1
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRRRN-1] the rerun prepares the same version
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRRRN-1] the fake gh still holds exactly one issue with the title	expected: 1, got: 0
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRRRN-1] the release's issue was created once, across both runs	expected: 1, got: 0
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the run exits 0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the release is skipped	output missing: no issues closed since last release
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: no VERSION is written
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the run exits 0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the release is skipped	output missing: no issues closed since last release
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: no VERSION is written
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] a title that only starts like a release's: the run exits 0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] a title that only starts like a release's: the release is not skipped	expected: written, got: absent
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNLIS-1] prepare exits 0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNLIS-1] the new issue lists the real issue	output missing: #101
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNLIS-1] the notes list the real issue	output missing: add scheduled release workflow
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNLIS-1] the new issue does not list the previous release's issue
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNLIS-1] the notes do not list the previous release's issue
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] prepare exits non-zero (rc=1)
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] a status line on stderr names the search	output missing: search
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] the fake gh holds no issue titled for the release
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] no issue create call was made
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 999 results, under the limit: prepare exits 0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 999 results, under the limit: the issue is opened	expected: 1, got: 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: prepare exits non-zero
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: a status line on stderr names the search	output missing: search
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: no issue is opened
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: no issue create call was made
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] publish exits 0	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] the release was created on the fake gh	expected: 1, got: 0
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] the issue is closed	expected: CLOSED, got: OPEN
-failed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] it holds a comment linking the release	output missing: null
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLF-1] publish fails when gh release create fails (rc=1)
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLF-1] the issue is still open
-failed	tests/integration/release-sh-scheduled-test.sh	tests/integration/release-sh-scheduled-test.sh	exited 40:   ✗ [#2535/DSRSRF-1] 999 results, under the limit: the issue is opened ⏎   ✗ [#2535/DSRSRF-1] 1000 results: a status line on stderr names the search ⏎   ✗ [#2535/DSRCLS-1] publish exits 0 ⏎   ✗ [#2535/DSRCLS-1] the release was created on the fake gh ⏎   ✗ [#2535/DSRCLS-1] the issue is closed ⏎   ✗ [#2535/DSRCLS-1] it holds a comment linking the release
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNTFR-1] the opened issue is assigned to the maintainer	expected: acme, got: 
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPOSF-1] the release was prepared, opening its own issue	expected: 0:2, got: 1:1
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPOSF-1] the comment is on the release's own issue	output missing: https://github.example/acme/widgets/actions/runs/987654
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPOSF-1] the outsider's issue has no comment
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSHELD-1] the release lock was held when the report ran
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSHELD-1] the release's issue is opened	expected: 1, got: 0
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSHELD-1] it has a comment naming the failed job	output missing: publish
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSHELD-1] and linking to its run	output missing: https://github.example/acme/widgets/actions/runs/987654
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the report ran while the other run was opening the issue	expected: yes, got: no
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the report opens no issue	expected: 0, got: never-ran
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the report ends successfully	expected: 0, got: never-ran
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] with a warning	output missing pattern: (⚠|warn|could not|cannot)
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the release ends with one issue	expected: 1, got: 0
+failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 28:   ✗ [#2535/DSHELD-1] and linking to its run ⏎   ✗ [#2535/DSRACR-1] the report ran while the other run was opening the issue ⏎   ✗ [#2535/DSRACR-1] the report opens no issue ⏎   ✗ [#2535/DSRACR-1] the report ends successfully ⏎   ✗ [#2535/DSRACR-1] with a warning ⏎   ✗ [#2535/DSRACR-1] the release ends with one issue
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] release.yml parses to at least one job
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare, which opens the release's issue, exits 0	expected: 0, got: 1
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare opens the release's issue	output missing pattern: ^[0-9]+$
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: its condition is true for a failed job
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: its condition is false for a job that succeeded, so no report is made
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: the last step calls the report script with the job's name
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: running that step exits 0	expected: 0, got: 1
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: the release's issue gets a comment naming the job	output missing: open-release-pr
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: the report step gives gh the run's token
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: its condition is true for a failed job
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: its condition is false for a job that succeeded, so no report is made
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: the last step calls the report script with the job's name
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: running that step exits 0	expected: 0, got: 1
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: the release's issue gets a comment naming the job	output missing: publish
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: the report step gives gh the run's token
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] release.yml has a step that calls the report script
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] no report step can run for a job that has not failed
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: a failed checkout is followed by one that restores the scripts
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: and the report step still runs
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: a failed checkout is followed by one that restores the scripts
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: and the report step still runs
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYMP-1] open-release-pr: its token can write issues
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYMP-1] publish: its token can write issues
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSSCHP-1] the calling job grants issues write
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSCADN-1] release.yml has one job that prepares the release
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSCADN-1] minor run: the opened issue is titled 'Release v1.1.0.0'	expected: Release v1.1.0.0, got: 
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSCADN-1] patch run: the opened issue is titled 'Release v1.0.1.5'	expected: Release v1.0.1.5, got: 
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] no issue is opened or commented on
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] no issue call writes anything
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] the release's issue exists before the dry run fails	expected: 1, got: 0
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] with the release's issue there, no comment is added and no issue is opened
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] with the release's issue there, no issue call writes anything
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] not a dry run: the same failure is commented on that issue	output missing: open-release-pr
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] prepare exits 0	expected: 0, got: 1
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] release.yml has a job that publishes a merged release
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] open-release-pr: its failure step exits 0	expected: 0, got: 1
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] open-release-pr: the merged version's issue gets a comment naming the job	output missing: open-release-pr
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] open-release-pr: the comment links the run	output missing: https://github.example/acme/widgets/actions/runs/987654
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] open-release-pr: no issue for another version is opened	expected: Release v1.0.1.5, got: 
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: its failure step exits 0	expected: 0, got: 1
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: the merged version's issue gets a comment naming the job	output missing: publish
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: the comment links the run	output missing: https://github.example/acme/widgets/actions/runs/987654
+failed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: no issue for another version is opened	expected: Release v1.0.1.5, got: 
+failed	tests/integration/release-report-workflow-test.sh	tests/integration/release-report-workflow-test.sh	exited 19:   ✗ [#2535/DSMRGF-1] open-release-pr: the comment links the run ⏎   ✗ [#2535/DSMRGF-1] open-release-pr: no issue for another version is opened ⏎   ✗ [#2535/DSMRGF-1] publish: its failure step exits 0 ⏎   ✗ [#2535/DSMRGF-1] publish: the merged version's issue gets a comment naming the job ⏎   ✗ [#2535/DSMRGF-1] publish: the comment links the run ⏎   ✗ [#2535/DSMRGF-1] publish: no issue for another version is opened
+failed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500	output missing: planned version: 1.2.2.521
+failed	tests/integration/release-version-count-test.sh	[#2838/DSNOLESS-1] the last number never gets smaller within 1.2	output missing: planned version: 1.2.2.30
+failed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-2] with no release yet, every closed issue counts	output missing pattern: planned version: [0-9]+\.[0-9]+\.[0-9]+\.7$
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] a failed count plans no version
+failed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] and shows GitHub's reason	output missing: HTTP 502
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] an incomplete count plans no version
+failed	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1] with the earlier release's own issue closed, the last number counts the other 4 only	expected: 1:CLOSED:4, got: 0:null:
+failed	tests/integration/release-version-count-test.sh	tests/integration/release-version-count-test.sh	exited 5:   5 of 7 tests failed ⏎   ✗ [#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500 ⏎   ✗ [#2838/DSNOLESS-1] the last number never gets smaller within 1.2 ⏎   ✗ [#2838/DSCOUNT-2] with no release yet, every closed issue counts ⏎   ✗ [#2838/DSCFAIL-1] and shows GitHub's reason ⏎   ✗ [#2535/DSDCNT-1] with the earlier release's own issue closed, the last number counts the other 4 only
 passed	scripts/run-tests.sh	run
+passed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] prepare exits 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] it computed the version the setup gives
+passed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] one issue is titled exactly 'Release v1.0.1.5'
+passed	tests/integration/release-issue-test.sh	[#2535/DSNTFY-1] the issue is assigned to the maintainer
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] prepare exits 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] its body has the line '- #101 add scheduled release workflow'
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] its body has the line '- #102 add --skip-if-no-issues flag'
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] its body has the line '- #103 write REL-F integration tests'
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name #90 (closed before, or open)
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #90's title
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name #91 (closed before, or open)
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #91's title
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name #92 (closed before, or open)
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #92's title
+passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the titles alone pass GitHub's limit
+passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] prepare exits 0 and the issue is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the body names every closed issue by number
+passed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] both runs exit 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] exactly one issue has the title
+passed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] it was created once across both runs
+passed	tests/integration/release-issue-test.sh	[#2535/DSLAGR-1] the second run exits 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSLAGR-1] there is still exactly one issue with the title
+passed	tests/integration/release-issue-test.sh	[#2535/DSPOSE-1] prepare exits 0 and there are two issues with the title
+passed	tests/integration/release-issue-test.sh	[#2535/DSPOSE-1] the release's own issue lists the closed work
+passed	tests/integration/release-issue-test.sh	[#2535/DSRACE-1] the other run was holding one lock while opening the issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSRACE-1] no issue is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSRACE-1] the preparation fails
+passed	tests/integration/release-issue-test.sh	[#2535/DSRACE-1] naming the lock the other run holds
+passed	tests/integration/release-issue-test.sh	[#2535/DSRACE-1] the release ends with one issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4': the last release has its own issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the run exits 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the release is skipped
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: no VERSION is written
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1': the last release has its own issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the run exits 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the release is skipped
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: no VERSION is written
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] a title that only starts like a release's is work: not skipped
+passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the previous release has its own issue and prepare exits 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the new issue lists the real issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the notes list the real issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the new issue does not list the previous release's issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] nor do the notes
+passed	tests/integration/release-issue-test.sh	[#2535/DSPOSN-1] prepare exits 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSPOSN-1] the release notes name it
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] prepare exits non-zero
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] stderr names the release's issue it could not look up
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] and says why, with GitHub's reason
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] no issue has the title
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] no issue create call was made
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 999 results: prepare exits 0 and opens the issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: prepare exits non-zero
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: stderr says the list is full
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: no issue is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] prepare and publish exit 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the release was created
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue is closed
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] it holds a comment linking the release
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] publish fails when gh release create fails
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] the issue is still open
+passed	tests/integration/release-issue-test.sh	[#2535/DSPOSC-1] publish exits 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSPOSC-1] that issue is still open
+passed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] prepare and the report exit 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] the comment is on the issue prepare opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] no second issue is opened
+passed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the release was prepared, opening its issue
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the report exits 0
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the issue holds a comment with the job's name
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the comment holds the run's link
@@ -424,119 +628,81 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1] the rep
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1] it warns that the failure could not be reported
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue is opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue create call was made
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] the run says the issue search failed
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] the run names the release's issue it could not look up
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] and says why, with GitHub's reason
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 999 results, under the limit: the issue is opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue is opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue create call was made
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: the run says why, naming the search
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: the run says why, the list being full
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the release's issue was opened, then closed
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the report exits 0
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the old closed issue gets the failure comment
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] no new issue is opened
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] no issue create call was made
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the report makes no issue create call
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the near-title issue is left untouched
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] release.yml parses to at least one job
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the last step runs only when the job failed
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: its condition is true for a failed job
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: its condition is false for a job that succeeded, so no report is made
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the last step calls the report script with the job's name
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: running that step exits 0
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the release's issue gets a comment naming the job
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the report step gives gh the run's token
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the last step runs only when the job failed
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: its condition is true for a failed job
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: its condition is false for a job that succeeded, so no report is made
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the last step calls the report script with the job's name
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: running that step exits 0
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the release's issue gets a comment naming the job
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the report step gives gh the run's token
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] release.yml has a step that calls the report script
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] no report step can run for a job that has not failed
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYMP-1] open-release-pr: its token can write issues
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYMP-1] publish: its token can write issues
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSCHP-1] the calling job grants issues write
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSCADN-1] release.yml has one job that prepares the release
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSCADN-1] minor run: the opened issue is titled 'Release v1.1.0.0'
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSCADN-1] patch run: the opened issue is titled 'Release v1.0.1.5'
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] prepare exits 0
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] release.yml has a job that publishes a merged release
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] open-release-pr: its failure step exits 0
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] open-release-pr: the merged version's issue gets a comment naming the job
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] open-release-pr: the comment links the run
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] open-release-pr: no issue for another version is opened
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] publish: its failure step exits 0
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] publish: the merged version's issue gets a comment naming the job
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] publish: the comment links the run
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSMRGF-1] publish: no issue for another version is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNTFR-1] the opened issue is assigned to the maintainer
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPOSF-1] the release was prepared, opening its own issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPOSF-1] the comment is on the release's own issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPOSF-1] the outsider's issue has no comment
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSHELD-1] the release lock was held when the report ran
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSHELD-1] the release's issue is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSHELD-1] it has a comment naming the failed job
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSHELD-1] and linking to its run
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the report ran while the other run was opening the issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the report opens no issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the report ends successfully
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] with a warning
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the release ends with one issue
 passed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-1] --skip-if-no-issues exits rc=0 when D=0
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-2] --skip-if-no-issues prints skip notice when D=0
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-3] --skip-if-no-issues does NOT skip when D>0 (rc=0)
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-3] VERSION file written — release proceeded, not skipped
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-4] dry-run + --skip-if-no-issues D=0: exits rc=0 (skip wins)
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-4] dry-run + --skip-if-no-issues D=0: prints skip notice
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-4] dry-run + --skip-if-no-issues D=0: 'planned version' absent (skip gate fired first)
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-5] dry-run + --skip-if-no-issues D>0: exits rc=0
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-5] dry-run + --skip-if-no-issues D>0: prints planned version
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-6] D>0: skip notice absent (only fires when D=0)
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-7] zbuild-release-scheduled.yml exists
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-7] workflow yml contains schedule/cron trigger
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-7] workflow defaults to Monday (DOW=1) in cron expression
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-8] workflow yml contains fork guard referencing ezigus/zBuild
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-9] scheduled workflow uses the one shared release.yml flow
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-10] scheduled workflow no longer cuts a release directly (no release.sh call)
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-11a] the call passes skip_if_no_issues: true (empty weeks no-op)
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-11b] the call passes auto_merge: true (PR merges on green → publish)
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-12a] release.yml cadence enum includes 'patch'
-passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-12b] release.yml declares the skip_if_no_issues input
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRISU-1] prepare exits 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRISU-1] the release computed a version
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRISU-1] the fake gh holds one issue titled exactly 'Release v1.0.1.5'
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] prepare exits 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body lists #101, closed after the last release's date
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body lists #102, closed after the last release's date
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body lists #103, closed after the last release's date
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body nowhere names #90 (closed before it, or still open)
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body does not hold #90's title
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body nowhere names #91 (closed before it, or still open)
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body does not hold #91's title
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body nowhere names #92 (closed before it, or still open)
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1] its body does not hold #92's title
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRFAK-1] prepare exited 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRFAK-1] the report exits 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRFAK-1] the comment is on the issue prepare opened
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRFAK-1] no second issue is opened for the release
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRRRN-1] the first prepare exits 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRRRN-1] the rerun exits 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRRRN-1] the rerun prepares the same version
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRRRN-1] the fake gh still holds exactly one issue with the title
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRRRN-1] the release's issue was created once, across both runs
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the run exits 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the release is skipped
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: no VERSION is written
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the run exits 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the release is skipped
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: no VERSION is written
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] a title that only starts like a release's: the run exits 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNOWN-1] a title that only starts like a release's: the release is not skipped
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNLIS-1] prepare exits 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNLIS-1] the new issue lists the real issue
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNLIS-1] the notes list the real issue
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNLIS-1] the new issue does not list the previous release's issue
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSNLIS-1] the notes do not list the previous release's issue
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] prepare exits non-zero (rc=1)
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] a status line on stderr names the search
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] the fake gh holds no issue titled for the release
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] no issue create call was made
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 999 results, under the limit: prepare exits 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 999 results, under the limit: the issue is opened
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: prepare exits non-zero
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: a status line on stderr names the search
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: no issue is opened
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: no issue create call was made
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] publish exits 0
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] the release was created on the fake gh
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] the issue is closed
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] it holds a comment linking the release
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLF-1] publish fails when gh release create fails (rc=1)
-passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLF-1] the issue is still open
-passed	tests/integration/release-sh-scheduled-test.sh	tests/integration/release-sh-scheduled-test.sh
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] release.yml parses to at least one job
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare, which opens the release's issue, exits 0
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare opens the release's issue
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: its condition is true for a failed job
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: its condition is false for a job that succeeded, so no report is made
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: the last step calls the report script with the job's name
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: running that step exits 0
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: the release's issue gets a comment naming the job
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: the report step gives gh the run's token
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: its condition is true for a failed job
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: its condition is false for a job that succeeded, so no report is made
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: the last step calls the report script with the job's name
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: running that step exits 0
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: the release's issue gets a comment naming the job
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: the report step gives gh the run's token
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] release.yml has a step that calls the report script
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] no report step can run for a job that has not failed
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: a failed checkout is followed by one that restores the scripts
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] open-release-pr: and the report step still runs
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: a failed checkout is followed by one that restores the scripts
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] publish: and the report step still runs
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYMP-1] open-release-pr: its token can write issues
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYMP-1] publish: its token can write issues
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSSCHP-1] the calling job grants issues write
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSCADN-1] release.yml has one job that prepares the release
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSCADN-1] minor run: the opened issue is titled 'Release v1.1.0.0'
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSCADN-1] patch run: the opened issue is titled 'Release v1.0.1.5'
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] no issue is opened or commented on
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] no issue call writes anything
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] the release's issue exists before the dry run fails
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] with the release's issue there, no comment is added and no issue is opened
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] with the release's issue there, no issue call writes anything
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1] not a dry run: the same failure is commented on that issue
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] prepare exits 0
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] release.yml has a job that publishes a merged release
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] open-release-pr: its failure step exits 0
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] open-release-pr: the merged version's issue gets a comment naming the job
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] open-release-pr: the comment links the run
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] open-release-pr: no issue for another version is opened
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: its failure step exits 0
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: the merged version's issue gets a comment naming the job
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: the comment links the run
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: no issue for another version is opened
+passed	tests/integration/release-report-workflow-test.sh	tests/integration/release-report-workflow-test.sh
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500
+passed	tests/integration/release-version-count-test.sh	[#2838/DSNOLESS-1] the last number never gets smaller within 1.2
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-2] with no release yet, every closed issue counts
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] a failed count plans no version
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] and shows GitHub's reason
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] an incomplete count plans no version
+passed	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1] with the earlier release's own issue closed, the last number counts the other 4 only
+passed	tests/integration/release-version-count-test.sh	tests/integration/release-version-count-test.sh
