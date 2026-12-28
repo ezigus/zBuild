@@ -29,9 +29,10 @@
 #                ("You are a/the …") or a list of its tools ("You have …"): the engine's rules point at this section as
 #                the whole of the stage's job, so it must say what that job is
 #                first (#1801: plan's job sentence sat 40 lines down)
-#   E15 [change]: no stage's prompt shows an id with a number as a record's
-#                form: a record a stage has is shown as <its id>, so a new
-#                record is never written numbered (ADR-067 §5)
+#   E15 [change]: no prompt a stage sends (each call's, its checks' too) shows
+#                a record line with a numbered id as its form: a record a
+#                stage has is shown as <its id>, so a new record is never
+#                written numbered (ADR-067 §5)
 #   E7 [change]: every call that asks for records (the lenses, issue-acceptance
 #                and intake's check too, #2778) states the record form in one
 #                shared wording (zb_record_form_v): text that carries on, the
@@ -344,11 +345,10 @@ assert_eq "[E6] every stage's What you own opens with its job" "" "$_bad"
 
 # ─── E15: no numbered id as a record's form ──────────────────────────────────
 _bad=""
-for _s in "${STAGES[@]}" test-author-check build-check design-coverage; do
-    f="$RAW/$_s.txt"; [[ -s "$f" ]] || continue
-    _n="$(grep -oE '[A-Z][A-Z0-9]{3,}-[0-9]+: [a-z-]+ — <[^>]*>' "$f")" && _bad+="$_s(${_n%%$'\n'*}) "
+for f in "$RAW"/*.txt; do
+    _n="$(grep -oE '[A-Z][A-Z0-9]{3,}-[0-9]+: [a-z-]+ — [^<]*<[^>]*>' "$f")" && { _s="${f##*/}"; _bad+="${_s%.txt}(${_n%%$'\n'*}) "; }
 done
-assert_eq "[E15] no stage's prompt shows an id with a number as a record's form" "" "$_bad"
+assert_eq "[E15] no prompt shows a record line with a numbered id as its form" "" "$_bad"
 
 # ─── M1-M6: the job rules a persona held are in the prompts ─────────────────
 _m() {  # <label> <stage capture> <text>

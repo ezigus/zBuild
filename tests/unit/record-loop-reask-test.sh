@@ -84,8 +84,9 @@ print_test_section "LA3: a re-ask whose call fails"
 printf 'BUFIND-1: open — the first reply, numbered\n' > "$RF"
 : > "$ANSWER"; : > "$WRITE"; printf 'x\n' > "$CALLFAIL"
 _la3="$(_take la3)"
-assert_eq "[LA3] the take fails, with the call's word, not an empty reply that passes" "1|yes" \
-    "${_la3%%|*}|$(f="${_la3#*|}"; [[ -n "${f%%|*}" ]] && echo yes || echo no)"
+_la3w="${_la3#*|}"; _la3w="${_la3w%%|*}"
+assert_eq "[LA3] the take fails, with the call's word: not unusable, the word for a reply" "1|yes" \
+    "${_la3%%|*}|$([[ -n "$_la3w" && "$_la3w" != unusable ]] && echo yes || echo no)"
 
 print_test_section "LA4: a re-ask that gives nothing"
 printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"

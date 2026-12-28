@@ -148,8 +148,8 @@ Each question asked about the issue is shown too. When the issue now
 answers it, or it is not needed, close it: a question is closed saying
 answered: <the issue's words that answer it>, or not needed: <why>; for answered,
 quote the issue's own words that answer it:
-  ${_IREQ_PX}ASKQ-1: closed — answered: <the issue's words that answer it>
-  ${_IREQ_PX}ASKQ-1: closed — not needed: <why>
+  <its id>: closed — answered: <the issue's words that answer it>
+  <its id>: closed — not needed: <why>
 Leave it as it is while it stands.
 
 A requirement that names another of the issue's items by the issue's own name

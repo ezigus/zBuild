@@ -160,7 +160,7 @@ CHECK_REPLY='RQASKQ-1: closed — answered: an item not updated for a week'
 _intake
 assert_contains "[IU5] the check is shown the carried question, as a record" "$(_flat "$TEST_TEMP_DIR/check-1")" \
     '- RQASKQ-1: a week since opened, or a week since last updated; ASSUMED: a week since last updated'
-assert_contains "[IU5] ...and how to close it" "$(_flat "$TEST_TEMP_DIR/check-1")" "ASKQ-1: closed — answered: <the issue's words that answer it>"
+assert_contains "[IU5] ...and how to close it" "$(_flat "$TEST_TEMP_DIR/check-1")" "<its id>: closed — answered: <the issue's words that answer it>"
 assert_eq "[IU6] intake passes" "pass" "$OUTCOME"
 assert_eq "[IU6] the answered question is no longer open" "" "$(_unclear)"
 assert_eq "[IU6] closed in intake's records, by its id" "RQASKQ-1" "$(_closed '.[0].id')"
