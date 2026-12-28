@@ -12,6 +12,11 @@
 #              before the re-ask is not read again
 # LA2 [change] a re-ask the model answers by writing the reply file: the file
 #              it wrote is the reply
+# LA3 [change] a re-ask whose call fails, writing nothing and answering
+#              nothing, is the call's failure, never an empty reply that passes
+# LA4 [change] a re-ask that gives nothing (no file written, its answer only
+#              the stop word) never costs the first reply's records: the first,
+#              its line with a problem left out, is kept
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,16 +33,18 @@ git -C "$REPO" init -q && git -C "$REPO" config user.email t@t && git -C "$REPO"
 printf 'seed\n' > "$REPO/seed.txt"; git -C "$REPO" add seed.txt; git -C "$REPO" commit -q -m seed
 
 A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
-RF="$TEST_TEMP_DIR/reply.txt" PROMPT="$TEST_TEMP_DIR/prompt.txt" ANSWER="$TEST_TEMP_DIR/answer.txt" WRITE="$TEST_TEMP_DIR/write.txt"
+RF="$TEST_TEMP_DIR/reply.txt" PROMPT="$TEST_TEMP_DIR/prompt.txt" ANSWER="$TEST_TEMP_DIR/answer.txt" WRITE="$TEST_TEMP_DIR/write.txt" CALLFAIL="$TEST_TEMP_DIR/fail.txt"
+: > "$CALLFAIL"
 printf 'the first prompt\n' > "$PROMPT"
 
 # The model: the claude program the loop starts, at its outside edge (ADR-012).
 # It answers with $ANSWER, and writes $WRITE to the reply file when that is set,
-# as a model does with its Write tool.
+# as a model does with its Write tool; with $CALLFAIL set, the call fails.
 mkdir -p "$TEST_TEMP_DIR/bin"
 cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
 cat > /dev/null
+[[ -s "$CALLFAIL" ]] && { echo "API Error: 500" >&2; exit 1; }
 [[ -s "$WRITE" ]] && cp "$WRITE" "$RF"
 jq -n --rawfile r "$ANSWER" '{type:"result",result:$r,usage:{input_tokens:5,output_tokens:3}}'
 MOCK
@@ -45,7 +52,7 @@ chmod +x "$TEST_TEMP_DIR/bin/claude"
 
 # Run in a child shell, as the stage runs it; prints the records' words.
 _take() {
-    REC="$A/build-output-$1.json" RF="$RF" PROMPT="$PROMPT" ANSWER="$ANSWER" WRITE="$WRITE" REPO="$REPO" \
+    REC="$A/build-output-$1.json" RF="$RF" PROMPT="$PROMPT" ANSWER="$ANSWER" WRITE="$WRITE" CALLFAIL="$CALLFAIL" REPO="$REPO" \
     PATH="$TEST_TEMP_DIR/bin:$PATH" bash -c '
         source "$1/scripts/lib/helpers.sh"
         source "$1/core/event-bus/event-bus.sh"
@@ -55,7 +62,7 @@ _take() {
         msg="$(zb_rec_message engine build "" "" "$REC")"
         zb_rec_loop_take "$REC" "$msg" "{\"by\":\"build\",\"prefix\":\"BU\",\"creates\":[\"finding\"]}" "" \
             "$REPO" "$2" "$PROMPT" T2 "$RF" >/dev/null 2>&1
-        printf "%s|" "$?"
+        printf "%s|%s|" "$?" "$_ZB_LOOP_TAKE_FAIL"
         jq -r "[.records[]? | .text] | join(\"|\")" "$REC" 2>/dev/null' _ "$REPO_ROOT" "$A"
 }
 
@@ -65,12 +72,24 @@ print_test_section "LA1: answered in the model's answer"
 printf 'BUFIND-1: open — the first reply, numbered\n' > "$RF"
 printf 'BUFIND: open — the reply to the re-ask\n' > "$ANSWER"; : > "$WRITE"
 assert_eq "[LA1] the model's answer to the re-ask is the reply; the reply file from before it is not read again" \
-    "0|the reply to the re-ask" "$(_take la1)"
+    "0||the reply to the re-ask" "$(_take la1)"
 
 print_test_section "LA2: answered by writing the reply file"
 printf 'BUFIND-1: open — the first reply, numbered\n' > "$RF"
 printf 'done\n' > "$ANSWER"; printf 'BUFIND: open — written to the reply file\n' > "$WRITE"
 assert_eq "[LA2] the reply file the model wrote for the re-ask is the reply" \
-    "0|written to the reply file" "$(_take la2)"
+    "0||written to the reply file" "$(_take la2)"
+
+print_test_section "LA3: a re-ask whose call fails"
+printf 'BUFIND-1: open — the first reply, numbered\n' > "$RF"
+: > "$ANSWER"; : > "$WRITE"; printf 'x\n' > "$CALLFAIL"
+_la3="$(_take la3)"
+assert_eq "[LA3] the take fails, with the call's word, not an empty reply that passes" "1|yes" \
+    "${_la3%%|*}|$(f="${_la3#*|}"; [[ -n "${f%%|*}" ]] && echo yes || echo no)"
+
+print_test_section "LA4: a re-ask that gives nothing"
+printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
+printf 'LOOP_COMPLETE\n' > "$ANSWER"; : > "$WRITE"; : > "$CALLFAIL"
+assert_eq "[LA4] the first reply's good record is kept" "0||a good record" "$(_take la4)"
 
 print_test_results

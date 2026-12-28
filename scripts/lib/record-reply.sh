@@ -454,7 +454,7 @@ zb_rec_reply_take() {
             elif (( _n == 0 )); then
                 [[ -n "$_soft" ]] && _ZB_REC_TAKE_NOTES+="$_soft"$'\n'
                 _ZB_REC_TAKE_OPS="$_ops"
-                [[ "$_ops" == "[]" ]] && return 0
+                [[ "$_ops" == "[]" ]] && { [[ -z "$_keep" ]] && return 0; _probs="it gave nothing"; break; }   # nothing new: the first stands
                 # The ids go out as they come; the file's message is the library's
                 # own (_ZB_REC_ERR): no subshell to read it (ADR-065).
                 _ZB_REC_ERR=""

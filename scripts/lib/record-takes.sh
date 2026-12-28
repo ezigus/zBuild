@@ -36,6 +36,8 @@ _zb_rec_loop_ask() {
         route_to_model_loop "${_ZBL_TIER:-T2}" "$_ZBL_PROMPT_FILE" "$_ZBL_REPO" >/dev/null 2>&1 || _c=$?
         (( _c == 0 || _c == 1 )) || return "$_c"
         _r="${_ROUTE_LOOP_LAST_RESPONSE:-}"
+        # A call that fails is its own rc, never a reply (ADR-067 §5).
+        if [[ ! -s "$_ZBL_REPLY_FILE" && -z "${_r//[[:space:]]/}" ]] && (( _c != 0 )); then return "$_c"; fi
     fi
     [[ -s "$_ZBL_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_ZBL_REPLY_FILE" || true; }
     [[ -n "${_r//[[:space:]]/}" ]] || _r="LOOP_COMPLETE"
