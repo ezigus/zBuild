@@ -3,5 +3,11 @@
     ".github/workflows/release.yml",
     "scripts/lib/release-ship.sh",
     "scripts/release.sh"
-  ]
+  ],
+  "owned_files": {
+    "test-author": [
+      "tests/integration/release-report-failure-test.sh",
+      "tests/integration/release-sh-scheduled-test.sh"
+    ]
+  }
 }
