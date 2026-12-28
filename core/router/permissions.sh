@@ -100,6 +100,8 @@ _zbuild_tool_hook_cmd_v() {
     [[ -n "${_ROUTE_DONE_WORD:-}" ]] && printf -v _tuh '%s --done-word %q' "$_tuh" "$_ROUTE_DONE_WORD"
     # #2584 (ADR-027): the limits the call runs under, for the time-up warning to state.
     [[ "$secs" =~ ^[0-9]+$ ]] && printf -v _tuh '%s --time-limit %q --turn-limit %q' "$_tuh" "$secs" "${_ROUTE_CALL_TURNS:-0}"
+    # #2888: the file the hook marks when it tells the call its time is up.
+    (( deadline > 0 )) && [[ -n "${_ROUTE_TIME_UP_MARK:-}" ]] && printf -v _tuh '%s --told %q' "$_tuh" "$_ROUTE_TIME_UP_MARK"
     printf -v _tuh '%s %q %q' "$_tuh" "$deadline" "$notes"
 }
 
@@ -159,6 +161,8 @@ _zbuild_build_permissions_settings() {
         [[ -n "$_r" ]] || continue
         zb_json_str_v _j "$_r"; _rules+="${_rules:+,}$_j"
     done <<< "$_priv"
+    # #2888: one mark a call, emptied before it, that its hook writes (ADR-003 §5).
+    _ROUTE_TIME_UP_MARK="${_scratch_dir}/claude-time-up.mark"; : > "$_ROUTE_TIME_UP_MARK" 2>/dev/null || _ROUTE_TIME_UP_MARK=""
     local _hook_cmd; _zbuild_tool_hook_cmd_v _hook_cmd "$_secs"
     _json="{\"permissions\":{\"deny\":[$_rules]}"
     if [[ -n "$_hook_cmd" ]]; then
