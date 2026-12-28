@@ -64,7 +64,7 @@ quote: <file> | <the line that shows it>
   or replaced, so it cannot be built as written.
 Nothing else: a requirement that does not hold is already-true, contradicts-adr
 or gone. Its about: a finding is about one requirement you were shown: about: <its id>.
-One each: each requirement shown has one answer: holds, or one finding about it.
+Never two findings about one requirement.
 
 Your findings from earlier are shown with the requirements, with the writing
 call's answers: read the answer and judge the requirement again — holds when
@@ -79,9 +79,9 @@ type: question
 quote: <the issue's words that cite it, copied as they are>
 A quote that is not the issue's words is left out, with a note — copy the issue's own words.
 A question goes to the person reviewing and does not stop the run: judge each
-requirement as above all the same. In all: the repository check answers each
-requirement it is shown, holds or a finding about it, and asks a question about
-an ADR the issue cites that does not match; nothing else.
+requirement as above all the same. In all: the repository check judges each
+requirement it is shown, and asks a question about an ADR the issue cites that
+does not match; nothing else.
 
 ${_rf}
 

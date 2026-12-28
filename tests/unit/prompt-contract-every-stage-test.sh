@@ -466,7 +466,7 @@ assert_contains "[E14] ...the wording names them as the kinds it makes or answer
 
 # ─── E16: one form for a record that holds, in the engine's words ─────────
 _bad16=""
-for _f in "$RAW"/*.txt; do grep -qE '<[^>]+>: holds — |is answered by a finding|by its id, one block' "$_f" && _bad16+="$(basename "$_f" .txt) "; done
+for _f in "$RAW"/*.txt; do grep -qE '<[^>]+>: holds — |is answered by a finding|by its id, one block|holds,? or (its|one|a) finding|its holds or' "$_f" && _bad16+="$(basename "$_f" .txt) "; done
 assert_eq "[E16] no stage's own prompt, in any call, shows a holds line, or says how one that does not hold is answered: the engine's rules do (E14)" "" "$_bad16"
 assert_contains "[E16] ...saying a record that does not hold gets no line of its own" "$_w14" "One that does not hold gets no line of its own: a finding of yours about it is its answer"
 _si14=""; zb_manifest_records_v _si14 "$REPO_ROOT/config/stages/intake.yaml" states_itself 2>/dev/null

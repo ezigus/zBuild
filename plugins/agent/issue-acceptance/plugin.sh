@@ -126,7 +126,7 @@ judge the requirement by the reading you assumed, and say which in the finding:
 ${P}CODE: open — <the requirement's id>: <the question, and the reading you assumed> — ACCEPTED IF: <what the issue should say>
 type: question
 quote: <the issue's words, as they are>
-A question is never a verdict: the requirement still gets its holds or its finding.
+A question is never a verdict: the requirement is still judged.
 A finding raised about one of your records is answered by its id:
 ${_ans}
 
