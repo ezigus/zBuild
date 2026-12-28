@@ -103,7 +103,7 @@ assert_eq "[T3] killed but never told, its done word is still taken" "done_senti
 
 print_test_section "T4: the router reads the hook's own mark"
 _mk="$TEST_TEMP_DIR/told.mark"; : > "$_mk"
-bash "$REPO_ROOT/core/router/tool-hook.sh" --told "$_mk" "$(( $(date +%s) + 3600 ))" "" <<< '{"tool_name":"Bash","tool_input":{"command":"ls"}}' > /dev/null
+bash "$REPO_ROOT/core/router/tool-hook.sh" --told "$_mk" 4102444800 "" <<< '{"tool_name":"Bash","tool_input":{"command":"ls"}}' > /dev/null
 _before="$([[ -s "$_mk" ]] && echo marked || echo clear)"
 bash "$REPO_ROOT/core/router/tool-hook.sh" --told "$_mk" 1 "" <<< '{"tool_name":"Bash","tool_input":{"command":"ls"}}' > /dev/null
 assert_eq "[T4] the hook marks the call only when it refuses a tool for time" "clear|marked" "$_before|$([[ -s "$_mk" ]] && echo marked || echo clear)"

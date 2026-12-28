@@ -35,6 +35,10 @@
 #           untested — b.sh is untested_change naming step 2, to the code and
 #           the tests (test-author's check takes a step's change as asked), not
 #           to the design, which can close nothing there
+# E10 [code] (#2888) a change only a check of the suite that is no test file
+#           guards (its lint, ADR-078 §3: a count the lint holds to a file's
+#           length) is guarded: put back, the lint fails; with no such check
+#           named, it is still untested_change
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -243,6 +247,36 @@ assert_contains "[E9] test-author is asked for a test, told the step" "$(_f9 tes
 assert_contains "[E9] ...and build, as before" "$(_f9 code)" "b.sh (step DSTIDB-1)"
 assert_eq "[E9] ...not the design" "0" "$(_f9 design | grep -c 'b.sh' || true)"
 assert_eq "[E9] the build loop can act on it" "recoverable" "$(jq -r '.severity // empty' <<< "$RESULT")"
+
+print_test_section "E10: a change only the lint guards (#2888)"
+R4="$(setup_git_temp_repo "lint-guards")"
+zb_fixture_repo_tests "$R4"   # its test commands (ADR-078 §5)
+(
+    cd "$R4"
+    printf 'a\nb\n' > data.sh; printf '2\n' > count.txt
+    # The repository's lint: a check that is no test file, reporting itself.
+    cat > lint.sh <<'LINTEOF'
+if [[ "$(wc -l < data.sh | tr -d ' ')" == "$(cat count.txt)" ]]; then printf 'passed\tlint.sh\tlint\n'
+else printf 'failed\tlint.sh\tlint\tcount.txt is not data.sh length\n'; exit 1; fi
+LINTEOF
+    "$GIT" add -A && "$GIT" commit -q -m base
+    "$GIT" checkout -q -b feature
+    printf 'a\nb\nc\n' > data.sh; printf '3\n' > count.txt
+    mkdir -p tests
+    cat > tests/data-test.sh <<'TESTEOF'
+if [[ "$(wc -l < data.sh | tr -d ' ')" == 3 ]]; then echo "  ✓ [DSSPEC-1] data has three lines"; exit 0; fi
+echo "  ✗ [DSSPEC-1] data has three lines"; exit 1
+TESTEOF
+    "$GIT" add -A && "$GIT" commit -q -m "feat: three lines"
+) >/dev/null 2>&1
+_records "$R4" $'DSSPEC: proposed — data has three lines\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: data.sh is read\nparts: Then: it has three lines\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+_reach4() { ( unset _ACCEPTANCE_REACHABILITY_LOADED _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED
+    cd "$R4" && source "$REPO_ROOT/scripts/lib/acceptance-reachability.sh" \
+        && acceptance_reachability_check "$TEST_TEMP_DIR/designs/${R4##*/}/design-output.json" "$R4" 2>/dev/null || true ); }
+_out10="$(ZB_SUITE_CHECK_FILES="lint.sh" _reach4)"
+assert_contains "[E10] the count only the lint guards passes: put back, the lint fails" "$_out10" "REACHABILITY PASS change count.txt"
+assert_contains "[E10] ...the file a test guards still passes" "$_out10" "REACHABILITY PASS change data.sh"
+assert_contains "[E10] with no such check named, the count is untested" "$(ZB_SUITE_CHECK_FILES="" _reach4)" "REACHABILITY FAIL untested_change count.txt"
 
 cleanup_test_env
 print_test_results

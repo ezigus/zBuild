@@ -157,6 +157,13 @@ _reachability_revert_one() {
         [[ -n "$logfile" ]] && { cat "$lx/rev" "$lx/head" >> "$logfile" 2>/dev/null; _reachability_bound_log "$logfile"; }
     fi
 
+    # #2888 (ADR-069 §6): no test guards it, but a check of the suite that is
+    # no test file (its lint, ADR-078 §3) may: one passing with the change and
+    # failing without it guards it. Run only for a file no test guards.
+    if (( ! found_flip )) && [[ -n "${ZB_SUITE_CHECK_FILES:-}" && -z "$red_at_head" && "$cut" -eq 0 && "$rr" -ne 1 && "$rh" -ne 1 ]]; then
+        _reachability_check_flip "$wt_dir" "$lx" "$logfile" && found_flip=1
+    fi
+
     git -C "$repo_root" worktree remove --force "$wt_dir" >/dev/null 2>&1 || true
     rm -rf "${wt_dir:?}" "${lx:?}" 2>/dev/null || true
 
@@ -170,6 +177,21 @@ _reachability_revert_one() {
     elif [[ "$passed_at_head" -eq 0 ]]; then printf 'no_result'
     else printf 'none'
     fi
+}
+
+# _reachability_check_flip <worktree> <lines dir> <log> — rc 0 when a check in
+# ZB_SUITE_CHECK_FILES (the suite's checks that are no test file, named by the
+# test stage from its own result lines) passes on the new code (<repo_root>,
+# its run cached) and fails in <worktree>, the file put back.
+_reachability_check_flip() {
+    local -a _cf=(); local -A _ok=(); local st f id _m t
+    read -r -a _cf <<< "$ZB_SUITE_CHECK_FILES"; mkdir -p "$2"
+    t="$(_acceptance_files_timeout "${ZBUILD_NEGCTL_TIMEOUT:-60}" "${_cf[@]}")"
+    acceptance_spec_run "$repo_root" "$2/chead" "$3" "$t" "${_cf[@]}" || return 1
+    while IFS=$'\t' read -r st f id _m; do [[ "$st" == passed ]] && _ok["$f"$'\t'"$id"]=1; done < "$2/chead"
+    acceptance_spec_run "$1" "$2/crev" "$3" "$t" "${_cf[@]}" || return 1
+    while IFS=$'\t' read -r st f id _m; do [[ "$st" == failed && -n "${_ok["$f"$'\t'"$id"]:-}" ]] && return 0; done < "$2/crev"
+    return 1
 }
 
 # _reachability_print <outcome> <file> <fail_word> [pass_prefix] — the verdict

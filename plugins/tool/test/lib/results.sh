@@ -61,6 +61,18 @@ _test_lines_counts_v() {
     done < "$3"
 }
 
+# _test_lines_checks_v <var> <lines> — the files of the suite's checks that are
+# no test file (its lint, ADR-078 §3), each once: the acceptance check's
+# put-back runs them for a file no test guards (ADR-069 §6).
+_test_lines_checks_v() {
+    local -n _tlc="$1"; local st f _r; local -A seen=()
+    _tlc=""
+    while IFS=$'\t' read -r st f _r || [[ -n "$st" ]]; do
+        [[ -n "$f" && -z "${seen[$f]:-}" ]] || continue
+        seen[$f]=1; _acceptance_is_production_path "$f" && _tlc+="${_tlc:+ }$f"
+    done < "$2"
+}
+
 # _test_lines_failing_files <lines> — the files of the failed and not-built
 # tests, one per line, each once.
 _test_lines_failing_files() {

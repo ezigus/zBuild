@@ -146,5 +146,12 @@ R="$(_fx ts8b 'test:
 _stage "$R" ts8b
 assert_eq "[TS8] a run that exits 1 and left no result is broken" "broken" "$(_out ts8b .outcome)"
 
+# ── TS9 (#2888, ADR-069 §6): the suite's checks that are no test file ──────
+# The stage names them from its own result lines (the lint is a test of the
+# file that declares it, ADR-078 §3), for the acceptance check's put-back.
+R="$(_fx ts9 "$STD" "passed${T}tests/a-test.sh${T}A"$'\n'"passed${T}package.json${T}lint"$'\n'"passed${T}tests/a-test.sh${T}B"$'\n')"
+ZB_SUITE_CHECK_FILES=""; _test_run_inner "" "$R" "$ART/ts9.json" >/dev/null 2>&1 || true
+assert_eq "[TS9] the stage names the suite's checks that are no test file, each once" "pass|package.json" "$(_out ts9 .outcome)|$ZB_SUITE_CHECK_FILES"
+
 cleanup_test_env
 print_test_results  # exits with $FAIL
