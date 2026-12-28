@@ -111,6 +111,24 @@ assert_eq "[#2535/DSSRFR-1] no issue create call was made" "0" "$(grep -c '^issu
 assert_contains "[#2535/DSSRFR-1] the run says the issue search failed" \
     "$(cat "$OUT" "$ERR" | tr '[:upper:]' '[:lower:]')" "search"   # the fake gh's own error text holds no "search"
 
+# ─── [#2535/DSSRFR-1] a search at the 1000 limit is a failed search ────────────
+for near in 999 1000; do
+    # Given: the title search returns $near issues, none with the exact title
+    rgf_install "$TEST_TEMP_DIR/rgf-srfr-$near"
+    rgf_seed_near "$near" "$REL_TITLE"
+    # When
+    _invoke_failure_script publish || true
+    # Then
+    if (( near < 1000 )); then
+        assert_eq "[#2535/DSSRFR-1] $near results, under the limit: the issue is opened" "1" "$(rgf_count "$REL_TITLE")"
+    else
+        assert_eq "[#2535/DSSRFR-1] $near results: no issue is opened" "0" "$(rgf_count "$REL_TITLE")"
+        assert_eq "[#2535/DSSRFR-1] $near results: no issue create call was made" "0" "$(grep -c '^issue create' <<< "$(rgf_calls)" || true)"
+        assert_contains "[#2535/DSSRFR-1] $near results: the run says why, naming the search" \
+            "$(cat "$OUT" "$ERR" | tr '[:upper:]' '[:lower:]')" "search"
+    fi
+done
+
 # ─── [#2535/DSROLD-1] an old closed issue with the exact title gets the comment ─
 # Given: a closed issue titled for the release, 150 newer issues, and a near title
 rgf_install "$TEST_TEMP_DIR/rgf-old"
@@ -177,6 +195,11 @@ for job in "${WF_JOBS[@]}"; do
         "$step_run" "release-report-failure\\.sh[[:space:]]+${job}([[:space:]]|\$)"
     assert_eq "[#2535/DSRYML-1] ${job}: running that step exits 0" "0" "$rc_yml"
     assert_contains "[#2535/DSRYML-1] ${job}: the release's issue gets a comment naming the job" "$(rgf_comments "$REL_TITLE")" "$job"
+    # the fake gh needs no token, the real one does: the step's env (workflow, job, step) must give it the run's
+    has_token="$(jq -r --arg j "$job" '((.env // {}) + (.jobs[$j].env // {}) + (.jobs[$j].steps[-1].env // {})) as $e
+        | ($e.GH_TOKEN // $e.GITHUB_TOKEN // "") | tostring
+        | if test("^\\s*\\$\\{\\{\\s*(secrets\\.GITHUB_TOKEN|github\\.token)\\s*\\}\\}\\s*$") then "yes" else "no" end' "$WF_JSON")"
+    assert_eq "[#2535/DSRYML-1] ${job}: the report step gives gh the run's token" "yes" "$has_token"
 done
 
 # Given: every step of every job that calls the report script (the last steps above and any other)

@@ -399,6 +399,27 @@ assert_contains "[#2535/DSRSRF-1] a status line on stderr names the search" "$(t
 assert_eq "[#2535/DSRSRF-1] the fake gh holds no issue titled for the release" "0" "$(rgf_count "Release v${first_ver}")"
 assert_eq "[#2535/DSRSRF-1] no issue create call was made" "0" "$(grep -c '^issue create' <<< "$(rgf_calls)" || true)"
 
+# ─── [#2535/DSRSRF-1] a search at the 1000 limit is a failed search ───────────
+for near in 999 1000; do
+    # Given: the title search returns $near issues, none with the exact title
+    rgf_install "$TEST_TEMP_DIR/rgf-srf-$near"
+    _seed_closed_window
+    rgf_seed_near "$near" "Release v${first_ver}"
+    # When
+    rc_lim=0; _rel_run "$REPO_ROOT" || rc_lim=$?
+    # Then
+    if (( near < 1000 )); then
+        assert_eq "[#2535/DSRSRF-1] $near results, under the limit: prepare exits 0" "0" "$rc_lim"
+        assert_eq "[#2535/DSRSRF-1] $near results, under the limit: the issue is opened" "1" "$(rgf_count "Release v${first_ver}")"
+    else
+        assert_eq "[#2535/DSRSRF-1] $near results: prepare exits non-zero" "1" "$(( rc_lim != 0 ))"
+        assert_contains "[#2535/DSRSRF-1] $near results: a status line on stderr names the search" \
+            "$(tr '[:upper:]' '[:lower:]' < "$RUN_ERR")" "search"
+        assert_eq "[#2535/DSRSRF-1] $near results: no issue is opened" "0" "$(rgf_count "Release v${first_ver}")"
+        assert_eq "[#2535/DSRSRF-1] $near results: no issue create call was made" "0" "$(grep -c '^issue create' <<< "$(rgf_calls)" || true)"
+    fi
+done
+
 # ─── publish: --force --merged on a fixture repo, its VERSION as the merged PR set it ─
 PUB_REPO="$TEST_TEMP_DIR/pubrepo"
 mkdir -p "$PUB_REPO"
