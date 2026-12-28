@@ -101,6 +101,8 @@ _told() {
     first="$(_nth 1)"; again="$(_nth 2)"
     assert_contains "[$1] told: $3" "$(_flat "$first")" "$3"
     assert_contains "[$1] ...and its refusal names it" "$(_flat "$(grep -vxF -f <(printf '%s\n' "$first") <<< "$again")")" "$3"
+    # [id]: the refusal names the requirement it is about, whatever its words.
+    [[ -z "${4:-}" ]] || assert_contains "[$1] ...about $4" "$(grep -vxF -f <(printf '%s\n' "$first") <<< "$again" | grep -F "$4" || true)" "$4"
 }
 _told RA4 $'RQBAD: open — x — ACCEPTED IF: y\ntype: suggest\nabout: RQSKIP-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip\n\n'"$H_E" \
     "a requirement that does not hold is already-true, contradicts-adr or gone"
@@ -108,11 +110,11 @@ _told RA4 $'RQBAD: open — x — ACCEPTED IF: y\ntype: gone\nabout: RQNONE-1\nq
     "a finding is about one requirement you were shown: about: <its id>"
 _told RA4 $'RQSKIP-1: removed — not needed\n\n'"$H_E" \
     "the repository check judges each requirement it is shown, and asks a question about an ADR the issue cites that does not match; nothing else"
-_told RA4 "$H_E" "gets your status by its id when it holds"
-_told RA4 "$H_E"$'\n\n'"$DONE_S"$'\n\n'"${DONE_S/RQDONE/RQDTWO}" "two findings about one requirement"
+_told RA4 "$H_E" "gets your status by its id when it holds" RQSKIP-1
+_told RA4 "$H_E"$'\n\n'"$DONE_S"$'\n\n'"${DONE_S/RQDONE/RQDTWO}" "two findings about one requirement" RQSKIP-1
 _told RA4 $'RQCITE: open — the issue cites ADR-069 §9; ASSUMED: its words\ntype: question\nquote: words the issue never wrote\n\n'"$H_E"$'\n\n'"$H_S" \
     "copy the issue's own words"
-_told RA4 "$H_E"$'\n\n'"$H_S"$'\n\n'"$DONE_S" "a finding of yours about it is its answer"
+_told RA4 "$H_E"$'\n\n'"$H_S"$'\n\n'"$DONE_S" "a finding of yours about it is its answer" RQSKIP-1
 _told RA4 "${DONE_S%%quote: *}"$'\n\n'"$H_E" "quote: <file> | <the line that shows it>"
 _told RA4 "${DONE_S%%quote: *}quote: lib/check.sh | skip"$'\n\n'"$H_E" "QUOTE is <file> | <one line from it, at least three words>"
 _told RA4 "${ADR_E/docs\/adr\/ADR-069.md/lib/check.sh}"$'\n\n'"$H_S" "contradicts-adr quote is an ADR's line, from docs/adr/"

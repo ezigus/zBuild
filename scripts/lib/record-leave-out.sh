@@ -28,10 +28,10 @@ zb_rec_hold_leave_apply() {
 # _zb_rec_take_blank <text> <problems> — the text with each record a problem
 # names on a line blanked: every line the reader read as that record's
 # (_ZB_REC_REPLY_ITEMS, from its last read of <text>); a line in no record,
-# itself alone. Sets _ZB_BLANK_TEXT and _ZB_BLANK_LEFT (the problems on a
-# line). The take reads the blanked text again, so what is owed is judged on
+# itself alone. Sets _ZB_BLANK_TEXT, _ZB_BLANK_LEFT (the problems on a
+# line) and _ZB_BLANK_NEW (the new records among them). The take reads the blanked text again, so what is owed is judged on
 # what is kept (#2798). Line numbers do not move. One jq.
-_ZB_BLANK_TEXT="" _ZB_BLANK_LEFT=""
+_ZB_BLANK_TEXT="" _ZB_BLANK_LEFT="" _ZB_BLANK_NEW=""
 _zb_rec_take_blank() {
     local _r _px=""
     [[ "${_st:-}" =~ \"prefix\":\ *\"([A-Z]{2})\" ]] && _px="${BASH_REMATCH[1]}"
