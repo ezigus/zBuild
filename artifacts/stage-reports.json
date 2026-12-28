@@ -1,3 +1,8 @@
 {
-  "wiring_files": []
+  "wiring_files": [
+    "core/router/call-tools.sh",
+    "core/router/permissions.sh",
+    "core/router/route.sh",
+    "plugins/agent/design/lib/run.sh"
+  ]
 }
