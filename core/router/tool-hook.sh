@@ -315,10 +315,18 @@ case "$tool" in
     *)                             exit 0 ;;
 esac
 
-# The fields a guard reads, one jq, split by the unit separator.
-IFS=$'\x1f' read -r -d '' f_ok f_cmd f_model f_text f_path f_pat f_cwd < <(jq -j '.cwd as $cwd | .tool_input // {} |
+# The fields a guard reads, one jq. Each ends in a NUL, its own NULs dropped, so
+# no text the model chose can move another field. The path is the one the tool
+# takes: a Read its file_path, a search its path.
+{
+    IFS= read -r -d '' f_ok; IFS= read -r -d '' f_cmd; IFS= read -r -d '' f_model
+    IFS= read -r -d '' f_text; IFS= read -r -d '' f_path; IFS= read -r -d '' f_pat
+    IFS= read -r -d '' f_cwd
+} < <(
+    jq -j --arg tool "$tool" '.cwd as $cwd | .tool_input // {} |
     ["ok", (.command // ""), (.model // ""), ((.query // "") + " " + (.url // "")),
-     (.file_path // .path // ""), (.pattern // ""), ($cwd // "")] | map(tostring) | join("\u001f")' <<< "$input" 2>/dev/null; printf '\0')
+     ((if $tool == "Read" then .file_path else .path end) // ""), (.pattern // ""), ($cwd // "")]
+    | .[] | tostring | split("\u0000") | join("") + "\u0000"' <<< "$input" 2>/dev/null)
 
 case "$tool" in
     Bash)
