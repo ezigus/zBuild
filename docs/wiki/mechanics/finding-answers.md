@@ -16,7 +16,7 @@ A stage says which kinds of record it creates under `creates` in its manifest. T
 - **Order:** nearest stage first, so a reader's first match is the latest word.
 - **Latest only:** the live file is listed, whichever try or run wrote it. A file that is empty or holds JSON that does not parse is left out, and the omission is announced.
 - **Records files:** an output of type `stage-output.json@1` from a stage that creates a record kind.
-- **Readers:** the dispatch hands on each stage's readers. Record readers are keyed by each kind the stage creates, and result readers by each name it provides. The first stage to declare a key keeps it.
+- **Readers:** the dispatch hands on each stage's readers. Record readers are keyed by each kind the stage creates, except the shared finding kind, and result readers by each name it provides. The first stage to declare a key keeps it.
 - **Bounds:** the summary cap is `ZBUILD_SUMMARY_MAX_BYTES` (default 8192), and the error-output cap is `ZBUILD_ERRORS_MAX_BYTES` (default 4096).
 - **Stage id:** it must match `^[a-zA-Z0-9][a-zA-Z0-9_-]*$`, because it is used in a file path.
 

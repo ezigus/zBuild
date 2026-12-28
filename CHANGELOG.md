@@ -5,6 +5,66 @@ All notable changes to zBuild are documented here. The format is based on
 [Semantic Versioning](https://semver.org/) with a cadence policy: **major** = manual
 milestone release, **minor** = weekly automated release, **patch** = hotfix.
 
+## [1.2.2.555] — 2026-12-28
+
+> **Versioning is plug-and-play.** The `A.B.C.D` (`initiative-count`) scheme
+> shown here is just one example — the versioning backend is a swappable plugin
+> (ADR-011 / ADR-048). Drop in a different `versioning-backend` to version this
+> repo any way you like, with zero engine changes.
+
+### Architecture
+
+- the reply asked again is the one read, and every prompt shows a new record with no number (ADR-067 §5) ([#2885](https://github.com/ezigus/zBuild/issues/2885))
+- [ADR-012 §3] the determinism lint flags only a function the test loads; helpers get descriptive names ([#2881](https://github.com/ezigus/zBuild/issues/2881))
+- [ADR-077 §6 ADR-021 §4 §5] what a stage still owes is worked out once: its prompt asks for exactly what the engine waits on, and a round with no progress is not repeated ([#2880](https://github.com/ezigus/zBuild/issues/2880))
+- [ADR-067 §4 ADR-077 §3 §6 §8] a stage is shown in full every record it must answer; a title takes no status; a repeated value is no change; a reason gives the whole and this try ([#2879](https://github.com/ezigus/zBuild/issues/2879))
+- [ADR-069 §4 §5] one secret scan of the change, the engine's: test-author scans the test folders, build the rest ([#2875](https://github.com/ezigus/zBuild/issues/2875))
+- [ADR-067 §3] intake's, issue-acceptance's, the review lenses' and the engine's shared prompt text name no stage ([#2870](https://github.com/ezigus/zBuild/issues/2870))
+- [ADR-067 §3] Test-author's and build's text names no stage: the plan's steps, findings by what they are, no claim about when other work happens ([#2868](https://github.com/ezigus/zBuild/issues/2868))
+- [ADR-067 §3] Design's prompts name no stage: "the plan", no stand-ins, no order claims, every text design is shown tested ([#2866](https://github.com/ezigus/zBuild/issues/2866))
+- [ADR-067 §4] Previous work by kind, and no stage known in any form: no attribution, no paths, one rule for own findings, checks named by what they check ([#2863](https://github.com/ezigus/zBuild/issues/2863))
+- [ADR-067 §3] the shared text names no stage: each kind once by what it is, the finding once from the engine, answering only for makers ([#2860](https://github.com/ezigus/zBuild/issues/2860))
+- [ADR-068 §4] when no kind fits, a finding or a not-mine answer names every kind it could be; one every stage turns away goes to a person ([#2858](https://github.com/ezigus/zBuild/issues/2858))
+- [ADR-069 §4] an assertion tests its SPEC's Given, When and Thens and nothing more; the readout shows every tagged assertion ([#2856](https://github.com/ezigus/zBuild/issues/2856))
+- [ADR-068 §4] a finding belongs to the stage that makes the kind it names; no stage's rule holds another kind's standard ([#2855](https://github.com/ezigus/zBuild/issues/2855))
+- [ADR-068 §4] every stage is offered all the run's kinds on fix:, with their descriptions; the reader accepts exactly those ([#2853](https://github.com/ezigus/zBuild/issues/2853))
+- [ADR-077 §2] each record kind is defined by the stage that makes it; the engine keeps only finding ([#2852](https://github.com/ezigus/zBuild/issues/2852))
+- [ADR-048 §3] a release's notes list every issue and pull request in its window, or the release stops ([#2849](https://github.com/ezigus/zBuild/issues/2849))
+- a release run that cannot finish fails cleanly: a cancelled check is rerun once, auto-merge is turned off on give-up (ADR-048 §3) ([#2847](https://github.com/ezigus/zBuild/issues/2847))
+- [ADR-048 §3] a release publishes even when its notes pass GitHub's limit: too-long notes point at CHANGELOG.md ([#2846](https://github.com/ezigus/zBuild/issues/2846))
+- [ADR-048 §3] the Release PR is reviewed: claude-review allows the zbuild-bot App that opens it ([#2844](https://github.com/ezigus/zBuild/issues/2844))
+- [ADR-067 §2 §4, ADR-077 §5] the engine draws every record a stage sees once, from every output; a commit starts a judgment against the change over ([#2834](https://github.com/ezigus/zBuild/issues/2834))
+- [ADR-067 §5, ADR-003 §5] the reply asked again is the one read, a re-ask with no new reply leaves the first standing, and every prompt shows a new record with no number (#2885) ([#2886](https://github.com/ezigus/zBuild/pull/2886))
+- [ADR-021 §1 §4, ADR-077 §2 §5 §6, ADR-067 §2] one answer to what a stage owes (prompt marks = engine waits); a round that leaves the next the same input stops the loop, no_progress (#2880) ([#2884](https://github.com/ezigus/zBuild/pull/2884))
+- [ADR-067 §4, ADR-077 §6 §8, ADR-069 §4] every record shown in full, a plan's title owes no status, a field given again with its value is no change, test-author's reason names its test files (#2879) ([#2883](https://github.com/ezigus/zBuild/pull/2883))
+- [ADR-012 §3] the determinism lint flags only a function the test loads; helpers get descriptive names (#2881) ([#2882](https://github.com/ezigus/zBuild/pull/2882))
+- [ADR-067 §2 §4, ADR-077 §5 §6] each record shown once, under Records: one engine helper builds every prompt (#2834) ([#2878](https://github.com/ezigus/zBuild/pull/2878))
+- [ADR-069 §4 §5] one secret scan in two halves: each stage scans exactly what it commits, build outside the test folders, test-author inside (#2875) ([#2877](https://github.com/ezigus/zBuild/pull/2877))
+- [ADR-078 §3] a run inside a run of the same repository keeps no results, whatever its temp folder (#2871) ([#2876](https://github.com/ezigus/zBuild/pull/2876))
+- [ADR-067 §3] one list of the files whose text reaches a model, kept with the tests; every engine and tool text a model reads names no stage (#2873) ([#2874](https://github.com/ezigus/zBuild/pull/2874))
+- [ADR-067 §3] a stage knows itself, never another: intake, issue-acceptance, the lenses and the engine's shared text name no other stage; a stage says this stage or this lens (#2870) ([#2872](https://github.com/ezigus/zBuild/pull/2872))
+- [ADR-067 §3] test-author's and build's text names no stage: the plan's steps, findings by what they are, no claim about when other work happens (#2868) ([#2869](https://github.com/ezigus/zBuild/pull/2869))
+- [ADR-067 §3] Design's text names no stage: "the plan", no stand-ins, no claim about when other work happens (#2866) ([#2867](https://github.com/ezigus/zBuild/pull/2867))
+- [ADR-067 §4] Previous work by kind, and no stage known in any form: no attribution, no paths, one rule for own findings, checks named by what they check (#2863) ([#2865](https://github.com/ezigus/zBuild/pull/2865))
+- [ADR-067 §3] the shared text names no stage: each kind once by what it is, the finding once from its rules file, answering only for makers (#2860) ([#2864](https://github.com/ezigus/zBuild/pull/2864))
+- [ADR-068 §4] when no kind fits, a finding or a not-mine answer names every kind it could be; one every stage turns away goes to a person (#2858) ([#2862](https://github.com/ezigus/zBuild/pull/2862))
+- [ADR-069 §4] an assertion tests its SPEC's Given, When and Thens and nothing more; the readout shows every tagged assertion (#2856) ([#2861](https://github.com/ezigus/zBuild/pull/2861))
+- [ADR-068 §4] a finding belongs to the stage that makes the kind it names; no stage's rule holds another kind's standard (#2855) ([#2859](https://github.com/ezigus/zBuild/pull/2859))
+- [ADR-068 §4] every stage is offered all the run's kinds on fix:, with their descriptions; the reader accepts exactly those (#2853) ([#2857](https://github.com/ezigus/zBuild/pull/2857))
+- [ADR-077 §2] each record kind is defined by the stage that makes it; the engine keeps only finding (#2852) ([#2854](https://github.com/ezigus/zBuild/pull/2854))
+- [ADR-048 §3] a release's notes list every issue and pull request in its window, or the release stops (#2849) ([#2851](https://github.com/ezigus/zBuild/pull/2851))
+- [ADR-048 §3] a release run that cannot finish fails cleanly: a cancelled check is rerun once, auto-merge is turned off (#2847) ([#2850](https://github.com/ezigus/zBuild/pull/2850))
+- [ADR-048 §3] a release publishes even when its notes pass GitHub's limit: too-long notes point at CHANGELOG.md (#2846) ([#2848](https://github.com/ezigus/zBuild/pull/2848))
+- [ADR-048 §3] the Release PR is reviewed: claude-review allows the zbuild-bot App that opens it (#2844) ([#2845](https://github.com/ezigus/zBuild/pull/2845))
+
+### Other
+
+- One list of the files whose text reaches a model, read by the plain-words lint and the no-stage test; the text outside the agent stages names no other stage ([#2873](https://github.com/ezigus/zBuild/issues/2873))
+- A test run started inside another run of the same repository keeps no results, whatever its temp folder ([#2871](https://github.com/ezigus/zBuild/issues/2871))
+- Release v1.2.1.523 ([#2843](https://github.com/ezigus/zBuild/pull/2843))
+
+[1.2.2.555]: https://github.com/ezigus/zBuild/releases/tag/v1.2.2.555
+
 ## [1.2.1.523] — 2026-12-25
 
 > **Versioning is plug-and-play.** The `A.B.C.D` (`initiative-count`) scheme
