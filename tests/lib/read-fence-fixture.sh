@@ -27,7 +27,7 @@ _ZB_RF_ROOT="$(cd "${BASH_SOURCE[0]%/*}/../.." 2>/dev/null && pwd)"
 
 zb_rf_setup() {
     local t; t="$(cd "$TEST_TEMP_DIR" && pwd -P)"
-    RF_T="$t" RF_R="$t/repo" RF_SCRATCH="$t/scratch" RF_OUT="$t/outside" RF_MOCK="$t/mock"
+    RF_T="$t" RF_R="$t/repo" RF_SCRATCH="$t/scratch" RF_OUT="$t/elsewhere" RF_MOCK="$t/mock"
     export ZBUILD_MODELS_FILE="$_ZB_RF_ROOT/config/models.json"
     export ZBUILD_EVENTS_DIR="$t/events" ZBUILD_EVENTS_JSONL="$t/events/events.jsonl"
     export ZBUILD_EVENT_SCHEMA="$_ZB_RF_ROOT/config/event-schema.json"

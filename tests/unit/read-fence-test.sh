@@ -24,21 +24,27 @@ _rd() { jq -cn --arg f "$1" '{file_path:$f}'; }
 _gp() { jq -cn --arg p "$1" '{pattern:"x", path:$p}'; }
 _pat() { jq -cn --arg p "$1" '{pattern:$p}'; }
 
+# No folder or file asked for below is named "outside" (RF_OUT is "elsewhere"),
+# so a reason that echoes the path cannot supply that word. A place counts as
+# named only where it stands alone: an echoed path under it goes on with "/".
+_AFTER_PLACE='($|[^[:alnum:]_/.-]|\.($|[[:space:]]))'
+_names() { [[ "$1" =~ "$2"$_AFTER_PLACE ]] && echo named || echo "not named in: $1"; }
+
 # _refused <full tag> <label> <hook answer> — refused, saying in plain words that the
 # path is outside the places the call may read, and naming them.
 _refused() {
     local why; why="$(_why "$3")"
     assert_eq "$1 $2: refused" "deny" "$(_dec "$3")"
     assert_contains "$1 $2: told it is outside" "$why" "outside"
-    assert_contains "$1 $2: the repository is named" "$why" "$RF_R"
-    assert_contains "$1 $2: the stage scratch is named" "$why" "$RF_SCRATCH"
+    assert_eq "$1 $2: the repository is named" "named" "$(_names "$why" "$RF_R")"
+    assert_eq "$1 $2: the stage scratch is named" "named" "$(_names "$why" "$RF_SCRATCH")"
 }
 
 # Links: from inside the repository to outside it, and one that stays inside.
 echo "o" > "$RF_OUT/o.sh"
 ln -s "$RF_OUT/file.txt" "$RF_R/out-link"
 ln -s "$RF_R/out-link" "$RF_R/out-link2"
-ln -s "../outside/file.txt" "$RF_R/out-rel-link"
+ln -s "../elsewhere/file.txt" "$RF_R/out-rel-link"
 ln -s "$RF_OUT" "$RF_R/out-dir"
 ln -s "$RF_R/scripts/a.sh" "$RF_R/in-link"
 mkdir -p "$RF_T/repo-other"; echo x > "$RF_T/repo-other/f"
@@ -64,8 +70,8 @@ _refused "[#2660/DSTILD-1]" "Read ~/.config/gh/hosts.yml" "$(zb_rf_ask "$H" Read
 # Given — a call with read-files
 # When — the model asks to Read a path that climbs out of the repository with ..
 # Then — refused, and told why
-_refused "[#2660/DSDOTS-1]" "Read <repo>/../outside/file.txt" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/../outside/file.txt")")"
-_refused "[#2660/DSDOTS-1]" "Read scripts/../../outside/file.txt" "$(zb_rf_ask "$H" Read "$(_rd scripts/../../outside/file.txt)")"
+_refused "[#2660/DSDOTS-1]" "Read <repo>/../elsewhere/file.txt" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/../elsewhere/file.txt")")"
+_refused "[#2660/DSDOTS-1]" "Read scripts/../../elsewhere/file.txt" "$(zb_rf_ask "$H" Read "$(_rd scripts/../../elsewhere/file.txt)")"
 
 # ── DSLINK ──────────────────────────────────────────────────────────────────
 # Given — a link inside the repository resolving outside every place
@@ -82,7 +88,7 @@ done
 _refused "[#2660/DSGREP-1]" "Grep /etc" "$(zb_rf_ask "$H" Grep "$(_gp /etc)")"
 # shellcheck disable=SC2088
 _refused "[#2660/DSGRTI-1]" "Grep ~/.config" "$(zb_rf_ask "$H" Grep "$(_gp '~/.config')")"
-_refused "[#2660/DSGRDD-1]" "Grep <repo>/../outside" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/../outside")")"
+_refused "[#2660/DSGRDD-1]" "Grep <repo>/../elsewhere" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/../elsewhere")")"
 _refused "[#2660/DSGRLK-1]" "Grep a link to a folder outside" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/out-dir")")"
 
 # ── DSGLOB DSGBTI DSGBDD DSGBLK DSGBPT ──────────────────────────────────────
@@ -93,14 +99,14 @@ _gl() { jq -cn --arg p "$1" '{pattern:"*", path:$p}'; }
 _refused "[#2660/DSGLOB-1]" "Glob in /etc" "$(zb_rf_ask "$H" Glob "$(_gl /etc)")"
 # shellcheck disable=SC2088
 _refused "[#2660/DSGBTI-1]" "Glob in ~/.config" "$(zb_rf_ask "$H" Glob "$(_gl '~/.config')")"
-_refused "[#2660/DSGBDD-1]" "Glob in <repo>/../outside" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/../outside")")"
+_refused "[#2660/DSGBDD-1]" "Glob in <repo>/../elsewhere" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/../elsewhere")")"
 _refused "[#2660/DSGBLK-1]" "Glob in a link to a folder outside" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/out-dir")")"
 _refused "[#2660/DSGBPT-1]" "Glob pattern /etc/*" "$(zb_rf_ask "$H" Glob "$(_pat '/etc/*')")"
 # shellcheck disable=SC2088
 _refused "[#2660/DSGBPT-1]" "Glob pattern ~/.config/**" "$(zb_rf_ask "$H" Glob "$(_pat '~/.config/**')")"
-_refused "[#2660/DSGBPT-1]" "Glob pattern ../outside/*" "$(zb_rf_ask "$H" Glob "$(_pat '../outside/*')")"
+_refused "[#2660/DSGBPT-1]" "Glob pattern ../elsewhere/*" "$(zb_rf_ask "$H" Glob "$(_pat '../elsewhere/*')")"
 _refused "[#2660/DSGBPT-1]" "Glob pattern climbing from its folder" \
-    "$(zb_rf_ask "$H" Glob "$(jq -cn --arg p "$RF_R/scripts" '{pattern:"../../outside/*", path:$p}')")"
+    "$(zb_rf_ask "$H" Glob "$(jq -cn --arg p "$RF_R/scripts" '{pattern:"../../elsewhere/*", path:$p}')")"
 
 # ── DSEVRY ──────────────────────────────────────────────────────────────────
 # Given — a call whose only tool word is read-files, no old copy, no token
@@ -136,7 +142,7 @@ done
 # Given — a stage call whose notes file and reply file lie outside the repository
 export ZBUILD_STATE_DIR="$RF_T/state-own"
 mkdir -p "$ZBUILD_STATE_DIR/artifacts/notes"
-stage_notes_path_v _notes "$ZBUILD_STATE_DIR" writer
+_notes=""; stage_notes_path_v _notes "$ZBUILD_STATE_DIR" writer
 echo n > "$_notes"; echo r > "$RF_SCRATCH/writer-reply.txt"
 _h="$(zb_rf_pre "$W")"
 # When — the model asks to Read one of them
@@ -201,17 +207,17 @@ assert_contains "[#2660/DSCLOS-1] ...saying the secret check is missing" "$(_why
 
 # ── DSTOKN DSTKSR ───────────────────────────────────────────────────────────
 # Given — a call with a GitHub token folder inside its stage scratch
-export GH_TOKEN="gh""p_$(printf 'a%.0s' {1..36})"   # made at run time
+GH_TOKEN="gh""p_$(printf 'a%.0s' {1..36})"; export GH_TOKEN   # made at run time
 _h="$(zb_rf_pre "$(zb_rf_plugin lookup 'read-files, read-github')")"
 assert_file_exists "[#2660/DSTOKN-1] the router wrote the token file" "$RF_SCRATCH/.zb-gh/token"
 # When — the model reads the token file, or searches a folder holding it
 _o="$(zb_rf_ask "$_h" Read "$(_rd "$RF_SCRATCH/.zb-gh/token")")"
 # Then — refused as the token folder's
 assert_eq "[#2660/DSTOKN-1] the token file is refused" "deny" "$(_dec "$_o")"
-assert_contains "[#2660/DSTOKN-1] ...as the token's" "$(_why "$_o")" "token"
+assert_contains "[#2660/DSTOKN-1] ...as the token's" "$(_why "$_o")" "GitHub token"
 _o="$(zb_rf_ask "$_h" Grep "$(_gp "$RF_SCRATCH")")"
 assert_eq "[#2660/DSTKSR-1] a search of a folder holding the token folder is refused" "deny" "$(_dec "$_o")"
-assert_contains "[#2660/DSTKSR-1] ...as reaching the token folder" "$(_why "$_o")" "token"
+assert_contains "[#2660/DSTKSR-1] ...as reaching the token folder" "$(_why "$_o")" "GitHub token"
 # Cleanup
 unset GH_TOKEN
 
