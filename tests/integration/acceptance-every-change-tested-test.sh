@@ -303,6 +303,10 @@ cp "$R4/.zbuild/config.yaml" "$TEST_TEMP_DIR/r4-config.yaml"
 sed -i.bak 's#^  run_some: .*#  run_some: bash .zbuild/fixture-run.sh {files}; case " {files} " in *lint.sh*) exit 143 ;; esac#' "$R4/.zbuild/config.yaml"
 assert_contains "[E10] a check run that was stopped says so, never untested" "$(ZB_SUITE_CHECK_FILES="$_cf10" _reach4)" "REACHABILITY ERROR interrupted:count.txt"
 cp "$TEST_TEMP_DIR/r4-config.yaml" "$R4/.zbuild/config.yaml"
+# A design whose SPEC no test file holds: no test files, and the lint still guards.
+_records "$R4" $'DSNOTE: proposed — the count is three\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\nparts: When: count.txt is read\nparts: Then: it says 3\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+assert_contains "[E10] with no test file at all, a file only the lint guards passes" "$(ZB_SUITE_CHECK_FILES="$_cf10" _reach4)" "REACHABILITY PASS change count.txt"
+_records "$R4" $'DSSPEC: proposed — data has three lines\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: data.sh is read\nparts: Then: it has three lines\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 assert_contains "[E10] with no such check named, the count is untested" "$(ZB_SUITE_CHECK_FILES="" _reach4)" "REACHABILITY FAIL untested_change count.txt"
 
 cleanup_test_env

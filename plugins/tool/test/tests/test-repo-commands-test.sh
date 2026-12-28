@@ -154,10 +154,11 @@ ZB_SUITE_CHECK_FILES=""; _test_run_inner "" "$R" "$ART/ts9.json" >/dev/null 2>&1
 assert_eq "[TS9] the stage names the suite's checks that are no test file, each once" "pass|package.json" "$(_out ts9 .outcome)|$ZB_SUITE_CHECK_FILES"
 # A later round that runs only some test files (a red one, so no full run
 # follows) still names the suite's checks: kept from its last full run.
-mkdir -p "$R/tests"; printf 'true\n' > "$R/tests/a-test.sh"; printf '%s' "failed${T}tests/a-test.sh${T}A"$'\n' > "$R/canned.txt"
+mkdir -p "$R/tests"; printf 'true\n' > "$R/tests/a-test.sh"; printf '%s' "failed${T}tests/a-test.sh${T}A"$'\n'"passed${T}package.json${T}lint"$'\n' > "$R/canned.txt"
 git -C "$R" add -A; git -C "$R" -c user.name=t -c user.email=t@t commit -qm red
-printf '["tests/a-test.sh"]' > "$TEST_TEMP_DIR/red.json"
-ZB_SUITE_CHECK_FILES=""; ZBUILD_TEST_RED_SET="$TEST_TEMP_DIR/red.json" _test_run_inner "" "$R" "$ART/ts9.json" >/dev/null 2>&1 || true
+_test_run_inner "" "$R" "$ART/ts9.json" >/dev/null 2>&1 || true   # a full run that fails: the stage writes its red set
+printf '%s' "failed${T}tests/a-test.sh${T}A"$'\n' > "$R/canned.txt"; git -C "$R" -c user.name=t -c user.email=t@t commit -qam "red, lint not run"
+ZB_SUITE_CHECK_FILES=""; ZBUILD_TEST_RED_SET="$ART/test-red-set.json" _test_run_inner "" "$R" "$ART/ts9.json" >/dev/null 2>&1 || true
 assert_eq "[TS9] a round that ran only some test files names the checks of its last full run" "fail|package.json" "$(_out ts9 .outcome)|$ZB_SUITE_CHECK_FILES"
 
 cleanup_test_env

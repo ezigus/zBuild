@@ -170,10 +170,10 @@ _reachability_revert_one() {
     git -C "$repo_root" worktree remove --force "$wt_dir" >/dev/null 2>&1 || true
     rm -rf "${wt_dir:?}" "${lx:?}" 2>/dev/null || true
 
-    if [[ ${#present[@]} -eq 0 ]]; then printf 'no_testfiles'
+    if [[ "$found_flip" -eq 1 ]]; then printf 'flip'   # a check guards it, test files or none
+    elif [[ ${#present[@]} -eq 0 ]]; then printf 'no_testfiles'
     elif [[ "$rh" -eq 1 ]]; then printf 'unusable_head %s' "$ph"
     elif [[ "$rr" -eq 1 ]]; then printf 'unusable %s' "$pr"
-    elif [[ "$found_flip" -eq 1 ]]; then printf 'flip'
     elif [[ -n "$red_at_head" ]]; then printf 'red %s' "$red_at_head"
     elif [[ "$cut" -eq 1 ]]; then printf 'interrupted'
     # No test passed on the new code: putting the file back shows nothing.
