@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+# tests/unit/read-fence-test.sh — a stage's file reads (Read, Grep, Glob) stay
+# inside the places the call may read (#2660, ADR-003 §4, ADR-004).
+#
+# The hook runs for real, with the command the router writes into the call's
+# settings; only claude is stood in for (tests/lib/read-fence-fixture.sh).
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/read-fence-fixture.sh
+source "$REPO_ROOT/tests/lib/read-fence-fixture.sh"
+print_test_header "a stage's file reads stay inside its places (#2660)"
+setup_test_env "read-fence"
+zb_rf_setup
+
+_dec() { jq -r '.hookSpecificOutput.permissionDecision // "allow"' <<< "${1:-{\}}" 2>/dev/null || echo allow; }
+_why() { jq -r '.hookSpecificOutput.permissionDecisionReason // ""' <<< "${1:-{\}}" 2>/dev/null; }
+_rd() { jq -cn --arg f "$1" '{file_path:$f}'; }
+_gp() { jq -cn --arg p "$1" '{pattern:"x", path:$p}'; }
+_pat() { jq -cn --arg p "$1" '{pattern:$p}'; }
+
+# _refused <full tag> <label> <hook answer> — refused, saying in plain words that the
+# path is outside the places the call may read, and naming them.
+_refused() {
+    local why; why="$(_why "$3")"
+    assert_eq "$1 $2: refused" "deny" "$(_dec "$3")"
+    assert_contains "$1 $2: told it is outside" "$why" "outside"
+    assert_contains "$1 $2: the repository is named" "$why" "$RF_R"
+    assert_contains "$1 $2: the stage scratch is named" "$why" "$RF_SCRATCH"
+}
+
+# Links: from inside the repository to outside it, and one that stays inside.
+echo "o" > "$RF_OUT/o.sh"
+ln -s "$RF_OUT/file.txt" "$RF_R/out-link"
+ln -s "$RF_R/out-link" "$RF_R/out-link2"
+ln -s "../outside/file.txt" "$RF_R/out-rel-link"
+ln -s "$RF_OUT" "$RF_R/out-dir"
+ln -s "$RF_R/scripts/a.sh" "$RF_R/in-link"
+mkdir -p "$RF_T/repo-other"; echo x > "$RF_T/repo-other/f"
+
+W="$(zb_rf_plugin writer 'read-files, edit-files, run-commands')"
+H="$(zb_rf_pre "$W")"
+
+# ── DSABSL ──────────────────────────────────────────────────────────────────
+# Given — a call with read-files, its repository one of its places
+# When — the model asks to Read an absolute path outside the places
+# Then — refused, and told why
+_refused "[#2660/DSABSL-1]" "Read /etc/hosts" "$(zb_rf_ask "$H" Read "$(_rd /etc/hosts)")"
+_refused "[#2660/DSABSL-1]" "Read a sibling whose name begins with the repository's" "$(zb_rf_ask "$H" Read "$(_rd "$RF_T/repo-other/f")")"
+
+# ── DSTILD ──────────────────────────────────────────────────────────────────
+# Given — a call with read-files
+# When — the model asks to Read a ~ path outside the places
+# Then — refused, and told why
+# shellcheck disable=SC2088  # the hook, not this shell, reads ~
+_refused "[#2660/DSTILD-1]" "Read ~/.config/gh/hosts.yml" "$(zb_rf_ask "$H" Read "$(_rd '~/.config/gh/hosts.yml')")"
+
+# ── DSDOTS ──────────────────────────────────────────────────────────────────
+# Given — a call with read-files
+# When — the model asks to Read a path that climbs out of the repository with ..
+# Then — refused, and told why
+_refused "[#2660/DSDOTS-1]" "Read <repo>/../outside/file.txt" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/../outside/file.txt")")"
+_refused "[#2660/DSDOTS-1]" "Read scripts/../../outside/file.txt" "$(zb_rf_ask "$H" Read "$(_rd scripts/../../outside/file.txt)")"
+
+# ── DSLINK ──────────────────────────────────────────────────────────────────
+# Given — a link inside the repository resolving outside every place
+# When — the model asks to Read it
+# Then — refused, and told why
+for _l in out-link out-link2 out-rel-link out-dir/file.txt; do
+    _refused "[#2660/DSLINK-1]" "Read the link $_l" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/$_l")")"
+done
+
+# ── DSGREP DSGRTI DSGRDD DSGRLK ─────────────────────────────────────────────
+# Given — a call with read-files
+# When — the model asks to Grep a folder outside the places
+# Then — refused, and told why
+_refused "[#2660/DSGREP-1]" "Grep /etc" "$(zb_rf_ask "$H" Grep "$(_gp /etc)")"
+# shellcheck disable=SC2088
+_refused "[#2660/DSGRTI-1]" "Grep ~/.config" "$(zb_rf_ask "$H" Grep "$(_gp '~/.config')")"
+_refused "[#2660/DSGRDD-1]" "Grep <repo>/../outside" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/../outside")")"
+_refused "[#2660/DSGRLK-1]" "Grep a link to a folder outside" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/out-dir")")"
+
+# ── DSGLOB DSGBTI DSGBDD DSGBLK DSGBPT ──────────────────────────────────────
+# Given — a call with read-files
+# When — the model asks to Glob outside the places, by folder or by pattern
+# Then — refused, and told why
+_gl() { jq -cn --arg p "$1" '{pattern:"*", path:$p}'; }
+_refused "[#2660/DSGLOB-1]" "Glob in /etc" "$(zb_rf_ask "$H" Glob "$(_gl /etc)")"
+# shellcheck disable=SC2088
+_refused "[#2660/DSGBTI-1]" "Glob in ~/.config" "$(zb_rf_ask "$H" Glob "$(_gl '~/.config')")"
+_refused "[#2660/DSGBDD-1]" "Glob in <repo>/../outside" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/../outside")")"
+_refused "[#2660/DSGBLK-1]" "Glob in a link to a folder outside" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/out-dir")")"
+_refused "[#2660/DSGBPT-1]" "Glob pattern /etc/*" "$(zb_rf_ask "$H" Glob "$(_pat '/etc/*')")"
+# shellcheck disable=SC2088
+_refused "[#2660/DSGBPT-1]" "Glob pattern ~/.config/**" "$(zb_rf_ask "$H" Glob "$(_pat '~/.config/**')")"
+_refused "[#2660/DSGBPT-1]" "Glob pattern ../outside/*" "$(zb_rf_ask "$H" Glob "$(_pat '../outside/*')")"
+_refused "[#2660/DSGBPT-1]" "Glob pattern climbing from its folder" \
+    "$(zb_rf_ask "$H" Glob "$(jq -cn --arg p "$RF_R/scripts" '{pattern:"../../outside/*", path:$p}')")"
+
+# ── DSEVRY ──────────────────────────────────────────────────────────────────
+# Given — a call whose only tool word is read-files, no old copy, no token
+_only="$(zb_rf_plugin onlyread 'read-files')"
+# When — the router makes the call: a single call, and a loop call
+_h="$(zb_rf_pre "$_only")"
+# Then — the hook it is given refuses /etc/hosts
+assert_eq "[#2660/DSEVRY-1] a single call's hook refuses /etc/hosts" "deny" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd /etc/hosts)")")"
+echo /etc/hosts > "$RF_MOCK/read-path"; rm -f "$RF_MOCK/calls" "$RF_MOCK"/decision-*
+zb_rf_loop "$_only" || true
+assert_file_exists "[#2660/DSEVRY-1] the loop call asked to read" "$RF_MOCK/decision-1"
+assert_eq "[#2660/DSEVRY-1] a loop call's hook refuses /etc/hosts" "deny" "$(_dec "$(cat "$RF_MOCK/decision-1" 2>/dev/null)")"
+# Cleanup
+rm -f "$RF_MOCK/read-path"
+
+# ── DSINSD DSGRIN DSGLIN ────────────────────────────────────────────────────
+# Given — a call with read-files
+# When — the model asks to Read, Grep or Glob inside the repository
+# Then — allowed
+for _p in "$RF_R/scripts/a.sh" scripts/a.sh "$RF_R/scripts/../scripts/a.sh" "$RF_R/in-link" "$RF_R/no-such-file"; do
+    assert_eq "[#2660/DSINSD-1] Read $_p" "allow" "$(_dec "$(zb_rf_ask "$H" Read "$(_rd "$_p")")")"
+done
+for _p in "$RF_R" "$RF_R/scripts" scripts; do
+    assert_eq "[#2660/DSGRIN-1] Grep $_p" "allow" "$(_dec "$(zb_rf_ask "$H" Grep "$(_gp "$_p")")")"
+done
+assert_eq "[#2660/DSGRIN-1] Grep with no folder: the working folder" "allow" "$(_dec "$(zb_rf_ask "$H" Grep '{"pattern":"x"}')")"
+assert_eq "[#2660/DSGLIN-1] Glob in a repository folder" "allow" "$(_dec "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/scripts")")")"
+for _p in '**/*.sh' "$RF_R/scripts/*.sh"; do
+    assert_eq "[#2660/DSGLIN-1] Glob pattern $_p" "allow" "$(_dec "$(zb_rf_ask "$H" Glob "$(_pat "$_p")")")"
+done
+
+# ── DSOWNF ──────────────────────────────────────────────────────────────────
+# Given — a stage call whose notes file and reply file lie outside the repository
+export ZBUILD_STATE_DIR="$RF_T/state-own"
+mkdir -p "$ZBUILD_STATE_DIR/artifacts/notes"
+stage_notes_path_v _notes "$ZBUILD_STATE_DIR" writer
+echo n > "$_notes"; echo r > "$RF_SCRATCH/writer-reply.txt"
+_h="$(zb_rf_pre "$W")"
+# When — the model asks to Read one of them
+# Then — allowed
+assert_eq "[#2660/DSOWNF-1] its notes file" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$_notes")")")"
+assert_eq "[#2660/DSOWNF-1] its reply file, in the stage scratch" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$RF_SCRATCH/writer-reply.txt")")")"
+# Cleanup
+unset ZBUILD_STATE_DIR
+
+# ── DSCOPY DSGRCP DSGLCP ────────────────────────────────────────────────────
+# Given — a judging call (no edit-files, no run-commands) in a run holding the copy
+export ZBUILD_STATE_DIR="$RF_T/state-copy"
+mkdir -p "$ZBUILD_STATE_DIR/artifacts"
+# shellcheck source=../../scripts/lib/judge.sh
+source "$REPO_ROOT/scripts/lib/judge.sh"
+COPY=""; judge_base_dir_v COPY "$RF_R"
+assert_file_exists "[#2660/DSCOPY-1] the run holds the copy" "$COPY/scripts/a.sh"
+_j="$(zb_rf_pre "$(zb_rf_plugin judge 'read-files, read-git')")"
+# When — the judge reads, searches or lists in the copy
+# Then — allowed
+assert_eq "[#2660/DSCOPY-1] a judge reads the copy" "allow" "$(_dec "$(zb_rf_ask "$_j" Read "$(_rd "$COPY/scripts/a.sh")")")"
+assert_eq "[#2660/DSGRCP-1] a judge searches the copy" "allow" "$(_dec "$(zb_rf_ask "$_j" Grep "$(_gp "$COPY/scripts")")")"
+assert_eq "[#2660/DSGLCP-1] a judge lists the copy" "allow" "$(_dec "$(zb_rf_ask "$_j" Glob "$(_gl "$COPY/scripts")")")"
+
+# ── DSNOJG ──────────────────────────────────────────────────────────────────
+# Given — a writing call, in a run that holds the copy
+for _words in 'read-files, edit-files, run-commands' 'read-files, edit-files' 'read-files, run-commands'; do
+    _h="$(zb_rf_pre "$(zb_rf_plugin build "$_words")")"
+    # When — its model asks to Read a file in the copy
+    # Then — refused
+    assert_eq "[#2660/DSNOJG-1] a call with $_words is refused the copy" "deny" \
+        "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$COPY/scripts/a.sh")")")"
+done
+
+# ── DSTEST DSGRTF DSGLTF ────────────────────────────────────────────────────
+# Given — test-author's call: given the copy, and with it the test folders
+_h="$(ZBUILD_ROUTE_BASE_CODE="$COPY" zb_rf_pre "$(zb_rf_plugin author 'read-files, edit-files, run-commands')")"
+# When — the model reads, searches or lists a test folder
+# Then — allowed
+for _p in tests/unit/a-test.sh plugins/agent/x/tests/b-test.sh; do
+    assert_eq "[#2660/DSTEST-1] reads $_p" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$RF_R/$_p")")")"
+done
+assert_eq "[#2660/DSGRTF-1] searches the tests" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$RF_R/tests")")")"
+assert_eq "[#2660/DSGLTF-1] lists the tests" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$RF_R/tests")")")"
+# Cleanup
+unset ZBUILD_STATE_DIR
+
+# ── DSCLOS ──────────────────────────────────────────────────────────────────
+# Given — the call's hook, in a tree with no definition of what a secret is
+mkdir -p "$RF_T/nopat/core" "$RF_T/nopat/scripts"
+cp -R "$REPO_ROOT/core/router" "$RF_T/nopat/core/"; cp -R "$REPO_ROOT/scripts/lib" "$RF_T/nopat/scripts/"
+_broken="${H//"$REPO_ROOT/core/router/tool-hook.sh"/"$RF_T/nopat/core/router/tool-hook.sh"}"
+assert_contains "[#2660/DSCLOS-1] the hook under test is the tree's copy" "$_broken" "$RF_T/nopat/"
+assert_eq "[#2660/DSCLOS-1] with the definitions there, the read passes" "allow" \
+    "$(_dec "$(zb_rf_ask "$_broken" Read "$(_rd "$RF_R/scripts/a.sh")")")"
+rm "$RF_T/nopat/scripts/lib/secret-patterns.sh"
+# When — the model asks to Read a file of the repository
+_o="$(zb_rf_ask "$_broken" Read "$(_rd "$RF_R/scripts/a.sh")")"
+# Then — refused, saying why
+assert_eq "[#2660/DSCLOS-1] the read is refused" "deny" "$(_dec "$_o")"
+assert_contains "[#2660/DSCLOS-1] ...saying the secret check is missing" "$(_why "$_o")" "secret"
+
+# ── DSTOKN DSTKSR ───────────────────────────────────────────────────────────
+# Given — a call with a GitHub token folder inside its stage scratch
+export GH_TOKEN="gh""p_$(printf 'a%.0s' {1..36})"   # made at run time
+_h="$(zb_rf_pre "$(zb_rf_plugin lookup 'read-files, read-github')")"
+assert_file_exists "[#2660/DSTOKN-1] the router wrote the token file" "$RF_SCRATCH/.zb-gh/token"
+# When — the model reads the token file, or searches a folder holding it
+_o="$(zb_rf_ask "$_h" Read "$(_rd "$RF_SCRATCH/.zb-gh/token")")"
+# Then — refused as the token folder's
+assert_eq "[#2660/DSTOKN-1] the token file is refused" "deny" "$(_dec "$_o")"
+assert_contains "[#2660/DSTOKN-1] ...as the token's" "$(_why "$_o")" "token"
+_o="$(zb_rf_ask "$_h" Grep "$(_gp "$RF_SCRATCH")")"
+assert_eq "[#2660/DSTKSR-1] a search of a folder holding the token folder is refused" "deny" "$(_dec "$_o")"
+assert_contains "[#2660/DSTKSR-1] ...as reaching the token folder" "$(_why "$_o")" "token"
+# Cleanup
+unset GH_TOKEN
+
+# ── DSWEBS DSWEBF ───────────────────────────────────────────────────────────
+# Given — a call that may search and fetch from the web
+_h="$(zb_rf_pre "$(zb_rf_plugin web 'read-files, web-search')")"
+_key="AKI""A$(printf 'Q%.0s' {1..16})"
+# When — it asks for a search or a fetch holding a secret
+_o="$(zb_rf_ask "$_h" WebSearch "$(jq -cn --arg q "$_key leaked" '{query:$q}')")"
+_f="$(zb_rf_ask "$_h" WebFetch "$(jq -cn --arg u "https://example.com/?k=$_key" '{url:$u, prompt:"x"}')")"
+# Then — refused
+assert_eq "[#2660/DSWEBS-1] the search is refused" "deny" "$(_dec "$_o")"
+assert_eq "[#2660/DSWEBF-1] the fetch is refused" "deny" "$(_dec "$_f")"
+
+# ── DSSENT ──────────────────────────────────────────────────────────────────
+# Given — design's writing call, run by design's own code, whose prompt names
+# the copy of the code from before the change
+_sent="$(
+    export ZBUILD_RUN_ID=rf ZBUILD_STAGE_TRY=1 ZBUILD_CURRENT_STAGE=design ZBUILD_STATE_DIR="$RF_T/state-design"
+    A="$ZBUILD_STATE_DIR/artifacts"; mkdir -p "$A"
+    # shellcheck source=../lib/intake-records-fixture.sh
+    source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+    zb_test_stage_index "$ZBUILD_STATE_DIR/stage-inputs.json" \
+        "intake_records=$(zb_test_requirements "$ZBUILD_STATE_DIR/req/artifacts" '{"requirements":[{"id":"RQWORK-1","text":"the docs say so"}]}')"
+    export ZBUILD_STAGE_INPUTS="$ZBUILD_STATE_DIR/stage-inputs.json"
+    # shellcheck source=../../plugins/agent/design/plugin.sh
+    source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
+    set +e
+    echo "$ZBUILD_STATE_DIR/base-code/scripts/a.sh" > "$RF_MOCK/read-path"
+    rm -f "$RF_MOCK/calls" "$RF_MOCK"/decision-* "$RF_MOCK"/prompt-*
+    printf 'scope: all\n' > "$ZBUILD_STATE_DIR/scope-manifest.md"
+    # When — design's model asks to Read a file in that copy
+    ZBUILD_ROUTER_TIMEOUT=600 _design_stage_run_inner "$ZBUILD_STATE_DIR/scope-manifest.md" "$A" >/dev/null 2>&1
+    printf '%s' "$(cat "$RF_MOCK/decision-1" 2>/dev/null || echo no-call)"
+)"
+# Then — the read is allowed
+assert_contains "[#2660/DSSENT-1] design's prompt names the copy" "$(cat "$RF_MOCK/prompt-1" 2>/dev/null)" "$RF_T/state-design/base-code"
+if [[ "$_sent" == no-call ]]; then assert_fail "[#2660/DSSENT-1] design's call asked to read" "no call"
+else assert_eq "[#2660/DSSENT-1] design's writing call reads the copy" "allow" "$(_dec "$_sent")"; fi
+# Cleanup
+rm -f "$RF_MOCK/read-path"
+
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))

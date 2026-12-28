@@ -4,5 +4,11 @@
     "core/router/permissions.sh",
     "core/router/route.sh",
     "plugins/agent/design/lib/run.sh"
-  ]
+  ],
+  "owned_files": {
+    "test-author": [
+      "tests/unit/read-fence-test.sh",
+      "tests/unit/read-redact-test.sh"
+    ]
+  }
 }
