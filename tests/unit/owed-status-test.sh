@@ -42,6 +42,9 @@
 # OS13 [change] (ADR review on D-1) build's change with no step yet, given the
 #     step by a field line under it: its word on the step, read from what the
 #     reply sets, not what the record held before
+# OS17 [change] (correctness review on #2885) a reply with a status still owed,
+#     whose re-ask's call fails, costs nothing it read: what read is written, as
+#     when the reply asked again is unusable, and the take fails on the call
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -208,6 +211,13 @@ _ask13() { printf x >> "$T/calls"; printf '%s: open — reads the flag once, now
 : > "$T/calls"; zb_rec_reply_take "$T/os13-output.json" "$_m13" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask13 "the prompt" > /dev/null 2>&1
 assert_eq "[OS13] its own change given the step by a field line: written, asked once, the step its" "0|1|$_dp" \
     "$?|$(wc -c < "$T/calls" | tr -d ' ')|$(jq -r --arg c "$_c13" '.records[] | select(.id == $c) | .fields.step' "$T/os13-output.json")"
+
+# OS17: a status owed, then the re-ask's call fails.
+cp "$A/build-output.json" "$T/os16-output.json"; : > "$T/calls"
+_ask16() { printf x >> "$T/calls"; [[ "$(wc -c < "$T/calls")" -gt 1 ]] && return 1; printf '%s: holds — read once in main' "$_dp"; }
+zb_rec_reply_take "$T/os16-output.json" "$_m13" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask16 "the prompt" > /dev/null 2>&1
+assert_eq "[OS17] the call's failure (4), asked twice, the status it gave written" "4|2|holds" \
+    "$?|$(wc -c < "$T/calls" | tr -d ' ')|$(jq -r --arg r "$_dp" '[.answers[]? | select(.id == $r)][-1].state // "none"' "$T/os16-output.json")"
 
 cleanup_test_env
 print_test_results

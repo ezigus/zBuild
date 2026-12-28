@@ -10,15 +10,20 @@
 # LA1 [change] a re-ask the model answers in its answer, leaving the reply file
 #              as it was: its answer is the reply, and the reply file from
 #              before the re-ask is not read again
-# LA2 [change] a re-ask the model answers by writing the reply file: the file
+# LA2 [done]   a re-ask the model answers by writing the reply file: the file
 #              it wrote is the reply
 # LA3 [change] a re-ask whose call fails, writing nothing and answering
 #              nothing, is the call's failure, never an empty reply that passes
-# LA4 [change] a re-ask that gives nothing (no file written, its answer only
+# LA4 [done]   a re-ask that gives nothing (no file written, its answer only
 #              the stop word) never costs the first reply's records: the first,
 #              its line with a problem left out, is kept
 # LA5 [change] a re-ask whose call fails never costs the first reply's good
 #              records either: they are kept, and the failed call is noted
+# LA6 [change] a re-ask that did not finish is never read as a reply: one that
+#              timed out is the take's failure, timed_out, and a reply file it
+#              wrote part of is never applied; a first reply kept is kept
+# LA7 [change] a re-ask a signal stopped stops the take, even with a first
+#              reply kept
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -41,13 +46,14 @@ printf 'the first prompt\n' > "$PROMPT"
 
 # The model: the claude program the loop starts, at its outside edge (ADR-012).
 # It answers with $ANSWER, and writes $WRITE to the reply file when that is set,
-# as a model does with its Write tool; with $CALLFAIL set, the call fails.
+# as a model does with its Write tool; with $CALLFAIL set, the call ends with
+# that exit code (1 a failed call, 124 a timeout, 130 a signal), after writing.
 mkdir -p "$TEST_TEMP_DIR/bin"
 cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
 cat > /dev/null
-[[ -s "$CALLFAIL" ]] && { echo "API Error: 500" >&2; exit 1; }
 [[ -s "$WRITE" ]] && cp "$WRITE" "$RF"
+[[ -s "$CALLFAIL" ]] && { echo "API Error: 500" >&2; exit "$(cat "$CALLFAIL")"; }
 jq -n --rawfile r "$ANSWER" '{type:"result",result:$r,usage:{input_tokens:5,output_tokens:3}}'
 MOCK
 chmod +x "$TEST_TEMP_DIR/bin/claude"
@@ -85,7 +91,7 @@ assert_eq "[LA2] the reply file the model wrote for the re-ask is the reply" \
 
 print_test_section "LA3: a re-ask whose call fails"
 printf 'BUFIND-1: open — the first reply, numbered\n' > "$RF"
-: > "$ANSWER"; : > "$WRITE"; printf 'x\n' > "$CALLFAIL"
+: > "$ANSWER"; : > "$WRITE"; printf '1\n' > "$CALLFAIL"
 _la3="$(_take la3)"
 _la3w="${_la3#*|}"; _la3w="${_la3w%%|*}"
 assert_eq "[LA3] the take fails, with the call's word: not unusable, the word for a reply" "1|yes" \
@@ -99,8 +105,21 @@ assert_eq "[LA4] the first reply's good record is kept" "0||a good record" "$(_t
 
 print_test_section "LA5: a re-ask whose call fails, after a good record"
 printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
-: > "$ANSWER"; : > "$WRITE"; printf 'x\n' > "$CALLFAIL"
+: > "$ANSWER"; : > "$WRITE"; printf '1\n' > "$CALLFAIL"
 assert_eq "[LA5] the first reply's good record is kept" "0||a good record" "$(_take la5)"
 assert_contains "[LA5] ...and the failed call is noted" "$(cat "$A/build-output-la5.json.why")" "model call failed"
+
+print_test_section "LA6: a re-ask that timed out"
+printf 'BUFIND-1: open — the first reply, numbered\n' > "$RF"
+: > "$ANSWER"; printf 'BUFIND: open — partial, cut off\n' > "$WRITE"; printf '124\n' > "$CALLFAIL"
+assert_eq "[LA6] the take fails timed_out; the part it wrote is not applied" "1|timed_out|" "$(_take la6)"
+printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
+assert_eq "[LA6] ...and a first reply kept is kept, not the part" "0||a good record" "$(_take la6b)"
+
+print_test_section "LA7: a re-ask a signal stopped"
+printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
+: > "$ANSWER"; : > "$WRITE"; printf '130\n' > "$CALLFAIL"
+_la7="$(_take la7)"
+assert_eq "[LA7] the take stops, nothing applied" "1|" "${_la7%%|*}|${_la7##*|}"
 
 print_test_results

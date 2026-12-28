@@ -401,7 +401,7 @@ _zb_rec_hold_split() {
     _ZB_REC_HOLD_X=("${_f[@]:3}")
 }
 zb_rec_reply_take() {
-    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _left _held _txt _pass _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=() _keep_r="[]" _keep_u=""
+    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _left _held _txt _pass _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=() _keep_r="[]" _keep_u="" _cf=""
     _p="$_prompt"; _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""
     # What the model cannot fix is said before it is asked: rc 3. A file that cannot
     # be used keeps the library's rc 2 for the status line. With no file yet and a
@@ -412,7 +412,7 @@ zb_rec_reply_take() {
     fi
     for _try in 1 2; do
         # A failed call is the call's disposition, never the reply's form (ADR-067 §5).
-        _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; [[ "${_keep:-[]}" != "[]" && "${_ZB_SIGNAL_FIRED:-0}" != 1 ]] && { _probs="the model call failed (rc $_ZB_REC_TAKE_ASK_RC)"; break; }   # kept records outlive a failed re-ask
+        _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; [[ "$_keep" != "[]" && "${_ZB_SIGNAL_FIRED:-0}" != 1 ]] && (( _try == 2 && _ZB_REC_TAKE_ASK_RC != 130 )) && { _cf="the model call failed (rc $_ZB_REC_TAKE_ASK_RC)"; break; }   # as if unusable
             _zb_rec_take_fail "the model call failed (rc $_ZB_REC_TAKE_ASK_RC): the router's disposition, not the reply's form"; return 4; }
         # A signal that landed during the call ends the take: its stage is
         # stopping, so the model is asked no more and nothing is written (#2679).
@@ -486,7 +486,7 @@ zb_rec_reply_take() {
     # A soft problem never costs the reply: a first reply whose only problems
     # were soft stands when the one asked again cannot be used.
     if [[ -n "$_keep" ]]; then
-        _ZB_REC_TAKE_NOTES+="$_keep_soft"$'\n'"the reply asked again could not be used (${_probs//$'\n'/; }), so the first was kept"$'\n'
+        _ZB_REC_TAKE_NOTES+="$_keep_soft"$'\n'"the reply asked again could not be used (${_cf:-${_probs//$'\n'/; }}), so the first was kept"$'\n'
         # What the hook read off the kept reply is what the stage reads after.
         _ZB_REC_TAKE_OPS="$_keep" _ZB_REC_HOLD_X=("${_keep_x[@]}") _ZB_REC_HOLD_RAISED="$_keep_r" _ZB_REC_HOLD_UNSAID="$_keep_u"
         [[ "$_keep" == "[]" ]] && return 0
@@ -495,6 +495,6 @@ zb_rec_reply_take() {
         _ZB_REC_LIB_RC=$?; _ZB_REC_TAKE_OPS="[]"
         _zb_rec_take_fail "the records file refused the write for its own reasons: $_ZB_REC_ERR"; return 3
     fi
-    _zb_rec_take_unusable "$_file" "$_by" "$_ops" "$_held" "$_probs" "$_soft"
+    _zb_rec_take_unusable "$_file" "$_by" "$_ops" "$_held" "$_probs" "${_cf:+$_cf$'\n'}$_soft"; [[ -z "$_cf" ]] || return 4
     return 2
 }
