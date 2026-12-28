@@ -48,14 +48,14 @@ _in_ci() {
         "$@"
     ) > "$OUT" 2> "$ERR"
 }
-_report() { _in_ci bash "$REPO_ROOT/scripts/release-report-failure.sh" "$@"; }
+_invoke_failure_script() { _in_ci bash "$REPO_ROOT/scripts/release-report-failure.sh" "$@"; }
 
 # ─── [#2535/DSRFRP-1] the report comments the job name and the run link ───────
 # Given
 rgf_install "$TEST_TEMP_DIR/rgf-frp"
 rgf_seed 7 "$REL_TITLE" OPEN ""
 # When
-rc_frp=0; _report publish || rc_frp=$?
+rc_frp=0; _invoke_failure_script publish || rc_frp=$?
 # Then
 frp_comments="$(rgf_comments "$REL_TITLE")"
 assert_eq "[#2535/DSRFRP-1] the report exits 0" "0" "$rc_frp"
@@ -67,7 +67,7 @@ assert_contains "[#2535/DSRFRP-1] the comment holds the run's link" "$frp_commen
 rgf_install "$TEST_TEMP_DIR/rgf-fro"
 rgf_seed 101 "add scheduled release workflow" CLOSED "2026-07-05T10:00:00Z"
 # When
-rc_fro=0; _report open-release-pr || rc_fro=$?
+rc_fro=0; _invoke_failure_script open-release-pr || rc_fro=$?
 # Then
 assert_eq "[#2535/DSRFRO-1] the report exits 0" "0" "$rc_fro"
 assert_eq "[#2535/DSRFRO-1] the fake gh holds one issue titled '${REL_TITLE}'" "1" "$(rgf_count "$REL_TITLE")"
@@ -79,7 +79,7 @@ assert_contains "[#2535/DSRFRO-1] the comment holds the run's link" "$fro_commen
 # Given: a gh that fails every call
 rgf_install "$TEST_TEMP_DIR/rgf-frx"
 # When
-rc_frx=0; RGF_FAIL_ALL=1 _report publish || rc_frx=$?
+rc_frx=0; RGF_FAIL_ALL=1 _invoke_failure_script publish || rc_frx=$?
 # Then
 assert_eq "[#2535/DSRFRX-1] the report exits 0" "0" "$rc_frx"
 
