@@ -346,7 +346,7 @@ assert_eq "[E6] every stage's What you own opens with its job" "" "$_bad"
 # ─── E15: no numbered id as a record's form ──────────────────────────────────
 _bad=""
 for f in "$RAW"/*.txt; do
-    _n="$(grep -oE '[A-Z][A-Z0-9]{3,}-[0-9]+: [a-z-]+ — [^<]*<[^>]*>' "$f")" && { _s="${f##*/}"; _bad+="${_s%.txt}(${_n%%$'\n'*}) "; }
+    _n="$(grep -oE '[A-Z][A-Z0-9]{3,}-[0-9]+: [a-z-]+ (—|–|--?) [^<]*<[^>]*>' "$f")" && { _s="${f##*/}"; _bad+="${_s%.txt}(${_n%%$'\n'*}) "; }
 done
 assert_eq "[E15] no prompt shows a record line with a numbered id as its form" "" "$_bad"
 

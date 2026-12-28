@@ -72,6 +72,7 @@ zb_rec_loop_take() {
     local rec="$1" msg="$2" st="$3" hold="$4" rc=0
     _ZB_LOOP_TAKE_FAIL="" _ZB_LOOP_TAKE_WHY=""
     local -x _ZBL_REPO="$5" _ZBL_PROMPT_FILE="$7" _ZBL_TIER="$8" _ZBL_REPLY_FILE="$9"
+    # Read by _zb_rec_has_record_line in the ask's subshell by dynamic scope.
     local _ZBL_PX=""; [[ "$st" =~ \"prefix\"[[:space:]]*:[[:space:]]*\"([A-Z]*)\" ]] && _ZBL_PX="${BASH_REMATCH[1]}"
     # Read in place, as $( cat ) would give it: no cat (ADR-065). Not exported:
     # only this shell compares it, and a prompt over the environment's limit
