@@ -193,7 +193,7 @@ _reachability_check_flip() {
     acceptance_spec_run "$1" "$2/crev" "$3" "$t" "${_cf[@]}" || return 1
     while IFS=$'\t' read -r st f id _m; do [[ "$st" == failed ]] && _bad["$f"$'\t'"$id"]=1; done < "$2/crev"
     (( ${#_bad[@]} )) || return 1
-    git -C "$repo_root" show "HEAD:$target" > "$1/$target" 2>/dev/null || return 1
+    [[ "$target" != */* ]] || mkdir -p "$1/${target%/*}" 2>/dev/null; git -C "$repo_root" show "HEAD:$target" > "$1/$target" 2>/dev/null || return 1
     _ACCEPTANCE_RUN_CACHE_DIR="" acceptance_spec_run "$1" "$2/chead" "$3" "$t" "${_cf[@]}" || return 1   # the tree changed: never its cached run
     while IFS=$'\t' read -r st f id _m; do [[ "$st" == passed && -n "${_bad["$f"$'\t'"$id"]:-}" ]] && return 0; done < "$2/chead"
     return 1
