@@ -320,7 +320,7 @@ _design_validate() {
     _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_GONE="$gone" _DVAL_QS="$qs" _DVAL_SHOWN="$shown" _DVAL_ISSUE="$issue" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_BASE="${_DESIGN_BASE_DIR:-}" _DVAL_TIER="$tier"
     local framed
     # What it answers: the parts, questions and requirements it judges now.
-    framed="$(stage_prompt_compose_text --fresh --answers "$pids $rids" "$(_dval_prompt_own)" \
+    framed="$(stage_prompt_compose_text --check --answers "$pids $rids" "$(_dval_prompt_own)" \
         "$(_dval_prompt_judge "$reqv" "$desv" "$lims" "${_DESIGN_BASE_DIR:-}" "$issue")" \
         "- Do not suggest SPEC text, and do not rewrite the plan."$'\n'"- Answer only, in the form above.")" \
         || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }

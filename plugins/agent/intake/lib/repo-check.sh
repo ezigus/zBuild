@@ -256,7 +256,7 @@ _intake_repo_check() {
         # Its own tier and limits (the stage file's tiers: and limits:), in its
         # prompt's budget line too.
         local -x ZBUILD_ROUTE_CALL=repo
-        framed="$(stage_prompt_compose_parts --fresh --answers "$owed${fo:+ $fo}" "$(_irc_prompt "" "" "$base" "$goal")")" \
+        framed="$(stage_prompt_compose_parts --check --answers "$owed${fo:+ $fo}" "$(_irc_prompt "" "" "$base" "$goal")")" \
             || { _INTAKE_REPO_OUTCOME=misconfigured _INTAKE_REPO_REASON="the prompt could not be composed from the engine's blocks"; return 1; }
         _ireq_tier_v tier
         # ADR-069: a quote is checked in the commit the branch began from, the

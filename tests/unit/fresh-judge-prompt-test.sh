@@ -88,7 +88,7 @@ assert_contains "[J3] ...it is told to write its whole answer" "$_nt" "Write you
 _site_fresh() {   # <label> <file> <want: fresh|full>
     local f="$REPO_ROOT/$2" n_all n_fresh
     n_all="$(grep -cE 'stage_prompt_compose_(text|parts) ' "$f" || true)"
-    n_fresh="$(grep -cE 'stage_prompt_compose_(text|parts) --fresh ' "$f" || true)"
+    n_fresh="$(grep -cE 'stage_prompt_compose_(text|parts) --(fresh|check) ' "$f" || true)"   # a check is fresh (#2887)
     if [[ "$3" == fresh ]]; then
         assert_eq "[J4] $1 composes every prompt fresh" "$n_all" "$n_fresh"
         assert_gt "[J4] ...and composes one at all" "$n_all" "0"

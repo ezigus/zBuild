@@ -323,8 +323,8 @@ EOF
     # user 2026-12-14).
     local _sbr_sv="" _sbr_svf _sbr_seen="" _sbr_seenf="" _sbr_cr=""
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_sv "$manifest" answers 2>/dev/null
-    # A check (a fresh call) also judges the kinds its stage makes, never a
-    # finding (#2887); a building call may not state its own records' status.
+    # A check also judges the kinds its stage makes, never a finding (#2887):
+    # its own rules (_SBR_CHECK_RULES); no other call states its records' status.
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_cr "$manifest" creates 2>/dev/null
     _sbr_cr=" $_sbr_cr "; _sbr_svf="$_sbr_sv ${_sbr_cr// finding / }"
     # Not a kind whose status its own code states (states_itself, #2800).
@@ -337,7 +337,8 @@ EOF
     [[ -n "$_sbr_seen" ]] && _sbr_seen="- ${_sbr_seen//$'\n'/$'\n'  }"$'\n'
     [[ -n "$_sbr_seenf" ]] && _sbr_seenf="- ${_sbr_seenf//$'\n'/$'\n'  }"$'\n'
     _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}${_sbr_seen}"
-    _sbr_fr="${_head_fresh}${_write}${_budget}${_rules}${_sbr_seenf}"
+    _sbr_fr="${_head_fresh}${_write}${_budget}${_rules}${_sbr_seen}"
+    _SBR_CHECK_RULES="${_head_fresh}${_write}${_budget}${_rules}${_sbr_seenf}"
 }
 
 # _sp_own_notes_split_v <full_var> <fresh_var> <marked> [judge_var] — Previous
@@ -425,6 +426,7 @@ _stage_blocks_write_pw_rules() {
     _stage_block_rules_pair_v _r_full _r_fresh "$stage" "$state_dir" "$manifest" 2>/dev/null || return 1
     printf '%s' "$_r_full"   > "$dir/rules.md" 2>/dev/null || return 1
     printf '%s' "$_r_fresh"  > "$dir/rules-fresh.md" 2>/dev/null || return 1
+    printf '%s' "$_SBR_CHECK_RULES" > "$dir/rules-check.md" 2>/dev/null || return 1
 }
 
 # The record form's wordings every call that asks for records is given (moved
