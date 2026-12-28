@@ -152,6 +152,13 @@ assert_eq "[TS8] a run that exits 1 and left no result is broken" "broken" "$(_o
 R="$(_fx ts9 "$STD" "passed${T}tests/a-test.sh${T}A"$'\n'"passed${T}package.json${T}lint"$'\n'"passed${T}tests/a-test.sh${T}B"$'\n')"
 ZB_SUITE_CHECK_FILES=""; _test_run_inner "" "$R" "$ART/ts9.json" >/dev/null 2>&1 || true
 assert_eq "[TS9] the stage names the suite's checks that are no test file, each once" "pass|package.json" "$(_out ts9 .outcome)|$ZB_SUITE_CHECK_FILES"
+# A later round that runs only some test files (a red one, so no full run
+# follows) still names the suite's checks: kept from its last full run.
+mkdir -p "$R/tests"; printf 'true\n' > "$R/tests/a-test.sh"; printf '%s' "failed${T}tests/a-test.sh${T}A"$'\n' > "$R/canned.txt"
+git -C "$R" add -A; git -C "$R" -c user.name=t -c user.email=t@t commit -qm red
+printf '["tests/a-test.sh"]' > "$TEST_TEMP_DIR/red.json"
+ZB_SUITE_CHECK_FILES=""; ZBUILD_TEST_RED_SET="$TEST_TEMP_DIR/red.json" _test_run_inner "" "$R" "$ART/ts9.json" >/dev/null 2>&1 || true
+assert_eq "[TS9] a round that ran only some test files names the checks of its last full run" "fail|package.json" "$(_out ts9 .outcome)|$ZB_SUITE_CHECK_FILES"
 
 cleanup_test_env
 print_test_results  # exits with $FAIL

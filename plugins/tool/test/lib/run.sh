@@ -173,7 +173,7 @@ _test_run_inner() {
             _test_read_result "$_lines" "$tmp"
             run_mode="targeted+full"
         fi
-        raw_output="$_TS_OUT"; test_rc="$_TS_RC"; actual_test_cmd="$_TS_CMD"; _test_lines_checks_v ZB_SUITE_CHECK_FILES "$_lines"   # the put-back reads it
+        raw_output="$_TS_OUT"; test_rc="$_TS_RC"; actual_test_cmd="$_TS_CMD"; _test_checks_kept_v ZB_SUITE_CHECK_FILES "$_lines" "$run_mode" "$output_json"
     fi
     test_output="$(_zbuild_sanitize_test_output <<< "$raw_output")"
     test_output="${test_output:0:10240}"

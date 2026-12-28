@@ -73,6 +73,15 @@ _test_lines_checks_v() {
     done < "$2"
 }
 
+# _test_checks_kept_v <var> <lines> <run mode> <output json> — the suite's
+# checks for the put-back (#2888): from a full run's lines, kept beside the
+# output; a run of only some test files names those its last full run named.
+_test_checks_kept_v() {
+    local -n _tck="$1"; local _k; _k="${4%/*}/test-suite-checks.txt"   # beside test-red-set.json, read the same way
+    if [[ "$3" == targeted ]]; then _tck=""; [[ -f "$_k" ]] && IFS= read -r _tck < "$_k"; return 0; fi
+    _test_lines_checks_v "$1" "$2"; printf '%s\n' "$_tck" > "$_k" 2>/dev/null || true
+}
+
 # _test_lines_failing_files <lines> — the files of the failed and not-built
 # tests, one per line, each once.
 _test_lines_failing_files() {
