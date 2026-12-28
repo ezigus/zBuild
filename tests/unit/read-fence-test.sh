@@ -107,6 +107,13 @@ _refused "[#2660/DSGBPT-1]" "Glob pattern ~/.config/**" "$(zb_rf_ask "$H" Glob "
 _refused "[#2660/DSGBPT-1]" "Glob pattern ../elsewhere/*" "$(zb_rf_ask "$H" Glob "$(_pat '../elsewhere/*')")"
 _refused "[#2660/DSGBPT-1]" "Glob pattern climbing from its folder" \
     "$(zb_rf_ask "$H" Glob "$(jq -cn --arg p "$RF_R/scripts" '{pattern:"../../elsewhere/*", path:$p}')")"
+# What comes before the first wildcard is inside the places: it climbs out after
+# it, or one brace branch names an outside path
+# shellcheck disable=SC2088
+for _p in '*/../../elsewhere/*' 'scripts/*/../../../elsewhere/*' '{/etc/*,scripts/*}' \
+    '{scripts/*,/etc/*}' '{scripts/*,~/.config/*}'; do
+    _refused "[#2660/DSGBPT-1]" "Glob pattern $_p" "$(zb_rf_ask "$H" Glob "$(_pat "$_p")")"
+done
 
 # ── DSABSL DSDOTS DSGREP DSGRDD DSGLOB DSGBDD DSGBPT: shifted fields ────────
 # Given — a call with read-files, and a text of the model's holding a character
