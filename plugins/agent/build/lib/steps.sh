@@ -407,8 +407,7 @@ Judge only these steps: add none of your own. A step
 does part of what the SPECs it serves say (its serves: field): an answer that does
 what the step says but breaks one of those SPECs does not hold.
 
-Answer each answer (each change record, by its id), one block
-each, a blank line after each. One that does not hold is answered by a finding about it:
+Your finding about an answer looks like this:
 BUCHCK: open — <what the step asks that the line or the reason does not show> — ACCEPTED IF: <the step, in its own words>
 about: <its id>
 EOF

@@ -46,8 +46,8 @@ repository as it is still need it? Answer only with records, one block each, a
 blank line after each.
 
 A requirement still needed — the repository does not do it yet, and no ADR
-forbids it — holds: its why says why it is still needed. One that does not
-hold is answered by a finding about it, its code RQ, then 3 or
+forbids it — holds: its why says why it is still needed. Your finding about
+one that does not hold has the code RQ, then 3 or
 4 capital letters or digits, a letter first, that say what it is about, with no number:
 RQCODE: open — <what is wrong> — ACCEPTED IF: <what the issue could ask instead, or: the requirement is dropped>
 type: <already-true, contradicts-adr or gone>

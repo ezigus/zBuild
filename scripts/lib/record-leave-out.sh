@@ -6,8 +6,9 @@
 # rest. The why is a soft problem: the take asks again once, naming it; still
 # wrong, the rest is written and the why becomes a note (_ZB_REC_TAKE_NOTES).
 # What the item was about stays unjudged, so it is still owed: it never passes.
-# The reader's own problems on a line follow the same rule (#2798): the take
-# blanks that record out (_zb_rec_take_blank), reads the rest again and keeps it.
+# The reader's own problems on a line leave that record out too (#2798): the take
+# blanks it (_zb_rec_take_blank), reads the rest again and keeps it, the why a
+# note, never alone asked again (#2887).
 
 # zb_rec_hold_leave <line> <why> — leave the change on <line> out; no process.
 zb_rec_hold_leave() {

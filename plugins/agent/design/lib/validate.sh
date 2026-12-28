@@ -46,8 +46,8 @@ ${_DJR_COVER}
 Answer only with records, one block each, a blank line after each.
 
 Every requirement under TO JUDGE holds when the SPECs cover it all, its why
-naming them (covered by <the SPEC ids>). One they do not cover is answered by
-a finding about it:
+naming them (covered by <the SPEC ids>). Your finding about one they do not
+cover looks like this:
 ${_px}COVR: open — <what no SPEC covers> — ACCEPTED IF: <what the SPECs must demand for it to be covered>
 check: uncovered
 about: <the requirement's id>
@@ -57,8 +57,8 @@ cover it and the issue must be fixed by its owner: check: none, and ACCEPTED IF
 says what the requirement must say for a test to observe it.
 
 Every SPEC, step and decision under TO JUDGE holds when nothing is wrong with
-it. One with something wrong is answered by a finding about it, one for each
-thing wrong:
+it. Your finding about one with something wrong, one for each thing wrong,
+looks like this:
 ${_px}CHCK: open — <the line>: <the problem>: <why> — ACCEPTED IF: <what must be true of it to be accepted>
 check: <the problem>
 about: <its id>
