@@ -43,7 +43,8 @@
 #     step by a field line under it: its word on the step, read from what the
 #     reply sets, not what the record held before
 # OS17 [done] (sre review on #2885) build's loop call, a status still owed, and
-#     a re-ask the model answers in prose, writing nothing: no new reply, so
+#     a re-ask the model answers in prose (a line of its own with a colon too),
+#     writing nothing: no new reply, so
 #     the first stands and what it read is written, as when it is unusable
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -212,20 +213,24 @@ _ask13() { printf x >> "$T/calls"; printf '%s: open — reads the flag once, now
 assert_eq "[OS13] its own change given the step by a field line: written, asked once, the step its" "0|1|$_dp" \
     "$?|$(wc -c < "$T/calls" | tr -d ' ')|$(jq -r --arg c "$_c13" '.records[] | select(.id == $c) | .fields.step' "$T/os13-output.json")"
 
-# OS17: the loop take; the model is the claude program it starts (ADR-012).
+# OS17: the loop take; the model is the claude program it starts (ADR-012),
+# answering $T/a17 and writing nothing.
 mkdir -p "$T/bin" "$T/repo17"; git -C "$T/repo17" init -q
-printf '#!/usr/bin/env bash\ncat > /dev/null\njq -n %s\n' \
-    "'{type:\"result\",result:\"I added it to the reply file.\\n\\nLOOP_COMPLETE\",usage:{input_tokens:5,output_tokens:3}}'" > "$T/bin/claude"
-chmod +x "$T/bin/claude"
-cp "$A/build-output.json" "$T/os17-output.json"; printf 'the prompt\n' > "$T/p17"; printf '%s: holds — read once in main\n' "$_dp" > "$T/r17"
-_o17="$(PATH="$T/bin:$PATH" bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/core/event-bus/event-bus.sh"
-    source "$1/core/router/route.sh" >/dev/null 2>&1; source "$1/scripts/lib/record-takes.sh"
-    export ZBUILD_CURRENT_STAGE=build ZBUILD_SCOPE_OVERRIDE=1
-    zb_rec_loop_take "$2" "$3" "{\"by\":\"build\",\"prefix\":\"BU\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" "" \
-        "$4" "$5" "$6" T2 "$7" >/dev/null 2>&1; printf "%s|%s" "$?" "$_ZB_LOOP_TAKE_FAIL"' \
-    _ "$REPO_ROOT" "$T/os17-output.json" "$_m13" "$T/repo17" "$A" "$T/p17" "$T/r17")"
-assert_eq "[OS17] unusable, and the status it gave is written" "1|unusable|holds" \
-    "$_o17|$(jq -r --arg r "$_dp" '[.answers[]? | select(.id == $r)][-1].state // "none"' "$T/os17-output.json")"
+printf '#!/usr/bin/env bash\ncat > /dev/null\njq -n --rawfile r "%s" %s\n' "$T/a17" \
+    "'{type:\"result\",result:\$r,usage:{input_tokens:5,output_tokens:3}}'" > "$T/bin/claude"
+chmod +x "$T/bin/claude"; printf 'the prompt\n' > "$T/p17"; _n17=0
+for _a17 in 'I added it to the reply file.' 'NOTE: I added it to the reply file.'; do
+    _n17=$((_n17 + 1)); printf '%s\n\nLOOP_COMPLETE\n' "$_a17" > "$T/a17"
+    cp "$A/build-output.json" "$T/os17-$_n17.json"; printf '%s: holds — read once in main\n' "$_dp" > "$T/r17"
+    _o17="$(PATH="$T/bin:$PATH" bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/core/event-bus/event-bus.sh"
+        source "$1/core/router/route.sh" >/dev/null 2>&1; source "$1/scripts/lib/record-takes.sh"
+        export ZBUILD_CURRENT_STAGE=build ZBUILD_SCOPE_OVERRIDE=1
+        zb_rec_loop_take "$2" "$3" "{\"by\":\"build\",\"prefix\":\"BU\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" "" \
+            "$4" "$5" "$6" T2 "$7" >/dev/null 2>&1; printf "%s|%s" "$?" "$_ZB_LOOP_TAKE_FAIL"' \
+        _ "$REPO_ROOT" "$T/os17-$_n17.json" "$_m13" "$T/repo17" "$A" "$T/p17" "$T/r17")"
+    assert_eq "[OS17] answered \"$_a17\": unusable, and the status it gave is written" "1|unusable|holds" \
+        "$_o17|$(jq -r --arg r "$_dp" '[.answers[]? | select(.id == $r)][-1].state // "none"' "$T/os17-$_n17.json")"
+done
 
 cleanup_test_env
 print_test_results

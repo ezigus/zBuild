@@ -31,7 +31,7 @@ declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-
 # or what it gave has no line in the record form: the stop word, prose) leaves
 # the first standing, read again, so it costs nothing the first read (ADR-067 §5).
 _zb_rec_loop_ask() {
-    local _r="" _c=0 _first="" _rl=$'\n''[[:space:]]*[A-Z][A-Z0-9]{3,}(-[0-9]+)?:'
+    local _r="" _c=0 _first="" _rl=$'\n''[[:space:]]*[A-Z][A-Z0-9]{3,}(-[0-9]+)?: [a-z][a-z-]* — '
     [[ -s "$_ZBL_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_ZBL_REPLY_FILE" || true; }
     if [[ "$1" != "${_ZBL_FIRST_PROMPT:-}" ]]; then
         _first="$_r" _r=""
