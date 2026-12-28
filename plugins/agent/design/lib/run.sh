@@ -49,6 +49,8 @@ _design_stage_run_inner() {
     local _base_dir=""
     judge_base_dir_v _base_dir "$repo_root" 2>/dev/null || _base_dir=""
     local _DESIGN_BASE_DIR="$_base_dir"
+    # #2660 (ADR-003 §4): design's writing call is sent to the copy, so it may read it.
+    local -x ZBUILD_ROUTE_READ_BASE="$_base_dir"
 
     # What the writing call is shown: the issue's requirements and limits, and
     # design's own records (its parts, its open findings) with the findings

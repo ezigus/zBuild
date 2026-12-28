@@ -453,8 +453,8 @@ _route_call_claude() {
             claude "${_claude_args[@]}" <"$_prompt_in" 2>"$stderr_file"
         )" || rc=$?
     fi
-    # #2139: keep the step stream for the diagnostic; everything below reads
-    # the envelope, exactly as it did when the CLI printed only that.
+    _route_report_masked_reads
+    # #2139: keep the stream to diagnose with; read the envelope from here on.
     local _sync_stream="$response"
     response="$(_route_stream_envelope_text <<< "$_sync_stream")"
     # #2464 (ADR-067 §7): the files a judging call opened, for its kept answer.
@@ -886,10 +886,8 @@ _route_to_model_loop_run() {
     # top-level PID. That is what lets the loop pre-abort in <2.5s even when
     # claude, or any child it spawned, ignores or delays SIGTERM.
     #
-    # #2056: `set -m` — bash job control — puts the backgrounded job in its
-    # OWN PROCESS GROUP, so PGID == $!. `kill -- -$!` then reaches the whole
-    # claude tree, and `exec` keeps $! pointing at the real process rather
-    # than a wrapping subshell.
+    # #2056: `set -m` puts the backgrounded job in its OWN PROCESS GROUP, so
+    # PGID == $!; `exec` keeps $! the real process, not a wrapping subshell.
     #
     # This replaced `setsid -w`, which was wrong here in two ways.
     #
@@ -906,10 +904,8 @@ _route_to_model_loop_run() {
     # fork below — precisely the failure the old comment here described and
     # believed `exec` had prevented.
     #
-    # Job control is POSIX and behaves identically on macOS and Linux, needs
-    # no external binary, and gives PGID == PID deterministically. It is
-    # already used for exactly this in core/pipeline/runner.sh,
-    # plugins/tool/test/plugin.sh and three integration tests.
+    # Job control is POSIX, the same on macOS and Linux, needs no external
+    # binary, and gives PGID == PID deterministically.
     #
     # Opened and closed tightly: `set -m` also turns on job-control messages
     # on stderr, which is noise anywhere but the spawn itself.
@@ -941,6 +937,7 @@ _route_to_model_loop_run() {
     # reachable by `zbuild cleanup --pgroups` afterwards (#2018).
     zbuild_pg_register "$_ROUTE_LOOP_CHILD_PGID" 2>/dev/null || true
     wait "$_ROUTE_LOOP_CHILD_PID" 2>/dev/null || rc=$?
+    _route_report_masked_reads
     _ROUTE_LOOP_CHILD_PID=""
     _ROUTE_LOOP_CHILD_PGID=""
     # #2139: the envelope everything below reads is the stream's result line.

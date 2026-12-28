@@ -38,7 +38,36 @@ _ZB_SECRET_PEM_RE="-----""BEGIN [A-Z0-9 ]*PRIVATE"" KEY-----"
 # credential contains them, but `token = substr(rest, RSTART)` does. 8-char
 # minimum keeps bare `keyword=` references from matching. The optional quote
 # BEFORE the delimiter is for JSON keys: `"api_key": "v..."`.
-_ZB_SECRET_CRED_RE=$'(api[_-]?key|secret|token|password|passwd)[\'"]?[[:space:]]*[:=][[:space:]]*[\'"]?[^$\'"[:space:](),][^[:space:]\'"(),]{7,}'
+# In two parts, the name with its delimiter and the value, so that the masking of
+# a read result (#2660) can take out the value alone.
+_ZB_SECRET_CRED_KEY_RE=$'(api[_-]?key|secret|token|password|passwd)[\'"]?[[:space:]]*[:=][[:space:]]*'
+_ZB_SECRET_CRED_VAL_RE=$'[^$\'"[:space:](),][^[:space:]\'"(),]{7,}'
+_ZB_SECRET_CRED_RE="${_ZB_SECRET_CRED_KEY_RE}[\"']?${_ZB_SECRET_CRED_VAL_RE}"
+# Where a private key ends.
+_ZB_SECRET_PEM_END_RE="-----""END [A-Z0-9 ]*PRIVATE"" KEY-----"
+
+# ─── zbuild_mask_secrets_jq <program> [jq args...] (#2660, ADR-004) ──────────
+# jq over stdin, where zb_mask_secrets is a JSON value with every detected value
+# in every string replaced by <secret>, its shape and keys kept. A match is
+# widened to the whole value: a private key through its END line (or the end of
+# the string), a credential to its closing quote, or else to the next white
+# space. The private key goes first, so no other pattern cuts its BEGIN line.
+read -r -d '' _ZB_SECRET_MASK_JQ <<'JQ' || true
+def zb_mask_secrets: walk(if type != "string" then . else
+    gsub($pem + "(?:[\\s\\S]*?" + $pem_end + "|[\\s\\S]*)"; "<secret>")
+    | gsub($gh; "<secret>")
+    | gsub($aws; "<secret>")
+    | gsub("(?<k>" + $key + ")(?<q>[\"'])" + $val + "(?:\\\\.|(?!\\k<q>)[^\\n])*"; "\(.k)\(.q)<secret>"; "i")
+    | gsub("(?<k>" + $key + ")" + $val + "[^[:space:]]*"; "\(.k)<secret>"; "i")
+    end);
+JQ
+zbuild_mask_secrets_jq() {
+    local _zmj_p="$1"; shift
+    jq "$@" --arg pem "$_ZB_SECRET_PEM_RE" --arg pem_end "$_ZB_SECRET_PEM_END_RE" \
+        --arg gh "$_ZB_SECRET_GH_RE" --arg aws "$_ZB_SECRET_AWS_RE" \
+        --arg key "$_ZB_SECRET_CRED_KEY_RE" --arg val "$_ZB_SECRET_CRED_VAL_RE" \
+        "$_ZB_SECRET_MASK_JQ $_zmj_p"
+}
 
 # ─── zbuild_mask_secrets_v <var> <text> (#2582) ──────────────────────────────
 # <text> with each match of the patterns above replaced by <secret>, by the

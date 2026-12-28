@@ -32,6 +32,10 @@
 #                        file in the copy of the code from before the change
 #                        (ADR-067 §7); files in the test folders and the copy
 #                        stay readable
+#   --read-dir <dir>     (#2660, ADR-003 §4, repeatable) Read, Grep and Glob
+#                        reach only these folders and the notes file, the path
+#                        resolved first (~, .., the call's folder, links); and
+#                        none of them runs when what a secret is cannot be loaded
 # And always: a subagent asked for by its own model is refused — it runs on the
 # call's model (ADR-003); a web search or fetch holding text that looks like a
 # secret is refused (ADR-004).
@@ -41,17 +45,44 @@
 # model; the hook sees a subagent's tool calls too; the subagent tool is named
 # Agent in the hook's input (Task in --tools).
 #
+# tool-hook.sh --mask-reads <log> (#2660, ADR-004) is the call's PostToolUse
+# hook for Read, Grep and Glob: it replaces a result that holds a secret value
+# with one that does not, and notes it in <log> for the router. A result it
+# cannot check ends the model's turn.
+#
 # Claude runs it with the call's tool input as JSON on stdin; it prints nothing
 # to allow, or a deny decision. Builtins but for one jq, and only for a tool a
 # guard reads.
 
+if [[ "${1:-}" == --mask-reads ]]; then
+    log="${2:-}" out=""
+    # One jq: "same" when nothing matched, else the answer. Nothing is a failure.
+    # The $ names in the program are jq's.
+    # shellcheck disable=SC2016
+    # shellcheck source=../../scripts/lib/secret-patterns.sh
+    if source "${BASH_SOURCE[0]%/*}/../../scripts/lib/secret-patterns.sh" 2>/dev/null \
+        && out="$(zbuild_mask_secrets_jq '.tool_response as $r | ($r | zb_mask_secrets) as $m
+            | if $m == $r then "same"
+              else {hookSpecificOutput: {hookEventName: "PostToolUse", updatedToolOutput: $m}} end' -c 2>/dev/null)" \
+        && [[ -n "$out" ]]; then
+        [[ "$out" == '"same"' ]] && exit 0
+        printf 'redacted\n' >> "$log"
+        printf '%s\n' "$out"
+    else
+        printf 'withheld\n' >> "$log"
+        printf '%s\n' '{"continue":false,"stopReason":"A read result could not be checked for secrets, so it was not masked and the turn is ended."}'
+    fi
+    exit 0
+fi
+
 git_only=0 gh_read=0 secret_dir="" code_copy="" repo="" done_word="" time_limit="" turn_limit=""
-globs=()
+globs=() places=()
 while [[ $# -gt 2 ]]; do
     case "$1" in
         --git-only)   git_only=1; shift ;;
         --gh-read)    gh_read=1; shift ;;
         --secret-dir) secret_dir="${2%/}"; shift 2 ;;
+        --read-dir)   places+=("$2"); shift 2 ;;
         --repo)       repo="${2%/}"; shift 2 ;;
         --code-copy)  code_copy="${2%/}"; shift 2 ;;
         --test-glob)  globs+=("$2"); shift 2 ;;
@@ -163,6 +194,96 @@ _git_spares_secret() {
     return 0
 }
 
+# _resolve_v <var> <absolute path> [lexical] — <path> with . and .. taken out and,
+# but for [lexical], each link followed as the system follows it. rc 1 on a
+# link that cannot be read or a chain of more than 40.
+_resolve_v() {
+    local -n _rv="$1"
+    local rest="$2" lexical="${3:-}" out="" part t hops=0
+    while [[ -n "$rest" ]]; do
+        part="${rest%%/*}"
+        if [[ "$rest" == */* ]]; then rest="${rest#*/}"; else rest=""; fi
+        case "$part" in
+            ""|.) continue ;;
+            ..) out="${out%/*}"; continue ;;
+        esac
+        if [[ -z "$lexical" && -L "$out/$part" ]]; then
+            hops=$(( hops + 1 )); (( hops <= 40 )) || return 1
+            t="$(readlink "$out/$part")" || return 1
+            [[ "$t" == /* ]] && out=""
+            rest="$t${rest:+/$rest}"
+        else
+            out+="/$part"
+        fi
+    done
+    _rv="${out:-/}"
+}
+
+# _abs_v <var> <path> <folder> — <path> as the tool reads it: blanks around it
+# dropped, ~ as HOME, a relative one from <folder>. rc 1 for ~user.
+_abs_v() {
+    local -n _av="$1"
+    local p="$2"
+    p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
+    # shellcheck disable=SC2088  # the tilde is matched as text, not expanded
+    case "$p" in
+        '~')   p="${HOME:-}" ;;
+        '~/'*) p="${HOME:-}/${p#??}" ;;
+        '~'*)  return 1 ;;
+    esac
+    [[ "$p" == /* ]] || p="$3${p:+/$p}"
+    _av="$p"
+}
+
+# _in_places <absolute path> — rc 0 when it is the notes file, or lies in a place,
+# both as the system resolves it and with its .. taken out first: a tool may do
+# either.
+_in_places() {
+    local lex r d rd nr="" v ok
+    _resolve_v lex "$1" lexical
+    [[ -n "$notes" ]] && { _resolve_v nr "$notes" || nr=""; }
+    for v in "$1" "$lex"; do
+        _resolve_v r "$v" || return 1
+        [[ -n "$nr" && "$r" == "$nr" ]] && continue
+        ok=""
+        for d in "${places[@]}"; do
+            [[ "$d" == /* ]] || d="$PWD/$d"
+            _resolve_v rd "$d" || continue
+            rd="${rd%/}"
+            [[ "$r" == "$rd" || "$r" == "$rd"/* ]] && { ok=1; break; }
+        done
+        [[ -n "$ok" ]] || return 1
+    done
+    return 0
+}
+
+_outside() {
+    local list="" d
+    for d in "${places[@]}"; do list+="${list:+, }$d"; done
+    _deny "Refused: $1 is outside the places this call may read. It may read only what is in these folders: $list${notes:+, and its notes file, $notes}."
+}
+
+# _fence <tool> <path> <pattern> <call's folder> — refuses a read, search or
+# listing that reaches outside the places. A Glob's pattern names files too: its
+# part before the first wildcard is a folder, and what follows may not climb.
+_fence() {
+    local tool="$1" path="$2" pat="$3" cwd="${4:-$PWD}" folder lit="" rest="" part target
+    [[ "$tool" == Read && -z "$path" ]] && return 0
+    { _abs_v folder "$path" "$cwd" && _in_places "$folder"; } || _outside "$path"
+    [[ "$tool" == Glob && -n "$pat" ]] || return 0
+    rest="$pat"
+    while [[ -n "$rest" ]]; do
+        part="${rest%%/*}"
+        [[ "$part" == *[\*\?\[\{]* ]] && break
+        lit+="$part"
+        if [[ "$rest" == */* ]]; then rest="${rest#*/}"; lit+="/"; else rest=""; fi
+    done
+    local climbs='(^|[/{,])\.\.($|[/},])'
+    [[ "$rest" =~ $climbs || "$rest" == *'{/'* || "$rest" == *',/'* || "$rest" == *'{~'* || "$rest" == *',~'* ]] \
+        && _outside "the pattern $pat"
+    { _abs_v target "$lit" "$folder" && _in_places "$target"; } || _outside "the pattern $pat"
+}
+
 tool=""
 [[ "$input" =~ \"tool_name\"[[:space:]]*:[[:space:]]*\"([A-Za-z0-9_]+)\" ]] && tool="${BASH_REMATCH[1]}"
 
@@ -190,14 +311,14 @@ case "$tool" in
     Bash)                          (( git_only || gh_read )) || exit 0 ;;
     Agent|Task)                    ;;
     WebSearch|WebFetch)            ;;
-    Read|Grep|Glob)                [[ -n "$code_copy" || -n "$secret_dir" ]] || exit 0 ;;
+    Read|Grep|Glob)                [[ -n "$code_copy" || -n "$secret_dir" ]] || (( ${#places[@]} )) || exit 0 ;;
     *)                             exit 0 ;;
 esac
 
 # The fields a guard reads, one jq, split by the unit separator.
-IFS=$'\x1f' read -r -d '' f_cmd f_model f_text f_path < <(jq -j '.tool_input // {} |
-    [(.command // ""), (.model // ""), ((.query // "") + " " + (.url // "")),
-     (.file_path // .path // "")] | map(tostring) | join("\u001f")' <<< "$input" 2>/dev/null; printf '\0')
+IFS=$'\x1f' read -r -d '' f_ok f_cmd f_model f_text f_path f_pat f_cwd < <(jq -j '.cwd as $cwd | .tool_input // {} |
+    ["ok", (.command // ""), (.model // ""), ((.query // "") + " " + (.url // "")),
+     (.file_path // .path // ""), (.pattern // ""), ($cwd // "")] | map(tostring) | join("\u001f")' <<< "$input" 2>/dev/null; printf '\0')
 
 case "$tool" in
     Bash)
@@ -249,14 +370,22 @@ case "$tool" in
         ;;
 esac
 
-# Read, Grep or Glob. Glob lists names, never content.
-[[ "$tool" == Glob ]] && exit 0
-if [[ -n "$secret_dir" ]]; then
+# Read, Grep or Glob. The token folder first, then the places (#2660).
+if [[ -n "$secret_dir" && "$tool" != Glob ]]; then
     sp="$f_path" above=""
     [[ "$tool" == Grep ]] && { above=1; sp="${sp:-$PWD}"; }
     [[ -n "$sp" ]] && _near_secret "$sp" "$above" \
         && _deny "Refused: $sp holds, or is above, the folder of the engine's GitHub token, which no tool reads. Read or search elsewhere."
 fi
+if (( ${#places[@]} )); then
+    # What a result may not hold must be known before one is returned (ADR-004).
+    source "${BASH_SOURCE[0]%/*}/../../scripts/lib/secret-patterns.sh" 2>/dev/null \
+        || _deny "Refused: the check for secrets could not be loaded, so what a read returns cannot be checked."
+    [[ "$f_ok" == ok ]] || _deny "Refused: what this call asks to read could not be told."
+    _fence "$tool" "$f_path" "$f_pat" "$f_cwd"
+fi
+# Glob lists names, never content.
+[[ "$tool" == Glob ]] && exit 0
 [[ -n "$code_copy" ]] || exit 0
 p="$f_path"
 if [[ -z "$p" ]]; then

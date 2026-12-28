@@ -14,7 +14,10 @@
 # reading commands; read-github without run-commands only zbuild-gh-get
 # (core/router/gh-get.sh), and its call's environment holds no GitHub token
 # (_route_call_env); a call given the copy of the code from before the change
-# (ZBUILD_ROUTE_BASE_CODE — test-author's) reads existing code there. The hook
+# (ZBUILD_ROUTE_BASE_CODE — test-author's) reads existing code there. A call with
+# read-files reads only its places (#2660): the repository, the stage's scratch,
+# and the old copy for a judge (neither edit-files nor run-commands) or a call
+# sent to it (ZBUILD_ROUTE_BASE_CODE; design's ZBUILD_ROUTE_READ_BASE). The hook
 # checks every web search for secrets, needing no word from here.
 #
 # Sourced by route.sh. Sourced library: no set -euo pipefail.
@@ -41,7 +44,8 @@ _route_call_tools_prepare() {
     # ADR-054: a stage's calls are in its stage file.
     declare -F zb_stage_file_v >/dev/null 2>&1 || source "$_CALL_TOOLS_DIR/../../scripts/lib/item-ids.sh"
     zb_stage_file_v sf
-    local key="$sf|$call|$p|$base|$repo|${_TPL_SOURCE_FILE:-}|${ZBUILD_STAGE_SCRATCH:-}"
+    local copy=""; [[ -n "${ZBUILD_STATE_DIR:-}" && -d "${ZBUILD_STATE_DIR%/}/base-code" ]] && copy=1
+    local key="$sf|$call|$p|$base|$repo|${_TPL_SOURCE_FILE:-}|${ZBUILD_STAGE_SCRATCH:-}|${ZBUILD_STATE_DIR:-}|${ZBUILD_ROUTE_READ_BASE:-}|$copy"
     [[ "$key" == "$_ROUTE_TOOLS_KEY" ]] && return 0
     _ROUTE_TOOLS_KEY="" _ROUTE_TOOL_ARGS=() _ROUTE_HOOK_FLAGS=() _ROUTE_CALL_WORDS="" _ROUTE_CALL_NAME="$call"
     _ROUTE_GH_BIN="" _ROUTE_GH_SECRET_DIR=""
@@ -86,6 +90,7 @@ _route_call_hook_flags() {
     local w=" $1 " g globs
     [[ "$w" == *" read-git "* && "$w" != *" run-commands "* ]] && _ROUTE_HOOK_FLAGS+=(--git-only)
     [[ "$w" == *" read-github "* && "$w" != *" run-commands "* ]] && _route_call_gh_read
+    [[ "$w" == *" read-files "* ]] && _route_call_read_dirs "$w" "$2" "$3"
     if [[ -n "$3" && "$w" == *" read-files "* ]]; then
         _ROUTE_HOOK_FLAGS+=(--repo "$2" --code-copy "$3")
         # shellcheck source=../../scripts/lib/test-paths.sh
@@ -96,6 +101,20 @@ _route_call_hook_flags() {
         for g in ${_gl[@]+"${_gl[@]}"}; do _ROUTE_HOOK_FLAGS+=(--test-glob "$g"); done
     fi
     return 0
+}
+
+# _route_call_read_dirs <words> <repo> <base> — the places a call with read-files
+# may read (#2660, ADR-003 §4), a --read-dir each.
+_route_call_read_dirs() {
+    local d="${ZBUILD_STAGE_SCRATCH:-}" copy="${3:-${ZBUILD_ROUTE_READ_BASE:-}}"
+    [[ -n "$d" ]] || zbuild_engine_tmpdir_v d
+    _ROUTE_HOOK_FLAGS+=(--read-dir "$2" --read-dir "$d")
+    if [[ -z "$copy" && "$1" != *" edit-files "* && "$1" != *" run-commands "* ]]; then
+        # shellcheck source=../../scripts/lib/judge.sh
+        declare -F judge_base_path_v >/dev/null 2>&1 || source "$_CALL_TOOLS_DIR/../../scripts/lib/judge.sh"
+        judge_base_path_v copy && [[ -d "$copy" ]] || copy=""
+    fi
+    [[ -z "$copy" ]] || _ROUTE_HOOK_FLAGS+=(--read-dir "$copy")
 }
 
 # _route_call_gh_read — read-github's guard (#2584, ADR-003 §3): the shell

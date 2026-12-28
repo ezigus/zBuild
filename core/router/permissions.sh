@@ -65,6 +65,8 @@ source "${BASH_SOURCE[0]%/*}/../../scripts/lib/json-text.sh"
 # `ps` and shell history, and it is a durable diffable record of the spawn.
 _ZBUILD_PERMISSIONS_SETTINGS_FILE=""
 _ZBUILD_PERMISSIONS_DIRS=()
+# #2660: what the call's mask hook writes, read by _route_report_masked_reads.
+_ROUTE_MASK_LOG=""
 
 # _zbuild_permissions_artifact_dir
 # The run's artifact dir — where EVERY model-written stage output lands (#1961).
@@ -161,9 +163,20 @@ _zbuild_build_permissions_settings() {
     done <<< "$_priv"
     local _hook_cmd; _zbuild_tool_hook_cmd_v _hook_cmd "$_secs"
     _json="{\"permissions\":{\"deny\":[$_rules]}"
+    # #2660 (ADR-004): what a read returns is masked before the model sees it.
+    local _post=""
+    _ROUTE_MASK_LOG=""
+    if [[ " ${_ROUTE_CALL_WORDS:-} " == *" read-files "* ]]; then
+        _ROUTE_MASK_LOG="$_scratch_dir/.zb-read-mask.log"
+        : > "$_ROUTE_MASK_LOG" \
+            || { error "router: permissions: failed to write $_ROUTE_MASK_LOG"; return 1; }
+        printf -v _post 'bash %q --mask-reads %q' "${_ROUTER_DIR:-${BASH_SOURCE[0]%/*}}/tool-hook.sh" "$_ROUTE_MASK_LOG"
+        zb_json_str_v _j "$_post"
+        _post=",\"PostToolUse\":[{\"matcher\":\"Read|Grep|Glob\",\"hooks\":[{\"type\":\"command\",\"command\":$_j}]}]"
+    fi
     if [[ -n "$_hook_cmd" ]]; then
         zb_json_str_v _j "$_hook_cmd"
-        _json+=",\"hooks\":{\"PreToolUse\":[{\"matcher\":\"*\",\"hooks\":[{\"type\":\"command\",\"command\":$_j}]}]}"
+        _json+=",\"hooks\":{\"PreToolUse\":[{\"matcher\":\"*\",\"hooks\":[{\"type\":\"command\",\"command\":$_j}]}]$_post}"
     fi
     _json+="}"
 

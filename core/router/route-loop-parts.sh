@@ -18,6 +18,27 @@ _route_emit_outcome() {
         "timeout_s=${secs}"
 }
 
+# ─── _route_report_masked_reads (#2660, ADR-004) ─────────────────────────────
+# The run says when the call's mask hook redacted or withheld a read result; the
+# hook has no run of its own, so it leaves a line in the log its command names.
+_route_report_masked_reads() {
+    local log="${_ROUTE_MASK_LOG:-}" line redacted=0 withheld=0
+    [[ -n "$log" && -s "$log" ]] || return 0
+    while IFS= read -r line; do
+        case "$line" in redacted) redacted=1 ;; withheld) withheld=1 ;; esac
+    done < "$log"
+    : > "$log"
+    if (( redacted )); then
+        warn "router: a read result held a secret value and was redacted before the model saw it" >&2
+        eb_emit_event "router.read.redacted" "result=redacted" "stage=${ZBUILD_CURRENT_STAGE:-}" 2>/dev/null || true
+    fi
+    if (( withheld )); then
+        warn "router: a read result was withheld: it could not be checked for secrets, so the model's turn was ended" >&2
+        eb_emit_event "router.read.redacted" "result=withheld" "stage=${ZBUILD_CURRENT_STAGE:-}" 2>/dev/null || true
+    fi
+    return 0
+}
+
 # ─── _route_loop_report_call <tier> <timeout_s> <envelope> ───────────────────
 # #1730: every loop call the provider billed gets a ledger row AND a
 # model.outcome, so the two always count the same — success, failure, or a

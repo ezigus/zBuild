@@ -21,6 +21,15 @@ _judge_emit() { declare -F eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" 2
 
 # ─── The code from before the change (§2) ───────────────────────────────────
 
+# judge_base_path_v <var> — where the run's copy is, made or not (#2660): the one
+# name of its path. rc 1, <var> empty, when there is no run folder.
+judge_base_path_v() {
+    local -n _jbp="$1"
+    _jbp=""
+    [[ -n "${ZBUILD_STATE_DIR:-}" ]] || return 1
+    _jbp="${ZBUILD_STATE_DIR%/}/base-code"
+}
+
 # judge_base_dir_v <var> [repo_root] — the read-only copy of the base commit
 # (the merge-base with the default branch), made the first time it is asked for
 # and shared by the run: <state_dir>/base-code, outside the repository, on no
@@ -35,7 +44,7 @@ judge_base_dir_v() {
         || source "$_ZB_JUDGE_DIR/merge-base.sh" 2>/dev/null || return 1
     _judge__base="$(zbuild_resolve_merge_base "$_judge__repo")"
     [[ -n "$_judge__base" ]] || { _judge_emit judge.base.failed "reason=no_base_commit"; return 1; }
-    _judge__dir="${_judge__sd%/}/base-code"
+    judge_base_path_v _judge__dir
     if [[ -d "$_judge__dir" && -f "$_judge__dir.sha" && "$(<"$_judge__dir.sha")" == "$_judge__base" ]]; then
         _jbd="$_judge__dir"; return 0
     fi

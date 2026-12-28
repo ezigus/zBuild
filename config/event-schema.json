@@ -64,6 +64,7 @@
     "router.max_turns.flag_omitted",
     "router.error",
     "router.cost.unknown",
+    "router.read.redacted",
     "router.error.diagnostic",
     "router.rate_limited",
     "stage.io.captured",
