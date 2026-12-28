@@ -11,7 +11,7 @@ How the engine runs a template. It decides what happens next from the records al
 
 - A **loop** (`type: cycle`) runs its stages round after round, up to `max_iterations`. It ends when nothing open waits on a stage in it: no open finding meant for one of its stages, and no record waiting for one of its stages to state its status. A record that waits only on stages outside the loop does not keep it going; the run's end lists it. A loop has no exit condition of its own.
 - Out of rounds with something still waiting, the loop is `unconverged`, naming what waits; `on_max` says what happens next (`halt` ends the run, `continue` goes on).
-- A round that leaves the next one the same input ends the loop `unconverged`, `no_progress` (§4), before it is out of rounds.
+- A round that leaves the next one the same input ends the loop `unconverged`, `no_progress` (§4), on any round, the last one too.
 - Each outer round runs an inner loop again from round 1. An inner loop named in `stop_run_on_fail` that runs out of rounds on a round a member ended for an earlier member (`ends_round`) does not end the run while the outer loop has rounds: the outer loop goes round (`cycle.round.ended_early`). One that ran out of tries still ends it.
 - A loop writes what happened to `artifacts/<loop>-summary.md` after every round.
 - A template's loops run as loops by themselves (`cycle.auto_enabled`); `ZBUILD_CYCLES_ENABLED=0` runs them once each, in order, and the run says so (`cycle.disabled reason=env_override`, and a warning naming the template).

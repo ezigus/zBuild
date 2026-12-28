@@ -148,10 +148,8 @@ _test_run_inner() {
     local run_mode="full" actual_test_cmd="" test_rc=0 raw_output="" _targeted_json=""
     local passed=0 failed=0 _test_summary="" reason="" _findings_json="[]" _rel_paths=""
     local _lines="$tmp.lines" _target_files="" _zbt_tl_before=0
-    # shellcheck disable=SC2034  # read by the acceptance check's put-back (#2888)
-    ZB_SUITE_CHECK_FILES=""
     local -a _tfs=()
-    _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""
+    _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""; _test_lines_checks_v ZB_SUITE_CHECK_FILES /dev/null   # none yet (#2888)
     if (( _cmds_ok == 0 )); then
         reason="test_commands_unusable: $ZB_RT_PROBLEM"; _test_summary="$ZB_RT_PROBLEM"
     else
@@ -175,8 +173,7 @@ _test_run_inner() {
             _test_read_result "$_lines" "$tmp"
             run_mode="targeted+full"
         fi
-        raw_output="$_TS_OUT"; test_rc="$_TS_RC"; actual_test_cmd="$_TS_CMD"
-        _test_lines_checks_v ZB_SUITE_CHECK_FILES "$_lines"   # for the put-back (#2888)
+        raw_output="$_TS_OUT"; test_rc="$_TS_RC"; actual_test_cmd="$_TS_CMD"; _test_lines_checks_v ZB_SUITE_CHECK_FILES "$_lines"   # the put-back reads it
     fi
     test_output="$(_zbuild_sanitize_test_output <<< "$raw_output")"
     test_output="${test_output:0:10240}"

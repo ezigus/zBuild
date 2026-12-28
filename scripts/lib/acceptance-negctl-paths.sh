@@ -35,7 +35,7 @@ _acceptance_is_production_path() {
 _acceptance_is_code_file() {
     local _l=""
     [[ "$1" == *.sh ]] && return 0
-    [[ -f "$1" ]] && IFS= read -r _l < "$1" 2>/dev/null
+    [[ -f "$1" ]] && IFS= read -r _l 2>/dev/null < "$1"
     [[ "$_l" == '#!'* ]]
 }
 
