@@ -1,6 +1,6 @@
 ## design — pass
 
-- 34 SPEC(s): DSRISU-1, DSRLST-1, DSNOWN-1, DSNLIS-1, DSRRRN-1, DSROLD-1, DSRSRF-1, DSRCLS-1, DSRCLF-1, DSRFRP-1, DSRYML-1, DSRYMP-1, DSSCHP-1, DSRFRO-1, DSCADN-1, DSRFAK-1, DSRFRX-1, DSADRM-1, DSADEN-1, DSSRFR-1, DSMRGF-1, DSLONG-1, DSPOSE-1, DSPOSF-1, DSPOSC-1, DSPOSN-1, DSNTFY-1, DSNTFR-1, DSRACE-1, DSRACR-1, DSLAGR-1, DSDRYR-1, DSDCNT-1, DSHELD-1
+- 36 SPEC(s): DSRISU-1, DSRLST-1, DSNOWN-1, DSNLIS-1, DSRRRN-1, DSROLD-1, DSRSRF-1, DSRCLS-1, DSRCLF-1, DSRFRP-1, DSRYML-1, DSRYMP-1, DSSCHP-1, DSRFRO-1, DSCADN-1, DSRFAK-1, DSRFRX-1, DSADRM-1, DSADEN-1, DSSRFR-1, DSMRGF-1, DSLONG-1, DSPOSE-1, DSPOSF-1, DSPOSC-1, DSPOSN-1, DSNTFY-1, DSNTFR-1, DSRACE-1, DSRACR-1, DSLAGR-1, DSDRYR-1, DSDCNT-1, DSHELD-1, DSCLSF-1, DSCLSS-1
 
 - DSRISU-1 (covers RQISS-1, RQRED-1): Preparing a release opens one issue titled with the release's version
 - DSRLST-1 (covers RQLST-1, RQRED-1): The release's issue lists the number and title of each issue closed since the last release
@@ -19,7 +19,7 @@
 - DSCADN-1 (covers RQPRE-1, RQISS-1): An early failure opens the issue under the version of the run's cadence
 - DSRFAK-1 (covers RQFAIL-1, RQREU-1, RQFAKE-1, RQRED-1): A failure after prepare is commented on the issue prepare opened, even while search does not show it yet
 - DSRFRX-1 (covers RQKEEP-1, RQRED-1): A report that cannot reach GitHub leaves the job's own failure standing
-- DSADRM-1 (covers RQADR-1): ADR-048 says each release has its own issue: its title; that it is the one assigned to the maintainer, so the maintainer is notified; that it lists each issue closed since the last release as number and title, or numbers alone when that is too long for GitHub; that no release's own issue is listed, keeps a week from being empty or is counted in the version's D; that it is opened under a short lock of its own, so a held release lock never stops a failure report; that a lookup which fails or comes back full opens nothing; when it is closed; and how failures are reported on it, never in a dry run
+- DSADRM-1 (covers RQADR-1): ADR-048 says each release has its own issue: its title; that it is the one assigned to the maintainer, so the maintainer is notified; that it lists each issue closed since the last release as number and title, or numbers alone when that is too long for GitHub; that no release's own issue is listed, keeps a week from being empty or is counted in the version's D; that it is opened under a short lock of its own, so a held release lock never stops a failure report; that a lookup which fails or comes back full opens nothing; when it is closed, and that a lookup or close that fails at publish only warns; and how failures are reported on it, never in a dry run
 - DSADEN-1 (covers RQAEN-1): ADR-048's Enforced by section names the tests of each release-issue statement
 - DSSRFR-1 (covers RQSRC-1, RQRED-1): A failure report whose issue search fails opens no issue and says why
 - DSMRGF-1 (covers RQFAIL-1, RQREU-1, RQRED-1): A failure while publishing a merged release is commented on the merged version's issue
@@ -36,3 +36,5 @@
 - DSDRYR-1 (covers RQFAIL-1): A failed job of a dry run writes on no issue
 - DSDCNT-1 (covers RQISS-1, RQRED-1): An earlier release's own issue does not raise the next version's closed-issue count
 - DSHELD-1 (covers RQPRE-1, RQFAIL-1, RQRED-1): A failure is still reported when the release lock is held by another run or was left behind
+- DSCLSF-1 (covers RQCLS-1, RQKEEP-1): A release whose issue cannot be closed is still published, with a warning
+- DSCLSS-1 (covers RQSRC-1, RQKEEP-1): A release whose issue cannot be searched for is still published, and the run says the issue search failed
