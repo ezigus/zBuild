@@ -88,7 +88,7 @@ cycle_dispatch_stage() {
 source "$REPO_ROOT/tests/lib/cycle-report-stub.sh"
 zb_stub_reports_tests test
 
-# ─── T1: repeated timeouts do NOT abandon — run to exhaustion, by-severity ───
+# ─── T1: repeated timeouts do NOT abandon — run until a round repeats ───────
 _seed
 load_template "$FIXT/cycle-max-iter.yaml"
 MOCK_PLAN="build:timeout,timeout,timeout;test:fail,fail,fail"
@@ -102,9 +102,10 @@ else
 fi
 ev_ab="$(grep -c '"type":"cycle.member.timeout_abandoned"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; true)"
 assert_eq "T1: no cycle.member.timeout_abandoned event (G2 abandon removed)" "0" "$ev_ab"
-# All iterations ran — the cycle did NOT bail early at iter 2.
+# Round 2 ran under the raised limit; round 3 would get round 2's input (the
+# same records, commit and limit), so the loop stops there (ADR-021 §4, #2888).
 n_iter="$(jq -r '.cycle_iterations["build-test"].iter | length' "$STATE_FILE")"
-assert_eq "T1: ran all max_iterations=3 (no early abandon)" "3" "$n_iter"
+assert_eq "T1: round 2 ran under the raised limit, then no progress: the same input again" "2|no_progress" "$n_iter|$_CYCLE_LAST_TERMINATED_REASON"
 # The per-member timeout counter still increments (feeds G3) — event still emits.
 ev_to="$(grep -c '"type":"cycle.member.timeout"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; true)"
 [[ "$ev_to" -ge 1 ]] \
@@ -117,10 +118,10 @@ load_template "$FIXT/cycle-max-iter.yaml"
 MOCK_PLAN="build:timeout,timeout,timeout;test:pass,pass,pass"
 set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 # Audit C2 (ADR-077): a build that timed out in every round broke in every
-# round, so no round was done — the loop runs out of rounds (rc 1), never
-# abandoning early (it was: a soft-continue, the tests' pass read).
-assert_eq "T2: timeouts never abandon — every round runs, then out of rounds (rc 1), not abandon(4)/halt(8)" \
-    "1|3" "$rc|$(jq -r '.cycle_iterations["build-test"].iter | length' "$STATE_FILE")"
+# round, so no round was done (rc 1), never abandoning early; round 3 would
+# get round 2's input, so it stops no_progress (ADR-021 §4, #2888).
+assert_eq "T2: timeouts never abandon — rounds run until one would repeat (rc 1), not abandon(4)/halt(8)" \
+    "1|2|no_progress" "$rc|$(jq -r '.cycle_iterations["build-test"].iter | length' "$STATE_FILE")|$_CYCLE_LAST_TERMINATED_REASON"
 ev_ab="$(grep -c '"type":"cycle.member.timeout_abandoned"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; true)"
 assert_eq "T2: still no timeout_abandoned" "0" "$ev_ab"
 

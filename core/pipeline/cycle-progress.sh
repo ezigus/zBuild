@@ -154,23 +154,22 @@ _cycle_render_predicate_result() {
 
 # ─── _cycle_check_max_iterations <iter> <max> ────────────────────────────────
 # Strict `iter >= max` → terminate. NO auto-extend.
-# _cycle_same_input <cycle_id> <iter> — rc 0 when this round ends with the
-# records saying what they said and waiting on whom they did, and the
-# repository at the commit it was at,
-# when the round before it ended: the next round would run on the same input
-# (ADR-021 §4). What the records say is the done check's (_ZB_LW_SAID, read in
-# the jq it already runs). Never judged: a round 1 (no round before it here),
-# the last round (it ends out of rounds), a round in which a member broke
-# (timed out…; blocking or not), whose next try may end otherwise, nor one a
-# member was held back in (its end says so, ADR-021 §3).
+# _cycle_same_input <cycle_id> — rc 0 when this round ends with the records
+# saying what they said and waiting on whom they did, the repository at the
+# commit it was at, and the same members' turn limits raised, when the round
+# before it ended: the next round would run on the same input (ADR-021 §4).
+# What the records say is the done check's (_ZB_LW_SAID, read in the jq it
+# already runs). Every round is judged (#2888): an inner loop's round 1 against
+# its last round in the outer round before.
 declare -gA _CYCLE_ROUND_INPUT=()
 _cycle_same_input() {
-    local _was="${_CYCLE_ROUND_INPUT[$1]:-}" _in="${_ZB_LW_SAID:-}|${_ZB_LW_WAITS:-}|"
+    local _was="${_CYCLE_ROUND_INPUT[$1]:-}" _in="${_ZB_LW_SAID:-}|${_ZB_LW_WAITS:-}|" _s
     _CYCLE_ROUND_INPUT[$1]=""
-    [[ -z "${_CYCLE_ROUND_BROKE_ANY:-}${_CYCLE_ITER_NOT_RUN:-}" && -n "${_ZB_LW_SAID:-}" ]] || return 1
+    [[ -n "${_ZB_LW_SAID:-}" ]] || return 1
+    for _s in "${!_CYCLE_TURNS_BASE[@]}"; do (( ${_CYCLE_TIMEOUT_RUN[$_s]:-0} >= 1 )) && _in+="$_s "; done; _in+="|"
     _in+="$(git -C "${ZBUILD_REPO_ROOT:-$PWD}" rev-parse -q --verify HEAD 2>/dev/null)"
     _CYCLE_ROUND_INPUT[$1]="$_in"
-    (( $2 > 1 && $2 < ${3:-0} )) && [[ "$_in" == "$_was" ]]
+    [[ "$_in" == "$_was" ]]
 }
 
 _cycle_check_max_iterations() {

@@ -37,12 +37,14 @@
 #              repository: a round that only adds to a log ends the loop as LR11
 # LR13 [change] ...and a round that only commits to the repository does not:
 #              the loop goes on
-# LR14 [change] a last round that changed nothing ends out of rounds, as any
-#              last round does: the stop is for a round before it (ADR-021 §1)
-# LR15 [change] a round in which a member broke is not judged, whether or not
-#              that member must pass (ADR-021 §4)
+# LR14 [change] (#2888) a last round that changed nothing stops for no
+#              progress, as any round does (ADR-021 §1 §4)
+# LR15 [change] (#2888) a round in which a member broke is judged too: the same
+#              input stops the loop (ADR-021 §4)
+# LR18 [change] (#2888) a round 1 is judged too: an inner loop its outer round
+#              runs again on the same input stops at its round 1 (ADR-021 §1 §4)
 # LR16 [change] a member that broke and is not reached again does not keep
-#              later rounds from being judged: only a round it broke in is not
+#              later rounds from being judged (#2888: nor the round it broke in)
 # LR17 [change] an inner loop that ended unconverged finished: it broke only
 #              when a member of its last round did (ADR-021 §3 §4)
 # LR11 [change] a round in which no stage that ran made progress (ADR-021 §4)
@@ -215,22 +217,24 @@ BUILD_IDLE=1 BUILD_COMMITS=1 TEST_FAILS=9 _run
 assert_eq "[LR13] build only commits in each round: the loop goes on, out of rounds" "3|max_iterations" "$_ITERS|$_OUTCOME"
 _lr_plugin build BU change "$_LR_BUILD" "answers: [test]"
 
-print_test_section "LR14/LR15: when a round that changed nothing is not judged so"
+print_test_section "LR14/LR15: every round is judged (#2888)"
 sed 's/^  max_iterations: 3$/  max_iterations: 2/' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
 BUILD_IDLE=1 TEST_FAILS=9 _run
-assert_eq "[LR14] the last round changed nothing: the loop is out of rounds, not stopped early" "2|max_iterations" "$_ITERS|$_OUTCOME"
+assert_eq "[LR14] the last round changed nothing: the loop stops for no progress" "2|no_progress" "$_ITERS|$_OUTCOME"
 awk '{ print } /^build:$/ { print "  blocking: false" }' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
 BUILD_BREAKS=1 TEST_FAILS=9 _run
-assert_eq "[LR15] a member that need not pass broke: its next try may end otherwise, so the loop goes on" "3|max_iterations" "$_ITERS|$_OUTCOME"
+assert_eq "[LR15] a member that need not pass broke, and the round left the same input: the loop stops" "2|no_progress" "$_ITERS|$_OUTCOME"
 sed 's/^  max_iterations: 3$/  max_iterations: 4/' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
 BUILD_ENDS=1 TEST_BREAKS=1 TEST_FAILS=9 _run
-assert_eq "[LR16] test broke in round 1 and no later round reaches it: those rounds are judged, the third stops the loop" "3|no_progress" "$_ITERS|$_OUTCOME"
+assert_eq "[LR16] test broke in round 1 and no later round reaches it: round 2, the same input, stops the loop (#2888)" "2|no_progress" "$_ITERS|$_OUTCOME"
 awk '/^flow:$/ { print; print "  - ask"; print "  - outer_loop"; skip = 1; next }
      skip && /^  - / { next } { skip = 0; print }
      END { print "outer_loop:"; print "  type: cycle"; print "  flow:"; print "    - build_loop"; print "  max_iterations: 4"; print "  on_max: continue" }' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
 BUILD_IDLE=1 TEST_FAILS=99 _run
 assert_eq "[LR17] an inner loop that stops with no progress finished: the outer round is judged, and the outer loop stops too" "no_progress" \
     "$(jq -r 'select(.type == "cycle.complete" and .data.cycle_id == "outer_loop") | .data.reason' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
+assert_eq "[LR18] the outer round runs the inner loop again on the same input: it stops at its round 1" "1|no_progress" \
+    "$(jq -r 'select(.type == "cycle.complete" and .data.cycle_id == "build_loop") | "\(.data.iter)|\(.data.reason)"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
 cp "$TPL" "$REPO/.zbuild/templates/loop-records.yaml"
 
 print_test_section "LR1: nothing waits after round 1"
