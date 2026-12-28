@@ -109,6 +109,8 @@ _ireq_take() {
     while IFS= read -r _n; do
         [[ -n "$_n" ]] || continue
         if [[ "$_n" == *" quotes words that are not in the issue"* || "$_n" == *" is a question"* || "$_n" == *" has no quote:"* ]]; then _INTAKE_REQ_NOTES+="${_n%% — copy*} — left out"$'\n'
+        # A line the reader could not use: its record is left out (#2887).
+        elif [[ "$_n" =~ ^line\ [0-9]+:\  ]]; then _INTAKE_REQ_NOTES+="$_n — left out"$'\n'
         elif [[ "$_n" == *" is answered with words that are not in the issue"* ]]; then _INTAKE_REQ_NOTES+="${_n%% — quote*} — the close is left out; the question stays open"$'\n'
         else _INTAKE_REQ_NOTES+="${_n%% — copy*} — kept as the model wrote it"$'\n'; fi
     done <<< "$_ZB_REC_TAKE_NOTES"

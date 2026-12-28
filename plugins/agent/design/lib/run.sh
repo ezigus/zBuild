@@ -26,7 +26,7 @@ source "${BASH_SOURCE[0]%/*}/validate.sh"
 
 # _design_stage_run_inner <scope_manifest> <artifact_dir> — one try.
 _design_stage_run_inner() {
-    local scope_manifest="$1" artifact_dir="${2:-}"
+    local scope_manifest="$1" artifact_dir="${2:-}"; _DESIGN_TAKE_NOTES=""
     : "$scope_manifest"   # #2508: design names no files; the argument is kept for callers
     if [[ -z "$artifact_dir" ]]; then
         error "_design_stage_run_inner: requires <scope_manifest> <artifact_dir>"
@@ -82,6 +82,8 @@ _design_stage_run_inner() {
     # question of design's is about (audit D5/F22). Read in its hook's own jq (ADR-065).
     _DESIGN_TEXTSF="$(earlier_issue_texts_file "$artifact_dir" "${state_dir:-}" 2>/dev/null)" || _DESIGN_TEXTSF=""
     zb_rec_call_take "$rec" "$msg" "$(_design_stage_json)" _design_hold "$_composed" "${_DESIGN_TIER:-T2}" "$reply_copy" > /dev/null 2> "${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-take.err" || rc=$?
+    # What the reader left out reaches design's result (#2887): the check's take clears these notes.
+    _DESIGN_TAKE_NOTES="${_ZB_REC_TAKE_NOTES:-}"
     if (( rc == 4 )); then
         (( _ZB_REC_TAKE_ASK_RC == 130 )) && { warn "_design_stage_run_inner: the model call was interrupted (SIGINT) — propagating abort"; return 130; }
         _design_no_design "$artifact_dir" "$_ZB_REC_TAKE_ASK_RC"
