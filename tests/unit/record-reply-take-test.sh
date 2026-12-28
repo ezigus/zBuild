@@ -237,9 +237,9 @@ assert_eq "[P17] a problem the stage's own rules raise still writes nothing" "2|
 # re-ask naming its line and quoting it; the reply asked again is the one read.
 _ask18() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$1" > "$T/p18-prompt"; printf '%s\n' "$_f1: fixed — done" "" "BUGOOD: open — a change that reads" "" "$_bad18"; }
 for _bad18 in $'BUBAD: open — a change with a bad field\nnokey: x|line 6: a change has no field nokey' "BULOST-1: open — a new change, numbered|line 5: BULOST-1 is not in this message" \
-        "- BULIST: open — a new change behind a list mark|a new change behind a list mark" "**BULIST**: open — a new change in bold|a new change in bold" \
-        "1. BULIST: open — a new change numbered as a list|a new change numbered as a list" "BULIST: Open — a new change, its state in capitals|a new change, its state in capitals" \
-        "BUADRDOC: open — a new change, its code too long|line 5: BUADRDOC is not a code"; do
+        "- BULIST: open — a new change behind a list mark|you wrote \"- BULIST: open" "**BULIST**: open — a new change in bold|you wrote \"**BULIST**: open" \
+        "1. BULIST: open — a new change numbered as a list|you wrote \"1. BULIST: open" "BULIST: Open — a new change, its state in capitals|you wrote \"BULIST: Open" \
+        "BUADRDOC: open — a new change, its code too long|line 5: BUADRDOC is not a code" "SPLOCK: open — a new change, another prefix|you wrote \"SPLOCK: open"; do
     _why18="${_bad18#*|}" _bad18="${_bad18%|*}"
     _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask18 "p18" > /dev/null 2>&1; _rc=$?
     assert_eq "[P18] a new record left out (${_bad18%%:*}): asked again once, naming it" "0|2|yes|1|fixed" \
