@@ -104,11 +104,12 @@ _rt_emit_summary() {
 # default behavior). Never affects the caller's rc (`|| true`). <t0> is the
 # EPOCHREALTIME captured at run_tier entry.
 _rt_emit_tier_time() {
-    local _name="$1" _t0="$2"
+    local _name="$1" _t0="$2" _cf="${3:-}"
     [[ -n "${ZBUILD_TEST_TIMING_FILE:-}" ]] || return 0
     local _t1="$EPOCHREALTIME"
-    awk -v t0="$_t0" -v t1="$_t1" -v n="$_name" \
-        'BEGIN { d = (t1 - t0) * 1000; if (d < 0) d = 0; printf "tier %d %s\n", d, n }' \
+    # [file]: a check that is no test file, timed by its file too (#2888).
+    awk -v t0="$_t0" -v t1="$_t1" -v n="$_name" -v f="$_cf" \
+        'BEGIN { d = (t1 - t0) * 1000; if (d < 0) d = 0; printf "tier %d %s\n", d, n; if (f != "") printf "check %d %s\n", d, f }' \
         >> "$ZBUILD_TEST_TIMING_FILE" 2>/dev/null || true
 }
 
@@ -309,7 +310,7 @@ run_lint_tier() {
   if [[ "$status" == "pass" ]]; then
     _rt_record_check lint package.json 0
     echo "lint: 1/1 passed"
-    _rt_emit_tier_time "lint" "$_t0"
+    _rt_emit_tier_time "lint" "$_t0" package.json
     return 0
   fi
   # An explicit skip (ZBUILD_LINT_CMD="" — a target with no linter, ADR-067/033)
@@ -331,6 +332,6 @@ run_lint_tier() {
     jq -r '.detail // .summary // empty' <<< "$block" >&2 2>/dev/null || true
   fi
   echo "lint: 0/1 passed"
-  _rt_emit_tier_time "lint" "$_t0"
+  _rt_emit_tier_time "lint" "$_t0" package.json
   return 1
 }

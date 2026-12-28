@@ -133,6 +133,8 @@ assert_eq "[#2110-3] a tiny measured time never lowers the stage bound" \
     "60" "$(printf 'file 800 /x/tests/fast-test.sh\n' > "$ZBUILD_NEGCTL_TIMING_LOG"; _acceptance_file_timeout tests/fast-test.sh 60)"
 assert_eq "[#2110-3] the bound is clamped at the test stage's own per-file ceiling (480)" \
     "480" "$(printf 'file 400000 /x/tests/slow-test.sh\n' > "$ZBUILD_NEGCTL_TIMING_LOG"; _acceptance_file_timeout tests/slow-test.sh 60)"
+assert_eq "[#2888] a check of the suite is bound by its own measured time (check <ms> <file>)" \
+    "270" "$(printf 'check 90000 package.json\n' > "$ZBUILD_NEGCTL_TIMING_LOG"; _acceptance_file_timeout package.json 60)"
 
 cleanup_test_env
 print_test_results

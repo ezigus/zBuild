@@ -12,7 +12,8 @@
 # kills the call only a grace later. A deadline of 0 is none. #2543: the notes
 # file may be read, since Claude Code refuses to overwrite a file the call has
 # not read; a loop call is given its done word (--done-word) and told it has
-# not finished, so must not end with it.
+# not finished, so must not end with it. #2888: --told <file> is appended to
+# when it refuses a tool for time, which is how the router knows it told it.
 #
 # Guards (#2507, ADR-003 §3), before the deadline:
 #   --git-only           the shell runs only git diff, git log, git show and
@@ -45,7 +46,7 @@
 # to allow, or a deny decision. Builtins but for one jq, and only for a tool a
 # guard reads.
 
-git_only=0 gh_read=0 secret_dir="" code_copy="" repo="" done_word="" time_limit="" turn_limit=""
+git_only=0 gh_read=0 secret_dir="" code_copy="" repo="" done_word="" time_limit="" turn_limit="" told=""
 globs=()
 while [[ $# -gt 2 ]]; do
     case "$1" in
@@ -58,6 +59,7 @@ while [[ $# -gt 2 ]]; do
         --done-word)  done_word="$2"; shift 2 ;;
         --time-limit) time_limit="$2"; shift 2 ;;
         --turn-limit) turn_limit="$2"; shift 2 ;;
+        --told)       told="$2"; shift 2 ;;
         *) shift ;;
     esac
 done
@@ -171,7 +173,8 @@ if [[ "$deadline" =~ ^[0-9]+$ ]] && (( deadline > 0 && now >= deadline )); then
     path=""
     [[ "$tool" == Read || "$tool" == Write || "$tool" == Edit ]] && path="$(jq -r '.tool_input.file_path // ""' <<< "$input" 2>/dev/null)"
     [[ -n "$notes" && -n "$path" && "$path" == "$notes" ]] && exit 0
-    # core/router/route.sh looks for this first sentence (_ROUTE_TIME_UP_WORDS).
+    # #2888 (ADR-003 §5): the router knows the call was told by this mark, never by these words.
+    [[ -n "$told" ]] && printf 'told\n' >> "$told" 2>/dev/null
     why="Time is up: this call has reached its time limit."
     # #2584 (ADR-027): the limits the call was given, as its prompt stated them.
     if [[ "$time_limit" =~ ^[0-9]+$ ]]; then

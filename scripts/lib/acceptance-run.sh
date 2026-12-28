@@ -39,7 +39,7 @@ _acceptance_file_timeout() {
     [[ "$ceiling" =~ ^[0-9]+$ && "$ceiling" -gt 0 ]] || ceiling=480
     local kind ms path best_ms=0
     while read -r kind ms path; do
-        [[ "$kind" == "file" && "$ms" =~ ^[0-9]+$ ]] || continue
+        [[ ( "$kind" == "file" || "$kind" == "check" ) && "$ms" =~ ^[0-9]+$ ]] || continue   # a check of the suite, timed by its file (#2888)
         [[ "$path" == "$tf" || "$path" == */"$tf" ]] || continue
         (( ms > best_ms )) && best_ms=$ms
     done < "$log"

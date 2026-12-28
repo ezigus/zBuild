@@ -13,8 +13,11 @@
 # T2 [guard]  a call never told, ending with its done word, ends done_sentinel
 # T3 [change] a call killed at its grace that was told, its reply ending with its
 #             done word, ends router_timeout too (no longer honoured as done)
-# T4 [guard]  the words the router looks for are the ones the hook really writes
-# T5 [change] the refusal shown as a list of text blocks is found too
+# T4 [change] (#2888) the router reads the mark the hook writes when it refuses
+#             a tool for time, and only then: never words in the stream
+# T5 [change] told by the mark, however the refusal is shown (a list of text blocks)
+# T6 [change] (#2888) a call that only read the hook's words (a tool result
+#             holding them: it read tool-hook.sh) was never told: it ends done
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -45,14 +48,24 @@ REFUSAL="$(bash "$REPO_ROOT/core/router/tool-hook.sh" --done-word LOOP_COMPLETE 
 export REFUSAL
 
 mkdir -p "$TEST_TEMP_DIR/bin"
-# The mock prints a step stream: optionally the hook's refusal as a tool's
-# result, then a final result whose text ends with the done word.
-# MOCK_TOLD: none | text | blocks. MOCK_RC: the exit code (124: killed).
+# The model, at its outside edge (ADR-012): a fake Claude Code that, for a tool
+# call, runs the PreToolUse hook its --settings name, as Claude Code does, at
+# the moment the call's time limit has passed (its deadline argument set to a
+# past second), and shows the hook's refusal as the tool's result; then a final
+# result whose text ends with the done word.
+# MOCK_TOLD: none | hook | blocks (the hook's refusal as text blocks) | read (a
+# tool result that only holds the hook's words: no hook runs). MOCK_RC: the
+# exit code (124: killed).
 cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
+_set=""; while (( $# )); do [[ "$1" == --settings ]] && _set="$2"; shift; done
+_refuse() { local c; c="$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$_set")"; eval "set -- $c"
+    local -a a=("$@"); a[${#a[@]}-2]=1
+    "${a[@]}" <<< '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | jq -r '.hookSpecificOutput.permissionDecisionReason'; }
 case "${MOCK_TOLD:-none}" in
-    text)   jq -cn --arg c "$REFUSAL" '{type:"user", message:{role:"user", content:[{type:"tool_result", tool_use_id:"t1", is_error:true, content:$c}]}}' ;;
-    blocks) jq -cn --arg c "$REFUSAL" '{type:"user", message:{role:"user", content:[{type:"tool_result", tool_use_id:"t1", is_error:true, content:[{type:"text", text:$c}]}]}}' ;;
+    hook)   jq -cn --arg c "$(_refuse)" '{type:"user", message:{role:"user", content:[{type:"tool_result", tool_use_id:"t1", is_error:true, content:$c}]}}' ;;
+    blocks) jq -cn --arg c "$(_refuse)" '{type:"user", message:{role:"user", content:[{type:"tool_result", tool_use_id:"t1", is_error:true, content:[{type:"text", text:$c}]}]}}' ;;
+    read)   jq -cn --arg c "$REFUSAL" '{type:"user", message:{role:"user", content:[{type:"tool_result", tool_use_id:"t1", content:("why=\"" + $c + "\"")}]}}' ;;
 esac
 jq -cn --arg r $'I wrote my notes.\nLOOP_COMPLETE' '{type:"result", subtype:"success", is_error:false, result:$r, usage:{input_tokens:1, output_tokens:1}}'
 exit "${MOCK_RC:-0}"
@@ -73,7 +86,7 @@ _try() {   # <told> [rc]
 }
 
 print_test_section "T1: told its time is up, it is not done"
-_try text
+_try hook
 assert_eq "[T1] the try ends router_timeout" "router_timeout" "${_ROUTE_LOOP_TERMINATED_REASON:-}"
 assert_eq "[T1] ...which is timed_out" "timed_out" "$(router_reason_disposition router_timeout)"
 assert_eq "[T1] ...and returns 0, as a timeout does" "0" "$_RC"
@@ -83,17 +96,27 @@ _try none
 assert_eq "[T2] the try ends done_sentinel" "done_sentinel" "${_ROUTE_LOOP_TERMINATED_REASON:-}"
 
 print_test_section "T3: killed after being told, it is not done"
-_try text 124
+_try hook 124
 assert_eq "[T3] the try ends router_timeout" "router_timeout" "${_ROUTE_LOOP_TERMINATED_REASON:-}"
 _try none 124
 assert_eq "[T3] killed but never told, its done word is still taken" "done_sentinel" "${_ROUTE_LOOP_TERMINATED_REASON:-}"
 
-print_test_section "T4: the router looks for the hook's own words"
-assert_contains "[T4] the hook's refusal holds the words the router looks for" "$REFUSAL" "${_ROUTE_TIME_UP_WORDS:-<unset>}"
+print_test_section "T4: the router reads the hook's own mark"
+_mk="$TEST_TEMP_DIR/told.mark"; : > "$_mk"
+bash "$REPO_ROOT/core/router/tool-hook.sh" --told "$_mk" 4102444800 "" <<< '{"tool_name":"Bash","tool_input":{"command":"ls"}}' > /dev/null
+_before="$([[ -s "$_mk" ]] && echo marked || echo clear)"
+bash "$REPO_ROOT/core/router/tool-hook.sh" --told "$_mk" 1 "" <<< '{"tool_name":"Bash","tool_input":{"command":"ls"}}' > /dev/null
+assert_eq "[T4] the hook marks the call only when it refuses a tool for time" "clear|marked" "$_before|$([[ -s "$_mk" ]] && echo marked || echo clear)"
 
 print_test_section "T5: the refusal as text blocks"
 _try blocks
 assert_eq "[T5] the try ends router_timeout" "router_timeout" "${_ROUTE_LOOP_TERMINATED_REASON:-}"
+
+print_test_section "T6: a call that only read the hook's words was never told"
+_try read
+assert_eq "[T6] the try ends done_sentinel" "done_sentinel" "${_ROUTE_LOOP_TERMINATED_REASON:-}"
+_try read 124
+assert_eq "[T6] ...killed, its done word is still taken" "done_sentinel" "${_ROUTE_LOOP_TERMINATED_REASON:-}"
 
 cleanup_test_env
 print_test_results

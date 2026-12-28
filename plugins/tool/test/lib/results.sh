@@ -9,6 +9,8 @@ _ZBUILD_TEST_RESULTS_LOADED=1
 
 # shellcheck source=../../../../scripts/lib/repo-tests.sh
 source "$_ZBUILD_TEST_STAGE_ROOT/scripts/lib/repo-tests.sh"
+# shellcheck source=../../../../scripts/lib/acceptance-negctl-paths.sh
+source "$_ZBUILD_TEST_STAGE_ROOT/scripts/lib/acceptance-negctl-paths.sh"   # _acceptance_is_production_path
 
 _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""
 
@@ -59,6 +61,27 @@ _test_lines_counts_v() {
     while IFS=$'\t' read -r st _r || [[ -n "$st" ]]; do
         case "$st" in passed) _tlp=$((_tlp + 1)) ;; failed|not-built) _tlf=$((_tlf + 1)) ;; esac
     done < "$3"
+}
+
+# _test_lines_checks_v <var> <lines> — the files of the suite's checks that are
+# no test file (its lint, ADR-078 §3), each once: the acceptance check's
+# put-back runs them for a file no test guards (ADR-069 §6).
+_test_lines_checks_v() {
+    local -n _tlc="$1"; local st f _r; local -A seen=()
+    _tlc=""
+    while IFS=$'\t' read -r st f _r || [[ -n "$st" ]]; do
+        [[ -n "$f" && -z "${seen[$f]:-}" ]] || continue
+        seen[$f]=1; _acceptance_is_production_path "$f" && _tlc+="${_tlc:+ }$f"
+    done < "$2"
+}
+
+# _test_checks_kept_v <var> <lines> <run mode> — the suite's checks for the
+# put-back (#2888): from a full run's lines, kept in the stage's scratch folder
+# (ADR-058 §2); a run of only some test files names those its last full run named.
+_test_checks_kept_v() {
+    local -n _tck="$1"; local _k="${ZBUILD_STAGE_SCRATCH:-/nonexistent}/suite-checks.txt"
+    if [[ "$3" == targeted ]]; then _tck=""; [[ -f "$_k" ]] && IFS= read -r _tck < "$_k"; return 0; fi
+    _test_lines_checks_v "$1" "$2"; printf '%s\n' "$_tck" > "$_k" 2>/dev/null || true
 }
 
 # _test_lines_failing_files <lines> — the files of the failed and not-built

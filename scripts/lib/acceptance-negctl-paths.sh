@@ -29,6 +29,15 @@ _acceptance_is_production_path() {
     return 0
 }
 
+# _acceptance_is_code_file <file> — code unless it is data or prose (.json,
+# .yaml, .yml, .toml, .txt, .md). A lint checks a file's form, so it guards
+# only data or prose; code, in any language, needs a test of what it does
+# (ADR-069 §6, decided with the user).
+_acceptance_is_code_file() {
+    case "${1##*/}" in *.json|*.yaml|*.yml|*.toml|*.txt|*.md) return 1 ;; esac
+    return 0
+}
+
 # acceptance_unclaimed_code_check <design_md> <repo_root>  (#2304, ADR-069 §6)
 # A requirement marked no-code or done is never run against the old code, so
 # a change could ship code under those labels with nothing showing its tests
