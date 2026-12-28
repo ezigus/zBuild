@@ -215,6 +215,9 @@ assert_contains "[P17] ...the bad line is left out with a note" "$_ZB_REC_TAKE_N
 _ask17s() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$_f1: fixed — done" "" "<id>: open" "" "TELOCK-1: open — a status on a record not in this message"; }
 _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17s "p17" > /dev/null 2>&1; _rc=$?
 assert_eq "[P17] ...stray status lines, all that is owed given: not asked again" "0|1" "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')"
+_ask17c() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$_f1: fixed — done" "" "$_c1: open" "" "**$_c1**: holds — fine"; }
+_r17; zb_rec_reply_take "$_B17" "$_msg" "$ST" _ask17c "p17" > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] ...stray lines on a record of its own the message shows: not asked again" "0|1" "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')"
 _ask17f() { printf '%s\n' "BUGOOD: open — a change that reads" "" "BUBAD: open — a change with a bad field" "nokey: x"; }
 _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17f "p17" > /dev/null 2> "$T/p17f.err"; _rc=$?
 assert_eq "[P17] a status still owed: rc 2, named; the record that read is written, the one with a bad field is not" "2|yes|1|0" \
@@ -235,7 +238,8 @@ assert_eq "[P17] a problem the stage's own rules raise still writes nothing" "2|
 _ask18() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$1" > "$T/p18-prompt"; printf '%s\n' "$_f1: fixed — done" "" "BUGOOD: open — a change that reads" "" "$_bad18"; }
 for _bad18 in $'BUBAD: open — a change with a bad field\nnokey: x|line 6: a change has no field nokey' "BULOST-1: open — a new change, numbered|line 5: BULOST-1 is not in this message" \
         "- BULIST: open — a new change behind a list mark|a new change behind a list mark" "**BULIST**: open — a new change in bold|a new change in bold" \
-        "1. BULIST: open — a new change numbered as a list|a new change numbered as a list" "BULIST: Open — a new change, its state in capitals|a new change, its state in capitals"; do
+        "1. BULIST: open — a new change numbered as a list|a new change numbered as a list" "BULIST: Open — a new change, its state in capitals|a new change, its state in capitals" \
+        "BUADRDOC: open — a new change, its code too long|line 5: BUADRDOC is not a code"; do
     _why18="${_bad18#*|}" _bad18="${_bad18%|*}"
     _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask18 "p18" > /dev/null 2>&1; _rc=$?
     assert_eq "[P18] a new record left out (${_bad18%%:*}): asked again once, naming it" "0|2|yes|1|fixed" \

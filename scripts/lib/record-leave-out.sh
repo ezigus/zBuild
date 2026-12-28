@@ -35,16 +35,18 @@ _ZB_BLANK_TEXT="" _ZB_BLANK_LEFT=""
 _zb_rec_take_blank() {
     local _r _px=""
     [[ "${_st:-}" =~ \"prefix\":\ *\"([A-Z]{2})\" ]] && _px="${BASH_REMATCH[1]}"
-    _r="$(jq -n -r --arg t "$1" --arg probs "$2" --arg px "$_px" --argjson items "${_ZB_REC_REPLY_ITEMS:-[]}" '
+    _r="$(jq -n -r --arg t "$1" --arg probs "$2" --arg px "$_px" --arg msg "${_msg:-}" --argjson items "${_ZB_REC_REPLY_ITEMS:-[]}" '
         ($t | gsub("\r\n"; "\n") | gsub("[\r\u000b\u000c\u0085  ]"; "\n") | split("\n")) as $L
         | ($probs | split("\n") | map(select(test("^line [0-9]+: ")))) as $P
         | [$P[] | capture("^line (?<n>[0-9]+): ") | .n | tonumber | select(. >= 1 and . <= ($L | length))] as $pl
         | ([$pl[] | $items[. - 1] | numbers] | map({key: tostring, value: true}) | from_entries) as $gone
         # A line that opens a record the reply made (#2887): before its first
-        # colon, the stage'"'"'s own code (numbered or not) or a code with no number.
-        | ("^[^:]*\\b(" + (if $px == "" then "" else $px + "[A-Z0-9]{3,4}(-[0-9]+)?|" end) + "[A-Z]{2}[A-Z][A-Z0-9]{2,3})\\b(?!-[0-9])[^:]*:") as $nre
-        | [$P[] | . as $p | (capture("^line (?<n>[0-9]+): ").n | tonumber) as $n | $items[$n - 1] as $i
-            | select(any(range(1; ($L | length) + 1); (. == $n or ($i != null and $items[. - 1] == $i)) and ($L[. - 1] | test($nre)))) | $p] as $new
+        # colon a code no record shown has, unnumbered or numbered with the own prefix.
+        | ($msg | try (fromjson | .carries // []) catch [] | map({key: ., value: true}) | from_entries) as $shown
+        | def made: (index(":") // -1) as $c | $c > 0 and ([.[:$c] | scan("\\b[A-Z]{2}[A-Z0-9]+(?:-[0-9]+)?\\b")]
+            | any(. as $k | ($shown[$k] | not) and (($k | test("-[0-9]+$") | not) or ($px != "" and ($k | startswith($px))))));
+          [$P[] | . as $p | (capture("^line (?<n>[0-9]+): ").n | tonumber) as $n | $items[$n - 1] as $i
+            | select(any(range(1; ($L | length) + 1); (. == $n or ($i != null and $items[. - 1] == $i)) and ($L[. - 1] | made))) | $p] as $new
         | [($L | to_entries | map((.key + 1) as $k
               | if ($items[$k - 1] | numbers | tostring | $gone[.]) or any($pl[]; . == $k) then "" else .value end) | join("\n")),
            ($P | join("\n")), ($new | join("\n"))]
