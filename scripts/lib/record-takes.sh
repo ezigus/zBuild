@@ -26,25 +26,26 @@ declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-
 # The first ask reads the reply file the call already wrote: one left empty is
 # no answer, the call's last words being prose. A re-ask (told apart by its
 # prompt: the take asks in a subshell) runs the call again on an emptied file:
-# once the model ends its answer, its reply is the file it writes, else that
-# answer — never the reply from before it (ADR-067 §5).
+# its reply is the file it writes, else its answer — never the reply from before
+# it. One that gives no new reply (its call did not end with the model's answer,
+# or it wrote nothing and answered only the stop word) leaves the first standing,
+# read again, so it costs nothing the first read (ADR-067 §5).
 _zb_rec_loop_ask() {
-    local _r="" _c=0
+    local _r="" _c=0 _first=""
+    [[ -s "$_ZBL_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_ZBL_REPLY_FILE" || true; }
     if [[ "$1" != "${_ZBL_FIRST_PROMPT:-}" ]]; then
+        _first="$_r" _r=""
         : > "$_ZBL_REPLY_FILE" 2>/dev/null || true
         printf '%s\n' "$1" > "$_ZBL_PROMPT_FILE"
         route_to_model_loop "${_ZBL_TIER:-T2}" "$_ZBL_PROMPT_FILE" "$_ZBL_REPO" >/dev/null 2>&1 || _c=$?
         (( _c == 0 || _c == 1 )) || return "$_c"
-        # Read only when the model ended its answer: a call that timed out or
-        # failed is its own rc, never a reply, whatever it wrote (ADR-067 §5).
         case "${_ROUTE_LOOP_TERMINATED_REASON:-}" in
-            done_sentinel|no_done_sentinel) ;;
-            router_timeout) return 124 ;;
-            *) return $(( _c ? _c : 1 )) ;;
+            done_sentinel|no_done_sentinel)
+                if [[ -s "$_ZBL_REPLY_FILE" ]]; then IFS= read -r -d '' _r < "$_ZBL_REPLY_FILE" || true
+                else _r="${_ROUTE_LOOP_LAST_RESPONSE:-}"; fi ;;
         esac
-        _r="${_ROUTE_LOOP_LAST_RESPONSE:-}"
+        [[ "$_r" =~ ^[[:space:]]*(LOOP_COMPLETE[[:space:]]*)?$ ]] && { _r="$_first"; printf '%s' "$_r" > "$_ZBL_REPLY_FILE" 2>/dev/null || true; }
     fi
-    [[ -s "$_ZBL_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_ZBL_REPLY_FILE" || true; }
     [[ "$_r" == *[![:space:]]* ]] || _r="LOOP_COMPLETE"
     printf '%s' "$_r"
 }
@@ -68,7 +69,7 @@ zb_rec_loop_take() {
     case "$rc" in
         0) return 0 ;;
         2) _ZB_LOOP_TAKE_FAIL=unusable; _ZB_LOOP_TAKE_WHY="${_ZB_REC_TAKE_WHY#unusable: }" ;;
-        4) _ZB_LOOP_TAKE_WHY="${_ZB_REC_TAKE_WHY#unusable: }"; local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
+        4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
            _ZB_LOOP_TAKE_FAIL="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_ZB_LOOP_TAKE_FAIL" ]] || _ZB_LOOP_TAKE_FAIL=unavailable ;;
         *) _ZB_LOOP_TAKE_FAIL=broken; _ZB_LOOP_TAKE_WHY="$_ZB_REC_TAKE_WHY" ;;
     esac
