@@ -1,5 +1,5 @@
 unit: FAIL tests/integration/release-report-failure-test.sh
-tests/integration/release-report-failure-test.sh: line 28: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.FTO531/tests/lib/release-gh-fake.sh: No such file or directory
+tests/integration/release-report-failure-test.sh: line 28: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.a7dfpZ/tests/lib/release-gh-fake.sh: No such file or directory
 unit: FAIL tests/integration/release-sh-scheduled-test.sh
 
 [38;2;0;212;255m[1m  release.sh --skip-if-no-issues + scheduled workflow (REL-F #1357)[0m
@@ -25,10 +25,10 @@ unit: FAIL tests/integration/release-sh-scheduled-test.sh
   [38;2;74;222;128m✓[0m [SPEC-11b] the call passes auto_merge: true (PR merges on green → publish)
   [38;2;74;222;128m✓[0m [SPEC-12a] release.yml cadence enum includes 'patch'
   [38;2;74;222;128m✓[0m [SPEC-12b] release.yml declares the skip_if_no_issues input
-tests/integration/release-sh-scheduled-test.sh: line 232: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.FTO531/tests/lib/release-gh-fake.sh: No such file or directory
+tests/integration/release-sh-scheduled-test.sh: line 232: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.a7dfpZ/tests/lib/release-gh-fake.sh: No such file or directory
 unit: 0/2 passed
 passed	scripts/run-tests.sh	run
-failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 1: tests/integration/release-report-failure-test.sh: line 28: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.FTO531/tests/lib/release-gh-fake.sh: No such file or directory
+failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 1: tests/integration/release-report-failure-test.sh: line 28: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.a7dfpZ/tests/lib/release-gh-fake.sh: No such file or directory
 not-built	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1]	the file exited 1 before this ran
 not-built	tests/integration/release-report-failure-test.sh	[#2535/DSRFRO-1]	the file exited 1 before this ran
 not-built	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1]	the file exited 1 before this ran
@@ -59,7 +59,7 @@ passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-11a] the call passes
 passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-11b] the call passes auto_merge: true (PR merges on green → publish)
 passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-12a] release.yml cadence enum includes 'patch'
 passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-12b] release.yml declares the skip_if_no_issues input
-failed	tests/integration/release-sh-scheduled-test.sh	tests/integration/release-sh-scheduled-test.sh	exited 1:   ✓ [SPEC-10] scheduled workflow no longer cuts a release directly (no release.sh call) ⏎   ✓ [SPEC-11a] the call passes skip_if_no_issues: true (empty weeks no-op) ⏎   ✓ [SPEC-11b] the call passes auto_merge: true (PR merges on green → publish) ⏎   ✓ [SPEC-12a] release.yml cadence enum includes 'patch' ⏎   ✓ [SPEC-12b] release.yml declares the skip_if_no_issues input ⏎ tests/integration/release-sh-scheduled-test.sh: line 232: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.FTO531/tests/lib/release-gh-fake.sh: No such file or directory
+failed	tests/integration/release-sh-scheduled-test.sh	tests/integration/release-sh-scheduled-test.sh	exited 1:   ✓ [SPEC-10] scheduled workflow no longer cuts a release directly (no release.sh call) ⏎   ✓ [SPEC-11a] the call passes skip_if_no_issues: true (empty weeks no-op) ⏎   ✓ [SPEC-11b] the call passes auto_merge: true (PR merges on green → publish) ⏎   ✓ [SPEC-12a] release.yml cadence enum includes 'patch' ⏎   ✓ [SPEC-12b] release.yml declares the skip_if_no_issues input ⏎ tests/integration/release-sh-scheduled-test.sh: line 232: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.a7dfpZ/tests/lib/release-gh-fake.sh: No such file or directory
 not-built	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRISU-1]	the file exited 1 before this ran
 not-built	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRLST-1]	the file exited 1 before this ran
 not-built	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRFAK-1]	the file exited 1 before this ran

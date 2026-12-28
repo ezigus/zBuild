@@ -15,6 +15,10 @@ unit: FAIL tests/integration/release-report-failure-test.sh
   [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] no issue is opened
   [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] no issue create call was made
   [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] the run says the issue search failed
+  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 999 results, under the limit: the issue is opened
+  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 1000 results: no issue is opened
+  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 1000 results: no issue create call was made
+  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 1000 results: the run says why, naming the search
   [38;2;74;222;128m✓[0m [#2535/DSROLD-1] the report exits 0
   [38;2;74;222;128m✓[0m [#2535/DSROLD-1] the old closed issue gets the failure comment
   [38;2;74;222;128m✓[0m [#2535/DSROLD-1] no new issue is opened
@@ -32,6 +36,7 @@ unit: FAIL tests/integration/release-report-failure-test.sh
     [2mexpected: 0, got: 99[0m
   [38;2;248;113;113m✗[0m [#2535/DSRYML-1] open-release-pr: the release's issue gets a comment naming the job
     [2moutput missing: open-release-pr[0m
+  [38;2;74;222;128m✓[0m [#2535/DSRYML-1] open-release-pr: the report step gives gh the run's token
   [38;2;248;113;113m✗[0m [#2535/DSRYML-1] publish: the last step runs only when the job failed
     [2mexpected: failure(), got: always() && steps.lock.outcome == 'success'[0m
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] publish: its condition is true for a failed job
@@ -43,6 +48,7 @@ unit: FAIL tests/integration/release-report-failure-test.sh
     [2mexpected: 0, got: 99[0m
   [38;2;248;113;113m✗[0m [#2535/DSRYML-1] publish: the release's issue gets a comment naming the job
     [2moutput missing: publish[0m
+  [38;2;74;222;128m✓[0m [#2535/DSRYML-1] publish: the report step gives gh the run's token
   [38;2;248;113;113m✗[0m [#2535/DSRYML-1] release.yml has a step that calls the report script
     [2mexpected: yes, got: no[0m
   [38;2;74;222;128m✓[0m [#2535/DSRYML-1] no report step can run for a job that has not failed
@@ -75,7 +81,7 @@ unit: FAIL tests/integration/release-report-failure-test.sh
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m21 of 48 tests failed[0m
+  [38;2;248;113;113m[1m21 of 54 tests failed[0m
 
   [38;2;248;113;113m✗[0m [#2535/DSRYML-1] open-release-pr: the last step runs only when the job failed
   [38;2;248;113;113m✗[0m [#2535/DSRYML-1] open-release-pr: its condition is false for a job that succeeded, so no report is made
@@ -113,6 +119,10 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1] it warn
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue is opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue create call was made
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] the run says the issue search failed
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 999 results, under the limit: the issue is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue create call was made
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: the run says why, naming the search
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the report exits 0
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the old closed issue gets the failure comment
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] no new issue is opened
@@ -125,12 +135,14 @@ failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-re
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the last step calls the report script with the job's name	output missing pattern: release-report-failure\.sh[[:space:]]+open-release-pr([[:space:]]|$)
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: running that step exits 0	expected: 0, got: 99
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the release's issue gets a comment naming the job	output missing: open-release-pr
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the report step gives gh the run's token
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the last step runs only when the job failed	expected: failure(), got: always() && steps.lock.outcome == 'success'
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: its condition is true for a failed job
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: its condition is false for a job that succeeded, so no report is made	expected: skipped, got: runs
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the last step calls the report script with the job's name	output missing pattern: release-report-failure\.sh[[:space:]]+publish([[:space:]]|$)
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: running that step exits 0	expected: 0, got: 99
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the release's issue gets a comment naming the job	output missing: publish
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the report step gives gh the run's token
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] release.yml has a step that calls the report script	expected: yes, got: no
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] no report step can run for a job that has not failed
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRYMP-1] open-release-pr: its token can write issues	expected: write, got: read
@@ -209,6 +221,12 @@ passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] prepare e
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] a status line on stderr names the search
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] the fake gh holds no issue titled for the release
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] no issue create call was made
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 999 results, under the limit: prepare exits 0
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 999 results, under the limit: the issue is opened
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: prepare exits non-zero
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: a status line on stderr names the search
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: no issue is opened
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: no issue create call was made
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] publish exits 0
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] the release was created on the fake gh
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] the issue is closed
@@ -229,6 +247,10 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1] it warn
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue is opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue create call was made
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] the run says the issue search failed
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 999 results, under the limit: the issue is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue create call was made
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: the run says why, naming the search
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the report exits 0
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the old closed issue gets the failure comment
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] no new issue is opened
@@ -241,12 +263,14 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-re
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the last step calls the report script with the job's name
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: running that step exits 0
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the release's issue gets a comment naming the job
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] open-release-pr: the report step gives gh the run's token
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the last step runs only when the job failed
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: its condition is true for a failed job
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: its condition is false for a job that succeeded, so no report is made
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the last step calls the report script with the job's name
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: running that step exits 0
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the release's issue gets a comment naming the job
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] publish: the report step gives gh the run's token
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] release.yml has a step that calls the report script
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYML-1] no report step can run for a job that has not failed
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRYMP-1] open-release-pr: its token can write issues
@@ -325,6 +349,12 @@ passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] prepare e
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] a status line on stderr names the search
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] the fake gh holds no issue titled for the release
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] no issue create call was made
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 999 results, under the limit: prepare exits 0
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 999 results, under the limit: the issue is opened
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: prepare exits non-zero
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: a status line on stderr names the search
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: no issue is opened
+passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRSRF-1] 1000 results: no issue create call was made
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] publish exits 0
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] the release was created on the fake gh
 passed	tests/integration/release-sh-scheduled-test.sh	[#2535/DSRCLS-1] the issue is closed
