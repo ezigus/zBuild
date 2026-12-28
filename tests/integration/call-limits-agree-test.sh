@@ -23,7 +23,7 @@
 # CL4 [guard] the configured values are the ones this template has always set
 #     (the change moves no limit)
 # CL5 [change] (review) a stage that sets its call's turn limit itself sets it
-#     in the one record (zb_call_limits_turns_override) before its prompt is
+#     in the one record (zb_call_limits_turns_override) before its prompt (a check's too) is
 #     composed: the loop's CLI, the budget line and the warning all say it; a
 #     loop asked for another limit than the record's is refused
 set -uo pipefail
@@ -156,6 +156,7 @@ limits_loop_run() {
     zb_call_limits_turns_override 7 || return 1
     p="\$(stage_prompt_compose_parts --fresh \$'## What you own\nprobe\n\n## What you judge against\nnothing\n\n## What you must not do\n- nothing')" || return 1
     mkdir -p "\$ZBUILD_STAGE_SCRATCH"; printf '%s' "\$p" > "\$f"
+    stage_prompt_compose_parts --check \$'## What you own\nprobe\n\n## What you judge against\nnothing\n\n## What you must not do\n- nothing' > "\$LIMITS_OUT.check" || return 1
     route_to_model_loop "\$tier" "\$f" "\$ZBUILD_REPO_ROOT" $2 >/dev/null 2>&1
     printf '%s' "\$?" > "\$LIMITS_OUT.rc"
     return 0
@@ -179,6 +180,8 @@ assert_eq "[CL5] ...the prompt's budget line says them" "each model call has 900
 hook="$(cat "$LIMITS_OUT.hook" 2>/dev/null)"; eval "set -- $hook"; args=("$@"); n=${#args[@]}
 warn=""; if (( n >= 4 )); then args[n-2]=1; warn="$(printf '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | "${args[@]}" | jq -r '.hookSpecificOutput.permissionDecisionReason // ""')"; fi
 assert_contains "[CL5] ...and so does the time-up warning" "$warn" "It was given 900 seconds and 7 turns."
+assert_eq "[CL5] ...and a check's budget line says them too (#2887)" "each model call has 900 seconds and 7 turns." \
+    "$(tr -s '[:space:]' ' ' < "$LIMITS_OUT.check" 2>/dev/null | grep -o 'each model call has [^.]*\.' | sed -n 1p)"
 _loop_run "--max-turns-per-call 9" b
 assert_eq "[CL5] a loop asked for 9 turns when the record says 7 is refused" "2|<no call>" \
     "$(cat "$LIMITS_OUT.rc" 2>/dev/null)|$([[ -s "$LIMITS_OUT.argv" ]] && echo called || echo '<no call>')"

@@ -6,8 +6,9 @@
 # rest. The why is a soft problem: the take asks again once, naming it; still
 # wrong, the rest is written and the why becomes a note (_ZB_REC_TAKE_NOTES).
 # What the item was about stays unjudged, so it is still owed: it never passes.
-# The reader's own problems on a line follow the same rule (#2798): the take
-# blanks that record out (_zb_rec_take_blank), reads the rest again and keeps it.
+# The reader's own problems on a line leave that record out too (#2798): the take
+# blanks it (_zb_rec_take_blank), reads the rest again and keeps it, the why a
+# note, never alone asked again, unless it was a record the reply made (#2887).
 
 # zb_rec_hold_leave <line> <why> — leave the change on <line> out; no process.
 zb_rec_hold_leave() {
@@ -27,22 +28,35 @@ zb_rec_hold_leave_apply() {
 # _zb_rec_take_blank <text> <problems> — the text with each record a problem
 # names on a line blanked: every line the reader read as that record's
 # (_ZB_REC_REPLY_ITEMS, from its last read of <text>); a line in no record,
-# itself alone. Sets _ZB_BLANK_TEXT and _ZB_BLANK_LEFT (the problems on a
-# line). The take reads the blanked text again, so what is owed is judged on
+# itself alone. Sets _ZB_BLANK_TEXT, _ZB_BLANK_LEFT (the problems on a
+# line) and _ZB_BLANK_NEW (the new records among them). The take reads the blanked text again, so what is owed is judged on
 # what is kept (#2798). Line numbers do not move. One jq.
-_ZB_BLANK_TEXT="" _ZB_BLANK_LEFT=""
+_ZB_BLANK_TEXT="" _ZB_BLANK_LEFT="" _ZB_BLANK_NEW=""
 _zb_rec_take_blank() {
-    local _r
-    _r="$(jq -n -r --arg t "$1" --arg probs "$2" --argjson items "${_ZB_REC_REPLY_ITEMS:-[]}" '
+    local _r _px=""
+    [[ "${_st:-}" =~ \"prefix\":\ *\"([A-Z]{2})\" ]] && _px="${BASH_REMATCH[1]}"
+    _r="$(jq -n -r --arg t "$1" --arg probs "$2" --arg px "$_px" --rawfile msg /dev/fd/4 --argjson items "${_ZB_REC_REPLY_ITEMS:-[]}" '
         ($t | gsub("\r\n"; "\n") | gsub("[\r\u000b\u000c\u0085  ]"; "\n") | split("\n")) as $L
         | ($probs | split("\n") | map(select(test("^line [0-9]+: ")))) as $P
         | [$P[] | capture("^line (?<n>[0-9]+): ") | .n | tonumber | select(. >= 1 and . <= ($L | length))] as $pl
         | ([$pl[] | $items[. - 1] | numbers] | map({key: tostring, value: true}) | from_entries) as $gone
+        # A line that opens a record the reply made (#2887): before its first
+        # colon a code no record shown has, unnumbered or numbered with the own prefix.
+        | ($msg | try (fromjson | .carries // []) catch [] | map({key: ., value: true}) | from_entries) as $shown
+        | def made: (index(":") // -1) as $c | $c > 0 and ([.[:$c] | scan("\\b[A-Z]{2}[A-Z0-9]+(?:-[0-9]+)?\\b")]
+            | any(. as $k | ($shown[$k] | not) and (($k | test("-[0-9]+$") | not) or ($px != "" and ($k | startswith($px))))));
+          (reduce range(0; $L | length) as $k ({}; if ($items[$k] | type) == "number" and (has($items[$k] | tostring) | not) then .[$items[$k] | tostring] = $k else . end)) as $head
+        # Once a line, linear; only a record'"'"'s first line, or a line in none, opens one.
+        | ($L | to_entries | map(.key as $k | $items[$k] as $it | (($it | type) != "number" or $head[$it | tostring] == $k) and (.value | made))) as $M
+        | ([range(0; $L | length) | select($M[.]) | $items[.] | numbers | {key: tostring, value: true}] | from_entries) as $mi
+        | [$P[] | . as $p | (capture("^line (?<n>[0-9]+): ").n | tonumber) as $n | $items[$n - 1] as $i
+            | select(($M[$n - 1] // false) or ($i != null and ($mi[$i | tostring] // false))) | $p] as $new
         | [($L | to_entries | map((.key + 1) as $k
               | if ($items[$k - 1] | numbers | tostring | $gone[.]) or any($pl[]; . == $k) then "" else .value end) | join("\n")),
-           ($P | join("\n"))]
-        | map(gsub("\u001e"; " ")) | join("\u001e")')" || return 1
-    _ZB_BLANK_TEXT="${_r%%$'\x1e'*}" _ZB_BLANK_LEFT="${_r#*$'\x1e'}"
+           ($P | join("\n")), ($new | join("\n"))]
+        | map(gsub("\u001e"; " ")) | join("\u001e")' 4<<< "${_msg:-}")" || return 1   # the message by fd: never an argument
+    local -a _bp=(); mapfile -t -d $'\x1e' _bp <<< "$_r"   # one split, linear, no process
+    _ZB_BLANK_TEXT="${_bp[0]:-}" _ZB_BLANK_LEFT="${_bp[1]:-}" _ZB_BLANK_NEW="${_bp[2]:-}"; _ZB_BLANK_NEW="${_ZB_BLANK_NEW%$'\n'}"
 }
 
 # _zb_rec_quote_lines <var> <problems> <reply> — each problem on a line with
@@ -72,7 +86,7 @@ _zb_rec_quote_lines() {
 _zb_rec_take_blank_step() {
     _zb_rec_take_blank "$_txt" "$_probs" || { _zb_rec_take_fail "the reply's problems could not be read"; return 2; }
     [[ "$_ZB_BLANK_TEXT" != "$_txt" ]] || return 1
-    _zb_rec_lines_union _left "$_ZB_BLANK_LEFT"; _txt="$_ZB_BLANK_TEXT"
+    _zb_rec_lines_union _left "$_ZB_BLANK_LEFT"; _zb_rec_lines_union _left_new "$_ZB_BLANK_NEW"; _txt="$_ZB_BLANK_TEXT"
 }
 
 # _zb_rec_lines_union <var> <lines> — adds to <var> each line it lacks, in

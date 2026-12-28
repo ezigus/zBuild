@@ -172,7 +172,7 @@ _ta_check() {
     local _own="THE SPECS — the plan's parts of type spec, under Records."$'\n'"THE PLAN'S STEPS — its parts of type step, under Records."$'\n\n'"YOUR TEST RECORDS — those marked answer this, under Records."$'\n\n'"THEIR CHECKS WITH NO TAG, by file:"$'\n'"${lines:-(none)}"
     [[ -n "$gspecs$gtests" ]] && _own+=$'\n'"$ZB_CHECK_GONE_RULE"
     msg="$(zb_rec_message engine test-author "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "" "$rec" "$design" 2>/dev/null)" || { _TA_CHECK_OUTCOME=broken; return 0; }
-    framed="$(stage_prompt_compose_text --fresh --answers "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "$(_ta_check_own)" "$_own" \
+    framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "$(_ta_check_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
     _TCK_IDS=" $ids${aspecs:+ $aspecs} " _TCK_SPECS=" ${_ZBD_SPECS[*]-}${gspecs:+ $gspecs} " _TCK_DOCS="$docs" _TCK_TIER="$tier" _TCK_REPO="$repo" _TCK_LEFT="" _TCK_REC="$rec"
     local -x ZBUILD_ROUTE_CALL=check
@@ -285,9 +285,7 @@ finding says what it leaves out. One that checks more than its SPEC's parts
 does not correspond either, and the finding says what it checks beyond them;
 the case where its condition is false and the values at its boundaries are part of it.
 
-Answer each test record, by its id, one block each, a blank line after each:
-<its id>: holds — <why it holds>
-or, for each thing wrong with it, a finding about it:
+Your finding about a test, one for each thing wrong, looks like this:
 TACHCK: open — <what is wrong> — ACCEPTED IF: <what must be true for it to be accepted>
 check: <corresponds for an assertion that does not test what its SPEC demands, unasked for a check no SPEC and no step asks for, sections for a test not laid out in its sections (# Given, # When, # Then), cleanup for a test that changes something outside its own sandbox and does not put it back>
 about: <its id>

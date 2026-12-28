@@ -6,16 +6,15 @@
 # this runs the stage's real prompt code with only the model call stubbed, and
 # checks the prompt the stage actually sends:
 #
+#   E17 [change]: (#2887) each check reads the check's rules; no building call
 #   E1 [change]: the six sections, each once, in the contract order — From the
-#                repo, What you own, What you judge against, Records, What
-#                you must not do, Rules for this stage (#2678: design's
-#                records are the design every stage reads)
+#                repo, What you own, What you judge against, Records, What you
+#                must not do, Rules for this stage (#2678: design's records too)
 #   E2 [change]: the engine's three blocks sit in their own sections, unchanged
 #                — for each check call too: design's, test-author's and build's
 #                step check (#2678: an own part that opens with its heading
 #                still shows it once)
-#   E3 [change]: every model-calling stage has a composer here: a new stage is
-#                covered or this test fails
+#   E3 [change]: every model-calling stage has a composer here, or this fails
 #   T1 [guard] : test-author is told to check the new value or file itself, not
 #                only that the step finished without an error
 #   E5 [change]: no stage frames a persona itself — no prompt a stage sends
@@ -29,10 +28,9 @@
 #                ("You are a/the …") or a list of its tools ("You have …"): the engine's rules point at this section as
 #                the whole of the stage's job, so it must say what that job is
 #                first (#1801: plan's job sentence sat 40 lines down)
-#   E15 [change]: no prompt a stage sends (each call's, its checks' too) shows
-#                a record line with a numbered id as its form: a record a
-#                stage has is shown as <its id>, so a new record is never
-#                written numbered (ADR-067 §5)
+#   E15 [change]: no prompt a stage sends (its checks' too) shows a record line
+#                with a numbered id as its form: a record is shown as <its id>,
+#                so a new record is never written numbered (ADR-067 §5)
 #   E7 [change]: every call that asks for records (the lenses, issue-acceptance
 #                and intake's check too, #2778) states the record form in one
 #                shared wording (zb_record_form_v): text that carries on, the
@@ -41,12 +39,12 @@
 #   E11 [change]: (#2678 review) every stage that answers findings is shown the
 #                answer lines in one wording (zb_record_answer_form_v), its
 #                fix: line naming the kinds that are not its own
-#   E14 [change]: (decided with the user 2026-12-14) every stage that answers
-#                kinds is told, in the engine's rules, to give its status on
-#                each record of them, in the one wording (zb_record_seen_form_v),
-#                once; a stage that sees none is not, nor asked of a kind whose
-#                status its own code states (records: states_itself), so
-#                intake's calls are asked nothing of the issue's text (#2800)
+#   E14 [change]: (decided with the user 2026-12-14) the engine's rules ask a
+#                stage's status once, in one wording (zb_record_seen_form_v), on
+#                the kinds it answers, and its checks' on the kinds it makes too
+#                (#2887); never on a kind its own code states (states_itself,
+#                #2800)
+#   E16 [change]: (#2887) no stage's own prompt shows a holds line
 #   E12 [change]: (ADR-067 §7, decided with the user 2026-12-07) every stage
 #                that answers findings is told it may answer a finding its own
 #                check raised, and that its check decides; and (ADR-077 §5)
@@ -58,8 +56,8 @@
 #                whose calls write their records to a reply file as they go,
 #                take them through the one loop take (zb_rec_loop_take), with
 #                no ask or take of their own
-#   E9 [change]: (#2678 review) a stage that keeps records is not also shown the
-#                engine's ANSWER line form, which its take refuses
+#   E9 [change]: (#2678 review) a stage that keeps records is never shown the
+#                ANSWER line form its take refuses
 #   E8 [change]: every stage that answers other stages' findings shows its
 #                not mine with the fix: line that names what must change
 #                (ADR-077) — design as build and test-author do
@@ -106,9 +104,9 @@ mkdir -p "$ZBUILD_STAGE_BLOCKS"
 printf 'REPO-BLOCK-SENTINEL\n' > "$ZBUILD_STAGE_BLOCKS/from-repo.md"
 printf 'PREVIOUS-WORK-SENTINEL\n' > "$ZBUILD_STAGE_BLOCKS/previous-work.md"
 printf 'RULES-BLOCK-SENTINEL\n' > "$ZBUILD_STAGE_BLOCKS/rules.md"
-# #2458: and the forms a judging call composes from.
+# #2458: and the forms a judging call composes from; #2887: and a check.
 printf 'PREVIOUS-WORK-SENTINEL\n' > "$ZBUILD_STAGE_BLOCKS/previous-work-fresh.md"
-printf 'RULES-BLOCK-SENTINEL\n' > "$ZBUILD_STAGE_BLOCKS/rules-fresh.md"
+printf 'RULES-BLOCK-SENTINEL\n' > "$ZBUILD_STAGE_BLOCKS/rules-fresh.md"; printf 'RULES-BLOCK-SENTINEL\nCHECK-RULES\n' > "$ZBUILD_STAGE_BLOCKS/rules-check.md"
 
 RAW="$TEST_TEMP_DIR/raw"; mkdir -p "$RAW"
 
@@ -442,26 +440,40 @@ done
 assert_eq "[E12] every stage that answers findings may answer its own check's, which decides, and closes one it raised itself (ADR-077 §5)" "" "$_bad12"
 
 # ─── E14: every stage that answers kinds is asked their status ─────────────
+_e14() {   # <rules> <kinds> — the form for <kinds> once in <rules>, or none for none
+    local _x _w="" _n; _x="$(tr -s '[:space:]' ' ' <<< "$1")"
+    [[ -n "$2" ]] || { [[ "$_x" != *"gets your status by its id"* ]]; return; }
+    zb_record_seen_form_v _w "$2"; _w="$(tr -s '[:space:]' ' ' <<< "$_w" | sed 's/^ //; s/ $//')"
+    _n="${_x//"$_w"/}"; (( (${#_x} - ${#_n}) == ${#_w} ))
+}
 _bad14=""
 for _sf in "$REPO_ROOT"/config/stages/*.yaml; do
-    _s="$(basename "$_sf" .yaml)"; _sv14="" _r14="" _r14f="" _w14=""
-    zb_manifest_records_v _sv14 "$_sf" answers 2>/dev/null
-    _si14=""; zb_manifest_records_v _si14 "$_sf" states_itself 2>/dev/null
-    for _k14 in $_si14; do _sv14=" $_sv14 "; _sv14="${_sv14// $_k14 / }"; done
-    read -r -a _a14 <<< "$_sv14"; _sv14="${_a14[*]}"
+    _s="$(basename "$_sf" .yaml)"; _sv14="" _r14="" _r14f="" _cr14="" _si14=""
+    zb_manifest_records_v _sv14 "$_sf" answers 2>/dev/null; zb_manifest_records_v _cr14 "$_sf" creates 2>/dev/null
+    _cr14=" $_cr14 "; _svf14="$_sv14 ${_cr14// finding / }"   # #2887: a check also judges what its stage makes, never a finding
+    zb_manifest_records_v _si14 "$_sf" states_itself 2>/dev/null
+    for _k14 in $_si14; do _sv14=" $_sv14 "; _sv14="${_sv14// $_k14 / }"; _svf14=" $_svf14 "; _svf14="${_svf14// $_k14 / }"; done
+    read -r -a _a14 <<< "$_sv14"; _sv14="${_a14[*]}"; read -r -a _a14 <<< "$_svf14"; _svf14="${_a14[*]}"
     _stage_block_rules_pair_v _r14 _r14f "$_s" "$TEST_TEMP_DIR/state14" "$_sf" 2>/dev/null
-    zb_record_seen_form_v _w14 "$_sv14"
-    if [[ -z "$_sv14" ]]; then [[ "$_r14" == *"each get your status"* ]] && _bad14+="$_s(sees none, asked) "
-    else _r14="$(tr -s '[:space:]' ' ' <<< "$_r14")"; _w14="$(tr -s '[:space:]' ' ' <<< "$_w14" | sed 's/^ //; s/ $//')"
-        _n14="${_r14//"$_w14"/}"; (( (${#_r14} - ${#_n14}) == ${#_w14} )) || _bad14+="$_s "; fi
+    _e14 "$_r14" "$_sv14" || _bad14+="$_s(full) "; _e14 "$_r14f" "$_sv14" || _bad14+="$_s(fresh) "; _e14 "${_SBR_CHECK_RULES:-}" "$_svf14" || _bad14+="$_s(check) "
 done
-assert_eq "[E14] every stage that answers kinds is asked its status on them, once, in the one wording" "" "$_bad14"
+assert_eq "[E14] every stage is asked its status once, in the one wording, on the kinds it answers, and its checks on the kinds it makes too" "" "$_bad14"
 _w14=""; zb_record_seen_form_v _w14 "change test"
-assert_contains "[E14] ...the wording names them as the kinds it answers, never the kinds it only reads (ADR-077 §6)" "$_w14" "The records of the kinds you answer (change, test) each get your status"
+assert_contains "[E14] ...the wording names them as the kinds it makes or answers, never the kinds it only reads (ADR-077 §6)" "$_w14" "Each record marked answer this under Records, of the kinds you make or answer (change, test), gets your status"
+
+# ─── E16: one form for a record that holds, in the engine's words ─────────
+_bad16=""
+for _f in "$RAW"/*.txt; do grep -qE '<[^>]+>: holds — |is answered by a finding|by its id, one block|holds,? or (its|one|a) finding|its holds or' "$_f" && _bad16+="$(basename "$_f" .txt) "; done
+assert_eq "[E16] no stage's own prompt, in any call, shows a holds line, or says how one that does not hold is answered: the engine's rules do (E14)" "" "$_bad16"
+assert_contains "[E16] ...saying a record that does not hold gets no line of its own" "$_w14" "One that does not hold gets no line of its own: a finding of yours about it is its answer"
 _si14=""; zb_manifest_records_v _si14 "$REPO_ROOT/config/stages/intake.yaml" states_itself 2>/dev/null
 _r14="" _r14f=""; _stage_block_rules_pair_v _r14 _r14f intake "$TEST_TEMP_DIR/state14" "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null
-assert_eq "[E14] intake states the issue's text itself: its calls are not asked a status on it (#2800)" "issue-text|no|no" \
-    "$_si14|$([[ "$_r14$_r14f" == *"each get your status"* ]] && echo yes || echo no)|$([[ "$_r14$_r14f" == *issue-text* ]] && echo yes || echo no)"
+assert_eq "[E14] intake states the issue's text itself: only its check is asked a status, on its requirements (#2800)" "issue-text|no|yes|no" \
+    "$_si14|$([[ "$_r14$_r14f" == *"gets your status"* ]] && echo yes || echo no)|$([[ "${_SBR_CHECK_RULES:-}" == *"make or answer (requirement), gets your status"* ]] && echo yes || echo no)|$([[ "$_r14$_r14f" == *issue-text* ]] && echo yes || echo no)"
+_bad17=""   # E17 (#2887): each check reads the check's rules; no building call does
+for _f in intake-check intake-repo test-author-check build-check design-coverage; do grep -q CHECK-RULES "$RAW/$_f.txt" || _bad17+="$_f "; done
+for _f in intake design build test-author; do grep -q CHECK-RULES "$RAW/$_f.txt" && _bad17+="$_f(building) "; done
+assert_eq "[E17] every check, and no building call, is composed with the check's rules" "" "$_bad17"
 
 # ─── E13: one call take ────────────────────────────────────────────────────
 _bad13=""

@@ -45,10 +45,9 @@ ${_DJR_COVER}
 
 Answer only with records, one block each, a blank line after each.
 
-For every requirement under TO JUDGE: holds when the SPECs cover it all,
-naming them —
-<the requirement's id>: holds — covered by <the SPEC ids>
-— or a finding about it:
+Every requirement under TO JUDGE holds when the SPECs cover it all, its why
+naming them (covered by <the SPEC ids>). Your finding about one they do not
+cover looks like this:
 ${_px}COVR: open — <what no SPEC covers> — ACCEPTED IF: <what the SPECs must demand for it to be covered>
 check: uncovered
 about: <the requirement's id>
@@ -57,10 +56,9 @@ When nothing a test could observe would show a requirement met, no SPEC can
 cover it and the issue must be fixed by its owner: check: none, and ACCEPTED IF
 says what the requirement must say for a test to observe it.
 
-For every SPEC, step and decision under TO JUDGE: your status when nothing is
-wrong with it —
-<its id>: holds — <why it holds>
-— or, for each thing wrong with it, a finding about it:
+Every SPEC, step and decision under TO JUDGE holds when nothing is wrong with
+it. Your finding about one with something wrong, one for each thing wrong,
+looks like this:
 ${_px}CHCK: open — <the line>: <the problem>: <why> — ACCEPTED IF: <what must be true of it to be accepted>
 check: <the problem>
 about: <its id>
@@ -322,7 +320,7 @@ _design_validate() {
     _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_GONE="$gone" _DVAL_QS="$qs" _DVAL_SHOWN="$shown" _DVAL_ISSUE="$issue" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_BASE="${_DESIGN_BASE_DIR:-}" _DVAL_TIER="$tier"
     local framed
     # What it answers: the parts, questions and requirements it judges now.
-    framed="$(stage_prompt_compose_text --fresh --answers "$pids $rids" "$(_dval_prompt_own)" \
+    framed="$(stage_prompt_compose_text --check --answers "$pids $rids" "$(_dval_prompt_own)" \
         "$(_dval_prompt_judge "$reqv" "$desv" "$lims" "${_DESIGN_BASE_DIR:-}" "$issue")" \
         "- Do not suggest SPEC text, and do not rewrite the plan."$'\n'"- Answer only, in the form above.")" \
         || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }

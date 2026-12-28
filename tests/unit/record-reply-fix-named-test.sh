@@ -48,7 +48,8 @@ _ask() {   # first reply $_bad, then a good one; each prompt kept
 }
 _take() { rm -f "$T/n" "$T/prompt."*; cp "$BU" "$T/b.json"; zb_rec_reply_take "$T/b.json" "$_msg2" "$ST" _ask "do the work" > /dev/null 2> "$T/err"; }
 _long="I looked at the whole change and it is fine, nothing to raise at all here"
-_bad="$_ans"$'\n'"$_long"$'\n\n'"$_c1 fixed the lock"$'\n\n'"$_c1: Moved — x"$'\r'"under it, $(printf '\033')[31m"
+# The owed answer is not given, so the reply is asked again; the lines left out are named beside it (#2887).
+_bad="BUGOOD: open — a change that reads"$'\n'"$_long"$'\n\n'"$_c1 fixed the lock"$'\n\n'"$_c1: Moved — x"$'\r'"under it, $(printf '\033')[31m"
 _take
 _p2="$(cat "$T/prompt.2" 2>/dev/null)"
 assert_contains "[F2] a sentence of one's own is quoted after its problem, cut at 60 characters" "$_p2" \

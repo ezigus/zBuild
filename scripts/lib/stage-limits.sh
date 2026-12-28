@@ -214,7 +214,7 @@ zb_call_limits_turns_override() {
     local d="${ZBUILD_STAGE_BLOCKS:-}" f txt was now
     [[ -n "$d" ]] || return 0
     zb_call_limits_said_v was "$s" "$o"; zb_call_limits_said_v now "$s" "$t"
-    for f in "$d/rules.md" "$d/rules-fresh.md"; do
+    for f in "$d/rules.md" "$d/rules-fresh.md" "$d/rules-check.md"; do
         [[ -s "$f" ]] || continue
         txt=""; IFS= read -r -d '' txt < "$f" || true
         [[ "$txt" == *"each model call has $was."* ]] || continue

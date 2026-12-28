@@ -60,16 +60,18 @@ stage_prompt_compose() {
     # and the rules without a notes file or the confirm rule.
     # --answers <ids>: the records this call answers, the stage's choice, which
     # Records marks; none given, a main call's (ADR-067 §2).
-    local _v=""
-    while [[ "${1:-}" == --fresh || "${1:-}" == --answers ]]; do
-        if [[ "$1" == --fresh ]]; then _v="-fresh"; shift
+    # --check: a check, a fresh call with the check's rules (#2887).
+    local _v="" _rv=""
+    while [[ "${1:-}" == --fresh || "${1:-}" == --check || "${1:-}" == --answers ]]; do
+        if [[ "$1" == --fresh ]]; then _v="-fresh" _rv="${_rv:--fresh}"; shift
+        elif [[ "$1" == --check ]]; then _v="-fresh" _rv="-check"; shift
         else (( $# > 5 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
             local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
     done
     local out="$1" own="$2" judge="$3" limits="$4" dir="${ZBUILD_STAGE_BLOCKS:-}" f
     [[ -n "$dir" ]] || { printf 'stage_prompt_compose: ZBUILD_STAGE_BLOCKS is not set — no engine blocks to compose a prompt from\n' >&2; return 1; }
     _sp_redraw_v "$dir" || { printf 'stage_prompt_compose: Records could not be written again in %s\n' "$dir" >&2; return 1; }
-    for f in "$dir/from-repo.md" "$dir/previous-work$_v.md" "$dir/rules$_v.md"; do
+    for f in "$dir/from-repo.md" "$dir/previous-work$_v.md" "$dir/rules$_rv.md"; do
         if [[ ! -s "$f" ]]; then
             printf 'stage_prompt_compose: the engine block %s is missing — not composing a prompt without it\n' "$f" >&2
             return 1
@@ -92,7 +94,7 @@ stage_prompt_compose() {
     fi
     IFS= read -r -d '' _sp_r < "$dir/from-repo.md" || true
     IFS= read -r -d '' _sp_p < "$dir/previous-work$_v.md" || true
-    IFS= read -r -d '' _sp_u < "$dir/rules$_v.md" || true
+    IFS= read -r -d '' _sp_u < "$dir/rules$_rv.md" || true
     # Audit E: the engine's rules say the stage's limits; a call the stage file
     # gives its own (limits:) is told those.
     local _sf="" _s1 _t1 _w1 _pre _rest
@@ -117,8 +119,8 @@ stage_prompt_compose() {
 # stdout. For a stage that builds its prompt in variables.
 stage_prompt_compose_text() {
     local -a _fr=()
-    while [[ "${1:-}" == --fresh || "${1:-}" == --answers ]]; do
-        if [[ "$1" == --fresh ]]; then _fr=(--fresh); shift
+    while [[ "${1:-}" == --fresh || "${1:-}" == --check || "${1:-}" == --answers ]]; do
+        if [[ "$1" == --fresh || "$1" == --check ]]; then _fr=("$1"); shift
         else (( $# > 4 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
             local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
     done
@@ -140,8 +142,8 @@ stage_prompt_compose_text() {
 # "must not do". rc 1 when a part is missing.
 stage_prompt_compose_parts() {
     local -a _fr=()
-    while [[ "${1:-}" == --fresh || "${1:-}" == --answers ]]; do
-        if [[ "$1" == --fresh ]]; then _fr=(--fresh); shift
+    while [[ "${1:-}" == --fresh || "${1:-}" == --check || "${1:-}" == --answers ]]; do
+        if [[ "$1" == --fresh || "$1" == --check ]]; then _fr=("$1"); shift
         else (( $# > 2 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
             local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
     done

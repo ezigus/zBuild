@@ -14,6 +14,7 @@
 #           given), how a part is removed (with why), and that [done] evidence is
 #           a file and an exact piece of its text — never a line number
 # E4 [code] the coverage call is not told the requirements are numbered R-1, R-2
+# E7 [code] (#2887) a part the reader left out is named in design's result notes
 # E6        a finding another stage raised for design is owed an answer: a
 #           reply that leaves it unanswered is asked again, naming it; one
 #           answered stands, and is not owed again while the finding is the same
@@ -83,7 +84,7 @@ assert_contains "[E3] ...that [done] evidence quotes the file's text" "$_p" "evi
 _line=0; [[ "$_p" == *"a file and line"* || "$_p" == *"scripts/x.sh:42"* ]] && _line=1
 assert_eq "[E3] ...and never offers a line number" "0" "$_line"
 _j="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/judge-prompt" 2>/dev/null)"
-assert_contains "[E4] the coverage call ran" "$_j" "RQDOCS-1"
+assert_contains "[E4] the coverage call ran" "$_j" "You are checking whether a PLAN"
 _num=0; [[ "$_j" == *"numbered R-1"* || "$_j" == *"(R-2:"* ]] && _num=1
 assert_eq "[E4] ...and is not told the ids are R-1, R-2" "0" "$_num"
 
@@ -101,6 +102,11 @@ assert_contains "[E6] a finding raised for design and left unanswered is asked f
     "$(cat "$TEST_TEMP_DIR/design-prompt.2" 2>/dev/null)" "TADOCS-1 is owed an answer and has none"
 assert_eq "[E6] ...the answer given then stands" "fixed" "$(jq -r '[.answers[]? | select(.id == "TADOCS-1")][0].state' "$_F_ART/design-output.json" 2>/dev/null)"
 PRE_RUN=""
+
+# ── E7 (#2887) ───────────────────────────────────────────────────────────────
+REPLY2=""; DRAFT="$DOCS"$'\n\nDSBADF: proposed — a part with a field no part has\ntype: decision\nnokey: y'; _run "Write the docs."
+assert_contains "[E7] a part left out for a line the reader cannot use is noted in design's result" \
+    "$(jq -r '.data.notes // [] | join("\n")' "$_F_ART/design-output.json" 2>/dev/null)" "has no field nokey"
 
 cleanup_test_env
 print_test_results

@@ -127,7 +127,7 @@ _setup s2; _IAR_ANSWER="$HOLDS_ALL"; _run
 _p="$(cat "$_IAR_PROMPT")"
 assert_contains "[IAR2] each requirement shown as intake's record" "$_p" "RQINDX-1"
 assert_contains "[IAR2] ...the limit too" "$_p" "RQPATH-1"
-assert_contains "[IAR2] holds asked in the record form" "$_p" "<the requirement's id>: holds —"
+assert_contains "[IAR2] holds asked, its why saying how the change meets it (the form is the engine's, #2887)" "$_p" "holds: its why says how"
 for _t in unmet broken-limit unasked question; do assert_contains "[IAR2] ...and a finding of type $_t" "$_p" "type: $_t"; done
 assert_contains "[IAR2] the judging rule: the issue's words, not the SPECs" "$_p" "Judge against the issue's own words, not the SPECs"
 assert_eq "[IAR2] no old verdict lines asked" "0" "$(grep -cE '^(MET|UNMET|UNASKED|KEPT|BROKEN):' <<< "$_p" || true)"
