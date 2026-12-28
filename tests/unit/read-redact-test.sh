@@ -161,7 +161,14 @@ for _how in zb_rf_call zb_rf_loop; do
         # When — the model call fails
         _got=0; ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || _got=$?
         # Then — the event and the warning all the same
-        assert_gt "[#2660/DSFSAY-1] $_how, claude rc $_rc: the call failed" "$_got" 0
+        # A loop try that times out returns 0 by design (a timeout is never
+        # fatal); the loop reports it as a router_timeout yield instead.
+        if [[ "$_how" == zb_rf_loop && "$_rc" == 124 ]]; then
+            assert_contains "[#2660/DSFSAY-1] $_how, claude rc $_rc: the try timed out" \
+                "$(grep '"loop\.timeout_yield"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)" "router_timeout"
+        else
+            assert_gt "[#2660/DSFSAY-1] $_how, claude rc $_rc: the call failed" "$_got" 0
+        fi
         assert_gt "[#2660/DSFSAY-1] $_how, claude rc $_rc: a router.read.redacted event" "$(_events)" 0
         _said DSFSAY-1 "$_how, claude rc $_rc"
     done
