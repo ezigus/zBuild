@@ -37,10 +37,10 @@ _zb_rec_loop_ask() {
         (( _c == 0 || _c == 1 )) || return "$_c"
         _r="${_ROUTE_LOOP_LAST_RESPONSE:-}"
         # A call that fails is its own rc, never a reply (ADR-067 §5).
-        if [[ ! -s "$_ZBL_REPLY_FILE" && -z "${_r//[[:space:]]/}" ]] && (( _c != 0 )); then return "$_c"; fi
+        if (( _c != 0 )) && [[ ! -s "$_ZBL_REPLY_FILE" && "$_r" != *[![:space:]]* ]]; then return "$_c"; fi
     fi
     [[ -s "$_ZBL_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_ZBL_REPLY_FILE" || true; }
-    [[ -n "${_r//[[:space:]]/}" ]] || _r="LOOP_COMPLETE"
+    [[ "$_r" == *[![:space:]]* ]] || _r="LOOP_COMPLETE"
     printf '%s' "$_r"
 }
 
@@ -63,7 +63,7 @@ zb_rec_loop_take() {
     case "$rc" in
         0) return 0 ;;
         2) _ZB_LOOP_TAKE_FAIL=unusable; _ZB_LOOP_TAKE_WHY="${_ZB_REC_TAKE_WHY#unusable: }" ;;
-        4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
+        4) _ZB_LOOP_TAKE_WHY="$_ZB_REC_TAKE_WHY"; local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
            _ZB_LOOP_TAKE_FAIL="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_ZB_LOOP_TAKE_FAIL" ]] || _ZB_LOOP_TAKE_FAIL=unavailable ;;
         *) _ZB_LOOP_TAKE_FAIL=broken; _ZB_LOOP_TAKE_WHY="$_ZB_REC_TAKE_WHY" ;;
     esac

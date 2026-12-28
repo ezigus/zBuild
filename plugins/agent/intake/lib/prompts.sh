@@ -11,9 +11,9 @@ _ireq_form_text() {
     local _rf=""; zb_record_form_v _rf
     cat <<EOF
 Answer only with records, one block each, a blank line after each:
-- A new record: its code with no number — ${_IREQ_PX}, then 3 or 4 capital
-  letters or digits, starting with a letter, that say what it is about — then
-  its state and its words; it is given the next number for its code:
+- A new record: its code — ${_IREQ_PX}, then 3 or 4 capital letters or
+  digits, starting with a letter, that say what it is about — then its state
+  and its words:
   ${_IREQ_PX}LOOP: open — <the issue's own sentence, copied as written>
   source: <each part it came from, as labelled, comma separated>
   Each requirement says which part of the issue it came from; a source names

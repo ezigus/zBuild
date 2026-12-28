@@ -412,7 +412,8 @@ zb_rec_reply_take() {
     fi
     for _try in 1 2; do
         # A failed call is the call's disposition, never the reply's form (ADR-067 §5).
-        _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; _zb_rec_take_fail "the model call failed (rc $_ZB_REC_TAKE_ASK_RC): the router's disposition, not the reply's form"; return 4; }
+        _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; [[ "${_keep:-[]}" != "[]" && "${_ZB_SIGNAL_FIRED:-0}" != 1 ]] && { _probs="the model call failed (rc $_ZB_REC_TAKE_ASK_RC)"; break; }   # kept records outlive a failed re-ask
+            _zb_rec_take_fail "the model call failed (rc $_ZB_REC_TAKE_ASK_RC): the router's disposition, not the reply's form"; return 4; }
         # A signal that landed during the call ends the take: its stage is
         # stopping, so the model is asked no more and nothing is written (#2679).
         [[ "${_ZB_SIGNAL_FIRED:-0}" == 1 ]] && { _ZB_REC_TAKE_ASK_RC=130; _zb_rec_take_fail "a signal stopped this stage during the model call"; return 4; }

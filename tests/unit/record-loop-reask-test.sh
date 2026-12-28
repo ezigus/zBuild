@@ -17,6 +17,8 @@
 # LA4 [change] a re-ask that gives nothing (no file written, its answer only
 #              the stop word) never costs the first reply's records: the first,
 #              its line with a problem left out, is kept
+# LA5 [change] a re-ask whose call fails never costs the first reply's good
+#              records either: they are kept, and the failed call is noted
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -63,6 +65,7 @@ _take() {
         zb_rec_loop_take "$REC" "$msg" "{\"by\":\"build\",\"prefix\":\"BU\",\"creates\":[\"finding\"]}" "" \
             "$REPO" "$2" "$PROMPT" T2 "$RF" >/dev/null 2>&1
         printf "%s|%s|" "$?" "$_ZB_LOOP_TAKE_FAIL"
+        printf "%s" "$_ZB_LOOP_TAKE_WHY|$_ZB_REC_TAKE_NOTES" > "$REC.why"
         jq -r "[.records[]? | .text] | join(\"|\")" "$REC" 2>/dev/null' _ "$REPO_ROOT" "$A"
 }
 
@@ -87,10 +90,17 @@ _la3="$(_take la3)"
 _la3w="${_la3#*|}"; _la3w="${_la3w%%|*}"
 assert_eq "[LA3] the take fails, with the call's word: not unusable, the word for a reply" "1|yes" \
     "${_la3%%|*}|$([[ -n "$_la3w" && "$_la3w" != unusable ]] && echo yes || echo no)"
+assert_contains "[LA3] ...and says why: the call failed" "$(cat "$A/build-output-la3.json.why")" "model call failed"
 
 print_test_section "LA4: a re-ask that gives nothing"
 printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
 printf 'LOOP_COMPLETE\n' > "$ANSWER"; : > "$WRITE"; : > "$CALLFAIL"
 assert_eq "[LA4] the first reply's good record is kept" "0||a good record" "$(_take la4)"
+
+print_test_section "LA5: a re-ask whose call fails, after a good record"
+printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
+: > "$ANSWER"; : > "$WRITE"; printf 'x\n' > "$CALLFAIL"
+assert_eq "[LA5] the first reply's good record is kept" "0||a good record" "$(_take la5)"
+assert_contains "[LA5] ...and the failed call is noted" "$(cat "$A/build-output-la5.json.why")" "model call failed"
 
 print_test_results
