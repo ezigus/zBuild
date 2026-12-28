@@ -316,7 +316,7 @@ An earlier output (verdict: pass)
 
 ### test: a test file, and the requirements it proves
 Answer each by its id: holds, or raise a finding about it
-  · TATEST-1 (test, test-file): the test file tests/integration/release-report-failure-test.sh
+- TATEST-1 (answer this; changed since you answered it): the test file tests/integration/release-report-failure-test.sh; type: test-file; file: tests/integration/release-report-failure-test.sh; requirements: [1] DSRFRO-1 [2] DSRFRP-1 [3] DSRFRX-1 [4] DSRYML-1 [5] DSRYMP-1; digest: 8f38eba3eda5b9404d28a3ad543efc153b7a04ac DSRFRO-1@1798416701476762.65426.71436.310111107829583.11 DSRFRP-1@1798416701476762.65426.71436.310111107829583.10 DSRFRX-1@1798416701476762.65426.71436.310111107829583.12 DSRYML-1@1798416701476762.65426.71436.310111107829583.13 DSRYMP-1@1798416701476762.65426.71436.310111107829583.14 wires:803b99faa4cb19b0b5921f9e89e66b384e378bf8 b8c179a616c0c3b5051bae9a12d20bc73f72f080 9cbcfb542f99e68b3d07373aaf64e50d5992915e; answered holds: each SPEC's Given, When and Then is checked by an assertion that can fail.; answered holds: each SPEC is checked by assertions that can fail, against the fake `gh` reached through `ZBUILD_GH_CMD`. The `_report` stand-in is gone and the helper is now `_invoke_failure_script`. DSRFRP-1 seeds the open issue, runs the script, then asserts that the issue's comment holds the job name and the run link built from the three variables. DSRFRO-1 starts with no issue for the release, then asserts that exactly one issue exists and that its comment names the job and holds the link. DSRFRX-1 sets `RGF_FAIL_ALL=1`, which makes the fake fail every call, and asserts exit 0. DSRYML-1 reads each job's last step from the parsed workflow. It asserts that the condition is exactly `failure()` and that the command calls the script with the job's name. It then runs that step and checks the comment on the issue. DSRYMP-1 resolves each job's effective `issues` permission and asserts it is `write`. The extra exit-0 and job-count assertions only check that a test's own setup happened, so they belong to their tests.
   · TATEST-2 (test, test-file): the test file tests/integration/release-sh-scheduled-test.sh
 
 An earlier output (verdict: pass)
@@ -330,12 +330,19 @@ Summary:
 - Each [code] requirement's test must fail on the code from before this change, and pass with the change.
 
 ### finding: a problem with one record: what is wrong, the record it is about (about), the kinds that must change (fix: one, or several as words when you cannot tell which) and the files. Raise one when a record of a kind in this run is wrong by your own standard
+Answer each by its id: fixed, wrong or not-mine
 - BUCHCK-1: step DSSTEP-1 has no change record of yours: answer it — done, quoting the line that does it, or not needed, saying why (the step: Add the release-issue library: find by exact title over open and closed issues (failing with a status line), open with the closed-issue list, comment, close); type: own-check; about DSSTEP-1; change must change; check: change-check
 - BUCHCK-2: step DSSTEP-2 has no change record of yours: answer it — done, quoting the line that does it, or not needed, saying why (the step: In `_release_prepare`, find or open the release's issue and stop on a failed search); type: own-check; about DSSTEP-2; change must change; check: change-check
 - BUCHCK-3: step DSSTEP-3 has no change record of yours: answer it — done, quoting the line that does it, or not needed, saying why (the step: After `gh release create` succeeds, close the release's issue with a comment linking the release); type: own-check; about DSSTEP-3; change must change; check: change-check
 - BUCHCK-4: step DSSTEP-4 has no change record of yours: answer it — done, quoting the line that does it, or not needed, saying why (the step: Add the failure-report script: find or open the issue, comment the job name and run link, always exit 0); type: own-check; about DSSTEP-4; change must change; check: change-check
 - BUCHCK-5: step DSSTEP-5 has no change record of yours: answer it — done, quoting the line that does it, or not needed, saying why (the step: End each job with an `if: failure()` step calling the report script, and give those jobs `issues: write`); type: own-check; about DSSTEP-5; change must change; check: change-check
 - BUCHCK-6: step DSSTEP-6 has no change record of yours: answer it — done, quoting the line that does it, or not needed, saying why (the step: Amend ADR-048 with the release issue rule and name its tests in Enforced by); type: own-check; about DSSTEP-6; change must change; check: change-check
+- TEPACK-1: package.json fails: lint — package.json | lint — exited 1: lint-adr-enforced-by: 25 live ADR(s) checked, every one enforced or baselined ⏎ lint-adr-citations: 5716 citation(s) checked, each names an ADR and section that exist ⏎ lint-plain-prompts: 87 model-facing source(s) checked, plain ⏎ lint-stage-output-names: OK — no stage names another stage's output ⏎ tests/integration/release-report-failure-test.sh:51: replaces _report, which our own code defines, with a stand-in: _report() { _in_ci bash "$REPO_ROOT/scripts/release-report-failure.sh" "$@"; } ⏎ lint-test-determinism: mock the remote service (mock_binary <cmd>), or wait for a marker the process writes before signalling it; a line that must stay may be marked '# determinism-ok: <reason>' (ADR-012); type: failing-check; about TATEST-1; test must change; change must change; check: lint; files: [1] package.json [2] tests/integration/release-report-failure-test.sh; answered fixed: the failure-report test no longer defines `_report`; its helper is `_invoke_failure_script`, a name no code of ours defines, so lint-test-determinism has no stand-in to flag (changed in an earlier try).
+
+An earlier output (verdict: fail)
+
+Errors it hit (the last 4096B):
+failed	package.json	lint	exited 1: lint-adr-enforced-by: 25 live ADR(s) checked, every one enforced or baselined ⏎ lint-adr-citations: 5716 citation(s) checked, each names an ADR and section that exist ⏎ lint-plain-prompts: 87 model-facing source(s) checked, plain ⏎ lint-stage-output-names: OK — no stage names another stage's output ⏎ tests/integration/release-report-failure-test.sh:51: replaces _report, which our own code defines, with a stand-in: _report() { _in_ci bash "$REPO_ROOT/scripts/release-report-failure.sh" "$@"; } ⏎ lint-test-determinism: mock the remote service (mock_binary <cmd>), or wait for a marker the process writes before signalling it; a line that must stay may be marked '# determinism-ok: <reason>' (ADR-012)
 
 ### requirement: what the issue asks for, each with the part of the issue it came from; a limit is a requirement the change must not break
 
@@ -365,7 +372,7 @@ Summary:
 ### Your last output (verdict: unusable)
 
 Why your last try could not be used:
-design_steps_not_done
+reply_unusable: line 1: a design-part is answered holds, not done: raise a finding to say it is wrong; line 2: under an answer to a record you did not make, only why, accepted if, quote and fix; line 5: a design-part is answered holds, not done: raise a finding to say it is wrong; line 6: under an answer to a record you did not make, only why, accepted if, quote and fix; line 9: a design-part is answered holds, not done: raise a finding to say it is wrong; line 10: under an answer to a record you did not make, only why, accepted if, quote and fix; line 13: a design-part is answered holds, not done: raise a finding to say it is wrong; line 14: under an answer to a record you did not make, only why, accepted if, quote and fix; line 17: a design-part is answered holds, not done: raise a finding to say it is wrong; line 18: under an answer to a record you did not make, only why, accepted if, quote and fix; line 21: a design-part is answered holds, not done: raise a finding to say it is wrong; line 22: under an answer to a record you did not make, only why, accepted if, quote and fix; TATEST-1 is owed your status: TATEST-1: holds — <why it holds>, or a finding of yours about it; the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise
 
 Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
 Build done: all steps implemented in earlier tries; the three release integration tests pass (23, 53, 20). Nothing left.
@@ -433,39 +440,40 @@ These rules are the same for every model call in the run.
 ## Your last reply could not be used
 
 Your reply could not be used: 
-the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise
-line 1: BUSTEP-1 is not in this message; you wrote "BUSTEP-1: done — release-issue library: find by exact title…"
-line 5: BUSTEP-2 is not in this message; you wrote "BUSTEP-2: done — _release_prepare finds or opens the releas…"
-line 9: BUSTEP-3 is not in this message; you wrote "BUSTEP-3: done — after gh release create succeeds, the rele…"
-line 13: BUSTEP-4 is not in this message; you wrote "BUSTEP-4: done — failure-report script finds or opens the i…"
-line 17: BUSTEP-5 is not in this message; you wrote "BUSTEP-5: done — jobs end with an if: failure() step callin…"
-line 21: BUSTEP-6 is not in this message; you wrote "BUSTEP-6: done — ADR-048 gains the release issue rule and n…"
+line 1: BUSTEP-1 is not in this message; you wrote "BUSTEP-1: done — release-issue library with find by exact t…"
+line 5: BUSTEP-2 is not in this message; you wrote "BUSTEP-2: done — _release_prepare finds or opens the issue …"
+line 9: BUSTEP-3 is not in this message; you wrote "BUSTEP-3: done — after gh release create succeeds, the issu…"
+line 13: BUSTEP-4 is not in this message; you wrote "BUSTEP-4: done — failure-report script ensures the issue an…"
+line 17: BUSTEP-5 is not in this message; you wrote "BUSTEP-5: done — jobs end with an if: failure() report step…"
+line 21: BUSTEP-6 is not in this message; you wrote "BUSTEP-6: done — ADR-048 gains the release issue rule and E…"
 
 Answer again, in the form asked for above, and fix what is named. Do not do the work again: what your reply says stands, only its form was wrong.
 
 Your reply was:
 <<<
-BUSTEP-1: done — release-issue library: find by exact title over open and closed issues, open, comment, close.
+BUSTEP-1: done — release-issue library with find by exact title, ensure/open, comment, close.
 step: DSSTEP-1
 quote: scripts/lib/release-issue.sh | release_issue_find() {
 
-BUSTEP-2: done — _release_prepare finds or opens the release's issue and exits on a failed search.
+BUSTEP-2: done — _release_prepare finds or opens the issue and exits on failure.
 step: DSSTEP-2
-quote: scripts/release.sh | release_issue_ensure "$version" "$_RELEASE_SINCE" >/dev/null || exit 1
+quote: scripts/release.sh |     release_issue_ensure "$version" "$_RELEASE_SINCE" >/dev/null || exit 1
 
-BUSTEP-3: done — after gh release create succeeds, the release's issue is closed with a comment linking the release.
+BUSTEP-3: done — after gh release create succeeds, the issue is closed with a release link.
 step: DSSTEP-3
-quote: scripts/lib/release-ship.sh | release_issue_close "$issue_num" "Published: https://github.com/$(_rn_repo_slug)/releases/tag/${tag}" \
+quote: scripts/lib/release-ship.sh |             release_issue_close "$issue_num" "Published: https://github.com/$(_rn_repo_slug)/releases/tag/${tag}" \
 
-BUSTEP-4: done — failure-report script finds or opens the issue and comments job name and run link.
+BUSTEP-4: done — failure-report script ensures the issue and comments job name and run link.
 step: DSSTEP-4
-quote: scripts/release-report-failure.sh | release_issue_comment "$num" "The ${job} job failed: ${GITHUB_SERVER_URL:-}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}"
+quote: scripts/release-report-failure.sh |     release_issue_comment "$num" "The ${job} job failed: ${GITHUB_SERVER_URL:-}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}"
 
-BUSTEP-5: done — jobs end with an if: failure() step calling the report script; the job has issues: write.
+BUSTEP-5: done — jobs end with an if: failure() report step and have issues: write.
 step: DSSTEP-5
-quote: .github/workflows/release.yml | run: bash scripts/release-report-failure.sh open-release-pr
+quote: .github/workflows/release.yml |         run: bash scripts/release-report-failure.sh open-release-pr
 
-BUSTEP-6: done — ADR-048 gains the release issue rule and names its tests in Enforced by.
+BUSTEP-6: done — ADR-048 gains the release issue rule and Enforced by entries.
 step: DSSTEP-6
 quote: docs/adr/ADR-048-releases.md | - **Release issue.** Each release has its own issue, titled `Release v<version>`, found by that exact title among open and closed issues of any age; a search that fails stops the step, so a second issue is never opened. `scripts/release.sh` opens it when it prepares the release, listing the issues closed since the last release (`- #<n> <title>`), and a rerun reuses it. Publishing closes it with a comment linking the release, after `gh release create` succeeds. A failed job of the release workflow comments its name and a link to the run on it, through `scripts/release-report-failure.sh`, opening the issue first when it does not exist yet; that report exits 0 when GitHub cannot be reached.
+
+TATEST-1: holds — each SPEC is checked by assertions that can fail against the fake gh, and the lint-flagged _report stand-in is gone.
 >>>
