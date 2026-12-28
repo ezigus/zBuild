@@ -35,6 +35,7 @@ _acceptance_is_production_path() {
 # (ADR-069 §6, decided with the user).
 _acceptance_is_code_file() {
     case "${1##*/}" in *.json|*.yaml|*.yml|*.toml|*.txt|*.md) return 1 ;; esac
+    return 0
 }
 
 # acceptance_unclaimed_code_check <design_md> <repo_root>  (#2304, ADR-069 §6)

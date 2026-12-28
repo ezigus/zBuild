@@ -166,6 +166,8 @@ _cycle_same_input() {
     local _was="${_CYCLE_ROUND_INPUT[$1]:-}" _in="${_ZB_LW_SAID:-}|${_ZB_LW_WAITS:-}|" _s
     _CYCLE_ROUND_INPUT[$1]=""
     [[ -n "${_ZB_LW_SAID:-}" ]] || return 1
+    # Raised or not is the whole of a turn limit: the raise is one step (base
+    # and a half, capped at twice it; cycle-member-run.sh), never more.
     for _s in "${!_CYCLE_TURNS_BASE[@]}"; do (( ${_CYCLE_TIMEOUT_RUN[$_s]:-0} >= 1 )) && _in+="$_s "; done; _in+="|"
     _in+="$(git -C "${ZBUILD_REPO_ROOT:-$PWD}" rev-parse -q --verify HEAD 2>/dev/null)"
     _CYCLE_ROUND_INPUT[$1]="$_in"

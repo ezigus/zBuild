@@ -163,7 +163,7 @@ _reachability_revert_one() {
     # never for code: a lint sees a code file's form, not what it does.
     if (( ! found_flip )) && [[ -n "${ZB_SUITE_CHECK_FILES:-}" && -z "$red_at_head" && "$cut" -eq 0 && "$rr" -ne 1 && "$rh" -ne 1 ]] \
         && ! _acceptance_is_code_file "$repo_root/$target"; then
-        _reachability_check_flip "$wt_dir" "$lx" "$logfile"
+        _reachability_check_flip "$wt_dir" "$lx" "$logfile" "$target" "$repo_root"
         case $? in 0) found_flip=1 ;; 2) cut=1 ;; 3) rr=1; pr="$ACC_RUN_PROBLEM" ;; esac   # a stopped or unusable check says so
     fi
 
@@ -182,13 +182,14 @@ _reachability_revert_one() {
     fi
 }
 
-# _reachability_check_flip <worktree> <lines dir> <log> — rc 0 when a check in
+# _reachability_check_flip <worktree> <lines dir> <log> <target> <repo root> — rc 0 when a check in
 # ZB_SUITE_CHECK_FILES (the suite's checks that are no test file, named by the
 # test stage from its own result lines) fails in <worktree>, the file put back,
 # and passes in the same tree with the file's new version laid back: only the
 # file differs, so a check any put-back tree fails guards nothing. rc 1 none,
 # 2 a run stopped, 3 a run unusable (ACC_RUN_PROBLEM); its lines go to <log>.
 _reachability_check_flip() {
+    local target="$4" repo_root="$5"
     local -a _cf=(); local -A _bad=(); local st f id _m t rc=0
     read -r -a _cf <<< "$ZB_SUITE_CHECK_FILES"; mkdir -p "$2"; : > "$2/chead"
     t="$(_acceptance_files_timeout "${ZBUILD_NEGCTL_TIMEOUT:-60}" "${_cf[@]}")"

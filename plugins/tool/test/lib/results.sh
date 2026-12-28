@@ -9,6 +9,8 @@ _ZBUILD_TEST_RESULTS_LOADED=1
 
 # shellcheck source=../../../../scripts/lib/repo-tests.sh
 source "$_ZBUILD_TEST_STAGE_ROOT/scripts/lib/repo-tests.sh"
+# shellcheck source=../../../../scripts/lib/acceptance-negctl-paths.sh
+source "$_ZBUILD_TEST_STAGE_ROOT/scripts/lib/acceptance-negctl-paths.sh"   # _acceptance_is_production_path
 
 _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""
 
