@@ -15,7 +15,7 @@
 #             done word, ends router_timeout too (no longer honoured as done)
 # T4 [change] (#2888) the router reads the mark the hook writes when it refuses
 #             a tool for time, and only then: never words in the stream
-# T5 [change] the refusal shown as a list of text blocks is found too
+# T5 [change] told by the mark, however the refusal is shown (a list of text blocks)
 # T6 [change] (#2888) a call that only read the hook's words (a tool result
 #             holding them: it read tool-hook.sh) was never told: it ends done
 set -uo pipefail
