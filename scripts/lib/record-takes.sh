@@ -28,7 +28,7 @@ declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-
 # prompt: the take asks in a subshell) runs the call again on an emptied file:
 # its reply is the file it writes, else its answer — never the reply from before
 # it. One that gives no new reply (its call did not end with the model's answer,
-# or what it gave has no line in the record form: the stop word, prose) leaves
+# or what it gave has no record line: the stop word, prose) leaves
 # the first standing, read again, so it costs nothing the first read (ADR-067 §5).
 # _zb_rec_has_record_line <text> — whether a line of <text> is a record line as
 # the reader takes one: zb_rec_h0 (record-reply.sh) on the line with its blanks
