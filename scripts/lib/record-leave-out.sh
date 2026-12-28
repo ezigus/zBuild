@@ -35,7 +35,7 @@ _ZB_BLANK_TEXT="" _ZB_BLANK_LEFT=""
 _zb_rec_take_blank() {
     local _r _px=""
     [[ "${_st:-}" =~ \"prefix\":\ *\"([A-Z]{2})\" ]] && _px="${BASH_REMATCH[1]}"
-    _r="$(jq -n -r --arg t "$1" --arg probs "$2" --arg px "$_px" --arg msg "${_msg:-}" --argjson items "${_ZB_REC_REPLY_ITEMS:-[]}" '
+    _r="$(jq -n -r --arg t "$1" --arg probs "$2" --arg px "$_px" --rawfile msg /dev/fd/4 --argjson items "${_ZB_REC_REPLY_ITEMS:-[]}" '
         ($t | gsub("\r\n"; "\n") | gsub("[\r\u000b\u000c\u0085  ]"; "\n") | split("\n")) as $L
         | ($probs | split("\n") | map(select(test("^line [0-9]+: ")))) as $P
         | [$P[] | capture("^line (?<n>[0-9]+): ") | .n | tonumber | select(. >= 1 and . <= ($L | length))] as $pl
@@ -45,15 +45,18 @@ _zb_rec_take_blank() {
         | ($msg | try (fromjson | .carries // []) catch [] | map({key: ., value: true}) | from_entries) as $shown
         | def made: (index(":") // -1) as $c | $c > 0 and ([.[:$c] | scan("\\b[A-Z]{2}[A-Z0-9]+(?:-[0-9]+)?\\b")]
             | any(. as $k | ($shown[$k] | not) and (($k | test("-[0-9]+$") | not) or ($px != "" and ($k | startswith($px))))));
-          ($L | map(made)) as $M   # once a line: the take stays linear
+          (reduce range(0; $L | length) as $k ({}; if ($items[$k] | type) == "number" and (has($items[$k] | tostring) | not) then .[$items[$k] | tostring] = $k else . end)) as $head
+        # Once a line, linear; only a record'"'"'s first line, or a line in none, opens one.
+        | ($L | to_entries | map(.key as $k | $items[$k] as $it | (($it | type) != "number" or $head[$it | tostring] == $k) and (.value | made))) as $M
         | ([range(0; $L | length) | select($M[.]) | $items[.] | numbers | {key: tostring, value: true}] | from_entries) as $mi
         | [$P[] | . as $p | (capture("^line (?<n>[0-9]+): ").n | tonumber) as $n | $items[$n - 1] as $i
             | select(($M[$n - 1] // false) or ($i != null and ($mi[$i | tostring] // false))) | $p] as $new
         | [($L | to_entries | map((.key + 1) as $k
               | if ($items[$k - 1] | numbers | tostring | $gone[.]) or any($pl[]; . == $k) then "" else .value end) | join("\n")),
            ($P | join("\n")), ($new | join("\n"))]
-        | map(gsub("\u001e"; " ")) | join("\u001e")')" || return 1
-    _ZB_BLANK_TEXT="${_r%%$'\x1e'*}" _r="${_r#*$'\x1e'}"; _ZB_BLANK_LEFT="${_r%%$'\x1e'*}" _ZB_BLANK_NEW="${_r#*$'\x1e'}"
+        | map(gsub("\u001e"; " ")) | join("\u001e")' 4<<< "${_msg:-}")" || return 1   # the message by fd: never an argument
+    local -a _bp=(); mapfile -t -d $'\x1e' _bp <<< "$_r"   # one split, linear, no process
+    _ZB_BLANK_TEXT="${_bp[0]:-}" _ZB_BLANK_LEFT="${_bp[1]:-}" _ZB_BLANK_NEW="${_bp[2]:-}"; _ZB_BLANK_NEW="${_ZB_BLANK_NEW%$'\n'}"
 }
 
 # _zb_rec_quote_lines <var> <problems> <reply> — each problem on a line with

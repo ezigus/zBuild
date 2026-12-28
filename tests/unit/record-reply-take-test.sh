@@ -218,6 +218,9 @@ assert_eq "[P17] ...stray status lines, all that is owed given: not asked again"
 _ask17c() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$_f1: fixed — done" "" "$_c1: open" "" "**$_c1**: holds — fine"; }
 _r17; zb_rec_reply_take "$_B17" "$_msg" "$ST" _ask17c "p17" > /dev/null 2>&1; _rc=$?
 assert_eq "[P17] ...stray lines on a record of its own the message shows: not asked again" "0|1" "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')"
+_ask17k() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$_f1: fixed — done" "" "$_c1: bogus — x" "| the CLI: y"; }
+_r17; zb_rec_reply_take "$_B17" "$_msg" "$ST" _ask17k "p17" > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] ...a capital word under a shown record's bad line: not asked again" "0|1" "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')"
 _ask17f() { printf '%s\n' "BUGOOD: open — a change that reads" "" "BUBAD: open — a change with a bad field" "nokey: x"; }
 _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17f "p17" > /dev/null 2> "$T/p17f.err"; _rc=$?
 assert_eq "[P17] a status still owed: rc 2, named; the record that read is written, the one with a bad field is not" "2|yes|1|0" \
