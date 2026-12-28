@@ -30,8 +30,20 @@ declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-
 # it. One that gives no new reply (its call did not end with the model's answer,
 # or what it gave has no line in the record form: the stop word, prose) leaves
 # the first standing, read again, so it costs nothing the first read (ADR-067 §5).
+# _zb_rec_has_record_line <text> — whether a line of <text> is a record line as
+# the reader takes one: zb_rec_h0 (record-reply.sh) on the line with its blanks
+# trimmed, numbered or a code of the stage's own prefix (_ZBL_PX).
+_zb_rec_has_record_line() {
+    local _l _h='^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:[[:space:]]*[a-z]+(-[a-z]+)*[[:space:]]*((—|–|--?)[[:space:]]*.*)?$'
+    while IFS= read -r _l; do
+        _l="${_l#"${_l%%[!$' \t\r']*}"}"; _l="${_l%"${_l##*[!$' \t\r']}"}"
+        [[ "$_l" =~ $_h ]] && [[ -n "${BASH_REMATCH[1]}" || -z "${_ZBL_PX:-}" || "${_l:0:2}" == "$_ZBL_PX" ]] && return 0
+    done <<< "$1"
+    return 1
+}
+
 _zb_rec_loop_ask() {
-    local _r="" _c=0 _first="" _rl=$'\n''[[:space:]]*[A-Z][A-Z0-9]{3,}(-[0-9]+)?: [a-z][a-z-]* — '
+    local _r="" _c=0 _first=""
     [[ -s "$_ZBL_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_ZBL_REPLY_FILE" || true; }
     if [[ "$1" != "${_ZBL_FIRST_PROMPT:-}" ]]; then
         _first="$_r" _r=""
@@ -44,7 +56,7 @@ _zb_rec_loop_ask() {
                 if [[ -s "$_ZBL_REPLY_FILE" ]]; then IFS= read -r -d '' _r < "$_ZBL_REPLY_FILE" || true
                 else _r="${_ROUTE_LOOP_LAST_RESPONSE:-}"; fi ;;
         esac
-        [[ $'\n'"$_r" =~ $_rl ]] || { _r="$_first"; printf '%s' "$_r" > "$_ZBL_REPLY_FILE" 2>/dev/null || true; }
+        _zb_rec_has_record_line "$_r" || { _r="$_first"; printf '%s' "$_r" > "$_ZBL_REPLY_FILE" 2>/dev/null || true; }
     fi
     [[ "$_r" == *[![:space:]]* ]] || _r="LOOP_COMPLETE"
     printf '%s' "$_r"
@@ -60,6 +72,7 @@ zb_rec_loop_take() {
     local rec="$1" msg="$2" st="$3" hold="$4" rc=0
     _ZB_LOOP_TAKE_FAIL="" _ZB_LOOP_TAKE_WHY=""
     local -x _ZBL_REPO="$5" _ZBL_PROMPT_FILE="$7" _ZBL_TIER="$8" _ZBL_REPLY_FILE="$9"
+    local _ZBL_PX=""; [[ "$st" =~ \"prefix\"[[:space:]]*:[[:space:]]*\"([A-Z]*)\" ]] && _ZBL_PX="${BASH_REMATCH[1]}"
     # Read in place, as $( cat ) would give it: no cat (ADR-065). Not exported:
     # only this shell compares it, and a prompt over the environment's limit
     # would stop every program the take starts (ADR-067 §2).

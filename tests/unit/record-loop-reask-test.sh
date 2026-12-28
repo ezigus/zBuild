@@ -11,18 +11,21 @@
 #              as it was: its answer is the reply, and the reply file from
 #              before the re-ask is not read again
 # LA2 [done]   a re-ask the model answers by writing the reply file: the file
-#              it wrote is the reply
+#              it wrote is the reply, in every form the reader takes a record
+#              line in (any dash, any spacing)
 # A re-ask that gives no new reply leaves the first standing, read again, so
 # it never costs what the first read:
 # LA3 [done]   its call failed: the first's good record is kept
 # LA4 [done]   it wrote nothing and answered only the stop word, in any form
-#              the router reads as one, or in prose: the same ([change] for
-#              the stop word with marks, and prose with a status owed: OS17)
+#              the router reads as one: the same (prose, a status owed: OS17)
 # LA5 [change] it timed out after writing part of a reply: the first stands,
 #              and the part is never read
 # LA6 [done]   it ran out of turns: the first stands, and the stage is never
 #              told the model could not be reached
 # LA7 [done]   a signal stopped it: the take stops, and nothing is written
+# LA8 [change] what the re-ask counts as a record line is what the reader
+#              counts: its zb_rec_h0 on the trimmed line, numbered or the
+#              stage's own prefix — one rule, for every line below
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,6 +34,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/record-takes.sh
+source "$REPO_ROOT/scripts/lib/record-takes.sh"
 print_test_header "the reply read after a re-ask is the reply to it (ADR-067 §5)"
 setup_test_env "record-loop-reask"
 
@@ -90,6 +95,13 @@ printf 'BUFIND-1: open — the first reply, numbered\n' > "$RF"
 printf 'done\n' > "$ANSWER"; printf 'BUFIND: open — written to the reply file\n' > "$WRITE"
 assert_eq "[LA2] the reply file the model wrote for the re-ask is the reply" \
     "0||written to the reply file" "$(_take la2)"
+_j=0
+for _l in 'BUFIND: open - hyphen' 'BUFIND: open – en dash' 'BUFIND: open -- two hyphens' 'BUFIND:open — no space' '  BUFIND: open  —  wide'; do
+    _j=$((_j + 1)); printf 'BUFIND-1: open — the first reply, numbered\n' > "$RF"; printf '%s\n' "$_l" > "$WRITE"
+    _t="${_l##*[—–-]}"; _t="${_t#"${_t%%[! ]*}"}"
+    assert_eq "[LA2] ...written as \"$_l\"" "0||$_t" "$(_take "la2f$_j")"
+done
+: > "$WRITE"
 
 # The first reply below has a good record and a line left out (a new record
 # with a number): the line is asked about again.
@@ -103,7 +115,7 @@ printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, nu
 printf 'LOOP_COMPLETE\n' > "$ANSWER"; : > "$WRITE"; : > "$CALLFAIL"
 assert_eq "[LA4] the first stands: its good record is kept" "0||a good record" "$(_take la4)"
 _i=0
-for _w in 'LOOP_COMPLETE.' '**LOOP_COMPLETE**' 'I added it to the reply file.' $'COMMIT_SUMMARY: give each status\nLOOP_COMPLETE'; do
+for _w in 'LOOP_COMPLETE.' '**LOOP_COMPLETE**'; do
     printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
     printf '%s\n' "$_w" > "$ANSWER"; _i=$((_i + 1))
     assert_eq "[LA4] ...answered \"$_w\": the first stands" "0||a good record" "$(_take "la4w$_i")"
@@ -124,5 +136,32 @@ printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, nu
 : > "$ANSWER"; : > "$WRITE"; printf '130\n' > "$CALLFAIL"
 _la7="$(_take la7)"
 assert_eq "[LA7] the take stops, nothing written" "1|" "${_la7%%|*}|${_la7##*|}"
+
+print_test_section "LA8: the re-ask's record line is the reader's"
+_bad8=""
+while IFS= read -r _l; do
+    _rd="$(jq -rn --arg l "$_l" "$_ZB_REC_OWED_JQ"'($l | ws | zb_rec_h0) as $h | if $h != null and ($h.n != null or $h.code[0:2] == "BU") then "yes" else "no" end')"
+    _ak="$(_ZBL_PX=BU; if _zb_rec_has_record_line "$_l"; then echo yes; else echo no; fi)"
+    [[ "$_rd" == "$_ak" ]] || _bad8+="[$_l] reader $_rd, ask $_ak; "
+done <<'LINES'
+BUFIND: open — a record
+BUFIND-1: holds
+BUFIND: open - hyphen
+BUFIND: open – en dash
+BUFIND:open—tight
+   BUFIND: open  --  wide
+DSFLAG-1: holds — another stage's, numbered
+DSFLAG: open — another stage's code
+STATUS: done
+NOTE: I added it
+COMMIT_SUMMARY: done
+LOOP_COMPLETE.
+**LOOP_COMPLETE**
+I added it to the reply file.
+BUF: open — too short a code
+BUFINDXY: open — too long a code
+BUFIND: Open — a capital state
+LINES
+assert_eq "[LA8] the reader and the re-ask agree on every line" "" "$_bad8"
 
 print_test_results
