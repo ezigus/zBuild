@@ -119,10 +119,11 @@ _split() {
     jq -c --argjson c "$1" --arg d "$_deep" --arg k "$3" \
         '([$c] | implode) as $s | .[$k] = ((.[$k] // "x") + ([range(8) | $s + $d] | add))' <<< "$2"
 }
+_CODES="0 9 10 28 29 30 31"
 _shift() {  # <full tag> <label> <tool> <input json> <key>...
     local tag="$1" label="$2" tool="$3" in="$4" k c; shift 4
     for k in "$@"; do
-        for c in 0 9 10 28 29 30 31; do
+        for c in $_CODES; do
             assert_eq "$tag $label, character $c in $k: refused" "deny" \
                 "$(_dec "$(zb_rf_ask "$H" "$tool" "$(_split "$c" "$in" "$k")")")"
         done
@@ -137,6 +138,11 @@ _shift "[#2660/DSGRDD-1]" "Grep ../elsewhere" Grep "$(_gp ../elsewhere)" pattern
 _shift "[#2660/DSGLOB-1]" "Glob in /etc" Glob "$(_gl /etc)" pattern
 _shift "[#2660/DSGBDD-1]" "Glob in ../elsewhere" Glob "$(_gl ../elsewhere)" pattern
 _shift "[#2660/DSGBPT-1]" "Glob pattern ../elsewhere/*" Glob "$(_pat '../elsewhere/*')" pattern
+# Any other control character could be the one the fields are joined with
+_CODES="1 2 3 4 5 6 7 8 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 127"
+_shift "[#2660/DSABSL-1]" "Read /etc/hosts" Read "$(_rd /etc/hosts)" pattern
+_shift "[#2660/DSGREP-1]" "Grep /etc" Grep "$(_gp /etc)" pattern
+_shift "[#2660/DSGLOB-1]" "Glob in /etc" Glob "$(_gl /etc)" pattern
 
 # ── DSEVRY ──────────────────────────────────────────────────────────────────
 # Given — a call whose only tool word is read-files, no old copy, no token
