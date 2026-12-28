@@ -1,8 +1,143 @@
 diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
-index 9cbcfb542..e1fe8e367 100644
+index 9cbcfb542..802bd2403 100644
 --- a/.github/workflows/release.yml
 +++ b/.github/workflows/release.yml
-@@ -409,7 +409,7 @@ jobs:
+@@ -94,6 +94,7 @@ jobs:
+       queue: max
+     steps:
+       - name: Checkout with full history
++        id: checkout
+         uses: actions/checkout@v7
+         with:
+           fetch-depth: 0
+@@ -106,10 +107,8 @@ jobs:
+       - name: Install zbuild
+         run: ./install.sh
+ 
+-      # Validate untrusted inputs ONCE, up front. `major` must be empty or
+-      # digits-only — anything else is refused before it can reach a shell.
+-      # We never interpolate ${{ inputs.* }} into a run: string; inputs flow
+-      # in through env: and are referenced as quoted shell vars.
++      # `major` must be empty or digits; inputs reach the shell only through env:,
++      # never interpolated into a run: string.
+       - name: Validate inputs
+         env:
+           MAJOR: ${{ inputs.major }}
+@@ -170,25 +169,19 @@ jobs:
+           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+         run: |
+           set -o pipefail
+-          # Build args as an array — never an unquoted string — so a value can
+-          # neither word-split nor glob-expand into extra release.sh flags.
++          # An array, so a value can neither word-split nor glob-expand into extra flags.
+           args=(--dry-run)
+           if [[ -n "$MAJOR" ]]; then
+             args+=(--major "$MAJOR")
+           fi
+           args+=("--${CADENCE}")
+-          # #1491: the weekly cron dispatches this flow with skip_if_no_issues=true
+-          # so empty weeks no-op. Thread it into the dry-run pass too, so validate
+-          # does not compute a bogus version for a week that will be skipped.
++          # #1491: so validate computes no version for a week the cron will skip.
+           if [[ "$SKIP_IF_NO_ISSUES" == "true" ]]; then
+             args+=(--skip-if-no-issues)
+           fi
+           bash scripts/release.sh "${args[@]}" 2>&1 | tee /tmp/dry-run-out.txt
+-          # Capture the planned tag (vN.N…) so we can name the PR. Two lines
+-          # begin 'planned tag:'; only the first is a bare tag — the second
+-          # embeds a git command. Anchoring on a 'v' immediately after the
+-          # padding matches the tag line and skips the 'git tag …' line.
+-          # Validate its shape before it ever reaches git/gh.
++          # The planned tag (vN.N…) names the PR; only the bare 'planned tag:' line
++          # starts with v. Its shape is validated before it reaches git/gh.
+           version="$(grep -oP '^planned tag:\s+\Kv[\d.]+' /tmp/dry-run-out.txt | head -1 || true)"
+           if [[ -n "$version" && ! "$version" =~ ^v[0-9]+(\.[0-9]+)+$ ]]; then
+             echo "::error::Refusing malformed version parsed from release.sh: $version"
+@@ -196,12 +189,8 @@ jobs:
+           fi
+           echo "version=$version" >> "$GITHUB_OUTPUT"
+ 
+-      # DOC-F (#1420): regenerate the wiki pages + refresh the README docs block
+-      # so the regenerated docs ride THIS release PR. Regen short-circuits (no
+-      # model call) when every page is already current; a stale source without a
+-      # token fails closed, blocking the release — the correct outcome. Runs
+-      # BEFORE the prepare step so the (still on main, uncommitted) regenerated
+-      # files are swept onto the release branch by release.sh's prepare commit.
++      # DOC-F (#1420): runs before prepare so the regenerated docs ride this Release
++      # PR; a stale source without a token fails closed.
+       - name: Regenerate wiki docs + refresh README (DOC-F)
+         if: inputs.dry_run != true
+         env:
+@@ -219,10 +208,7 @@ jobs:
+           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+         run: |
+-          # #1490: the PREPARE pass — NO --force. release.sh bumps VERSION+CHANGELOG,
+-          # regenerates docs (idempotent no-op after the step above), then creates
+-          # release/auto-YYYYMMDD and COMMITS the bump on that branch — never
+-          # mutating main in place, never tagging/publishing. Same array-quoting.
++          # #1490: prepare only (no --force): commit on a release branch, never tag or publish.
+           branch="release/auto-$(date +%Y%m%d)"
+           echo "branch=$branch" >> "$GITHUB_OUTPUT"
+           args=()
+@@ -242,10 +228,7 @@ jobs:
+           rc=$?
+           set -e
+           echo "$out"
+-          # #1491: --skip-if-no-issues no-op — release.sh exits 0 WITHOUT cutting when
+-          # no issues have closed since the last release. This is the empty-week path
+-          # for the weekly cron: treat it as a clean skip (open NO PR), NOT an error.
+-          # Detected by release.sh's skip marker rather than rc, since rc is 0 here.
++          # #1491: an empty week exits 0 with release.sh's skip marker: open no PR.
+           if [[ $rc -eq 0 ]] && grep -q 'no issues closed since last release' <<<"$out"; then
+             echo "Nothing to release — skipping PR (empty-week no-op)."
+             echo "skip=true" >> "$GITHUB_OUTPUT"
+@@ -256,8 +239,7 @@ jobs:
+             echo "::error::release.sh exited $rc — gate refused; no PR is created."
+             exit "$rc"
+           fi
+-          # Prefer the validated version from the dry-run validate step; fall back
+-          # to parsing the release/<version> branch line release.sh emits.
++          # The validate step's version, else the one in release.sh's branch line.
+           version="$FALLBACK_VERSION"
+           if [[ -z "$version" ]]; then
+             ver="$(printf '%s' "$out" | grep -oP 'branch release/\K[0-9][0-9.]*' | head -1 || true)"
+@@ -294,9 +276,7 @@ jobs:
+           BRANCH: ${{ steps.apply.outputs.branch }}
+           AUTO_MERGE: ${{ inputs.auto_merge }}
+         run: |
+-          # #1490: release.sh (prepare) already created BRANCH and committed the
+-          # bump on it. Push that branch + open the PR here. VERSION + BRANCH both
+-          # flow in via env: and are only ever referenced as quoted vars.
++          # #1490: prepare already committed the bump on BRANCH.
+           # With nothing required, auto-merge would merge at once: fail closed.
+           required="$(gh api 'repos/{owner}/{repo}/branches/main' \
+             --jq '.protection.required_status_checks.contexts // [] | length')"
+@@ -365,10 +345,8 @@ jobs:
+             sleep 60
+           done
+ 
+-      # SHIP-5 (#1502): when auto_merge=true, GitHub's auto-merge machinery merges
+-      # the PR using GITHUB_TOKEN — which suppresses the pull_request:closed trigger.
+-      # We publish here, in the same job, to bypass that suppression. The publish
+-      # job (below) is retained for human-merged PRs where the event fires normally.
++      # SHIP-5 (#1502): GITHUB_TOKEN's auto-merge fires no pull_request:closed, so
++      # publish in this job; the publish job handles PRs a person merges.
+       - name: Publish the merged Release PR (auto_merge same-job path)
+         if: inputs.dry_run != true && steps.apply.outputs.skip == 'false' && inputs.auto_merge == true
+         env:
+@@ -405,11 +383,18 @@ jobs:
+           source scripts/lib/release-lock.sh
+           release_lock_delete
+ 
++      # The report runs a script from the checkout.
++      - name: Check out again to report a failed checkout
++        if: failure() && steps.checkout.outcome == 'failure'
++        uses: actions/checkout@v7
++        with:
++          fetch-depth: 0
++
+       - name: Report the failure on the release's issue
          if: failure()
          env:
            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -11,7 +146,37 @@ index 9cbcfb542..e1fe8e367 100644
          run: bash scripts/release-report-failure.sh open-release-pr
  
    publish:
-@@ -496,4 +496,4 @@ jobs:
+@@ -430,6 +415,7 @@ jobs:
+       queue: max
+     steps:
+       - name: Checkout with full history
++        id: checkout
+         uses: actions/checkout@v7
+         with:
+           fetch-depth: 0
+@@ -475,9 +461,7 @@ jobs:
+         # the security control is the trigger restriction above, not the flag.
+         run: bash scripts/release.sh --force --merged
+ 
+-      # DOC-F (#1420): the by-hand-equivalent publish step — push the (already
+-      # merged, already regenerated) docs/wiki/ to the project .wiki.git repo.
+-      # Runs over HTTPS with the Actions token; `contents: write` covers the wiki.
++      # DOC-F (#1420): push the merged docs/wiki/ to the .wiki.git repo.
+       - name: Publish generated docs to the wiki (DOC-F)
+         if: steps.published.outputs.count == '0'
+         env:
+@@ -492,8 +476,15 @@ jobs:
+           source scripts/lib/release-lock.sh
+           release_lock_delete
+ 
++      # The report runs a script from the checkout.
++      - name: Check out again to report a failed checkout
++        if: failure() && steps.checkout.outcome == 'failure'
++        uses: actions/checkout@v7
++        with:
++          fetch-depth: 0
++
+       - name: Report the failure on the release's issue
          if: failure()
          env:
            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -50,6 +215,28 @@ index 9d985da4b..53d521253 100644
 -  - Release issue → `tests/integration/release-sh-scheduled-test.sh` (`DSRISU-1`, `DSRRRN-1`, `DSROLD-1`, `DSRSRF-1`, `DSRCLS-1`, `DSRCLF-1`); `tests/integration/release-report-failure-test.sh` (`DSRFRP-1`, `DSRFRO-1`, `DSRFRX-1`, `DSRYML-1`, `DSRYMP-1`)
 +  - Release issue → `tests/integration/release-sh-scheduled-test.sh` (`DSRISU-1`, `DSRLST-1`, `DSNOWN-1`, `DSNLIS-1`, `DSRRRN-1`, `DSRSRF-1`, `DSRCLS-1`, `DSRCLF-1`, `DSRFAK-1`); `tests/integration/release-report-failure-test.sh` (`DSROLD-1`, `DSSRFR-1`, `DSRFRP-1`, `DSRFRO-1`, `DSCADN-1`, `DSMRGF-1`, `DSRFRX-1`, `DSRYML-1`, `DSRYMP-1`, `DSSCHP-1`)
    - Unfinished releases → `tests/integration/release-sim-gh-test.sh` (`DSOPNP-1`, `DSUNPB-1`, `DSFORK-1`)
+diff --git a/scripts/lib/release-issue.sh b/scripts/lib/release-issue.sh
+index 7eba25f37..f7ca19eae 100644
+--- a/scripts/lib/release-issue.sh
++++ b/scripts/lib/release-issue.sh
+@@ -52,12 +52,14 @@ release_issue_find() {
+ release_issue_open() {
+     local version="$1" since="$2" gh_cmd="${ZBUILD_GH_CMD:-gh}"
+     # shellcheck disable=SC2034  # _rn_row fills every column by name
+-    local body n t l url
+-    body="Issues closed since the last release:"$'\n'
++    local body nums n t l url head="Issues closed since the last release:"$'\n'
++    body="$head" nums="$head"
+     while _rn_row n t l; do
+-        [[ -n "$n" ]] && body+="- #${n} ${t}"$'\n'
++        [[ -n "$n" ]] && body+="- #${n} ${t}"$'\n' nums+="- #${n}"$'\n'
+     done < <(_rn_fetch_issues "" "$since")
+     wait "$!" || { error "release issue: cannot list the issues closed since the last release"; return 1; }
++    # GitHub refuses an issue body over 65536 characters: numbers alone still list every issue.
++    (( ${#body} <= 65536 )) || body="$nums"
+     url="$($gh_cmd issue create --title "Release v${version}" --body "$body")" || {
+         error "release issue: could not open the issue for v${version}"
+         return 1
 diff --git a/scripts/lib/release-notes.sh b/scripts/lib/release-notes.sh
 index 5d61143b5..06843e7c8 100755
 --- a/scripts/lib/release-notes.sh
@@ -133,7 +320,7 @@ index 803b99faa..82b4b6ff8 100755
      local git_cmd="${ZBUILD_GIT_CMD:-git}"
      # Branch name: release/<version> by default; overridable for a date-stamped
 diff --git a/tests/integration/release-report-failure-test.sh b/tests/integration/release-report-failure-test.sh
-index 8f38eba3e..26f88f3b2 100644
+index 8f38eba3e..0edd89555 100644
 --- a/tests/integration/release-report-failure-test.sh
 +++ b/tests/integration/release-report-failure-test.sh
 @@ -9,6 +9,11 @@
@@ -187,7 +374,7 @@ index 8f38eba3e..26f88f3b2 100644
  
  # ─── [#2535/DSRFRP-1] the report comments the job name and the run link ───────
  # Given
-@@ -82,13 +96,49 @@ rgf_install "$TEST_TEMP_DIR/rgf-frx"
+@@ -82,13 +96,67 @@ rgf_install "$TEST_TEMP_DIR/rgf-frx"
  rc_frx=0; RGF_FAIL_ALL=1 _invoke_failure_script publish || rc_frx=$?
  # Then
  assert_eq "[#2535/DSRFRX-1] the report exits 0" "0" "$rc_frx"
@@ -205,6 +392,24 @@ index 8f38eba3e..26f88f3b2 100644
 +assert_eq "[#2535/DSSRFR-1] no issue create call was made" "0" "$(grep -c '^issue create' <<< "$(rgf_calls)" || true)"
 +assert_contains "[#2535/DSSRFR-1] the run says the issue search failed" \
 +    "$(cat "$OUT" "$ERR" | tr '[:upper:]' '[:lower:]')" "search"   # the fake gh's own error text holds no "search"
++
++# ─── [#2535/DSSRFR-1] a search at the 1000 limit is a failed search ────────────
++for near in 999 1000; do
++    # Given: the title search returns $near issues, none with the exact title
++    rgf_install "$TEST_TEMP_DIR/rgf-srfr-$near"
++    rgf_seed_near "$near" "$REL_TITLE"
++    # When
++    _invoke_failure_script publish || true
++    # Then
++    if (( near < 1000 )); then
++        assert_eq "[#2535/DSSRFR-1] $near results, under the limit: the issue is opened" "1" "$(rgf_count "$REL_TITLE")"
++    else
++        assert_eq "[#2535/DSSRFR-1] $near results: no issue is opened" "0" "$(rgf_count "$REL_TITLE")"
++        assert_eq "[#2535/DSSRFR-1] $near results: no issue create call was made" "0" "$(grep -c '^issue create' <<< "$(rgf_calls)" || true)"
++        assert_contains "[#2535/DSSRFR-1] $near results: the run says why, naming the search" \
++            "$(cat "$OUT" "$ERR" | tr '[:upper:]' '[:lower:]')" "search"
++    fi
++done
 +
 +# ─── [#2535/DSROLD-1] an old closed issue with the exact title gets the comment ─
 +# Given: a closed issue titled for the release, 150 newer issues, and a near title
@@ -240,8 +445,15 @@ index 8f38eba3e..26f88f3b2 100644
  WF_JOBS=()
  while IFS= read -r _j; do [[ -n "$_j" ]] && WF_JOBS+=("$_j"); done < <(jq -r '(.jobs // {}) | keys[]' "$WF_JSON")
  assert_eq "[#2535/DSRYML-1] release.yml parses to at least one job" "yes" "$([[ ${#WF_JOBS[@]} -gt 0 ]] && echo yes || echo no)"
-@@ -129,6 +179,21 @@ for job in "${WF_JOBS[@]}"; do
+@@ -127,8 +195,28 @@ for job in "${WF_JOBS[@]}"; do
+         "$step_run" "release-report-failure\\.sh[[:space:]]+${job}([[:space:]]|\$)"
+     assert_eq "[#2535/DSRYML-1] ${job}: running that step exits 0" "0" "$rc_yml"
      assert_contains "[#2535/DSRYML-1] ${job}: the release's issue gets a comment naming the job" "$(rgf_comments "$REL_TITLE")" "$job"
++    # the fake gh needs no token, the real one does: the step's env (workflow, job, step) must give it the run's
++    has_token="$(jq -r --arg j "$job" '((.env // {}) + (.jobs[$j].env // {}) + (.jobs[$j].steps[-1].env // {})) as $e
++        | ($e.GH_TOKEN // $e.GITHUB_TOKEN // "") | tostring
++        | if test("^\\s*\\$\\{\\{\\s*(secrets\\.GITHUB_TOKEN|github\\.token)\\s*\\}\\}\\s*$") then "yes" else "no" end' "$WF_JSON")"
++    assert_eq "[#2535/DSRYML-1] ${job}: the report step gives gh the run's token" "yes" "$has_token"
  done
  
 +# Given: every step of every job that calls the report script (the last steps above and any other)
@@ -262,7 +474,7 @@ index 8f38eba3e..26f88f3b2 100644
  # ─── [#2535/DSRYMP-1] the token of each reporting job can write issues ────────
  # Given: the workflow's permissions, the workflow's own and each job's own block
  # When: each job's effective permissions are resolved (the job's block replaces the workflow's)
-@@ -139,6 +204,124 @@ for job in "${WF_JOBS[@]}"; do
+@@ -139,6 +227,124 @@ for job in "${WF_JOBS[@]}"; do
      assert_eq "[#2535/DSRYMP-1] ${job}: its token can write issues" "write" "$eff"
  done
  
@@ -388,7 +600,7 @@ index 8f38eba3e..26f88f3b2 100644
  cleanup_test_env
  print_test_results
 diff --git a/tests/integration/release-sh-scheduled-test.sh b/tests/integration/release-sh-scheduled-test.sh
-index 709d72d72..03cc57583 100755
+index 709d72d72..21df35d02 100755
 --- a/tests/integration/release-sh-scheduled-test.sh
 +++ b/tests/integration/release-sh-scheduled-test.sh
 @@ -27,6 +27,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
@@ -534,11 +746,45 @@ index 709d72d72..03cc57583 100755
  
  # ─── [#2535/DSRSRF-1] a failed search stops prepare and opens no issue ────────
  # Given
+@@ -368,6 +399,27 @@ assert_contains "[#2535/DSRSRF-1] a status line on stderr names the search" "$(t
+ assert_eq "[#2535/DSRSRF-1] the fake gh holds no issue titled for the release" "0" "$(rgf_count "Release v${first_ver}")"
+ assert_eq "[#2535/DSRSRF-1] no issue create call was made" "0" "$(grep -c '^issue create' <<< "$(rgf_calls)" || true)"
+ 
++# ─── [#2535/DSRSRF-1] a search at the 1000 limit is a failed search ───────────
++for near in 999 1000; do
++    # Given: the title search returns $near issues, none with the exact title
++    rgf_install "$TEST_TEMP_DIR/rgf-srf-$near"
++    _seed_closed_window
++    rgf_seed_near "$near" "Release v${first_ver}"
++    # When
++    rc_lim=0; _rel_run "$REPO_ROOT" || rc_lim=$?
++    # Then
++    if (( near < 1000 )); then
++        assert_eq "[#2535/DSRSRF-1] $near results, under the limit: prepare exits 0" "0" "$rc_lim"
++        assert_eq "[#2535/DSRSRF-1] $near results, under the limit: the issue is opened" "1" "$(rgf_count "Release v${first_ver}")"
++    else
++        assert_eq "[#2535/DSRSRF-1] $near results: prepare exits non-zero" "1" "$(( rc_lim != 0 ))"
++        assert_contains "[#2535/DSRSRF-1] $near results: a status line on stderr names the search" \
++            "$(tr '[:upper:]' '[:lower:]' < "$RUN_ERR")" "search"
++        assert_eq "[#2535/DSRSRF-1] $near results: no issue is opened" "0" "$(rgf_count "Release v${first_ver}")"
++        assert_eq "[#2535/DSRSRF-1] $near results: no issue create call was made" "0" "$(grep -c '^issue create' <<< "$(rgf_calls)" || true)"
++    fi
++done
++
+ # ─── publish: --force --merged on a fixture repo, its VERSION as the merged PR set it ─
+ PUB_REPO="$TEST_TEMP_DIR/pubrepo"
+ mkdir -p "$PUB_REPO"
 diff --git a/tests/lib/release-gh-fake.sh b/tests/lib/release-gh-fake.sh
-index 87af59060..eb947361a 100644
+index 87af59060..941b844ea 100644
 --- a/tests/lib/release-gh-fake.sh
 +++ b/tests/lib/release-gh-fake.sh
-@@ -11,7 +11,8 @@
+@@ -6,12 +6,14 @@
+ # Sourced after setup_test_env (it writes $TEST_TEMP_DIR/bin/gh).
+ #   rgf_install <state_dir>         install the fake as `gh` and start it empty
+ #   rgf_seed <n> <title> <state> <closedAt>   an issue that exists before the run
++#   rgf_seed_near <count> <title>   open issues a title search also returns
+ #   rgf_count <title>               how many issues carry exactly this title
+ #   rgf_field <title> <jq-path>     a field of the first issue with this title
  #   rgf_comments <title>            every comment on it, one per line
  #   rgf_calls                       every call made, one per line
  # Failures a test can switch on: RGF_FAIL_ALL=1 (every call), RGF_FAIL_SEARCH=1
@@ -548,7 +794,7 @@ index 87af59060..eb947361a 100644
  
  rgf_install() {
      export RGF_STATE="$1"
-@@ -72,6 +73,7 @@ case "$cmd" in
+@@ -72,6 +74,7 @@ case "$cmd" in
              map(select($st == "all" or (.state | ascii_downcase) == $st))
              | map(select($q == "" or (.title | ascii_downcase | contains($q | ascii_downcase))))
              | sort_by(-.number) | .[:$n]' "$I")"
@@ -556,3 +802,17 @@ index 87af59060..eb947361a 100644
          if [[ -n "$fields" ]]; then
              sel="$(jq -c --arg f "$fields" '($f | split(",")) as $k
                  | map(with_entries(select(.key as $x | $k | index($x))))' <<< "$sel")"
+@@ -122,6 +125,13 @@ rgf_seed() {
+         "$RGF_STATE/issues.json")" > "$RGF_STATE/issues.json"
+ }
+ 
++# rgf_seed_near <count> <title> — <count> open issues whose titles hold <title> but are not it
++rgf_seed_near() {
++    jq -c --argjson n "$1" --arg t "$2" '. + [range(2000; 2000 + $n)
++        | {number: ., title: ($t + " note " + tostring), body: "", state: "OPEN", closedAt: null, labels: [], comments: []}]' \
++        "$RGF_STATE/issues.json" > "$RGF_STATE/issues.next" && mv "$RGF_STATE/issues.next" "$RGF_STATE/issues.json"
++}
++
+ rgf_count() { jq --arg t "$1" '[.[] | select(.title == $t)] | length' "$RGF_STATE/issues.json"; }
+ 
+ rgf_field() { jq -r --arg t "$1" "[.[] | select(.title == \$t)][0] | $2" "$RGF_STATE/issues.json"; }

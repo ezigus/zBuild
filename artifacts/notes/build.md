@@ -1,1 +1,1 @@
-Task #2535: all 8 plan steps done; BUCHCK-1 (ADR-048 Release issue wording) fixed; records in scratch/build/build-reply.txt. Nothing left.
+Task #2535: all 8 plan steps done. release.yml trimmed (comments only) to 490 lines for BUCHCK-2; release-yml, release-sh-scheduled and release-report-failure tests pass after it. BUCHCK-1 (ADR text) already fixed. Records written in scratch/build/build-reply.txt. Nothing left.
