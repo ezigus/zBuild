@@ -94,6 +94,13 @@ else
   assert_fail "[SPEC-2] missing 'tier <ms> unit'" "$(cat "$TF")"
 fi
 
+# #2888: a check that is no test file is timed by its own file, so the
+# acceptance check's put-back bounds it by its measured time.
+TFL="$TEST_TEMP_DIR/timing-lint.log"
+env ZBUILD_TESTS_DIR="$FIX" ZBUILD_PLUGINS_DIR="$EMPTY_DIR" ZBUILD_LINT_CMD=true ZBUILD_TEST_TIMING_FILE="$TFL" \
+    bash "$RUN_TESTS" --tier lint > /dev/null 2>&1
+assert_eq "[#2888] the lint tier writes a check line for its file" "yes" "$(grep -Eq '^check [0-9]+ package\.json$' "$TFL" 2>/dev/null && echo yes || echo no)"
+
 # ms for the sleeping file should be > 0 (≥ ~50ms). Tolerant lower bound (>0).
 _s_ms="$(grep -E '^file [0-9]+ .*s-test\.sh$' "$TF" | awk '{print $2}' | sed -n 1p)"
 if [[ "$_s_ms" =~ ^[0-9]+$ && "$_s_ms" -gt 0 ]]; then

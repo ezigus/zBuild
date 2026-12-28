@@ -261,6 +261,7 @@ else printf 'failed\tclean.sh\tclean\tthe tree has changes\n'; exit 1; fi
 CLEANEOF
     # The repository's lint: a check that is no test file, reporting itself.
     cat > lint.sh <<'LINTEOF'
+[[ -z "${STOP_LINT:-}" ]] || exit 143   # stopped before it said anything
 if [[ "$(wc -l < data.sh | tr -d ' ')" == "$(cat count.txt)" ]] && ! grep -q old code.sh && [[ -f cfg/limits.txt && -f extra.txt ]]; then printf 'passed\tlint.sh\tlint\n'
 else printf 'failed\tlint.sh\tlint\tcount.txt is not data.sh length\n'; exit 1; fi
 LINTEOF
@@ -287,6 +288,7 @@ assert_contains "[E10] ...a code file only the lint notices is untested: a lint 
 _out10c="$(ZB_SUITE_CHECK_FILES="lint.sh clean.sh" _reach4)"
 assert_contains "[E10] a check that fails in any put-back tree guards nothing" "$_out10c" "REACHABILITY FAIL untested_change notes.txt"
 assert_contains "[E10] ...beside it, the lint still guards the count" "$_out10c" "REACHABILITY PASS change count.txt"
+assert_contains "[E10] a check run that gave no result says so, never untested" "$(STOP_LINT=1 ZB_SUITE_CHECK_FILES="lint.sh" _reach4)" "REACHABILITY ERROR results_unusable putting count.txt back"
 assert_contains "[E10] with no such check named, the count is untested" "$(ZB_SUITE_CHECK_FILES="" _reach4)" "REACHABILITY FAIL untested_change count.txt"
 
 cleanup_test_env

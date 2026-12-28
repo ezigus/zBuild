@@ -163,7 +163,8 @@ _reachability_revert_one() {
     # never for code: a lint sees a code file's form, not what it does.
     if (( ! found_flip )) && [[ -n "${ZB_SUITE_CHECK_FILES:-}" && -z "$red_at_head" && "$cut" -eq 0 && "$rr" -ne 1 && "$rh" -ne 1 ]] \
         && ! _acceptance_is_code_file "$repo_root/$target"; then
-        _reachability_check_flip "$wt_dir" "$lx" "$logfile" && found_flip=1
+        _reachability_check_flip "$wt_dir" "$lx" "$logfile"
+        case $? in 0) found_flip=1 ;; 2) cut=1 ;; 3) rr=1; pr="$ACC_RUN_PROBLEM" ;; esac   # a stopped or unusable check says so
     fi
 
     git -C "$repo_root" worktree remove --force "$wt_dir" >/dev/null 2>&1 || true
@@ -185,16 +186,25 @@ _reachability_revert_one() {
 # ZB_SUITE_CHECK_FILES (the suite's checks that are no test file, named by the
 # test stage from its own result lines) fails in <worktree>, the file put back,
 # and passes in the same tree with the file's new version laid back: only the
-# file differs, so a check any put-back tree fails guards nothing.
+# file differs, so a check any put-back tree fails guards nothing. rc 1 none,
+# 2 a run stopped, 3 a run unusable (ACC_RUN_PROBLEM); its lines go to <log>.
 _reachability_check_flip() {
-    local -a _cf=(); local -A _bad=(); local st f id _m t
-    read -r -a _cf <<< "$ZB_SUITE_CHECK_FILES"; mkdir -p "$2"
+    local -a _cf=(); local -A _bad=(); local st f id _m t rc=0
+    read -r -a _cf <<< "$ZB_SUITE_CHECK_FILES"; mkdir -p "$2"; : > "$2/chead"
     t="$(_acceptance_files_timeout "${ZBUILD_NEGCTL_TIMEOUT:-60}" "${_cf[@]}")"
-    acceptance_spec_run "$1" "$2/crev" "$3" "$t" "${_cf[@]}" || return 1
-    while IFS=$'\t' read -r st f id _m; do [[ "$st" == failed ]] && _bad["$f"$'\t'"$id"]=1; done < "$2/crev"
-    (( ${#_bad[@]} )) || return 1
-    [[ "$target" != */* ]] || mkdir -p "$1/${target%/*}" 2>/dev/null; git -C "$repo_root" show "HEAD:$target" > "$1/$target" 2>/dev/null || return 1
-    _ACCEPTANCE_RUN_CACHE_DIR="" acceptance_spec_run "$1" "$2/chead" "$3" "$t" "${_cf[@]}" || return 1   # the tree changed: never its cached run
+    acceptance_spec_run "$1" "$2/crev" "$3" "$t" "${_cf[@]}" || rc=$?
+    if (( rc == 0 )); then
+        while IFS=$'\t' read -r st f id _m; do [[ "$st" == failed ]] && _bad["$f"$'\t'"$id"]=1; done < "$2/crev"
+        (( ${#_bad[@]} )) || rc=-1
+    fi
+    if (( rc == 0 )); then
+        [[ "$target" != */* ]] || mkdir -p "$1/${target%/*}" 2>/dev/null
+        git -C "$repo_root" show "HEAD:$target" > "$1/$target" 2>/dev/null || rc=-1
+    fi
+    # The tree changed: never its cached run.
+    (( rc == 0 )) && { _ACCEPTANCE_RUN_CACHE_DIR="" acceptance_spec_run "$1" "$2/chead" "$3" "$t" "${_cf[@]}" || rc=$?; }
+    [[ -n "$3" ]] && cat "$2/crev" "$2/chead" >> "$3" 2>/dev/null
+    case "$rc" in 1) return 3 ;; 2) return 2 ;; 0) ;; *) return 1 ;; esac
     while IFS=$'\t' read -r st f id _m; do [[ "$st" == passed && -n "${_bad["$f"$'\t'"$id"]:-}" ]] && return 0; done < "$2/chead"
     return 1
 }
