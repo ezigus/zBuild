@@ -159,8 +159,10 @@ _reachability_revert_one() {
 
     # #2888 (ADR-069 §6): no test guards it, but a check of the suite that is
     # no test file (its lint, ADR-078 §3) may: one passing with the change and
-    # failing without it guards it. Run only for a file no test guards.
-    if (( ! found_flip )) && [[ -n "${ZB_SUITE_CHECK_FILES:-}" && -z "$red_at_head" && "$cut" -eq 0 && "$rr" -ne 1 && "$rh" -ne 1 ]]; then
+    # failing without it guards it. Run only for a file no test guards, and
+    # never for code: a lint sees a code file's form, not what it does.
+    if (( ! found_flip )) && [[ -n "${ZB_SUITE_CHECK_FILES:-}" && -z "$red_at_head" && "$cut" -eq 0 && "$rr" -ne 1 && "$rh" -ne 1 ]] \
+        && ! _acceptance_is_code_file "$repo_root/$target"; then
         _reachability_check_flip "$wt_dir" "$lx" "$logfile" && found_flip=1
     fi
 
@@ -181,16 +183,19 @@ _reachability_revert_one() {
 
 # _reachability_check_flip <worktree> <lines dir> <log> — rc 0 when a check in
 # ZB_SUITE_CHECK_FILES (the suite's checks that are no test file, named by the
-# test stage from its own result lines) passes on the new code (<repo_root>,
-# its run cached) and fails in <worktree>, the file put back.
+# test stage from its own result lines) fails in <worktree>, the file put back,
+# and passes in the same tree with the file's new version laid back: only the
+# file differs, so a check any put-back tree fails guards nothing.
 _reachability_check_flip() {
-    local -a _cf=(); local -A _ok=(); local st f id _m t
+    local -a _cf=(); local -A _bad=(); local st f id _m t
     read -r -a _cf <<< "$ZB_SUITE_CHECK_FILES"; mkdir -p "$2"
     t="$(_acceptance_files_timeout "${ZBUILD_NEGCTL_TIMEOUT:-60}" "${_cf[@]}")"
-    acceptance_spec_run "$repo_root" "$2/chead" "$3" "$t" "${_cf[@]}" || return 1
-    while IFS=$'\t' read -r st f id _m; do [[ "$st" == passed ]] && _ok["$f"$'\t'"$id"]=1; done < "$2/chead"
     acceptance_spec_run "$1" "$2/crev" "$3" "$t" "${_cf[@]}" || return 1
-    while IFS=$'\t' read -r st f id _m; do [[ "$st" == failed && -n "${_ok["$f"$'\t'"$id"]:-}" ]] && return 0; done < "$2/crev"
+    while IFS=$'\t' read -r st f id _m; do [[ "$st" == failed ]] && _bad["$f"$'\t'"$id"]=1; done < "$2/crev"
+    (( ${#_bad[@]} )) || return 1
+    git -C "$repo_root" show "HEAD:$target" > "$1/$target" 2>/dev/null || return 1
+    _ACCEPTANCE_RUN_CACHE_DIR="" acceptance_spec_run "$1" "$2/chead" "$3" "$t" "${_cf[@]}" || return 1   # the tree changed: never its cached run
+    while IFS=$'\t' read -r st f id _m; do [[ "$st" == passed && -n "${_bad["$f"$'\t'"$id"]:-}" ]] && return 0; done < "$2/chead"
     return 1
 }
 

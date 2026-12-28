@@ -253,15 +253,20 @@ R4="$(setup_git_temp_repo "lint-guards")"
 zb_fixture_repo_tests "$R4"   # its test commands (ADR-078 §5)
 (
     cd "$R4"
-    printf 'a\nb\n' > data.sh; printf '2\n' > count.txt
+    printf 'a\nb\n' > data.sh; printf '2\n' > count.txt; printf 'old\n' > notes.txt; printf 'echo old\n' > code.sh
+    # A check that fails in any tree with changes in it, as the mutation run does.
+    cat > clean.sh <<'CLEANEOF'
+if [[ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]]; then printf 'passed\tclean.sh\tclean\n'
+else printf 'failed\tclean.sh\tclean\tthe tree has changes\n'; exit 1; fi
+CLEANEOF
     # The repository's lint: a check that is no test file, reporting itself.
     cat > lint.sh <<'LINTEOF'
-if [[ "$(wc -l < data.sh | tr -d ' ')" == "$(cat count.txt)" ]]; then printf 'passed\tlint.sh\tlint\n'
+if [[ "$(wc -l < data.sh | tr -d ' ')" == "$(cat count.txt)" ]] && ! grep -q old code.sh; then printf 'passed\tlint.sh\tlint\n'
 else printf 'failed\tlint.sh\tlint\tcount.txt is not data.sh length\n'; exit 1; fi
 LINTEOF
     "$GIT" add -A && "$GIT" commit -q -m base
     "$GIT" checkout -q -b feature
-    printf 'a\nb\nc\n' > data.sh; printf '3\n' > count.txt
+    printf 'a\nb\nc\n' > data.sh; printf '3\n' > count.txt; printf 'new\n' > notes.txt; printf 'echo new\n' > code.sh
     mkdir -p tests
     cat > tests/data-test.sh <<'TESTEOF'
 if [[ "$(wc -l < data.sh | tr -d ' ')" == 3 ]]; then echo "  ✓ [DSSPEC-1] data has three lines"; exit 0; fi
@@ -276,6 +281,10 @@ _reach4() { ( unset _ACCEPTANCE_REACHABILITY_LOADED _ACCEPTANCE_NEGCTL_LOADED _A
 _out10="$(ZB_SUITE_CHECK_FILES="lint.sh" _reach4)"
 assert_contains "[E10] the count only the lint guards passes: put back, the lint fails" "$_out10" "REACHABILITY PASS change count.txt"
 assert_contains "[E10] ...the file a test guards still passes" "$_out10" "REACHABILITY PASS change data.sh"
+assert_contains "[E10] ...a code file only the lint notices is untested: a lint guards no code (decided with the user)" "$_out10" "REACHABILITY FAIL untested_change code.sh"
+_out10c="$(ZB_SUITE_CHECK_FILES="lint.sh clean.sh" _reach4)"
+assert_contains "[E10] a check that fails in any put-back tree guards nothing" "$_out10c" "REACHABILITY FAIL untested_change notes.txt"
+assert_contains "[E10] ...beside it, the lint still guards the count" "$_out10c" "REACHABILITY PASS change count.txt"
 assert_contains "[E10] with no such check named, the count is untested" "$(ZB_SUITE_CHECK_FILES="" _reach4)" "REACHABILITY FAIL untested_change count.txt"
 
 cleanup_test_env

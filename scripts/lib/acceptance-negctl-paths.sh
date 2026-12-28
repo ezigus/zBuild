@@ -29,6 +29,16 @@ _acceptance_is_production_path() {
     return 0
 }
 
+# _acceptance_is_code_file <file> — a file of code: a .sh, or one that opens
+# with #!. A lint checks a file's form, so it guards only a file that is no
+# code; code needs a test of what it does (ADR-069 §6, decided with the user).
+_acceptance_is_code_file() {
+    local _l=""
+    [[ "$1" == *.sh ]] && return 0
+    [[ -f "$1" ]] && IFS= read -r _l < "$1" 2>/dev/null
+    [[ "$_l" == '#!'* ]]
+}
+
 # acceptance_unclaimed_code_check <design_md> <repo_root>  (#2304, ADR-069 §6)
 # A requirement marked no-code or done is never run against the old code, so
 # a change could ship code under those labels with nothing showing its tests

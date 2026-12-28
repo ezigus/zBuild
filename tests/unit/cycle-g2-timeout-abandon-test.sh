@@ -102,10 +102,10 @@ else
 fi
 ev_ab="$(grep -c '"type":"cycle.member.timeout_abandoned"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; true)"
 assert_eq "T1: no cycle.member.timeout_abandoned event (G2 abandon removed)" "0" "$ev_ab"
-# Round 2 ran under the raised limit; round 3 would get round 2's input (the
-# same records, commit and limit), so the loop stops there (ADR-021 §4, #2888).
+# Round 3 would get round 2's input (the same records and commit; build has no
+# turn limit to raise), so the loop stops there (ADR-021 §4, #2888).
 n_iter="$(jq -r '.cycle_iterations["build-test"].iter | length' "$STATE_FILE")"
-assert_eq "T1: round 2 ran under the raised limit, then no progress: the same input again" "2|no_progress" "$n_iter|$_CYCLE_LAST_TERMINATED_REASON"
+assert_eq "T1: two rounds, then no progress: round 3 would have round 2's input" "2|no_progress" "$n_iter|$_CYCLE_LAST_TERMINATED_REASON"
 # The per-member timeout counter still increments (feeds G3) — event still emits.
 ev_to="$(grep -c '"type":"cycle.member.timeout"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; true)"
 [[ "$ev_to" -ge 1 ]] \
