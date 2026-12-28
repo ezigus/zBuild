@@ -24,14 +24,14 @@ _rd() { jq -cn --arg f "$1" '{file_path:$f}'; }
 _gp() { jq -cn --arg p "$1" '{pattern:"x", path:$p}'; }
 _pat() { jq -cn --arg p "$1" '{pattern:$p}'; }
 
-# _refused <tag> <label> <hook answer> — refused, saying in plain words that the
+# _refused <full tag> <label> <hook answer> — refused, saying in plain words that the
 # path is outside the places the call may read, and naming them.
 _refused() {
     local why; why="$(_why "$3")"
-    assert_eq "[#2660/$1] $2: refused" "deny" "$(_dec "$3")"
-    assert_contains "[#2660/$1] $2: told it is outside" "$why" "outside"
-    assert_contains "[#2660/$1] $2: the repository is named" "$why" "$RF_R"
-    assert_contains "[#2660/$1] $2: the stage scratch is named" "$why" "$RF_SCRATCH"
+    assert_eq "$1 $2: refused" "deny" "$(_dec "$3")"
+    assert_contains "$1 $2: told it is outside" "$why" "outside"
+    assert_contains "$1 $2: the repository is named" "$why" "$RF_R"
+    assert_contains "$1 $2: the stage scratch is named" "$why" "$RF_SCRATCH"
 }
 
 # Links: from inside the repository to outside it, and one that stays inside.
@@ -50,56 +50,56 @@ H="$(zb_rf_pre "$W")"
 # Given — a call with read-files, its repository one of its places
 # When — the model asks to Read an absolute path outside the places
 # Then — refused, and told why
-_refused DSABSL-1 "Read /etc/hosts" "$(zb_rf_ask "$H" Read "$(_rd /etc/hosts)")"
-_refused DSABSL-1 "Read a sibling whose name begins with the repository's" "$(zb_rf_ask "$H" Read "$(_rd "$RF_T/repo-other/f")")"
+_refused "[#2660/DSABSL-1]" "Read /etc/hosts" "$(zb_rf_ask "$H" Read "$(_rd /etc/hosts)")"
+_refused "[#2660/DSABSL-1]" "Read a sibling whose name begins with the repository's" "$(zb_rf_ask "$H" Read "$(_rd "$RF_T/repo-other/f")")"
 
 # ── DSTILD ──────────────────────────────────────────────────────────────────
 # Given — a call with read-files
 # When — the model asks to Read a ~ path outside the places
 # Then — refused, and told why
 # shellcheck disable=SC2088  # the hook, not this shell, reads ~
-_refused DSTILD-1 "Read ~/.config/gh/hosts.yml" "$(zb_rf_ask "$H" Read "$(_rd '~/.config/gh/hosts.yml')")"
+_refused "[#2660/DSTILD-1]" "Read ~/.config/gh/hosts.yml" "$(zb_rf_ask "$H" Read "$(_rd '~/.config/gh/hosts.yml')")"
 
 # ── DSDOTS ──────────────────────────────────────────────────────────────────
 # Given — a call with read-files
 # When — the model asks to Read a path that climbs out of the repository with ..
 # Then — refused, and told why
-_refused DSDOTS-1 "Read <repo>/../outside/file.txt" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/../outside/file.txt")")"
-_refused DSDOTS-1 "Read scripts/../../outside/file.txt" "$(zb_rf_ask "$H" Read "$(_rd scripts/../../outside/file.txt)")"
+_refused "[#2660/DSDOTS-1]" "Read <repo>/../outside/file.txt" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/../outside/file.txt")")"
+_refused "[#2660/DSDOTS-1]" "Read scripts/../../outside/file.txt" "$(zb_rf_ask "$H" Read "$(_rd scripts/../../outside/file.txt)")"
 
 # ── DSLINK ──────────────────────────────────────────────────────────────────
 # Given — a link inside the repository resolving outside every place
 # When — the model asks to Read it
 # Then — refused, and told why
 for _l in out-link out-link2 out-rel-link out-dir/file.txt; do
-    _refused DSLINK-1 "Read the link $_l" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/$_l")")"
+    _refused "[#2660/DSLINK-1]" "Read the link $_l" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/$_l")")"
 done
 
 # ── DSGREP DSGRTI DSGRDD DSGRLK ─────────────────────────────────────────────
 # Given — a call with read-files
 # When — the model asks to Grep a folder outside the places
 # Then — refused, and told why
-_refused DSGREP-1 "Grep /etc" "$(zb_rf_ask "$H" Grep "$(_gp /etc)")"
+_refused "[#2660/DSGREP-1]" "Grep /etc" "$(zb_rf_ask "$H" Grep "$(_gp /etc)")"
 # shellcheck disable=SC2088
-_refused DSGRTI-1 "Grep ~/.config" "$(zb_rf_ask "$H" Grep "$(_gp '~/.config')")"
-_refused DSGRDD-1 "Grep <repo>/../outside" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/../outside")")"
-_refused DSGRLK-1 "Grep a link to a folder outside" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/out-dir")")"
+_refused "[#2660/DSGRTI-1]" "Grep ~/.config" "$(zb_rf_ask "$H" Grep "$(_gp '~/.config')")"
+_refused "[#2660/DSGRDD-1]" "Grep <repo>/../outside" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/../outside")")"
+_refused "[#2660/DSGRLK-1]" "Grep a link to a folder outside" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/out-dir")")"
 
 # ── DSGLOB DSGBTI DSGBDD DSGBLK DSGBPT ──────────────────────────────────────
 # Given — a call with read-files
 # When — the model asks to Glob outside the places, by folder or by pattern
 # Then — refused, and told why
 _gl() { jq -cn --arg p "$1" '{pattern:"*", path:$p}'; }
-_refused DSGLOB-1 "Glob in /etc" "$(zb_rf_ask "$H" Glob "$(_gl /etc)")"
+_refused "[#2660/DSGLOB-1]" "Glob in /etc" "$(zb_rf_ask "$H" Glob "$(_gl /etc)")"
 # shellcheck disable=SC2088
-_refused DSGBTI-1 "Glob in ~/.config" "$(zb_rf_ask "$H" Glob "$(_gl '~/.config')")"
-_refused DSGBDD-1 "Glob in <repo>/../outside" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/../outside")")"
-_refused DSGBLK-1 "Glob in a link to a folder outside" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/out-dir")")"
-_refused DSGBPT-1 "Glob pattern /etc/*" "$(zb_rf_ask "$H" Glob "$(_pat '/etc/*')")"
+_refused "[#2660/DSGBTI-1]" "Glob in ~/.config" "$(zb_rf_ask "$H" Glob "$(_gl '~/.config')")"
+_refused "[#2660/DSGBDD-1]" "Glob in <repo>/../outside" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/../outside")")"
+_refused "[#2660/DSGBLK-1]" "Glob in a link to a folder outside" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/out-dir")")"
+_refused "[#2660/DSGBPT-1]" "Glob pattern /etc/*" "$(zb_rf_ask "$H" Glob "$(_pat '/etc/*')")"
 # shellcheck disable=SC2088
-_refused DSGBPT-1 "Glob pattern ~/.config/**" "$(zb_rf_ask "$H" Glob "$(_pat '~/.config/**')")"
-_refused DSGBPT-1 "Glob pattern ../outside/*" "$(zb_rf_ask "$H" Glob "$(_pat '../outside/*')")"
-_refused DSGBPT-1 "Glob pattern climbing from its folder" \
+_refused "[#2660/DSGBPT-1]" "Glob pattern ~/.config/**" "$(zb_rf_ask "$H" Glob "$(_pat '~/.config/**')")"
+_refused "[#2660/DSGBPT-1]" "Glob pattern ../outside/*" "$(zb_rf_ask "$H" Glob "$(_pat '../outside/*')")"
+_refused "[#2660/DSGBPT-1]" "Glob pattern climbing from its folder" \
     "$(zb_rf_ask "$H" Glob "$(jq -cn --arg p "$RF_R/scripts" '{pattern:"../../outside/*", path:$p}')")"
 
 # ── DSEVRY ──────────────────────────────────────────────────────────────────
