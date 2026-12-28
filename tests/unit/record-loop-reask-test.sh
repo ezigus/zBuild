@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# tests/unit/record-loop-reask-test.sh — the reply read after a re-ask, for a
+# stage whose call is a loop that writes its records to a reply file (build,
+# test-author): it is the model's reply to that re-ask (ADR-067 §5).
+#
+# Why: in the #2535 run build's first reply named new records with a number;
+# the re-ask was answered right in the model's answer, but the reply file was
+# read again as it was, so the same lines were left out and a round was lost.
+#
+# LA1 [change] a re-ask the model answers in its answer, leaving the reply file
+#              as it was: its answer is the reply, and the reply file from
+#              before the re-ask is not read again
+# LA2 [change] a re-ask the model answers by writing the reply file: the file
+#              it wrote is the reply
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+print_test_header "the reply read after a re-ask is the reply to it (ADR-067 §5)"
+setup_test_env "record-loop-reask"
+
+REPO="$TEST_TEMP_DIR/repo"; mkdir -p "$REPO"
+git -C "$REPO" init -q && git -C "$REPO" config user.email t@t && git -C "$REPO" config user.name t
+printf 'seed\n' > "$REPO/seed.txt"; git -C "$REPO" add seed.txt; git -C "$REPO" commit -q -m seed
+
+A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
+RF="$TEST_TEMP_DIR/reply.txt" PROMPT="$TEST_TEMP_DIR/prompt.txt" ANSWER="$TEST_TEMP_DIR/answer.txt" WRITE="$TEST_TEMP_DIR/write.txt"
+printf 'the first prompt\n' > "$PROMPT"
+
+# The model: the claude program the loop starts, at its outside edge (ADR-012).
+# It answers with $ANSWER, and writes $WRITE to the reply file when that is set,
+# as a model does with its Write tool.
+mkdir -p "$TEST_TEMP_DIR/bin"
+cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
+#!/usr/bin/env bash
+cat > /dev/null
+[[ -s "$WRITE" ]] && cp "$WRITE" "$RF"
+jq -n --rawfile r "$ANSWER" '{type:"result",result:$r,usage:{input_tokens:5,output_tokens:3}}'
+MOCK
+chmod +x "$TEST_TEMP_DIR/bin/claude"
+
+# Run in a child shell, as the stage runs it; prints the records' words.
+_take() {
+    REC="$A/build-output-$1.json" RF="$RF" PROMPT="$PROMPT" ANSWER="$ANSWER" WRITE="$WRITE" REPO="$REPO" \
+    PATH="$TEST_TEMP_DIR/bin:$PATH" bash -c '
+        source "$1/scripts/lib/helpers.sh"
+        source "$1/core/event-bus/event-bus.sh"
+        source "$1/core/router/route.sh" >/dev/null 2>&1
+        source "$1/scripts/lib/record-takes.sh"
+        export ZBUILD_CURRENT_STAGE=build ZBUILD_SCOPE_OVERRIDE=1
+        msg="$(zb_rec_message engine build "" "" "$REC")"
+        zb_rec_loop_take "$REC" "$msg" "{\"by\":\"build\",\"prefix\":\"BU\",\"creates\":[\"finding\"]}" "" \
+            "$REPO" "$2" "$PROMPT" T2 "$RF" >/dev/null 2>&1
+        printf "%s|" "$?"
+        jq -r "[.records[]? | .text] | join(\"|\")" "$REC" 2>/dev/null' _ "$REPO_ROOT" "$A"
+}
+
+print_test_section "LA1: answered in the model's answer"
+# The first reply names a new record with a number: no record of that id is
+# shown, so the line is left out and the model is asked again.
+printf 'BUFIND-1: open — the first reply, numbered\n' > "$RF"
+printf 'BUFIND: open — the reply to the re-ask\n' > "$ANSWER"; : > "$WRITE"
+assert_eq "[LA1] the model's answer to the re-ask is the reply; the reply file from before it is not read again" \
+    "0|the reply to the re-ask" "$(_take la1)"
+
+print_test_section "LA2: answered by writing the reply file"
+printf 'BUFIND-1: open — the first reply, numbered\n' > "$RF"
+printf 'done\n' > "$ANSWER"; printf 'BUFIND: open — written to the reply file\n' > "$WRITE"
+assert_eq "[LA2] the reply file the model wrote for the re-ask is the reply" \
+    "0|written to the reply file" "$(_take la2)"
+
+print_test_results

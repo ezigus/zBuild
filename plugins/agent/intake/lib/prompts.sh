@@ -18,11 +18,11 @@ Answer only with records, one block each, a blank line after each:
   source: <each part it came from, as labelled, comma separated>
   Each requirement says which part of the issue it came from; a source names
   only parts the issue has.
-  Requirements about the same thing share the code. Never write a number for a
-  new record, and never use an id that is already removed.
+  Requirements about the same thing share the code. Never use an id that is
+  already removed.
 - A change to one of your records under Records: its id, the
   state it moves to and why:
-  ${_IREQ_PX}LOOP-2: removed — <why>
+  <its id>: removed — <why>
 - ${_rf}
 EOF
 }

@@ -23,16 +23,19 @@ declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/rec
 # shellcheck source=./stage-record-answers.sh
 declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-record-answers.sh"
 
-# The first ask reads the reply file the call already wrote; a re-ask (told
-# apart by its prompt: the take asks in a subshell) runs the call again first.
-# Its reply is the file it writes: one left empty is no answer — the call's last
-# words are prose, never records.
+# The first ask reads the reply file the call already wrote: one left empty is
+# no answer, the call's last words being prose. A re-ask (told apart by its
+# prompt: the take asks in a subshell) runs the call again on an emptied file:
+# its reply is the file it writes, else its answer, which it was asked to give
+# as records — never the reply from before it (ADR-067 §5).
 _zb_rec_loop_ask() {
     local _r="" _c=0
     if [[ "$1" != "${_ZBL_FIRST_PROMPT:-}" ]]; then
+        : > "$_ZBL_REPLY_FILE" 2>/dev/null || true
         printf '%s\n' "$1" > "$_ZBL_PROMPT_FILE"
         route_to_model_loop "${_ZBL_TIER:-T2}" "$_ZBL_PROMPT_FILE" "$_ZBL_REPO" >/dev/null 2>&1 || _c=$?
         (( _c == 0 || _c == 1 )) || return "$_c"
+        _r="${_ROUTE_LOOP_LAST_RESPONSE:-}"
     fi
     [[ -s "$_ZBL_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_ZBL_REPLY_FILE" || true; }
     [[ -n "${_r//[[:space:]]/}" ]] || _r="LOOP_COMPLETE"
