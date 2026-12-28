@@ -1,0 +1,17 @@
+{
+  "stage": "build",
+  "cycle_iter": 2,
+  "attempt": 1,
+  "rc": "0",
+  "generated_at": "2026-12-28T00:32:41Z",
+  "files": 3,
+  "outputs": {
+    "diff.patch": "changed",
+    "build-output.json": "absent",
+    "build-summary.md": "changed",
+    "__repository__": "unchanged",
+    "__notes__": "changed",
+    "__cutoff__": "absent"
+  },
+  "progress": false
+}
