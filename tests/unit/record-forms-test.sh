@@ -30,6 +30,11 @@
 # RF8 [change] the record form says to write no sentence of one's own, not
 #              even to say nothing was found: with nothing to raise,
 #              LOOP_COMPLETE alone, which the reader takes (#2778)
+# RF9 [change] the record form states the reader's rule that a new record has
+#              a code and no number, the number added for it (ADR-067 §5)
+# RF10 [change] build's records section, with a step to answer, shows no id
+#              with a number as a form: a record it has is shown as <its id>
+#              (the #2535 run: build numbered its new records after it)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -136,5 +141,17 @@ assert_eq "[RF7] ...each is the reader's: 3 or 4 capital letters or digits, a le
 _rf8=""; zb_record_form_v _rf8
 assert_contains "[RF8] the record form says no sentence of your own, not even that you found nothing" "$_rf8" \
     'Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.'
+
+# ── RF9 ──────────────────────────────────────────────────────────────────────
+_rf9=""; zb_record_form_v _rf9
+assert_contains "[RF9] the record form says a new record has a code and no number" "$_rf9" \
+    'A new record has a code and no number: the number is added for you.'
+
+# ── RF10 ─────────────────────────────────────────────────────────────────────
+_BUILD_STEP_DESC=([0]="add the flag"); _bi=""
+_build_records_instructions_v _bi "$A/reply.txt"
+assert_contains "[RF10] build's records section shows how a step is answered (fixture live)" "$_bi" "BUSTEP: done — <what you did>"
+assert_eq "[RF10] ...and no id with a number as a form" "" \
+    "$(grep -oE '[A-Z][A-Z0-9]{3,}-[0-9]+: [a-z-]+ — <[^>]*>' <<< "$_bi")"
 
 print_test_results

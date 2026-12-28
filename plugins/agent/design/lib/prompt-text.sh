@@ -39,7 +39,6 @@ ${_px}CODE: proposed — <its words>
 type: <spec, step, wiring, supersedes, decision or title>
 <its fields, one a line: field: value>
 
-A new record has a code and no number: the number is added for you.
 The title's code is ${_px}TITL, every decision's ${_px}DECI, every step's ${_px}STEP, the wiring's ${_px}WIRE and every check it supersedes ${_px}SUPR:
 write that code, the same for each of its type.
 A SPEC or a question names its own code: ${_px}, then 3 or 4 capital letters or
@@ -49,9 +48,9 @@ ${_rf}
 
 A record you already have (shown under YOUR PLAN) you change with its id: new
 words, or a field given again, which replaces it:
-  ${_px}LOOP-1: proposed — <its new words>
+  <its id>: proposed — <its new words>
   parts: Given: …
-Move one you drop to removed, saying why: ${_px}LOOP-1: removed — <why>. Leave
+Move one you drop to removed, saying why: <its id>: removed — <why>. Leave
 one that still holds as it is: write nothing for it. A removed id is never used
 again.
 

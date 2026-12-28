@@ -11,18 +11,18 @@ _ireq_form_text() {
     local _rf=""; zb_record_form_v _rf
     cat <<EOF
 Answer only with records, one block each, a blank line after each:
-- A new record: its code with no number — ${_IREQ_PX}, then 3 or 4 capital
-  letters or digits, starting with a letter, that say what it is about — then
-  its state and its words; it is given the next number for its code:
+- A new record: its code — ${_IREQ_PX}, then 3 or 4 capital letters or
+  digits, starting with a letter, that say what it is about — then its state
+  and its words:
   ${_IREQ_PX}LOOP: open — <the issue's own sentence, copied as written>
   source: <each part it came from, as labelled, comma separated>
   Each requirement says which part of the issue it came from; a source names
   only parts the issue has.
-  Requirements about the same thing share the code. Never write a number for a
-  new record, and never use an id that is already removed.
+  Requirements about the same thing share the code. Never use an id that is
+  already removed.
 - A change to one of your records under Records: its id, the
   state it moves to and why:
-  ${_IREQ_PX}LOOP-2: removed — <why>
+  <its id>: removed — <why>
 - ${_rf}
 EOF
 }
@@ -148,8 +148,8 @@ Each question asked about the issue is shown too. When the issue now
 answers it, or it is not needed, close it: a question is closed saying
 answered: <the issue's words that answer it>, or not needed: <why>; for answered,
 quote the issue's own words that answer it:
-  ${_IREQ_PX}ASKQ-1: closed — answered: <the issue's words that answer it>
-  ${_IREQ_PX}ASKQ-1: closed — not needed: <why>
+  <its id>: closed — answered: <the issue's words that answer it>
+  <its id>: closed — not needed: <why>
 Leave it as it is while it stands.
 
 A requirement that names another of the issue's items by the issue's own name
