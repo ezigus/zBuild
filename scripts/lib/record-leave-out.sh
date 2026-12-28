@@ -8,7 +8,7 @@
 # What the item was about stays unjudged, so it is still owed: it never passes.
 # The reader's own problems on a line leave that record out too (#2798): the take
 # blanks it (_zb_rec_take_blank), reads the rest again and keeps it, the why a
-# note, never alone asked again (#2887).
+# note, never alone asked again, unless it was a record the reply made (#2887).
 
 # zb_rec_hold_leave <line> <why> — leave the change on <line> out; no process.
 zb_rec_hold_leave() {
@@ -33,17 +33,23 @@ zb_rec_hold_leave_apply() {
 # what is kept (#2798). Line numbers do not move. One jq.
 _ZB_BLANK_TEXT="" _ZB_BLANK_LEFT=""
 _zb_rec_take_blank() {
-    local _r
-    _r="$(jq -n -r --arg t "$1" --arg probs "$2" --argjson items "${_ZB_REC_REPLY_ITEMS:-[]}" '
+    local _r _px=""
+    [[ "${_st:-}" =~ \"prefix\":\ *\"([A-Z]{2})\" ]] && _px="${BASH_REMATCH[1]}"
+    _r="$(jq -n -r --arg t "$1" --arg probs "$2" --arg px "$_px" --argjson items "${_ZB_REC_REPLY_ITEMS:-[]}" '
         ($t | gsub("\r\n"; "\n") | gsub("[\r\u000b\u000c\u0085  ]"; "\n") | split("\n")) as $L
         | ($probs | split("\n") | map(select(test("^line [0-9]+: ")))) as $P
         | [$P[] | capture("^line (?<n>[0-9]+): ") | .n | tonumber | select(. >= 1 and . <= ($L | length))] as $pl
         | ([$pl[] | $items[. - 1] | numbers] | map({key: tostring, value: true}) | from_entries) as $gone
+        # A line that opens a record the reply made: a code with no number, or
+        # the stage'"'"'s own code numbered (#2887).
+        | ("^\\s*([A-Z][A-Z0-9]*" + (if $px == "" then "" else "|" + $px + "[A-Z0-9]+-[0-9]+" end) + ")\\s*:\\s*[a-z]") as $nre
+        | [$P[] | . as $p | (capture("^line (?<n>[0-9]+): ").n | tonumber) as $n | $items[$n - 1] as $i
+            | select(any(range(1; ($L | length) + 1); (. == $n or ($i != null and $items[. - 1] == $i)) and ($L[. - 1] | test($nre)))) | $p] as $new
         | [($L | to_entries | map((.key + 1) as $k
               | if ($items[$k - 1] | numbers | tostring | $gone[.]) or any($pl[]; . == $k) then "" else .value end) | join("\n")),
-           ($P | join("\n"))]
+           ($P | join("\n")), ($new | join("\n"))]
         | map(gsub("\u001e"; " ")) | join("\u001e")')" || return 1
-    _ZB_BLANK_TEXT="${_r%%$'\x1e'*}" _ZB_BLANK_LEFT="${_r#*$'\x1e'}"
+    _ZB_BLANK_TEXT="${_r%%$'\x1e'*}" _r="${_r#*$'\x1e'}"; _ZB_BLANK_LEFT="${_r%%$'\x1e'*}" _ZB_BLANK_NEW="${_r#*$'\x1e'}"
 }
 
 # _zb_rec_quote_lines <var> <problems> <reply> — each problem on a line with
@@ -73,7 +79,7 @@ _zb_rec_quote_lines() {
 _zb_rec_take_blank_step() {
     _zb_rec_take_blank "$_txt" "$_probs" || { _zb_rec_take_fail "the reply's problems could not be read"; return 2; }
     [[ "$_ZB_BLANK_TEXT" != "$_txt" ]] || return 1
-    _zb_rec_lines_union _left "$_ZB_BLANK_LEFT"; _txt="$_ZB_BLANK_TEXT"
+    _zb_rec_lines_union _left "$_ZB_BLANK_LEFT"; _zb_rec_lines_union _left_new "$_ZB_BLANK_NEW"; _txt="$_ZB_BLANK_TEXT"
 }
 
 # _zb_rec_lines_union <var> <lines> — adds to <var> each line it lacks, in

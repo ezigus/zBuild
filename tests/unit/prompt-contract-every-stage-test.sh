@@ -445,22 +445,24 @@ done
 assert_eq "[E12] every stage that answers findings may answer its own check's, which decides, and closes one it raised itself (ADR-077 §5)" "" "$_bad12"
 
 # ─── E14: every stage that answers kinds is asked their status ─────────────
+_e14() {   # <rules> <kinds> — the form for <kinds> once in <rules>, or none for none
+    local _x _w="" _n; _x="$(tr -s '[:space:]' ' ' <<< "$1")"
+    [[ -n "$2" ]] || { [[ "$_x" != *"gets your status by its id"* ]]; return; }
+    zb_record_seen_form_v _w "$2"; _w="$(tr -s '[:space:]' ' ' <<< "$_w" | sed 's/^ //; s/ $//')"
+    _n="${_x//"$_w"/}"; (( (${#_x} - ${#_n}) == ${#_w} ))
+}
 _bad14=""
 for _sf in "$REPO_ROOT"/config/stages/*.yaml; do
-    _s="$(basename "$_sf" .yaml)"; _sv14="" _r14="" _r14f="" _w14=""
-    zb_manifest_records_v _sv14 "$_sf" answers 2>/dev/null
-    _cr14=""; zb_manifest_records_v _cr14 "$_sf" creates 2>/dev/null; _cr14=" $_cr14 "; _sv14+=" ${_cr14// finding / }"   # #2887: never a finding
-    _si14=""; zb_manifest_records_v _si14 "$_sf" states_itself 2>/dev/null
-    for _k14 in $_si14; do _sv14=" $_sv14 "; _sv14="${_sv14// $_k14 / }"; done
-    read -r -a _a14 <<< "$_sv14"; _sv14="${_a14[*]}"
+    _s="$(basename "$_sf" .yaml)"; _sv14="" _r14="" _r14f="" _cr14="" _si14=""
+    zb_manifest_records_v _sv14 "$_sf" answers 2>/dev/null; zb_manifest_records_v _cr14 "$_sf" creates 2>/dev/null
+    _cr14=" $_cr14 "; _svf14="$_sv14 ${_cr14// finding / }"   # #2887: a check also judges what its stage makes, never a finding
+    zb_manifest_records_v _si14 "$_sf" states_itself 2>/dev/null
+    for _k14 in $_si14; do _sv14=" $_sv14 "; _sv14="${_sv14// $_k14 / }"; _svf14=" $_svf14 "; _svf14="${_svf14// $_k14 / }"; done
+    read -r -a _a14 <<< "$_sv14"; _sv14="${_a14[*]}"; read -r -a _a14 <<< "$_svf14"; _svf14="${_a14[*]}"
     _stage_block_rules_pair_v _r14 _r14f "$_s" "$TEST_TEMP_DIR/state14" "$_sf" 2>/dev/null
-    zb_record_seen_form_v _w14 "$_sv14"
-    if [[ -z "$_sv14" ]]; then [[ "$_r14$_r14f" == *"gets your status by its id"* ]] && _bad14+="$_s(sees none, asked) "
-    else _w14="$(tr -s '[:space:]' ' ' <<< "$_w14" | sed 's/^ //; s/ $//')"
-        for _x14 in "$_r14" "$_r14f"; do   # the full rules and the fresh ones every judging call reads (#2887)
-            _x14="$(tr -s '[:space:]' ' ' <<< "$_x14")"; _n14="${_x14//"$_w14"/}"; (( (${#_x14} - ${#_n14}) == ${#_w14} )) || _bad14+="$_s "; done; fi
+    _e14 "$_r14" "$_sv14" || _bad14+="$_s(full) "; _e14 "$_r14f" "$_svf14" || _bad14+="$_s(fresh) "
 done
-assert_eq "[E14] every stage that answers kinds is asked its status on them, once, in the one wording" "" "$_bad14"
+assert_eq "[E14] every stage is asked its status once, in the one wording, on the kinds it answers, and its checks on the kinds it makes too" "" "$_bad14"
 _w14=""; zb_record_seen_form_v _w14 "change test"
 assert_contains "[E14] ...the wording names them as the kinds it makes or answers, never the kinds it only reads (ADR-077 §6)" "$_w14" "Each record marked answer this under Records, of the kinds you make or answer (change, test), gets your status"
 
@@ -471,8 +473,8 @@ assert_eq "[E16] no stage's own prompt, in any call, shows a holds line, or says
 assert_contains "[E16] ...saying a record that does not hold gets no line of its own" "$_w14" "One that does not hold gets no line of its own: a finding of yours about it is its answer"
 _si14=""; zb_manifest_records_v _si14 "$REPO_ROOT/config/stages/intake.yaml" states_itself 2>/dev/null
 _r14="" _r14f=""; _stage_block_rules_pair_v _r14 _r14f intake "$TEST_TEMP_DIR/state14" "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null
-assert_eq "[E14] intake states the issue's text itself: its calls are asked a status on its requirements only (#2800)" "issue-text|yes|no" \
-    "$_si14|$([[ "$_r14$_r14f" == *"make or answer (requirement), gets your status"* ]] && echo yes || echo no)|$([[ "$_r14$_r14f" == *issue-text* ]] && echo yes || echo no)"
+assert_eq "[E14] intake states the issue's text itself: only its check is asked a status, on its requirements (#2800)" "issue-text|no|yes|no" \
+    "$_si14|$([[ "$_r14" == *"gets your status"* ]] && echo yes || echo no)|$([[ "$_r14f" == *"make or answer (requirement), gets your status"* ]] && echo yes || echo no)|$([[ "$_r14$_r14f" == *issue-text* ]] && echo yes || echo no)"
 
 # ─── E13: one call take ────────────────────────────────────────────────────
 _bad13=""

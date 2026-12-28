@@ -401,7 +401,7 @@ _zb_rec_hold_split() {
     _ZB_REC_HOLD_X=("${_f[@]:3}")
 }
 zb_rec_reply_take() {
-    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _left _held _txt _pass _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=() _keep_r="[]" _keep_u=""
+    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _left _left_new _held _txt _pass _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=() _keep_r="[]" _keep_u=""
     _p="$_prompt"; _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""
     # What the model cannot fix is said before it is asked: rc 3. A file that cannot
     # be used keeps the library's rc 2 for the status line. With no file yet and a
@@ -416,7 +416,7 @@ zb_rec_reply_take() {
         # A signal that landed during the call ends the take: its stage is
         # stopping, so the model is asked no more and nothing is written (#2679).
         [[ "${_ZB_SIGNAL_FIRED:-0}" == 1 ]] && { _ZB_REC_TAKE_ASK_RC=130; _zb_rec_take_fail "a signal stopped this stage during the model call"; return 4; }
-        _ZB_REC_TAKE_REPLY="$_reply"; _soft=""; _left=""; _txt="$_reply"; _pass=0
+        _ZB_REC_TAKE_REPLY="$_reply"; _soft=""; _left="" _left_new=""; _txt="$_reply"; _pass=0
         # A problem on a line costs only the record it is on (#2798): its lines
         # are blanked and the rest read again, so all that is owed is judged on
         # what is kept; a refused write does the same. Bounded: each pass blanks
@@ -428,15 +428,15 @@ zb_rec_reply_take() {
             if (( _n == 1 )) && [[ "$_probs" == *"line "[0-9]* ]]; then
                 _zb_rec_take_blank_step; case $? in 0) continue ;; 2) return 3 ;; esac
             fi
-            # A line left out is a note, never alone a re-ask (#2887).
-            _soft=""; _held=""; [[ -z "$_hold" ]] && _held=1
+            # A line left out is a note, never alone a re-ask, but a record the reply made new is asked about once (#2887).
+            _soft="$_left_new"; _held=""; [[ -z "$_hold" ]] && _held=1
             # The last reply is held even with a status owed: what read is written.
             if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ $_try -eq 2 && "$_ops" != "[]" ]]; }; then
                 _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
                 _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
                 ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "this stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
                 _ops="$_ZB_REC_HOLD_OPS"; _zb_rec_lines_union _probs "$_ZB_REC_HOLD_HARD"; _held=1
-                _soft="$_ZB_REC_HOLD_SOFT"
+                _zb_rec_lines_union _soft "$_ZB_REC_HOLD_SOFT"
                 [[ -n "$_probs" ]] && _n=1
             fi
             # The owed statuses, checked here only when no hold checked them on

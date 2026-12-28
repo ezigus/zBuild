@@ -321,22 +321,23 @@ EOF
     # A stage that answers kinds owes its status on each record of them it is
     # shown: asked here, for every stage, in one wording (decided with the
     # user 2026-12-14).
-    local _sbr_sv="" _sbr_seen="" _sbr_cr=""
+    local _sbr_sv="" _sbr_svf _sbr_seen="" _sbr_seenf="" _sbr_cr=""
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_sv "$manifest" answers 2>/dev/null
-    # And the kinds it makes, which its own check judges (#2887); never a finding.
+    # A check (a fresh call) also judges the kinds its stage makes, never a
+    # finding (#2887); a building call may not state its own records' status.
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_cr "$manifest" creates 2>/dev/null
-    _sbr_cr=" $_sbr_cr "; _sbr_sv+=" ${_sbr_cr// finding / }"
+    _sbr_cr=" $_sbr_cr "; _sbr_svf="$_sbr_sv ${_sbr_cr// finding / }"
     # Not a kind whose status its own code states (states_itself, #2800).
     local _sbr_si="" _sbr_k; local -a _sbr_a=()
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_si "$manifest" states_itself 2>/dev/null
-    for _sbr_k in $_sbr_si; do _sbr_sv=" $_sbr_sv "; _sbr_sv="${_sbr_sv// $_sbr_k / }"; done
-    read -r -a _sbr_a <<< "$_sbr_sv"; _sbr_sv="${_sbr_a[*]}"
-    if [[ -n "$_sbr_sv" ]]; then
-        zb_record_seen_form_v _sbr_seen "$_sbr_sv"
-        [[ -n "$_sbr_seen" ]] && _rules+="- ${_sbr_seen//$'\n'/$'\n'  }"$'\n'
-    fi
-    _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}"
-    _sbr_fr="${_head_fresh}${_write}${_budget}${_rules}"
+    for _sbr_k in $_sbr_si; do _sbr_sv=" $_sbr_sv "; _sbr_sv="${_sbr_sv// $_sbr_k / }"; _sbr_svf=" $_sbr_svf "; _sbr_svf="${_sbr_svf// $_sbr_k / }"; done
+    read -r -a _sbr_a <<< "$_sbr_sv"; _sbr_sv="${_sbr_a[*]}"; read -r -a _sbr_a <<< "$_sbr_svf"; _sbr_svf="${_sbr_a[*]}"
+    [[ -n "$_sbr_sv" ]] && zb_record_seen_form_v _sbr_seen "$_sbr_sv"
+    [[ -n "$_sbr_svf" ]] && zb_record_seen_form_v _sbr_seenf "$_sbr_svf"
+    [[ -n "$_sbr_seen" ]] && _sbr_seen="- ${_sbr_seen//$'\n'/$'\n'  }"$'\n'
+    [[ -n "$_sbr_seenf" ]] && _sbr_seenf="- ${_sbr_seenf//$'\n'/$'\n'  }"$'\n'
+    _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}${_sbr_seen}"
+    _sbr_fr="${_head_fresh}${_write}${_budget}${_rules}${_sbr_seenf}"
 }
 
 # _sp_own_notes_split_v <full_var> <fresh_var> <marked> [judge_var] — Previous

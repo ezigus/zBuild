@@ -43,6 +43,8 @@
 # P15 [change] a finding with no about: line is kept as written: the stage's
 #              hook fills it (the lens and issue-acceptance, from the quoted
 #              file) before the write, which refuses a type missing it
+# P18 [change] (#2887) a record the reply made new, left out, is asked about
+#              once: the first reply stands when the second is no better
 # P17 [change] a problem on a line leaves out only the record it is on, with a
 #              note, and alone is never asked again (#2887); a status still
 #              owed is unusable, but what read is held and written first; the
@@ -197,8 +199,8 @@ _hold16() { _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
         _ZB_REC_HOLD_OPS="$(jq -c '[.[] | select(.code == "BUKEEP") | .kind = "nokind"]' <<< "$1")"
     else _ZB_REC_HOLD_OPS="$(jq -c '[.[] | select(.code == "BUKEEP")]' <<< "$1")"; fi; }
 zb_rec_reply_take "$_B16" "$_m9" "$ST" _ask16 "p16" _hold16 > /dev/null 2>&1; _rc=$?
-assert_eq "[P16] the note names the refused change's own line" "0|yes|no" \
-    "$_rc|$(_yes grep -qE '^line 3: ' <<< "$_ZB_REC_TAKE_NOTES")|$(_yes grep -qE '^line 1: ' <<< "$_ZB_REC_TAKE_NOTES")"
+assert_eq "[P16] the re-ask names the refused change's own line (#2887: a new record refused is asked about)" "0|yes|no" \
+    "$_rc|$(_yes grep -qE '^line 3: ' "$T/p16-prompt.2")|$(_yes grep -qE '^line 1: ' "$T/p16-prompt.2")"
 
 # ── P17 (#2798): a bad line costs only its own record ──────────────────────
 # The records that read are kept; the record a problem is on is left out, with
@@ -225,6 +227,15 @@ assert_eq "[P17] ...what is written then is held to the stage's rules first" "2|
 _ask17h() { printf '%s\n' "$_f1: fixed — done" "" "BUGOOD: open — a change too short"; }
 _r17; _before="$(cat "$_B17")"; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17h "p17" _hold9 > /dev/null 2>&1; _rc=$?
 assert_eq "[P17] a problem the stage's own rules raise still writes nothing" "2|same" "$_rc|$([[ "$(cat "$_B17")" == "$_before" ]] && echo same || echo changed)"
+# P18 (#2887): a left-out record the reply made new is asked about once; the
+# first reply, every status given, stands when the second is no better.
+_ask18() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$1" > "$T/p18-prompt"; printf '%s\n' "$_f1: fixed — done" "" "BUGOOD: open — a change that reads" "" "$_bad18"; }
+for _bad18 in $'BUBAD: open — a change with a bad field\nnokey: x|line 6: a change has no field nokey' "BULOST-1: open — a new change, numbered|line 5: BULOST-1 is not in this message"; do
+    _why18="${_bad18#*|}" _bad18="${_bad18%|*}"
+    _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask18 "p18" > /dev/null 2>&1; _rc=$?
+    assert_eq "[P18] a new record left out (${_bad18%%:*}): asked again once, naming it; the first stands" "0|2|yes|1|fixed" \
+        "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')|$(_yes grep -qF "$_why18" "$T/p18-prompt")|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")|$(jq -r '.answers[-1].state' "$_B17")"
+done
 # A left-out line never pays what it owed (red-team review): an owed answer on
 # a bad line, or with a bad line under it, is still owed.
 _ask17o() { printf '%s\n' "$_f1: bogus — not a state it takes" "" "BUGOOD: open — a change that reads"; }
