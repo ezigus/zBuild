@@ -148,11 +148,11 @@ _irc_hold() {
                   | ($o | .fields.fix = "requirement" | .text = "\($ab[0]) \($say[$t]): \($o.text)") as $n
                   | .claims += [$n | f_claim]
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}] end
-            else .hard += ["line \($o.line): the repository check answers each requirement it is shown, holds or a finding about it, and asks a question about an ADR the issue cites that does not match; nothing else"] end)
+            else .hard += ["line \($o.line): the repository check judges each requirement it is shown, and asks a question about an ADR the issue cites that does not match; nothing else"] end)
         | . as $st
-        | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: each requirement shown has one answer: holds, or one finding about it"]
-        | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: each requirement shown has one answer: holds, or one finding about it"]
-        | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it: each requirement shown has one answer: holds, or one finding about it"]
+        | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: one that does not hold gets no line of its own: a finding of yours about it is its answer"]
+        | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: it gets your status by its id when it holds"]
+        | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it: never two findings about one requirement"]
         | .soft = .qsoft
         | holdout([({held: (.held | keys), claims, qclaims, qbad: ((.qsoft | length) > 0)} | tojson),
             ([.quotes[] | "\(.line)\u001f\(.code)\u001f\(.type)\u001f\(.about)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")),

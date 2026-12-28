@@ -107,12 +107,12 @@ _told RA4 $'RQBAD: open — x — ACCEPTED IF: y\ntype: suggest\nabout: RQSKIP-1
 _told RA4 $'RQBAD: open — x — ACCEPTED IF: y\ntype: gone\nabout: RQNONE-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip\n\n'"$H_E"$'\n\n'"$H_S" \
     "a finding is about one requirement you were shown: about: <its id>"
 _told RA4 $'RQSKIP-1: removed — not needed\n\n'"$H_E" \
-    "the repository check answers each requirement it is shown, holds or a finding about it, and asks a question about an ADR the issue cites that does not match; nothing else"
-_told RA4 "$H_E" "each requirement shown has one answer: holds, or one finding about it"
-_told RA4 "$H_E"$'\n\n'"$DONE_S"$'\n\n'"${DONE_S/RQDONE/RQDTWO}" "each requirement shown has one answer: holds, or one finding about it"
+    "the repository check judges each requirement it is shown, and asks a question about an ADR the issue cites that does not match; nothing else"
+_told RA4 "$H_E" "gets your status by its id when it holds"
+_told RA4 "$H_E"$'\n\n'"$DONE_S"$'\n\n'"${DONE_S/RQDONE/RQDTWO}" "two findings about one requirement"
 _told RA4 $'RQCITE: open — the issue cites ADR-069 §9; ASSUMED: its words\ntype: question\nquote: words the issue never wrote\n\n'"$H_E"$'\n\n'"$H_S" \
     "copy the issue's own words"
-_told RA4 "$H_E"$'\n\n'"$H_S"$'\n\n'"$DONE_S" "each requirement shown has one answer: holds, or one finding about it"
+_told RA4 "$H_E"$'\n\n'"$H_S"$'\n\n'"$DONE_S" "a finding of yours about it is its answer"
 _told RA4 "${DONE_S%%quote: *}"$'\n\n'"$H_E" "quote: <file> | <the line that shows it>"
 _told RA4 "${DONE_S%%quote: *}quote: lib/check.sh | skip"$'\n\n'"$H_E" "QUOTE is <file> | <one line from it, at least three words>"
 _told RA4 "${ADR_E/docs\/adr\/ADR-069.md/lib/check.sh}"$'\n\n'"$H_S" "contradicts-adr quote is an ADR's line, from docs/adr/"
