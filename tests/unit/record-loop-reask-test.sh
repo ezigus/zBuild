@@ -15,10 +15,12 @@
 # A re-ask that gives no new reply leaves the first standing, read again, so
 # it never costs what the first read:
 # LA3 [done]   its call failed: the first's good record is kept
-# LA4 [done]   it wrote nothing and answered only the stop word: the same
+# LA4 [done]   it wrote nothing and answered only the stop word, in any form
+#              the router reads as one, or in prose: the same ([change] for
+#              the stop word with marks, and prose with a status owed: OS17)
 # LA5 [change] it timed out after writing part of a reply: the first stands,
 #              and the part is never read
-# LA6 [change] it ran out of turns: the first stands, and the stage is never
+# LA6 [done]   it ran out of turns: the first stands, and the stage is never
 #              told the model could not be reached
 # LA7 [done]   a signal stopped it: the take stops, and nothing is written
 set -uo pipefail
@@ -100,6 +102,12 @@ print_test_section "LA4: a re-ask that gave only the stop word"
 printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
 printf 'LOOP_COMPLETE\n' > "$ANSWER"; : > "$WRITE"; : > "$CALLFAIL"
 assert_eq "[LA4] the first stands: its good record is kept" "0||a good record" "$(_take la4)"
+_i=0
+for _w in 'LOOP_COMPLETE.' '**LOOP_COMPLETE**' 'I added it to the reply file.' $'COMMIT_SUMMARY: give each status\nLOOP_COMPLETE'; do
+    printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"
+    printf '%s\n' "$_w" > "$ANSWER"; _i=$((_i + 1))
+    assert_eq "[LA4] ...answered \"$_w\": the first stands" "0||a good record" "$(_take "la4w$_i")"
+done
 
 print_test_section "LA5: a re-ask that timed out after writing part"
 printf 'BUFIND: open — a good record\n\nBUFIND-1: open — the first reply, numbered\n' > "$RF"

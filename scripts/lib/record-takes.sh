@@ -28,10 +28,10 @@ declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-
 # prompt: the take asks in a subshell) runs the call again on an emptied file:
 # its reply is the file it writes, else its answer — never the reply from before
 # it. One that gives no new reply (its call did not end with the model's answer,
-# or it wrote nothing and answered only the stop word) leaves the first standing,
-# read again, so it costs nothing the first read (ADR-067 §5).
+# or what it gave has no line in the record form: the stop word, prose) leaves
+# the first standing, read again, so it costs nothing the first read (ADR-067 §5).
 _zb_rec_loop_ask() {
-    local _r="" _c=0 _first=""
+    local _r="" _c=0 _first="" _rl=$'\n''[[:space:]]*[A-Z][A-Z0-9]{3,}(-[0-9]+)?:'
     [[ -s "$_ZBL_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_ZBL_REPLY_FILE" || true; }
     if [[ "$1" != "${_ZBL_FIRST_PROMPT:-}" ]]; then
         _first="$_r" _r=""
@@ -44,7 +44,7 @@ _zb_rec_loop_ask() {
                 if [[ -s "$_ZBL_REPLY_FILE" ]]; then IFS= read -r -d '' _r < "$_ZBL_REPLY_FILE" || true
                 else _r="${_ROUTE_LOOP_LAST_RESPONSE:-}"; fi ;;
         esac
-        [[ "$_r" =~ ^[[:space:]]*(LOOP_COMPLETE[[:space:]]*)?$ ]] && { _r="$_first"; printf '%s' "$_r" > "$_ZBL_REPLY_FILE" 2>/dev/null || true; }
+        [[ $'\n'"$_r" =~ $_rl ]] || { _r="$_first"; printf '%s' "$_r" > "$_ZBL_REPLY_FILE" 2>/dev/null || true; }
     fi
     [[ "$_r" == *[![:space:]]* ]] || _r="LOOP_COMPLETE"
     printf '%s' "$_r"
