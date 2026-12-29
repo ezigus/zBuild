@@ -158,6 +158,25 @@ _IC_ANSWER="$_BADQ"$'\n\n'"$H_S"; _IC_ANSWER_2="$H_E"$'\n\n'"$H_S"
 _run
 assert_eq "[IC6] a re-ask answered well is used" "pass" "$(_out)"
 
+print_test_section "IC29: a finding kept unchecked is judged by the check (ADR-068 §6)"
+_GOODQ='quote: lib/check.sh | skip_reason="precondition_unmet" written with the skip'
+_setup ic29
+_IC_ANSWER="$_BADQ"$'\n\n'"$H_S"; _run
+: > "$_IC_CALLS"; _IC_ANSWER=$'RQDONE-1: confirmed — the code already records it\n'"$_GOODQ"; _run
+assert_contains "[IC29] the next check is shown the finding kept unchecked, to answer" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "- RQDONE-1 (answer this)"
+assert_eq "[IC29] ...confirmed with a quote that is found, it stands, checked: fail" "fail|confirmed|" \
+    "$(_out)|$(jq -r '.records[] | select(.id == "RQDONE-1") | "\(.state)|\(.fields.unchecked // "")"' "$_R")"
+_setup ic29b
+_IC_ANSWER="$_BADQ"$'\n\n'"$H_S"; _run
+: > "$_IC_CALLS"; _IC_ANSWER=$'RQDONE-1: overturned — the skip records another reason\n'"$_GOODQ"; _run
+assert_eq "[IC29] overturned with a quote, it no longer stands; its requirement is not judged yet: unusable" "unusable|0" "$(_out)|$(_open)"
+: > "$_IC_CALLS"; _IC_ANSWER="$H_E"; _run
+assert_eq "[IC29] ...the next check judges the requirement again" "pass|1" "$(_out)|$(_calls)"
+_setup ic29c
+_IC_ANSWER="$_BADQ"$'\n\n'"$H_S"; _run
+: > "$_IC_CALLS"; _IC_ANSWER='RQDONE-1: confirmed — it is done'; _run
+assert_eq "[IC29] confirmed with no quote, it is overturned: a claim with no evidence does not stand" "0" "$(_open)"
+
 print_test_section "IC7: a requirement with no line"
 _setup ic7
 _IC_ANSWER="$H_E"

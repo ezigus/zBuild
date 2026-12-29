@@ -85,6 +85,18 @@ _ir12 c $'RQFLAG-1: holds — the issue says so\n\nRQMISR: closed — the list s
 assert_eq "[IR12] a finding born closed is no status on it: refused, naming it" "1|unusable|yes" \
     "$(cat "$TEST_TEMP_DIR/ir12c" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir12c-why" 2>/dev/null && echo yes || echo no)"
 
+print_test_section "IR13: a finding kept unchecked is judged by the check (ADR-068 §6)"
+_BADM=$'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the process status zero.'
+_ir13() { jq -r '.records[] | select(.id == "RQMISR-1") | "\(.state)|\(.fields.unchecked // "")"' "$TEST_TEMP_DIR/a12$1/intake-output.json" 2>/dev/null; }
+_ir12 u "$_BADM"; _ir12 u $'RQFLAG-1: holds — the issue says so\n\nRQMISR-1: confirmed — the issue says exit code\nquote: issue: Keep the exit code.'
+assert_eq "[IR13] the next check confirms it with a quote that is found: it stands, checked" "confirmed|" "$(_ir13 u)"
+_ir12 o "$_BADM"; _ir12 o $'RQFLAG-1: holds — the issue says so\n\nRQMISR-1: overturned — the list keeps the issue\'s words\nquote: issue: Add a flag.'
+assert_eq "[IR13] overturned with a quote, it no longer stands; its requirement is not judged yet: unusable" "overturned|1|unusable" \
+    "$(_ir13 o | cut -d'|' -f1)|$(cat "$TEST_TEMP_DIR/ir12o" 2>/dev/null)"
+_ir12 n "$_BADM"; _ir12 n $'RQFLAG-1: holds — the issue says so\n\nRQMISR-1: confirmed — it reads two ways'
+assert_eq "[IR13] confirmed with no quote, it does not stand: a claim with no evidence does not stand" "no" \
+    "$(_ir13 n | cut -d'|' -f1 | grep -qx -e open -e confirmed && echo yes || echo no)"
+
 print_test_section "IR10: open items"
 SD="$TEST_TEMP_DIR/sd"; mkdir -p "$SD/artifacts" "$SD/saved"
 zb_test_requirements "$SD/artifacts" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."},{"id":"RQCODE-1","text":"Keep the exit code."}]}' > /dev/null

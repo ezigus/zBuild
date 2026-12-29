@@ -173,15 +173,25 @@ _irc_hold() {
     return 0
 }
 
+# _irc_rules_v <var> — what the check is told of its findings kept unchecked,
+# with their quote: line from the stage file (zb_check_rules_text_v).
+_irc_rules_v() {
+    local -n _irv="$1"; local _ZB_CHK_FORM _r=""
+    zb_quote_form_v _ZB_CHK_FORM intake finding.already-true; zb_check_rules_text_v _r
+    _irv="YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_r"
+}
+
 # _irc_close <file> <said> <listed> — after its take: each live finding of its
 # about a requirement it said holds, or one no longer listed, or a claim about
 # a requirement it raised again otherwise, is closed; so is each live question
 # of its own (#2780) it did not raise again, unless it refused one this call
-# (one it could not read may be that one). Rc of the write.
+# (one it could not read may be that one). One kept unchecked (_IRC_UNC) is its
+# check's to move, never closed so. Rc of the write.
 _irc_close() {
     local ops
-    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --argjson said "$2" --arg listed " $3 " "$ZB_REC_JQ"'
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --argjson said "$2" --arg listed " $3 " --arg unc " ${_IRC_UNC:-} " "$ZB_REC_JQ"'
         [.records[]? | select(rec_isfinding and rec_live and ((.fields.type // "") | IN('"$_IRC_TYPES"')))
+            | .id as $i | select($unc | contains(" \($i) ") | not)
             | (.fields.about // "") as $a | f_claim as $k
             | select(($said.held | index($a)) != null or ($listed | contains(" \($a) ") | not)
                 or (any($said.claims[]; .[1] == $a) and ($said.claims | index([$k]) | not)))
@@ -211,14 +221,20 @@ _intake_repo_check() {
         | (if $goal then $tx else [$mf[0].records[]? | select(rq_open)] end) as $on
         | [$on[].id] as $ids
         | [$mf[0].answers[]? | select(.state == "holds" and (.text | startswith("the repository: ")) and (.run // "") == $run)] as $h
-        | [$on[] | . as $r | select(any($h[]; .id == $r.id and .after == ($r | rec_lastmove)) | not) | .id] as $owed
         | [$mf[0].records[]? | select(rec_isfinding and rec_live and ((.fields.type // "") | IN('"$_IRC_TYPES"')))] as $fs
+        # Its findings kept unchecked (ADR-068 §6) are judged by the rules every
+        # check holds; their requirement waits on that, not owed a status.
+        | [$fs[] | select((.fields.unchecked // "") != "")] as $uc
+        | [$on[] | . as $r | select(any($h[]; .id == $r.id and .after == ($r | rec_lastmove)) | not)
+            | select(any($uc[]; (.fields.about // "") == $r.id) | not) | .id] as $owed
         | [$fs[] | select((.fields.about // "") as $a | $ids | index($a) | not) | {op: "move", id, to: rec_closeto, at: .state}] as $cl
         # Its open findings about those it judges, shown with their answers (ADR-068 §4).
         | [$fs[] | select((.fields.about // "") as $a | $owed | index($a)) | .id] as $fo
-        | [($goal | tostring), ($ids | join(" ")), ($owed | join(" ")), ($cl | tojson), (($fs | length) - ($cl | length) | tostring), ($fo | join(" "))]
+        | [($goal | tostring), ($ids | join(" ")), ($owed | join(" ")), ($cl | tojson), (($fs | length) - ($cl | length) | tostring), ($fo | join(" ")),
+           ([$uc[] | .id as $i | select(any($cl[]; .id == $i) | not) | $i] | join(" "))]
         | join("\u001e")' 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its own records could not be read"; return 1; }
-    IFS=$'\x1e' read -r goal ids owed closes live fo <<< "$o"
+    local unc=""
+    IFS=$'\x1e' read -r goal ids owed closes live fo unc <<< "$o"
     # An issue's texts with no list written: broken. No texts: nothing to judge.
     if [[ "$goal" != true && ! -s "$file" && -s "$texts" ]]; then
         _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="the issue's requirements were not written — the issue was not checked against the repository"
@@ -227,14 +243,14 @@ _intake_repo_check() {
     if [[ "$closes" != "[]" ]] && ! zb_rec_apply "$file" intake "$closes" > /dev/null 2>&1; then
         _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="the records could not be written"; return 1
     fi
-    if [[ -n "${owed// }" ]]; then
+    if [[ -n "${owed// }${unc// }" ]]; then
         root="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
         zbuild_resolve_merge_base_v base "$root"
         head="$(git -C "$root" rev-parse HEAD 2>/dev/null || true)"
         [[ "$base" == "$head" ]] && base=""
         local -a files=("$file"); [[ "$goal" == true ]] && files=("$texts")
         [[ -s "$file" && "$goal" == true ]] && files=("$file" "$texts")
-        msg="$(zb_rec_message engine intake "$owed${fo:+ $fo}" "" "${files[@]}" 2>/dev/null)" \
+        msg="$(zb_rec_message engine intake "$owed${fo:+ $fo}${unc:+ $unc}" "" "${files[@]}" 2>/dev/null)" \
             || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="the records judged could not be read"; return 1; }
         # It answers the records it judges: drawn in full under Records, and
         # marked (ADR-067 §2 §4).
@@ -243,15 +259,19 @@ _intake_repo_check() {
         # Its own tier and limits (the stage file's tiers: and limits:), in its
         # prompt's budget line too.
         local -x ZBUILD_ROUTE_CALL=repo
-        framed="$(stage_prompt_compose_parts --check --answers "$owed${fo:+ $fo}" "$(_irc_prompt "" "" "$base" "$goal")")" \
+        local _own _rules _ZB_CHK_FORM
+        [[ -z "$unc" ]] || { _irc_rules_v _rules; }
+        _own="$(_irc_prompt "" "" "$base" "$goal")${_rules:+$'\n\n'$_rules}"
+        framed="$(stage_prompt_compose_parts --check --answers "$owed${fo:+ $fo}${unc:+ $unc}" "$_own")" \
             || { _INTAKE_REPO_OUTCOME=misconfigured _INTAKE_REPO_REASON="the prompt could not be composed from the engine's blocks"; return 1; }
         _ireq_tier_v tier
         # ADR-069: a quote is checked in the commit the branch began from, the
         # repository judged, not in the branch's own earlier work.
         local bdir=""; [[ -n "$base" ]] && { judge_base_dir_v bdir "$root" 2>/dev/null || bdir=""; }
         _IRC_REC="$file" _IRC_SHOWN="$owed" _IRC_REPO="${bdir:-$root}" _IRC_TEXTS="$texts"; _ZB_REC_HOLD_X=(); zb_quote_where repo="${bdir:-$root}"
+        _ZB_CHK_REC="$file" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD=_irc_hold _ZB_CHK_KNOCKED=0 _IRC_UNC="$unc"
         zb_rec_call_take "$file" "$msg" "{\"by\":\"intake\",\"prefix\":\"${_IREQ_PX:-RQ}\",\"creates\":[\"finding\"],\"closes\":true}" \
-            _irc_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
+            zb_check_split_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
         case "$rc" in
             0) ;;
             # One mapping for every stage's check call (ADR-068 §4); its reason in intake's words.
@@ -271,6 +291,11 @@ _intake_repo_check() {
         # cannot pass; the rest of the answer is kept.
         if [[ -n "$left" ]]; then
             _INTAKE_REPO_OUTCOME=unusable _INTAKE_REPO_REASON="not judged: $left — ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
+            return 1
+        fi
+        # A finding kept unchecked that its check overturned leaves its requirement unjudged: the next check judges it.
+        if [[ -n "$unc" && "${_ZB_CHK_KNOCKED:-0}" != 0 ]]; then
+            _INTAKE_REPO_OUTCOME=unusable _INTAKE_REPO_REASON="not judged: a finding kept unchecked did not stand, so its requirement is judged again"
             return 1
         fi
         live=1

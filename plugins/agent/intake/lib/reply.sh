@@ -63,10 +63,12 @@ _ireq_view_v() {
            # are its own).
            ([$c[] | select(.state == "rejudge" or ($call == "write" and rec_isfinding and ((.fields.type // "") | IN("missing", "misread", "not-asked", '"$_IRC_TYPES"')))
                or ($call == "check" and .kind == "requirement" and .state == "open" and (.id as $i | $fa | index([$i]) | not)
-                   and (. as $r | any($ans[]; .id == $r.id and .after == ($r | rec_lastmove)) | not))) | .id] | join(" "))]
+                   and (. as $r | any($ans[]; .id == $r.id and .after == ($r | rec_lastmove)) | not))) | .id] | join(" ")),
+           # Its findings kept unchecked (ADR-068 §6): the check judges them, by the rules every check holds.
+           (if $call == "check" then [$c[] | select(rec_isfinding and ((.fields.type // "") | IN("missing", "misread", "not-asked")) and (.fields.unchecked // "") != "") | .id] | join(" ") else "" end)]
         | join("\u001f")' "$3" 2>/dev/null)" || return 1
-    IFS=$'\x1f' read -r -d '' _carry _ivo <<< "$_o" || true
-    _ivo="${_ivo%$'\n'}"
+    IFS=$'\x1f' read -r -d '' _carry _ivo _IREQ_UNC <<< "$_o" || true
+    _IREQ_UNC="${_IREQ_UNC%$'\n'}"; _ivo+="${_IREQ_UNC:+ $_IREQ_UNC}"
     _ivm="$(zb_rec_message engine intake "$_carry" "$_ivo" "$3" 2>/dev/null)" || return 1
     # Drawn under Records (ADR-067 §2): whether there are any.
     _ivv="$_carry"
@@ -93,6 +95,10 @@ _ireq_take() {
     st+='}'
     _ireq_view_v msg view "$file" owes "$call" || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="its own records could not be read"; return 1; }
     if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own "$owes")"; fi
+    if [[ -n "${_IREQ_UNC:-}" ]]; then
+        local _ZB_CHK_FORM _r; zb_quote_form_v _ZB_CHK_FORM intake finding.misread; zb_check_rules_text_v _r
+        own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_r"
+    fi
     # The issue's text and its records are under Records, each part numbered;
     # the call answers what its message owes (ADR-067 §2).
     prompt="$(stage_prompt_compose_text --fresh ${cf:+"$cf"} --answers "$owes" "$own" \
@@ -103,7 +109,8 @@ _ireq_take() {
     local -x ZBUILD_ROUTE_CALL=main
     [[ "$call" == check ]] && ZBUILD_ROUTE_CALL=check
     local _itier=""; _ireq_tier_v _itier
-    zb_rec_call_take "$file" "$msg" "$st" _ireq_hold "$prompt" "$_itier" > /dev/null 2> "${_IREQ_ERR:-/dev/null}" || rc=$?
+    _ZB_CHK_REC="$file" _ZB_CHK_OPEN="${_IREQ_UNC:-}" _ZB_CHK_STAGE_HOLD=_ireq_hold _ZB_CHK_KNOCKED=0
+    zb_rec_call_take "$file" "$msg" "$st" zb_check_split_hold "$prompt" "$_itier" > /dev/null 2> "${_IREQ_ERR:-/dev/null}" || rc=$?
     local _n
     # A requirement not in the issue's words is kept; a question in the wrong
     # form is left out.
@@ -123,8 +130,12 @@ _ireq_take() {
                 _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="not judged: ${_nj# } — ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
                 return 1
             fi
-            _ireq_check_close "$file" && return 0
-            _ireq_broken 1 "$file" "the check's findings could not be closed" ;;
+            _ireq_check_close "$file" || { _ireq_broken 1 "$file" "the check's findings could not be closed"; return 1; }
+            # One kept unchecked its check overturned leaves its requirement unjudged: the next check judges it.
+            [[ -z "${_IREQ_UNC:-}" || "${_ZB_CHK_KNOCKED:-0}" == 0 ]] && return 0
+            _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="not judged: a finding kept unchecked did not stand, so its requirement is judged again"
+            return 1
+            ;;
         # One mapping for every stage's check call (ADR-068 §4).
         4|2) zb_check_call_fail_v _INTAKE_REQ_OUTCOME "$rc"; _INTAKE_REQ_WHY="$_ZB_REC_TAKE_WHY" ;;
         *)  _ireq_broken "$_ZB_REC_LIB_RC" "$file" "$_ZB_REC_TAKE_WHY" ;;
@@ -284,12 +295,14 @@ _ireq_issue_labels_v() {
 _ireq_check_close() {
     local said="${_ZB_REC_HOLD_X[4]:-}" ops
     _IREQ_OPEN=""
-    [[ -n "$said" && "$said" != '{"claims":[],"open":0}' ]] || return 0
-    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --argjson said "$said" "$ZB_REC_JQ"'
+    [[ -n "$said" && "$said" != '{"claims":[],"open":0}' || -n "${_IREQ_UNC:-}" ]] || return 0
+    [[ -n "$said" ]] || said='{"claims":[]}'
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --argjson said "$said" --arg unc " ${_IREQ_UNC:-} " "$ZB_REC_JQ"'
         [.records[]? | select(rec_isfinding and rec_live and ((.fields.type // "") | IN("missing", "misread", "not-asked")))
-            | {id, state, k: f_claim}]
-        | [([.[] | select(.k as $k | $said.claims | index([$k]) | not) | {op: "move", id, to: rec_closeto, at: .state}] | tojson),
-           ([.[] | select(.k as $k | $said.claims | index([$k]) != null) | .id] | join(" "))]
+            | .id as $i | {id, state, k: f_claim, u: ($unc | contains(" \($i) "))}]
+        # One kept unchecked is moved only by the check, never closed so; still standing, it is open.
+        | [([.[] | select((.u | not) and (.k as $k | $said.claims | index([$k]) | not)) | {op: "move", id, to: rec_closeto, at: .state}] | tojson),
+           ([.[] | select(.u or (.k as $k | $said.claims | index([$k]) != null)) | .id] | join(" "))]
         | join("\u001e")' "$1" 2>/dev/null)" || return 1
     _IREQ_OPEN="${ops#*$'\x1e'}"; ops="${ops%%$'\x1e'*}"
     [[ "$ops" == "[]" ]] || zb_rec_apply "$1" intake "$ops" > /dev/null
