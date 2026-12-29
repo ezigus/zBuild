@@ -433,7 +433,7 @@ assert_contains "[E11] ...its fix: line names the kinds a finding may name, the 
 _bad12=""
 for _s in design build test-author; do
     _t12="$(tr -s '[:space:]' ' ' < "$RAW/$_s.txt" 2>/dev/null)"
-    [[ "$_t12" == *"A finding of yours: answer it fixed or wrong by its id, saying why, or close it once you no longer find it: <its id>: closed — <why you no longer find it> An answer to a finding of yours has no fix: line. While you still find it, leave it as it is."* ]] || _bad12+="$_s(one-rule) "
+    [[ "$_t12" == *"A finding of yours: answer it fixed or wrong by its id, saying why, or close it once you no longer find it: <its id>: closed — <why you no longer find it> A question of yours is never answered fixed or wrong: close it, saying why. An answer to a finding of yours has no fix: line. While you still find it, leave it as it is."* ]] || _bad12+="$_s(one-rule) "
     # Nothing else in its prompt tells it to answer every finding it is given, its own among them.
     [[ "$_t12" != *"Every finding you are given is answered"* ]] || _bad12+="$_s(answer-every) "
 done

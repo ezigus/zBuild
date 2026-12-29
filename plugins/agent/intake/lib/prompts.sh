@@ -28,8 +28,8 @@ EOF
 }
 
 _ireq_write_own() {
-    local _q="" _a=""; zb_question_record_rules_v _q "$_IREQ_PX"
-    zb_record_answer_form_v _a "requirement" "" own
+    local _q="" _a="" _c=""; zb_question_record_rules_v _q "$_IREQ_PX"; zb_question_close_form_v _c
+    zb_record_answer_form_v _a "requirement" "" own "A question of yours is never answered fixed or wrong. When the issue now answers it, or it is not needed, close it. $_c"
     cat <<EOF
 Your job: list every requirement this issue states — each thing the change must
 do or deliver, in the issue's own words. A requirement may be written as a
@@ -97,7 +97,7 @@ EOF
 # _ireq_check_own [owed ids] — the check's own part; with ids owed, it asks an answer on each record marked.
 _ireq_check_own() {
     # #2629 (ADR-069 §3): the list traces to the issue, in the rule's words.
-    local _trace="" _rf="" _end; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf
+    local _trace="" _rf="" _end _c; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf; zb_question_close_form_v _c
     _end="When the list misses nothing and holds nothing that is not a requirement,
 answer only: LOOP_COMPLETE"
     local _ow="${1:-}"; [[ -n "${_ow// }" ]] && _end="Each record marked answer this under Records is owed an answer."
@@ -138,18 +138,15 @@ the list; what the list misses is about no requirement: no about: line.
   "Do not" or "Never" is never a misread: it is the limit's own wording.
 - not-asked — a listed item that is not a requirement: a note about how or
   when to do the work, which no change to the code can show is met, or an item
-  no sentence of the issue asks for. It needs no quote. A limit is never
+  no sentence of the issue asks for. It needs no quote: a not-asked has no
+  field quote, so it has no quote: line. A limit is never
   not-asked while the issue states it.
 A quote that is not the issue's words is left out, with a note — copy the issue's own words.
 
 You may state that a requirement holds.
 
 Each question asked about the issue is shown too. When the issue now
-answers it, or it is not needed, close it: a question is closed saying
-answered: <the issue's words that answer it>, or not needed: <why>; for answered,
-quote the issue's own words that answer it:
-  <its id>: closed — answered: <the issue's words that answer it>
-  <its id>: closed — not needed: <why>
+answers it, or it is not needed, close it. $_c
 Leave it as it is while it stands.
 
 A requirement that names another of the issue's items by the issue's own name

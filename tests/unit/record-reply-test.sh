@@ -287,7 +287,7 @@ _w4() { _yes grep -qF "$1" <<< "$_p4"; }
 assert_eq "[P4] a reply with problems is rc 1" "1" "$_rc"
 assert_eq "[P4] an id not in the message" "yes" "$(_w 'line 1: TENOPE-9 is not in this message')"
 # P2's take moved BUTRAP-1 to done.
-assert_eq "[P4] a state the kind lacks, naming the moves there are" "yes" "$(_w 'line 3: no move for BUTRAP-1 from done to shut; moves from done: open')"
+assert_eq "[P4] a state the kind lacks, naming the moves there are" "yes" "$(_w 'line 3: no move for BUTRAP-1 from done to shut; moves from done: wrong, not-mine, open')"
 assert_eq "[P4] one's own record moved twice" "yes" "$(_w 'line 5: BUTRAP-1 is moved once a reply')"
 assert_eq "[P4] a word another stage's record is not answered with" "yes" "$(_w "line 22: a finding is answered fixed, wrong or not-mine, not shut")"
 assert_eq "[P4] a new record not in its first state" "yes" "$(_w 'line 9: a new change starts open, not shut')"

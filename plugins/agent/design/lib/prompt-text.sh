@@ -189,7 +189,7 @@ _design_prompt_whole() {
         _start="There is no plan yet. Write a first version early, saving it to the file above as you go, then improve it."
     fi
     _design_judged_rules_v _judged  # #2668 (ADR-069 §3): the check's rules, in its words
-    _triage="A finding is yours only if changing the plan would fix it. Leave the others — a bug in the code, a test that does not run, a lint failure — and do not investigate them; answer each: not-mine, saying which kind must change."
+    _triage="A finding is yours only if changing the plan would fix it. Leave the others — a bug in the code, a test that does not run, a lint failure — and do not investigate them; answer each: not-mine, saying which kind must change: name it on a fix: line, except under a finding of yours, which has no fix: line: there, name it in your answer's words."
     [[ -n "$_base_dir" ]] && _data+=$'\n'"### The code from before this change"$'\n'"The commit this branch started from is a copy at $_base_dir. A done SPEC is checked there: to see whether the code from before your change already does something, open the file there, not in the working copy."$'\n'
     _data+=$'\n'"### The issue, in its own words"$'\n'"Its text records are under Records."$'\n'
     _data+=$'\n'"### Terms from the issue — each means this, and only this"$'\n'"The words its Terms section defines, in its text under Records."$'\n'

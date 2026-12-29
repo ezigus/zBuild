@@ -197,7 +197,7 @@ _runner_render_open_items() {
     items="$(open_items_markdown "$sd")" || items=""
     n=0; [[ -n "$items" ]] && n="$(grep -c '^[0-9][0-9]*\. ' <<< "$items" || true)"
     {
-        printf 'The run %s.\n' "$(run_end_words "$reason" "$n")"
+        printf 'The run %s.\n' "$(run_end_words "$reason" "$n" "$(run_end_why "$sd" "$reason")")"
         [[ -n "$items" ]] && printf '%s\n' "$items"
         # #2508: and the questions design could not settle.
         local q; q="$(open_items_questions_text "$sd")" || true   # a read failure is said in it

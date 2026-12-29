@@ -38,7 +38,9 @@ and not the finding's own line: one that is not leaves the finding standing.
 A finding marked unchecked could not be checked as this lens wrote it (its quote
 is not in the change, or it does not say what would be accepted): confirm it
 only with a quote: line under the confirmed line, as for an overturn, holding
-the whole line of code that shows it can happen.
+the whole line of code that shows it can happen; close it, as you overturn it,
+only with a quote: line under the closed line, holding the whole line of code
+that shows it cannot happen.
 
 ## What you judge against
 THE CHANGE — the commit the branch started from and the files it changed; read

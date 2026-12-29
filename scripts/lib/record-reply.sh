@@ -128,12 +128,12 @@ def fieldval($kn; $key; $val):
         elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
         elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
-          # An answer word on its own record (ADR-077 §5): holds is what its check states
-          # (rec_held); any finding of its own its writing call answers or closes
-          # (one rule, #2863). One it raised itself has no check to read an
-          # answer: fixed or wrong closes it, the answer its reason.
+          # An answer word on its own record (ADR-077 §5): holds is what its check states; a finding
+          # its writing call answers or closes (#2863), one it raised itself closed by it; never a question.
           | if (($K.answers // []) | index($hdr.state)) != null and ($K.states | index($hdr.state)) == null then
-              (if isfinding($K) and ($r | rec_handed($S.by))
+              (if isfinding($K) and ($r.fields.type // "") == "question"
+                 then bad("\($id) is a question of yours: it is never answered fixed or wrong; close it, saying why") | .ans[$id] = true
+               elif isfinding($K) and ($r | rec_handed($S.by))
                  then .ops += [{op: "move", id: $id, at: $r.state, to: rec_closeto, note: {text: "\($hdr.state) — \($hdr.text)"}, line: $k}]
                    | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
                elif (isfinding($K) | not) and ($S.closes != true)
@@ -183,9 +183,9 @@ def fieldval($kn; $key; $val):
             ($fc.val | ws) as $fx
             | if $fx == "" or any($fx | splits(" +"); . as $w | fixkinds | index($w) | not) then .probs += ["line \($k): each word of an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"] | .last = null
               else .ops[.cur].note.fix = $fx | .last = null end
-          # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it.
-          elif (notekeys | index($fkey)) != null and ($op.op == "answer" or $rules[$mine[$op.id].kind].fields[$fkey] == null
-                  or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true)))
+          # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it; under its own finding'"'"'s, when you may not set its fields, the move'"'"'s (#2660).
+          elif (notekeys | index($fkey)) != null and ($op.op == "answer" or ($op.op == "move" and isfinding($rules[$mine[$op.id].kind]) and $S.closes != true and ($mine[$op.id].set | index($fkey)) == null) or $rules[$mine[$op.id].kind].fields[$fkey] == null
+                  or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) and ($mine[$op.id] | rec_anew($rules[$mine[$op.id].kind]; $fkey) | not)))
             then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
           elif $op.op == "answer" then .probs += ["line \($k): under an answer to a record you did not make, only why, accepted if, quote and fix"] | .last = null
           # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
@@ -197,7 +197,7 @@ def fieldval($kn; $key; $val):
           elif (linesfields | index($fkey)) != null and .lf["\(.cur)|\($fkey)"] != null then
             .lf["\(.cur)|\($fkey)"] as $j | .ops[$j].items += [$fc.val] | .last = {at: "item", i: $j}
           else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, items: [$fc.val], line: $k, ptext: ($op.note.text // null)}
-                        + (if ($mine[$op.id].set | index($fkey)) == null then {fresh: true} elif $S.edits != true then {again: true} else {} end)]
+                        + (if ($mine[$op.id].set | index($fkey)) == null then {fresh: true} elif $S.edits != true and ($mine[$op.id] | rec_anew($rules[$mine[$op.id].kind]; $fkey) | not) then {again: true} else {} end)]
             | .lf["\(.cur)|\($fkey)"] = (.ops | length - 1)
             | .last = {at: "op", i: (.ops | length - 1)} end end
     elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a \"| \" line carries on the one above; leave out any sentence of your own"]
@@ -237,7 +237,7 @@ def fieldval($kn; $key; $val):
               else .ops[$i].fields[$f.key] = $fv.v end)
           | .ops[$i].kind = $kn | if isfinding($rules[$kn]) and $S.closes == true then .ops[$i].fields.raised = (.ops[$i].fields.check // "check") else . end end
       | .ops[$i] |= ({op, kind, code, text, fields, line} + (if .state != $rules[$kn].initial then {to: .state} else {} end)) end)
-# A field of the stage'"'"'s own record, typed once its wrapped lines are joined.
+# A field of the stage'"'"'s own record, typed once its wrapped lines are joined; one owed a move (rejudge) takes anew a field its kind marks anew (#2660).
 | reduce range(0; .ops | length) as $i (.;
     .ops[$i] as $o
     | if $o.op != "field" then . else
@@ -429,8 +429,8 @@ zb_rec_reply_take() {
                 _zb_rec_take_blank_step; case $? in 0) continue ;; 2) return 3 ;; esac
             fi
             _soft="$_left_new"; _held=""; [[ -z "$_hold" ]] && _held=1   # a left-out line: a note, but a new record is asked about (#2887)
-            # The last reply is held even with a status owed: what read is written.
-            if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ $_try -eq 2 && "$_ops" != "[]" ]]; }; then
+            # Held with the reader's problems too: the ask again names all (#2660).
+            if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ "$_ops" != "[]" ]]; }; then
                 _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
                 _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
                 ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "this stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }

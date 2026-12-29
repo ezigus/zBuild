@@ -378,7 +378,7 @@ rsc_render_header() {
     # nothing aborted it — and names each blocker by its id.
     (( _ended )) && [[ -z "$reason" ]] && reason="$end_reason"
     if [[ -n "$reason" ]]; then
-        meta+=" · $(run_end_words "$reason" 0)"
+        meta+=" · $(run_end_words "$reason" 0 "$(run_end_why "$state_dir" "$reason")")"
         [[ -n "$detail" ]] && meta+=" — ${detail}"
     fi
     if [[ -n "$items" ]]; then

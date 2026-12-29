@@ -155,7 +155,7 @@ zb_rec_rules_check() {
                else $K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice" end),
               ($K.fields | if type != "object" or any(.[]; type != "object") then "\($k): its fields must be an object of {type}"
                else (keys[] | select(isfield | not) | "\($k): field \(.) is not a word"),
-                 (to_entries[] | (.value | keys[] | select(IN("type", "lines", "holds") | not)) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
+                 (to_entries[] | (.value | keys[] | select(IN("type", "lines", "holds", "anew") | not)) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
                  # What a text field holds (audit A2): the id of one record, or a kind of the rules.
                  (to_entries[] | select(.value | has("holds")) as $e
                   | if $e.value.type != "string" then "\($k): field \($e.key) says what it holds, and only a text (string) field does"
@@ -164,6 +164,8 @@ zb_rec_rules_check() {
                  # A list written one item a line (#2678): on a list field, and only true.
                  (to_entries[] | select(.value | has("lines")) | select(.value.lines != true or .value.type != "array")
                   | "\($k): field \(.key) is marked lines, and only a list (array) field is"),
+                 # Given anew while its record waits on its raiser (#2660, ADR-077 §8): only true.
+                 (to_entries[] | select(.value | has("anew")) | select(.value.anew != true) | "\($k): field \(.key) is marked anew, and only true"),
                  (to_entries[] | select(.value.type | IN("string", "number", "boolean", "array", "object") | not) | "\($k): field \(.key) needs a JSON type") end)
             end' 2>&1)" || { printf 'record-file: jq could not read the rules (%s)\n' "${_files[*]}"; return 1; }
     [[ -z "$_out" ]] && return 0

@@ -276,7 +276,7 @@ source "$REPO_ROOT/plugins/agent/intake/lib/requirements.sh"
 _IREQ_PX=RQ
 _ip="$(_flat "$(_ireq_check_own)")"
 assert_contains "[T5] a listed item the issue does not state is a not-asked finding (audit E, F15: the check never changes the list)" "$_ip" \
-    "or an item no sentence of the issue asks for. It needs no quote."
+    "or an item no sentence of the issue asks for. It needs no quote"
 assert_contains "[T5] ...in the rule's words" "$_ip" "Everything here must trace to a sentence of the issue."
 
 # ── T6 ───────────────────────────────────────────────────────────────────────

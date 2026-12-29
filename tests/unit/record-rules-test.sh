@@ -54,9 +54,9 @@ _have="$(for _f in "$_rules"/*.json; do _k="${_f##*/}"; _k="${_k%.json}"
 
 _want="$(cat <<'RULES'
 kind change initial=open states=open,done,wrong,not-mine closed=done answers=holds
-move change open > done
-move change open > wrong
-move change open > not-mine
+move change open,wrong,not-mine > done
+move change open,done,not-mine > wrong
+move change open,done,wrong > not-mine
 move change done,wrong,not-mine > open
 field change step string
 field change files array
@@ -148,9 +148,10 @@ _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | j
 # finding's description and words, which it alone gives (#2860, ADR-077 §2);
 # the change's the_change, its records the change the branch commits (ADR-077 §5);
 # design-part's no_status, the types no stage owes a status on (ADR-077 §6);
-# the finding's measured, the fields measured again on every run (ADR-077 §2).
+# the finding's measured, the fields measured again on every run (ADR-077 §2);
+# a requirement's source marked anew, given anew in rejudge (ADR-077 §8, #2660).
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,answers,closed,description,every_type,fields,from,gone,holds,initial,measured,moves,repoints,reported,states,to,type,words _doc,answers,closed,fields,from,gone,initial,lines,moves,no_status,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,the_change,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
+    "_doc,anew,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,description,every_type,fields,from,gone,holds,initial,measured,moves,repoints,reported,states,to,type,words _doc,answers,closed,fields,from,gone,initial,lines,moves,no_status,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,the_change,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
@@ -211,6 +212,8 @@ _lintwith change '.fields.step.lines = true'
 assert_eq "[RL4] lines on a field that is no list fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"change: field step is marked lines, and only a list (array) field is"* ]] && echo yes || echo no)"
 _lintwith design-part '.fields.parts.lines = "yes"'
 assert_eq "[RL4] lines that is not true fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"design-part: field parts is marked lines, and only a list (array) field is"* ]] && echo yes || echo no)"
+_lintwith requirement '.fields.source.anew = "yes"'
+assert_eq "[RL4] anew that is not true fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: field source is marked anew, and only true"* ]] && echo yes || echo no)"
 # Audit A2 (2026-12-11): a text field may say what it holds (holds): the id of
 # a record (id) or a kind of the rules (kind); a list field never does.
 _lintwith change '.fields.files.holds = "id"'

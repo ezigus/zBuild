@@ -11,8 +11,8 @@
 # NY1 [change] the shared rule says what is unclear is the design's, that it
 #              goes to design as a finding (not mine — design must …), that the
 #              issue's meaning is never theirs to decide, and that a stated
-#              assumption is worked to — one thought wrong is a finding to the
-#              stage that raised it, never a silent override
+#              assumption is worked to — one thought wrong is answered on the
+#              finding it bears on, never overridden in silence
 # NY2 [change] build's prompt carries the rule
 # NY3 [change] test-author's prompt carries the rule
 # NY4 [change] neither is given the form: they raise no UNCLEAR line
@@ -45,8 +45,10 @@ assert_contains "[NY1] ...sent to design as a finding" "$RULE" \
 assert_contains "[NY1] ...never deciding the issue's meaning" "$RULE" "Never decide the issue's meaning yourself"
 assert_contains "[NY1] a stated assumption is worked to" "$RULE" \
     "Work to the reading taken in a question under Records"
-assert_contains "[NY1] ...one thought wrong is a finding to the stage that raised it, never a silent override" "$RULE" \
-    "one you think wrong is a finding of yours about that question, never a silent override"
+# #2660: one thought wrong is answered on the finding it bears on (not-mine,
+# above), the one form build's and test-author's readers take: never in silence.
+assert_contains "[NY1] ...one thought wrong is never overridden in silence" "$RULE" \
+    "never override one in silence"
 
 print_test_section "NY2: build"
 # shellcheck source=../../plugins/agent/build/plugin.sh

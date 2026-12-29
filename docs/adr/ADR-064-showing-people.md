@@ -25,7 +25,7 @@ A sidecar the runner starts and reaps reads the run's events and the stages' out
 ### §4 — The end of the run
 
 - The end report lists every record not done and which stage each waits on.
-- The stop line says what must change, in plain words, naming no stage, with the open items under it; it never drops the engine's own reason. A run refused for a claim says it did not start.
+- The stop line says what must change, in plain words, naming no stage, with the open items under it; it never drops the engine's own reason. A stage out of tries also says why its last try failed, in the reason its output gives. A run refused for a claim says it did not start.
 - A run stops before GitHub's job limit does: at 345 minutes.
 - A run that handed delivery off shows **delivering**, naming the holder of its claim. Post-run finishes this run's comment, never one that names another run as holder, and releases a claim held for delivery only while the newest comment naming a holder names this run.
 
@@ -42,5 +42,5 @@ A person reads what the records say, drawn one way everywhere, so what is shown 
 - §1 → `tests/unit/record-render-test.sh`; `tests/unit/record-render-secrets-test.sh`; `tests/unit/records-saved-copy-test.sh`
 - §2 → `tests/unit/run-status-comment-gh-test.sh` SPEC-4; `tests/unit/run-status-comment-pages-test.sh` P4, P5; `tests/unit/run-status-comment-heartbeat-test.sh`; `tests/integration/run-status-comment-runner-test.sh` SPEC-3; `tests/unit/runner-status-comment-hook-test.sh` SPEC-4
 - §3 → `tests/unit/run-status-comment-render-test.sh` SPEC-9; `tests/unit/status-row-findings-test.sh`; `tests/unit/status-row-records-words-test.sh`; `tests/unit/run-status-retry-row-test.sh`; `tests/integration/map-members-reported-test.sh`
-- §4 → `tests/unit/run-open-items-test.sh`; `tests/unit/claim-held-for-delivery-test.sh` HD5, HD7, HD8; `tests/unit/run-stop-names-blocker-test.sh`; `tests/integration/stage-stop-names-cause-test.sh`; `tests/unit/ci-stop-before-github-test.sh`
+- §4 → `tests/unit/run-open-items-test.sh` R5; `tests/unit/claim-held-for-delivery-test.sh` HD5, HD7, HD8; `tests/unit/run-stop-names-blocker-test.sh`; `tests/integration/stage-stop-names-cause-test.sh`; `tests/unit/ci-stop-before-github-test.sh`
 - §5 → `plugins/tool/pr-delivery/tests/pr-open-body-test.sh`; `plugins/tool/pr-delivery/tests/pr-open-unsettled-test.sh`
