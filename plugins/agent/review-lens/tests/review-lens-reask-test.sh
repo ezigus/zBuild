@@ -70,7 +70,7 @@ GOOD='{"score":6,"findings":[{"accepted_if":"the change no longer does this","tr
 # ─── L1 ──────────────────────────────────────────────────────────────────────
 _rl_reset "$BAD" "$GOOD"
 out="$artifact_dir/lens-l1-output.json"
-_review_lens_run_inner "l1" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
+zb_test_lens_run_inner "l1" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
 assert_eq "L1: the lens was asked twice" "2" "$(_rl_calls)"
 _p2="$(cat "$_RQ_DIR/prompt-2.txt" 2>/dev/null)"
 assert_contains "L1: the second ask says the reply is not in the asked form" "$_p2" "a field line under no record"
@@ -82,7 +82,7 @@ assert_eq "L1: the second reply's finding is kept" "1" "$(jq -r '[.records[] | s
 # ─── L2 ──────────────────────────────────────────────────────────────────────
 _rl_reset "$BAD" "$BAD"
 out="$artifact_dir/lens-l2-output.json"
-_review_lens_run_inner "l2" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
+zb_test_lens_run_inner "l2" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
 assert_eq "L2: the lens was asked twice, no more" "2" "$(_rl_calls)"
 assert_eq "L2: still unusable, the lens is unusable" "unusable" "$(jq -r '.outcome // empty' "$out" 2>/dev/null)"
 assert_contains "L2: its result says what was wrong" "$(jq -r '.reason // empty' "$out" 2>/dev/null)" "a field line under no record"
@@ -91,7 +91,7 @@ assert_contains "L2: its summary says what was wrong" "$(cat "$artifact_dir/lens
 # ─── L3 ──────────────────────────────────────────────────────────────────────
 _rl_reset 'The change looks fine to me.' "$GOOD"
 out="$artifact_dir/lens-l3-output.json"
-_review_lens_run_inner "l3" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
+zb_test_lens_run_inner "l3" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
 assert_eq "L3: a reply of prose is asked again" "2" "$(_rl_calls)"
 assert_contains "L3: the second ask names the form" "$(cat "$_RQ_DIR/prompt-2.txt" 2>/dev/null)" "a record line is <id or code>: <state> — <text>"
 # Prose never reads as a clean review.
@@ -100,7 +100,7 @@ assert_eq "L3: the result is built from the second reply" "1" "$(jq -r '[.record
 # ─── L4 ──────────────────────────────────────────────────────────────────────
 _rl_reset "RC=124" "$GOOD"
 out="$artifact_dir/lens-l4-output.json"
-_review_lens_run_inner "l4" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
+zb_test_lens_run_inner "l4" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
 assert_eq "L4: a failed call is not asked again" "1" "$(_rl_calls)"
 assert_eq "L4: the lens did not finish" "timed_out" "$(jq -r '.outcome // empty' "$out" 2>/dev/null)"
 

@@ -15,7 +15,8 @@
 # K4 [change] a finding overturned with a quote found in the code is not
 #             routed (#2679: its record is overturned, with why), and does not
 #             fail the lens
-# K5 [change] a finding knocked down with a quote not in the code stands
+# K5 [change] a finding knocked down with a quote not in the code stands; the
+#             check that gives it no other answer leaves the lens unusable
 # K6 [change] the check call runs as quality-assurance: a map element's persona
 #             is its main call's only
 # K7 [change] (#2584) the check keeps no answer: the same findings on the same
@@ -160,7 +161,8 @@ assert_eq "[K4] ...and does not fail the lens" "pass" "$(_out .outcome)"
 CHECK_REPLY=$'@1: overturned — it cannot happen\nquote: core/x.sh | a line that is not there'
 _lens
 assert_contains "[K5] a knock-down whose quote is not in the code: the finding stands" "$(_routed)" "guard_off turns the safety check off"
-assert_eq "[K5] ...and fails the lens" "fail" "$(_out .outcome)"
+# Decision: a failed check call maps the same way — the knock-down left out, the finding has no answer from the check: the lens is unusable.
+assert_eq "[K5] ...and the check, answering it with nothing it can take, leaves the lens unusable" "unusable" "$(_out .outcome)"
 
 # ── K9 / K10 ─────────────────────────────────────────────────────────────────
 print_test_section "K9/K10: knock-downs a person can see, and one that shows nothing"

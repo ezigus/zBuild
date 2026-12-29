@@ -8,13 +8,13 @@
 #                findings are kept, the lens fails, and its record says why it
 #                could not be checked
 #   U2 [change]: a finding the re-ask corrects joins the others: none unchecked
-#   U3 [change]: an unchecked finding fails the lens even when it is low and
-#                the others would pass it
+#   U3 [change]: an unchecked finding the check could not judge never passes
+#                the lens, even when it is low and the others would pass it
 #   U4 [guard] : an answer with no usable finding at all, twice, is unusable
 #   (U5 retired, #2679: the record take asks for the whole reply again, so a
 #    re-ask answered with one block is the whole answer; there is no merge.)
-#   U6 [change]: an unchecked fix: issue finding is an ordinary failure, never
-#                misconfigured
+#   U6 [change]: an unchecked fix: issue finding is judged by its check like
+#                any other, never misconfigured
 #   U7 [guard] : a lens whose template lists no fail_on never fails, unchecked
 #                or not
 #   U8 [change]: (audit D7, rewritten) the knock-down check is shown an
@@ -22,9 +22,12 @@
 #   U9 [change]: (audit D7, rewritten in D-3) an unchecked finding the check
 #                confirms with no quote is overturned: a claim with no evidence
 #                does not stand
+#   U11 [change]: (ADR-068 §6) a check whose reply cannot be used, asked
+#                again, makes the lens unusable, as every stage's check call
+#                maps it, with a stage.call_failed event
 #   U10 [change]: (D-3, audit D7) an unchecked finding is never a note before
-#                the check judges it: low, with the check not run, it stays a
-#                finding and fails the lens; confirmed with a whole line it is
+#                the check judges it: low, with the check's reply unusable, it
+#                stays a finding and the lens is unusable; confirmed with a whole line it is
 #                checked and, low, becomes a note below the bar
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,12 +47,13 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh"
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
 # shellcheck source=../../../../plugins/agent/review-lens/plugin.sh
 source "$PLUGIN_DIR/plugin.sh"
-zb_test_lens_jobs u1 u2 u3 u4 u5 u6 u7 u8 u10
+zb_test_lens_jobs u1 u2 u3 u4 u5 u6 u7 u8 u10 u11
 
 _RQ="$TEST_TEMP_DIR/calls"
 export ZB_TEST_LENS_CHECK_REPLY="$TEST_TEMP_DIR/check"   # the check's answer
-# The check is unusable unless a section writes its answer: an unchecked finding then waits, open (D-3).
-printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"
+# The check confirms each finding it is shown unless a section writes its answer
+# (the shared stub): one kept unchecked, confirmed with no quote, is overturned.
+: > "$ZB_TEST_LENS_CHECK_REPLY"
 _reset() { rm -rf "$_RQ"; mkdir -p "$_RQ"; printf '0' > "$_RQ/n"; local i=0 r; for r in "$@"; do i=$((i + 1)); printf '%s' "$r" > "$_RQ/r$i"; done; }
 _calls() { cat "$_RQ/n"; }
 # shellcheck disable=SC2329  # invoked by the sourced plugin
@@ -105,28 +109,30 @@ print_test_section "U3: a low unchecked finding fails the lens"
 _px u3
 _reset "$(_f low 'one line' first)$(_f low 'nowhere' second)" \
        "$(_f low 'one line' first)$(_f low 'nowhere either' second)"
-ZBUILD_STAGE_TRY=1 _run u3
-assert_eq "[U3] the lens fails on the unchecked finding" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u3-output.json" 2>/dev/null)"
+printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"; ZBUILD_STAGE_TRY=1 _run u3; : > "$ZB_TEST_LENS_CHECK_REPLY"
+# Decision: a failed check call maps the same way — a low unchecked finding the check could not judge never passes the lens: it is unusable.
+assert_eq "[U3] a low unchecked finding the check could not judge: the lens does not pass (unusable)" "unusable" "$(jq -r '.outcome' "$artifact_dir/lens-u3-output.json" 2>/dev/null)"
 # Finding nothing, it states its status on the change it sees (#2737: owed).
 _u9="$(_unc u3 '[.records[] | select(.fields.unchecked)][0].id')"
 _u9o="$(_unc u3 '[.records[] | select(.kind == "finding" and (.fields.unchecked | not))][0].id')"
 _reset "$CH: holds — nothing found against it"
 printf '%s: confirmed — it can happen\n\n%s: confirmed — it can happen\n' "$_u9o" "$_u9" > "$ZB_TEST_LENS_CHECK_REPLY"
-ZBUILD_STAGE_TRY=2 _run u3; printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"
+ZBUILD_STAGE_TRY=2 _run u3; : > "$ZB_TEST_LENS_CHECK_REPLY"
 assert_eq "[U9] confirmed with no quote: overturned, and the lens passes" "pass|overturned" \
     "$(jq -r '.outcome' "$artifact_dir/lens-u3-output.json" 2>/dev/null)|$(_unc u3 "[.records[] | select(.id == \"$_u9\")][0].state")"
 
 print_test_section "U10: not a note before the check judges it"
 _px u10
 _reset "$(_f low 'one line' first)$(_f low 'nowhere' lowone)" "$(_f low 'one line' first)$(_f low 'nowhere either' lowone)"
-ZBUILD_STAGE_TRY=1 _run u10
-assert_eq "[U10] low and unchecked, the check's reply unusable: a finding, and the lens fails" "fail|finding" \
+printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"; ZBUILD_STAGE_TRY=1 _run u10; : > "$ZB_TEST_LENS_CHECK_REPLY"
+# Decision: a failed check call maps the same way — the check's reply unusable, the lens is unusable.
+assert_eq "[U10] low and unchecked, the check's reply unusable: a finding, and the lens is unusable" "unusable|finding" \
     "$(jq -r '.outcome' "$artifact_dir/lens-u10-output.json" 2>/dev/null)|$(_unc u10 '[.records[] | select(.fields.unchecked)][0].fields.type')"
 _u10="$(_unc u10 '[.records[] | select(.fields.unchecked)][0].id')"
 _u10o="$(_unc u10 '[.records[] | select(.kind == "finding" and (.fields.unchecked | not))][0].id')"
 _reset "$CH: holds — nothing found against it"
 printf '%s: confirmed — it can happen\n\n%s: confirmed — it can happen\nquote: core/x.sh | two line\n' "$_u10o" "$_u10" > "$ZB_TEST_LENS_CHECK_REPLY"
-ZBUILD_STAGE_TRY=2 _run u10; printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"
+ZBUILD_STAGE_TRY=2 _run u10; : > "$ZB_TEST_LENS_CHECK_REPLY"
 assert_eq "[U10] confirmed with a whole line: checked, a note below the bar, the lens passes" "pass|note|below the bar|" \
     "$(jq -r '.outcome' "$artifact_dir/lens-u10-output.json" 2>/dev/null)|$(_unc u10 "[.records[] | select(.id == \"$_u10\")][0] | \"\(.fields.type)|\(.fields.reason)|\(.fields.unchecked // \"\")\"")"
 
@@ -135,12 +141,20 @@ _reset "not an answer" "still not one"
 _run u4
 assert_eq "[U4] unusable" "unusable" "$(jq -r '.outcome' "$artifact_dir/lens-u4-output.json" 2>/dev/null)"
 
+print_test_section "U11: a check whose reply cannot be used (ADR-068 §6)"
+_px u11
+_reset "$(_f medium 'one line' first)"
+printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"; _run u11; : > "$ZB_TEST_LENS_CHECK_REPLY"
+assert_eq "[U11] the check's reply unusable, asked again: the lens is unusable, as every stage's check maps it" "unusable|unusable" \
+    "$(jq -r '.outcome' "$artifact_dir/lens-u11-output.json" 2>/dev/null)|$(jq -r 'select(.type == "stage.call_failed") | .data.disposition' "$ZBUILD_EVENTS_JSONL" 2>/dev/null)"
+
 print_test_section "U6: an unchecked fix: issue finding"
 _fi() { _f low "$1" "$2" | sed 's/^fix: change$/fix: issue-text/; s/^introduced: true$/introduced: false/'; }
 _px u6
 _reset "$(_f low 'one line' first)$(_fi 'nowhere' second)" "$(_f low 'one line' first)$(_fi 'nowhere again' second)"
 _run u6
-assert_eq "[U6] an ordinary failure, not misconfigured" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u6-output.json" 2>/dev/null)"
+# Decision: a failed check call maps the same way — its check judges it like any other: confirmed with no quote, overturned.
+assert_eq "[U6] judged by its check like any other, never misconfigured" "pass" "$(jq -r '.outcome' "$artifact_dir/lens-u6-output.json" 2>/dev/null)"
 
 print_test_section "U7: no fail_on"
 FAIL_ON=""

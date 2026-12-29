@@ -79,7 +79,7 @@ EOF
 out="$artifact_dir/lens-security-output.json"
 : > "$_RL_CALLS"
 set +e
-_review_lens_run_inner "security" "$scope_manifest" "$evidence" "$out" "$artifact_dir"
+zb_test_lens_run_inner "security" "$scope_manifest" "$evidence" "$out" "$artifact_dir"
 _rc=$?
 set -e
 assert_eq "[#1140-1] run returns 0 (advisory never aborts)" "0" "$_rc"
@@ -104,7 +104,7 @@ assert_contains "[#1140-2] ...with the security lens's own job" "$_p" 'security 
 out_perf="$artifact_dir/lens-performance-output.json"
 : > "$_RL_CALLS"
 set +e
-_review_lens_run_inner "performance" "$scope_manifest" "$evidence" "$out_perf" "$artifact_dir"
+zb_test_lens_run_inner "performance" "$scope_manifest" "$evidence" "$out_perf" "$artifact_dir"
 set -e
 assert_eq "[#1140-3] performance lens name" "performance" "$(jq -r '.data.name' "$out_perf")"
 assert_eq "[#1140-3] performance finding under its own prefix" "LP" "$(jq -r '.records[0].id[0:2]' "$out_perf")"
@@ -122,7 +122,7 @@ empty_evidence="$artifact_dir/empty-diff.patch"
 : > "$empty_evidence"
 : > "$_RL_CALLS"
 set +e
-_review_lens_run_inner "correctness" "$scope_manifest" "$empty_evidence" "$out_empty" "$artifact_dir"
+zb_test_lens_run_inner "correctness" "$scope_manifest" "$empty_evidence" "$out_empty" "$artifact_dir"
 _rc_empty=$?
 set -e
 assert_eq "[#1140-4] empty evidence still returns 0" "0" "$_rc_empty"
@@ -135,7 +135,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >
 out_bad="$artifact_dir/lens-edge-case-output.json"
 : > "$_RL_CALLS"
 set +e
-_review_lens_run_inner "edge-case" "$scope_manifest" "$evidence" "$out_bad" "$artifact_dir"
+zb_test_lens_run_inner "edge-case" "$scope_manifest" "$evidence" "$out_bad" "$artifact_dir"
 _rc_bad=$?
 set -e
 assert_eq "[#1140-5] unparseable output returns 0 (fail-open)" "0" "$_rc_bad"
@@ -151,7 +151,7 @@ fi
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >> "$_RL_CALLS"; return 2; }
 out_fail="$artifact_dir/lens-integration-output.json"
 set +e
-_review_lens_run_inner "integration" "$scope_manifest" "$evidence" "$out_fail" "$artifact_dir"
+zb_test_lens_run_inner "integration" "$scope_manifest" "$evidence" "$out_fail" "$artifact_dir"
 _rc_fail=$?
 set -e
 assert_eq "[#1140-6] router failure returns 0 (advisory never blocks)" "0" "$_rc_fail"

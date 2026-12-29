@@ -48,13 +48,14 @@ EOF
 # ADR-069), every round (it keeps
 # no answer, ADR-067 §7), through the call take: each confirmed, overturned or
 # closed on its record. _RL_CHECK_RC is 130 or 10 when the call was cut short;
-# _RL_CHECK_NOTE says when the check could not be used (its findings then
-# stand as they are). It is shown the files in _RL_FILES (the lens's, with
+# _RL_CHECK_DISP is how a check call that did not land ends the lens, as every
+# stage's (zb_check_call_fail_v, ADR-068 §6); _RL_CHECK_NOTE says when its
+# prompt could not be composed (its findings then stand as they are). It is shown the files in _RL_FILES (the lens's, with
 # every answer other stages gave its findings, #2679) — its records file alone
 # when none is set.
 _rl_check_v() {
     local lens="$1" rec="$2" change="$3" px="$4" tier="${5:-T2}" open="" msg="" prompt rc=0
-    _RL_CHECK_RC=0; _RL_CHECK_NOTE=""; _RL_KNOCKED=0
+    _RL_CHECK_RC=0; _RL_CHECK_NOTE=""; _RL_CHECK_DISP=""; _RL_KNOCKED=0
     local by="${by:-}"; [[ -n "$by" ]] || _rl_by_v by "$lens"
     [[ -s "$rec" ]] || return 0
     open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and (.fields.type != "question" or (.fields.unchecked // "") != "")) | .id] | join(" ")' "$rec" 2>/dev/null)"
@@ -79,11 +80,8 @@ _rl_check_v() {
     if [[ "$rc" == 4 && ( "$_ZB_REC_TAKE_ASK_RC" == 130 || "$_ZB_REC_TAKE_ASK_RC" == 10 ) ]]; then
         _RL_CHECK_RC="$_ZB_REC_TAKE_ASK_RC"; return 0
     fi
-    if [[ "$rc" != 0 ]]; then
-        _RL_CHECK_NOTE="the check could not be used (${_ZB_REC_TAKE_WHY:-rc $rc}), so every finding stands"
-        emit_event "review_lens.check_unusable" "lens=$lens" "reason=${_ZB_REC_TAKE_WHY:-rc $rc}"
-        return 0
-    fi
+    # One mapping for every stage's check call (ADR-068 §6).
+    if [[ "$rc" != 0 ]]; then zb_check_call_fail_v _RL_CHECK_DISP "$rc"; return 0; fi
     emit_event "review_lens.checked" "lens=$lens" "knocked_down=${_RL_KNOCKED:-0}"
     return 0
 }
