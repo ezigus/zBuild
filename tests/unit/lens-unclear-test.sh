@@ -36,7 +36,7 @@
 #              record's line, its quote: under it) counts; one whose quote is
 #              not in the issue leaves the question open and costs the review
 #              nothing
-# LU10 [change] (ADR-068 §4) a question kept unchecked (its quote not found
+# LU10 [change] (ADR-068 §6) a question kept unchecked (its quote not found
 #              after the re-ask) is judged by the lens's check like a finding:
 #              confirmed with the issue's words it stands, checked
 # LU9 [change] (#2615, ADR-012) the lens never reads the checkout the suite
