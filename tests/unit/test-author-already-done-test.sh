@@ -18,13 +18,14 @@
 #             already does it, naming the evidence; the tests written for the
 #             other requirements are committed; its own check is not run
 # D3 [change] a report whose quote is not in that code is asked again once,
-#             then left out with a note (audit E, F14): the rest of the reply
-#             is kept, no finding goes to design, and the round goes on
+#             then kept, marked unchecked, with a note (ADR-077 §9), for its
+#             check to judge: overturned, the rest of the reply is kept, no
+#             finding goes to design, and the round goes on
 # D4 [guard]  a report for a requirement not marked [code] changes nothing
 # D5 [change] a reported requirement counts as handled for ending the call
 # D6 [change] (#2677) the finding names the kind that must change: a design
-#             part for a report that holds, a test for one whose quote is not
-#             in that code
+#             part for a report that holds, or one kept unchecked that its
+#             check confirms (ADR-069 §7)
 # U1 [change] (#2474) a SPEC its check finds no test can prove ends the round:
 #             the stage fails, its finding for design
 # D7 [change] (review on #2569; #2677 step 4) it is test-author's record naming
@@ -80,6 +81,8 @@ route_to_model() {
         zb_test_check_ok "$2"; return 0
     fi
     zb_test_check_ok "$2"
+    [[ -n "${CHECK_UNC:-}" ]] && printf '\n\n%s\n' "$CHECK_UNC"   # its answer to a finding kept unchecked
+    return 0
 }
 
 _run() {
@@ -103,8 +106,8 @@ _run() {
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$RES" 2>/dev/null || echo MISSING)"
     ENDS="$(jq -r '.data.ends_round // false' "$RES" 2>/dev/null || echo false)"
     # #2677: its findings are its own records, each naming who fixes it.
-    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-output.json" 2>/dev/null || true)"
-    FIXES="$(jq -r '[.records[]? | select(.state == "open") | .fields.fix // ""] | unique | join(" ")' "$A/test-author-output.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open" or .state == "confirmed") | .text' "$A/test-author-output.json" 2>/dev/null || true)"
+    FIXES="$(jq -r '[.records[]? | select(.state == "open" or .state == "confirmed") | .fields.fix // ""] | unique | join(" ")' "$A/test-author-output.json" 2>/dev/null || true)"
     JUDGED="$(cat "$TEST_TEMP_DIR/judge-calls" 2>/dev/null || true)"
     COMMITTED="$(git -C "$R" log --format=%s -1 -- tests/b-test.sh 2>/dev/null || true)"
     judge_base_release "$d/state" "$R" test >/dev/null 2>&1 || true
@@ -137,10 +140,12 @@ assert_contains "[D2] the other requirement's test is committed" "$COMMITTED" "t
 assert_eq "[D2] its own check is not run" "" "${JUDGED:-}"
 
 print_test_section "D3: a quote not in the old code is a finding back to test-author"
-REPLY_LINES="$REPORT_NEW" _run
-assert_contains "[D3] the report is left out, with a note saying why" "$(jq -r '.reason // ""' "$RES" 2>/dev/null)" \
-    "TADONE's quote is not a whole line of scripts/x.sh as it was before this change"
-assert_eq "[D3] ...and no report record is kept" "" "$FINDINGS"
+# Decision: kept unchecked — the report is kept, marked unchecked; its check judges it.
+_OLDQ='code-before: scripts/x.sh | mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }'
+CHECK_UNC="TADONE-1: overturned — the fallback is not what DSMODE-1 asks"$'\nquote: '"$_OLDQ" REPLY_LINES="$REPORT_NEW" _run
+assert_contains "[D3] the report is kept unchecked, with a note saying why" "$(jq -r '.reason // ""' "$RES" 2>/dev/null)" \
+    "TADONE's quote is not a whole line of scripts/x.sh as it was before this change: added_by_this_branch=1 — copy one line of it, whole — kept, marked unchecked"
+assert_eq "[D3] ...its check overturns it: no report record stays open" "" "$FINDINGS"
 assert_eq "[D3] ...and does not end the round" "false" "$ENDS"
 assert_eq "[D3] ...and keeps no finding for the design" "" "$FIXES"
 assert_contains "[D3] ...and the rest of the reply is kept: the other requirement's test is committed" "$COMMITTED" "tests: acceptance assertions"
@@ -152,8 +157,8 @@ assert_eq "[D4] it does not end the round" "false" "$ENDS"
 print_test_section "D6: who fixes the finding"
 REPLY_LINES="$REPORT_OK" _run
 assert_eq "[D6] a report that holds is a design part's to fix" "design-part" "$FIXES"
-REPLY_LINES="$REPORT_NEW" _run
-assert_eq "[D6] ...one whose quote is not in the old code is refused: none is kept" "" "$FIXES"
+CHECK_UNC="TADONE-1: confirmed — the fallback already gives a valid mode"$'\nquote: '"$_OLDQ" REPLY_LINES="$REPORT_NEW" _run
+assert_eq "[D6] ...one kept unchecked that its check confirms is a design part's too, and ends the round" "design-part|true" "$FIXES|$ENDS"
 
 print_test_section "U1: a SPEC no test can prove ends the round"
 # (#2474, ADR-021 §2, ADR-069 §4; was gwt-judges-test.sh T8.)

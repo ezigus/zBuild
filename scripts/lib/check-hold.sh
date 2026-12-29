@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # scripts/lib/check-hold.sh — a stage's check call on its own findings, the
 # rules every such check holds a reply to (ADR-069 §7, ADR-077 §9): a lens's
-# check, and issue-acceptance's check of a finding kept unchecked.
+# check, and the check calls of issue-acceptance, test-author and build on a
+# finding of theirs kept unchecked.
 #
 # Each finding shown is answered once, by a line on its own record: confirmed
 # (it can happen), overturned (it cannot, with quote: the line that shows it)
@@ -74,5 +75,29 @@ zb_check_hold() {
         | holdout([(.knocked | tostring)])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     _ZB_CHK_KNOCKED="${_ZB_REC_HOLD_X[0]:-0}"
+    return 0
+}
+
+# zb_check_split_hold <ops> — the hook for a check call that also judges its
+# stage's findings kept unchecked (_ZB_CHK_OPEN): the ops on those go to
+# zb_check_hold, the rest to the stage's own hold (_ZB_CHK_STAGE_HOLD), and
+# their results are one. With none unchecked, the stage's hold alone: no
+# process of its own (ADR-065).
+zb_check_split_hold() {
+    local _mine="" _rest="" _o _hd _sf _d="" _i
+    [[ -n "${_ZB_CHK_OPEN// }" ]] || { "$_ZB_CHK_STAGE_HOLD" "$1"; return; }
+    { IFS= read -r _mine; IFS= read -r _rest; } < <(jq -c --arg open " $_ZB_CHK_OPEN " \
+        'def chk: .id as $i | $i != null and ($open | contains(" \($i) ")); map(select(chk)), map(select(chk | not))' <<< "$1" 2>/dev/null)
+    [[ -n "$_mine" && -n "$_rest" ]] || return 2
+    ZB_REC_DUE="" zb_check_hold "$_mine" || return 2
+    _o="$_ZB_REC_HOLD_OPS" _hd="$_ZB_REC_HOLD_HARD" _sf="$_ZB_REC_HOLD_SOFT"
+    # What the stage's hold is owed leaves out what the check hold answers.
+    for _i in ${ZB_REC_DUE:-}; do [[ " $_ZB_CHK_OPEN " == *" ${_i#@} "* ]] || _d+=" $_i"; done
+    ZB_REC_DUE="${_d# }" "$_ZB_CHK_STAGE_HOLD" "$_rest" || return 2
+    if [[ "$_o" != "[]" ]]; then
+        if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$_o"; else _ZB_REC_HOLD_OPS="${_o%]},${_ZB_REC_HOLD_OPS#[}"; fi
+    fi
+    [[ -z "$_hd" ]] || _ZB_REC_HOLD_HARD="$_hd${_ZB_REC_HOLD_HARD:+$'\n'$_ZB_REC_HOLD_HARD}"
+    [[ -z "$_sf" ]] || _ZB_REC_HOLD_SOFT="$_sf${_ZB_REC_HOLD_SOFT:+$'\n'$_ZB_REC_HOLD_SOFT}"
     return 0
 }

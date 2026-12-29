@@ -168,13 +168,15 @@ A record shown as removed is to be judged because a finding of yours is about it
 EOF
 ZB_CHECK_GONE_RULE="${ZB_CHECK_GONE_RULE%$'\n'}"
 
-# zb_stage_validator_close <records> <stage> <check-prefix> <raised-json> [judged] [left] —
+# zb_stage_validator_close <records> <stage> <check-prefix> <raised-json> [judged] [left] [kept] —
 # after a validator's take (#2678; the same for every stage): each open finding
 # of the stage whose check starts with <check-prefix>, about a record it judged
 # ([judged]: their ids; all when none is given), and whose claim the validator
 # did not raise again (<raised-json>: [{about, check, claim}]; f_claim) is closed — the validator closes
 # its own (ADR-077 step 8). One about a record its reply left unanswered ([left]:
 # their ids) stands: saying nothing of a record is no verdict on it (#2775).
+# One the check judged as kept unchecked ([kept]: their ids) is its answer's to
+# move, never closed for not being raised again (ADR-077 §9).
 # Rc of the write; 0 with nothing to change.
 zb_stage_validator_close() {
     local ops _zvc=""
@@ -182,7 +184,8 @@ zb_stage_validator_close() {
     # A file that names no check of this prefix holds none of its findings: no jq (ADR-065).
     IFS= read -r -d '' _zvc < "$1" || true
     [[ "$_zvc" == *"\"check\":\"$3"* ]] || return 0
-    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " --arg left " ${6:-} " "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith($cp)))
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " --arg left " ${6:-} " --arg kept " ${7:-} " "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith($cp)))
+        | .id as $i | select($kept | contains(" \($i) ") | not)
         | . as $r | ($r | f_about[0] // "") as $ab | ($r | f_claim) as $cl | select(any($raised[]; .claim == $cl) | not)
         | select($judged == "  " or ($judged | contains(" \($ab) ")))
         | select($left | contains(" \($ab) ") | not)

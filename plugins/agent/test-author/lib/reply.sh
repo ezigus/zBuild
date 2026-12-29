@@ -27,6 +27,8 @@ _ZBUILD_TA_REPLY_LOADED=1
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
+# shellcheck source=../../../../scripts/lib/check-hold.sh
+source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
 declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
@@ -111,7 +113,7 @@ _ta_take() {
 _ta_done_open_v() {
     local -n _tdo="$1"; _tdo=""
     [[ -s "${2%/}/test-author-output.json" ]] || return 0
-    _tdo="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.type == "already-done") | .fields.about // empty] | unique | join(" ")' "${2%/}/test-author-output.json" 2>/dev/null)"
+    _tdo="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.type == "already-done" and (.fields.unchecked // "") == "") | .fields.about // empty] | unique | join(" ")' "${2%/}/test-author-output.json" 2>/dev/null)"
 }
 
 # _ta_check <design> <repo> <tier> <art> — the validator above. Sets
@@ -130,9 +132,11 @@ _ta_check() {
     # A SPEC is asked about when an answer to its finding is unseen, or when
     # design removed it and the check has not judged it since (rec_held, with
     # the part's latest move from design's records). Only those are judged.
-    local _ua="" gspecs="" _rm="" gtests="" aspecs=""
+    # Its findings kept unchecked (ADR-077 §9) are judged too, by the rules
+    # every check holds (scripts/lib/check-hold.sh), though no test is.
+    local _ua="" gspecs="" _rm="" gtests="" aspecs="" unc=""
     zb_design_load "$design" && _rm="${_ZBD_REMOVED[*]%%$'\t'*}"
-    { IFS= read -r ids; IFS= read -r aspecs; IFS= read -r gspecs; IFS= read -r gtests; } < <(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg rm "$_rm" \
+    { IFS= read -r ids; IFS= read -r aspecs; IFS= read -r gspecs; IFS= read -r gtests; IFS= read -r unc; } < <(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg rm "$_rm" \
         --arg sp " ${_ZBD_SPECS[*]-} " --slurpfile ds "$design" "$ZB_REC_JQ"'. as $d
         | [.records[]? | select(.kind == "test" and (.state == "written" or rec_found_by($d; "validator:")) and (rec_held($d; "validator:") | not))] as $t
         | rec_unseen_about($d; "validator:") as $ua
@@ -142,9 +146,11 @@ _ta_check() {
         | ($t | map(.id) | join(" ")),
           ([$ua[] | . as $i | select($sp | contains(" \($i) "))] + $g | join(" ")),
           ($g | join(" ")),
-          ([$t[] | select(.state != "written") | .id] | join(" "))' "$rec" 2>/dev/null)
-    [[ -n "$ids" || -n "$aspecs" ]] || { _ta_check_count "$rec"; return 0; }
+          ([$t[] | select(.state != "written") | .id] | join(" ")),
+          ([.records[]? | select(rec_isfinding and rec_live and (.fields.unchecked // "") != "") | .id] | join(" "))' "$rec" 2>/dev/null)
+    [[ -n "$ids" || -n "$aspecs" || -n "$unc" ]] || { _ta_check_count "$rec"; return 0; }
     vids="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:"))) | .id] | join(" ")' "$rec" 2>/dev/null)"
+    local _v _vk=""; for _v in $vids; do [[ " $unc " == *" $_v "* ]] || _vk+=" $_v"; done; _vk+="${unc:+ $unc}"; vids="${_vk# }"
     # It answers each record it judges, and its own open findings (each with
     # the answer to it, ADR-067 §7): Records draws and marks them, with the
     # plan's SPECs and steps (ADR-067 §2); this part names none.
@@ -162,18 +168,20 @@ _ta_check() {
     done
     local _own="THE SPECS — the plan's parts of type spec, under Records."$'\n'"THE PLAN'S STEPS — its parts of type step, under Records."$'\n\n'"YOUR TEST RECORDS — those marked answer this, under Records."$'\n\n'"THEIR CHECKS WITH NO TAG, by file:"$'\n'"${lines:-(none)}"
     [[ -n "$gspecs$gtests" ]] && _own+=$'\n'"$ZB_CHECK_GONE_RULE"
+    [[ -n "$unc" ]] && _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$(zb_check_rules_text)"
     msg="$(zb_rec_message engine test-author "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "" "$rec" "$design" 2>/dev/null)" || { _TA_CHECK_OUTCOME=broken; return 0; }
     framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "$(_ta_check_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
     _TCK_IDS=" $ids${aspecs:+ $aspecs} " _TCK_SPECS=" ${_ZBD_SPECS[*]-}${gspecs:+ $gspecs} " _TCK_DOCS="$docs" _TCK_TIER="$tier" _TCK_LEFT="" _TCK_REC="$rec"
+    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD=_tck_hold
     zb_quote_where repo="$repo"
     local -x ZBUILD_ROUTE_CALL=check
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"],\"closes\":true}" \
-        _tck_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
+        zb_check_split_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     # What the kept reply raised and left unanswered (#2775).
     _TA_CHECK_RAISED="$_ZB_REC_HOLD_RAISED" _TCK_LEFT="$_ZB_REC_HOLD_UNSAID"
     case "$rc" in
-        0) { zb_stage_validator_close "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$ids $aspecs" "${_TCK_LEFT:-}" \
+        0) { zb_stage_validator_close "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$ids $aspecs" "${_TCK_LEFT:-}" "$unc" \
                 && zb_stage_validator_judged "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$design"; } || _TA_CHECK_OUTCOME=broken
            # Its good verdicts are kept; a test record still unjudged makes the
            # check unusable, and the next check asks for it (ADR-067 §6).

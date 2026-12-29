@@ -18,6 +18,10 @@
 # SQ7 [review] a leading elision mark (... or …) is set aside like a trailing one
 # SQ8 [review] a quote is tried as written and with its escapes read before it
 #          is refused as part of more than one line
+# SU1 [change] (ADR-069 §7, ADR-077 §9) a finding of build's check kept
+#          unchecked keeps the try from passing, and the next check judges it,
+#          though no step is judged again: confirmed with a quote it stands;
+#          overturned with one it is dropped and the try passes
 # (SA2-SA5: a changed file, step or SPEC, and a refused answer — build-step-
 #  answers-test.sh BS7/BS18, build-step-specs-test.sh, build-reply-form-test.sh
 #  BR4. SQ1-SQ3, SQ6: the quote field, a piece of one line and of several —
@@ -82,9 +86,10 @@ route_to_model_loop() {
 }
 CALLS="$TEST_TEMP_DIR/calls"; JPROMPT="$TEST_TEMP_DIR/judge-prompt"
 # The check notes holds on each change record it is shown.
+JUDGE=""   # set: the check answers it, else holds on each change record shown
 route_to_model() {
     printf 'x\n' >> "$CALLS"; printf '%s' "$2" > "$JPROMPT"
-    zb_test_marked_holds "$2" change
+    if [[ -n "$JUDGE" ]]; then printf '%s\n' "$JUDGE"; else zb_test_marked_holds "$2" change; fi
 }
 AD=""
 _run() {   # <case> <build reply> [reuse]
@@ -135,6 +140,30 @@ printf '%s\n' '# zbuild' "$OLD_LINE" "$README_LINE" 'one uses \`zbuild:held\` on
 _run sq8 "$DONE1"$'\n\n'"$(_done2 'The coordinator uses \`zbuild:held\` on every machine.')"
 _lacks "[SQ8] the quote is not refused as in more than one line" "$(_findings)" "more than one line"
 assert_contains "[SQ8] ...the one line its read form is in is judged" "$(cat "$JPROMPT" 2>/dev/null)" "the line: README.md | $PLAIN_LINE"
+
+# ── SU1 ──────────────────────────────────────────────────────────────────────
+print_test_section "SU1: a finding of the check kept unchecked is judged by the next check"
+_CL='lib/claim.sh | claim() { gh issue edit "$1" --add-label zbuild:claimed; }'
+JUDGE=""
+_run su1 "$DONE1"$'\n\n'"$(_done2 "$README_LINE")"
+_bc="$(jq -r '[.records[] | select(.kind == "change" and .fields.step == "DSCODE-1")][0].id' "$AD/build-output.json")"
+# Its area changes: the check judges it again, and raises a finding with a quote not in the file.
+JUDGE=$'BUCHCK: open — claim() never adds the label — ACCEPTED IF: it adds zbuild:claimed\nabout: '"$_bc"$'\nquote: lib/claim.sh | a line that is not there'
+printf 'claim() { gh issue edit "$1" --add-label zbuild:claimed; }\n# again\n' > "$R/lib/claim.sh"
+_run su1 "LOOP_COMPLETE" reuse
+_bu="$(jq -r '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "")][0].id // ""' "$AD/build-output.json")"
+assert_eq "[SU1] (fixture) the check's finding, its quote not found, is kept unchecked; the try does not pass" "yes|no" \
+    "$([[ -n "$_bu" ]] && echo yes || echo no)|$([[ "$(_outcome)" == pass ]] && echo yes || echo no)"
+cp "$AD/build-output.json" "$TEST_TEMP_DIR/su1.saved"
+JUDGE="$_bu: confirmed — the label is added only on the next line"$'\nquote: code: lib/claim.sh | # again'
+_run su1 "LOOP_COMPLETE" reuse
+assert_eq "[SU1] the next try: the check is called on it, though no step is judged again; confirmed with a quote, it stands, the try fails" "1|confirmed||no" \
+    "$(_ncalls)|$(jq -r ".records[] | select(.id == \"$_bu\") | \"\(.state)|\(.fields.unchecked // \"\")\"" "$AD/build-output.json")|$([[ "$(_outcome)" == pass ]] && echo yes || echo no)"
+cp "$TEST_TEMP_DIR/su1.saved" "$AD/build-output.json"
+JUDGE="$_bu: overturned — claim() adds the label"$'\nquote: code: '"$_CL"
+_run su1 "LOOP_COMPLETE" reuse
+assert_eq "[SU1] overturned with a quote, it is dropped and the try passes" "1|overturned|pass" \
+    "$(_ncalls)|$(jq -r ".records[] | select(.id == \"$_bu\") | .state" "$AD/build-output.json")|$(_outcome)"
 
 cleanup_test_env
 print_test_results
