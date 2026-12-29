@@ -11,6 +11,12 @@
 # KO2 [change] the negative-control and reachability logs hold no token a test
 #              printed; the persist scan finds nothing in them
 # KO3 [change] the test stage's output log holds no token a test printed
+# KO4 [change] a byte that is no text in the locale hides no secret after it
+# KO5 [change] output is masked before it is cut to its cap: a secret the cut
+#              would split never survives
+# KO6 [change] a NUL byte loses nothing after it
+# KO7 [change] output nothing keeps is not written: a run whose log is
+#              /dev/null leaves no file of its output
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -42,10 +48,10 @@ _has_token() { if grep -qF "$TOKEN" "$@" 2>/dev/null; then echo yes; else echo n
 print_test_section "KO1: the one writer masks"
 SRC="$TEST_TEMP_DIR/raw.txt"; OUTF="$TEST_TEMP_DIR/kept.log"
 printf 'before\n  ✗ the token %s is read\nafter\n' "$TOKEN" > "$SRC"
-zb_keep_output "$OUTF" write "$SRC"; _rc=$?
+zb_keep_output "$OUTF" write 0 "$SRC"; _rc=$?
 assert_eq "[KO1] written, the token masked, the rest kept" "0|no|yes" \
     "$_rc|$(_has_token "$OUTF")|$(grep -c 'before\|after\|<secret>' "$OUTF" | sed 's/^3$/yes/')"
-zb_keep_output "$OUTF" append "$SRC"
+zb_keep_output "$OUTF" append 0 "$SRC"
 assert_eq "[KO1] appended, masked too" "6|no" "$(wc -l < "$OUTF" | tr -d ' ')|$(_has_token "$OUTF")"
 
 # ── KO2 ──────────────────────────────────────────────────────────────────────
@@ -88,6 +94,47 @@ TL="$TEST_TEMP_DIR/test-art/test-output.log"
 _test_write_output_log "$TL" "$(printf '  ✗ [DSSPEC-1] feature_a reads %s\n' "$TOKEN")"
 assert_eq "[KO3] the test output log holds no token, and keeps the line" "no|yes" \
     "$(_has_token "$TL")|$(grep -q 'feature_a reads <secret>' "$TL" && echo yes || echo no)"
+
+# ── KO4 ──────────────────────────────────────────────────────────────────────
+print_test_section "KO4: an invalid byte hides nothing"
+printf 'x \xe9t\xe9\nassert failed: got %s\n' "$TOKEN" > "$SRC"
+for _loc in en_US.UTF-8 C.UTF-8; do
+    LC_ALL="$_loc" zb_keep_output "$OUTF" write 0 "$SRC"
+    assert_eq "[KO4] under $_loc the token after an invalid byte is masked, its line kept" "no|yes" \
+        "$(_has_token "$OUTF")|$(grep -q 'assert failed: got <secret>' "$OUTF" && echo yes || echo no)"
+done
+
+# ── KO5 ──────────────────────────────────────────────────────────────────────
+print_test_section "KO5: masked before the cut"
+# The cap's cut falls four bytes into the secret's line, inside "password".
+{ for i in $(seq 1 30); do printf 'filler line %02d ...........................\n' "$i"; done
+  printf 'password=hunter2secretvalue\n'
+  for i in $(seq 1 5); do printf 'tail line %02d ......................\n' "$i"; done; } > "$SRC"
+_cap=$(( 5 * 36 + 24 ))
+zb_keep_output "$OUTF" write "$_cap" "$SRC"
+assert_eq "[KO5] the writer's cut keeps no piece of the secret, keeps the end, says it cut" "no|yes|yes" \
+    "$(grep -q 'hunter2' "$OUTF" && echo yes || echo no)|$(grep -q 'tail line 05' "$OUTF" && echo yes || echo no)|$(grep -q 'truncated' "$OUTF" && echo yes || echo no)"
+assert_eq "[KO5] ...and the kept text is within the cap, its note aside" "yes" \
+    "$( (( $(grep -v truncated "$OUTF" | wc -c) <= _cap )) && echo yes || echo no)"
+ZBUILD_TEST_OUTPUT_MAX_BYTES="$_cap" _test_write_output_log "$TL" "$(cat "$SRC")"
+assert_eq "[KO5] the test output log's cut keeps no piece of the secret" "no|yes" \
+    "$(grep -q 'hunter2' "$TL" && echo yes || echo no)|$(grep -q 'tail line 05' "$TL" && echo yes || echo no)"
+
+# ── KO6 ──────────────────────────────────────────────────────────────────────
+print_test_section "KO6: a NUL byte"
+printf 'before\0after %s end\n' "$TOKEN" > "$SRC"
+zb_keep_output "$OUTF" write 0 "$SRC"
+assert_eq "[KO6] what follows a NUL is kept, masked" "yes|no" \
+    "$(grep -q 'after <secret> end' "$OUTF" && echo yes || echo no)|$(_has_token "$OUTF")"
+
+# ── KO7 ──────────────────────────────────────────────────────────────────────
+print_test_section "KO7: output nothing keeps"
+_o="$TEST_TEMP_DIR/unkept-lines"
+acceptance_spec_run "$REPO" "$_o" /dev/null 60 tests/one-test.sh > /dev/null 2>&1
+_k="$TEST_TEMP_DIR/kept-lines"; _kl="$TEST_TEMP_DIR/kept-run.log"
+acceptance_spec_run "$REPO" "$_k" "$_kl" 60 tests/one-test.sh > /dev/null 2>&1
+assert_eq "[KO7] a run whose log is /dev/null leaves no file of its output; a kept run's log holds it, and no copy" "no|yes|no" \
+    "$(ls "$_o".* 2>/dev/null | grep -v '\.rc$' | grep -c . | sed 's/^0$/no/;s/^[1-9].*/yes/')|$(grep -q 'DSSPEC-1' "$_kl" && echo yes || echo no)|$(ls "$_k".* 2>/dev/null | grep -v '\.rc$' | grep -c . | sed 's/^0$/no/;s/^[1-9].*/yes/')"
 
 cleanup_test_env
 print_test_results

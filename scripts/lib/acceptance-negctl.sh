@@ -218,7 +218,7 @@ acceptance_negctl_check() {
         acceptance_spec_run "$wt_dir" "$lx/base" "$logb" "$tsec" "${testfiles[@]}" || rb=$?; pb="$ACC_RUN_PROBLEM"
         acceptance_spec_run "$repo_root" "$lx/head" "$logh" "$tsec" "${testfiles[@]}" || rh=$?; ph="$ACC_RUN_PROBLEM"
         if [[ -n "$logb" ]]; then
-            zb_keep_output "$logb" append "$lx/base"; zb_keep_output "$logh" append "$lx/head"
+            zb_keep_output "$logb" append 65536 "$lx/base"; zb_keep_output "$logh" append 65536 "$lx/head"
             _negctl_bound_log "$logb"; _negctl_bound_log "$logh"
         fi
         if [[ "$rb" -eq 1 || "$rh" -eq 1 ]]; then

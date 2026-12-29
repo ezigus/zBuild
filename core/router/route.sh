@@ -73,6 +73,8 @@ source "$_ZBUILD_ROOT/core/output/stage-io.sh" || _zbuild_route_broken "$_ZBUILD
 # ADR-058 / #671 (Wave 13-B): fresh-user-shell helper for the claude spawn
 # subshells below (the 4 spawn sites in _route_call_claude + the loop).
 source "$_ZBUILD_ROOT/scripts/lib/env-scrub.sh" || _zbuild_route_broken "$_ZBUILD_ROOT/scripts/lib/env-scrub.sh"
+# A call's stderr is kept by the one writer of kept output, masked (ADR-004 §6).
+source "$_ZBUILD_ROOT/scripts/lib/secret-patterns.sh" || _zbuild_route_broken "$_ZBUILD_ROOT/scripts/lib/secret-patterns.sh"
 # ADR-004 (redaction by construction): the router owns the redaction step, so
 # apply_scope_redaction must be available BY CONSTRUCTION in the model-call
 # path (single-shot + loop). Idempotent source; plugins that also source it
@@ -471,11 +473,7 @@ _route_call_claude() {
         fi
         [[ $rc -eq 124 && -n "$_sync_json_path" ]] && declare -F stage_cutoff_write >/dev/null 2>&1 \
             && stage_cutoff_write "$_sync_json_path"
-        if [[ -f "$stderr_file" ]]; then
-            cp "$stderr_file" "$_sync_stderr_path" 2>/dev/null || _sync_stderr_path=""
-        else
-            : > "$_sync_stderr_path" 2>/dev/null || _sync_stderr_path=""
-        fi
+        zb_keep_output "$_sync_stderr_path" write 0 "$stderr_file" || _sync_stderr_path=""
         # Parse JSON envelope fields once; #762 adds subtype/output_tokens/cost.
         local _sync_is_error="" _sync_err_text="" _sync_num_turns="" _sync_subtype="" _sync_out_tokens="" _sync_cost="" _sync_api_status=""
         local _sync_last_tool=""
@@ -1045,7 +1043,7 @@ _route_to_model_loop_run() {
             && stage_cutoff_write "$_diag_json_path"
         if [[ -f "$stderr_file" ]]; then
             _diag_stderr_path="$_diag_dir/${_diag_base}.raw-claude-stderr.txt"
-            cp "$stderr_file" "$_diag_stderr_path" 2>/dev/null || _diag_stderr_path=""
+            zb_keep_output "$_diag_stderr_path" write 0 "$stderr_file" || _diag_stderr_path=""
         fi
         # Parse envelope fields once; #762 adds subtype/cost.
         local _diag_is_error="" _diag_err_text="" _diag_num_turns="" _diag_out_tokens="" _diag_subtype="" _diag_cost=""

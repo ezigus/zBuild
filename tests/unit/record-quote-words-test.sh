@@ -66,9 +66,12 @@ _o=""; zb_rec_render_lines_v _o "change" "change:build @BU:build" "$BU"
 _lacks "[QW1] the renderer shows no old quote" "$_o" "src/old.sh"
 LN="$TEST_TEMP_DIR/lens-red-team-output.json"; _l=""
 zb_rec_new_v _l "$LN" lens-red-team finding LRWORK "the lock is never released" \
-    '{"type":"finding","severity":"low","about":"'"$_a"'","fix":"change","quote":"src/old.sh | lock","introduced":true}'
+    '{"type":"finding","severity":"low","about":"'"$_a"'","fix":"change","quote":"src/old.sh | lock","introduced":true,"outcome":"a lock is always released"}' > /dev/null
+assert_eq "[QW1] the lens finding is made" "yes" "$([[ -n "$_l" ]] && echo yes || echo no)"
 zb_rec_apply "$LN" lens-red-team '[{"op":"reword","id":"'"$_l"'","at":"open","note":{"text":"the lock is kept on error"}}]' > /dev/null
-_lacks "[QW1] the PR body names no file of the old quote" "$(_pr_open_review_findings "$LN")" "src/old.sh"
+_pb="$(_pr_open_review_findings "$LN")"
+assert_contains "[QW1] the PR body shows the finding's new words" "$_pb" "the lock is kept on error"
+_lacks "[QW1] the PR body names no file of the old quote" "$_pb" "src/old.sh"
 IN="$TEST_TEMP_DIR/intake-output.json"; _u=""
 zb_rec_new_v _u "$IN" intake finding RQUNCL "the flag may be a name or a number; ASSUMED: a number" \
     '{"type":"question","fix":"issue-text","about":"RQFLAG-1","quote":"the old words"}'

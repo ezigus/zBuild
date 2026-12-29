@@ -216,7 +216,7 @@ CHECK_REPLY_2="$CHECK_REPLY"
 _set_gh_mock "Tidy the report" "$BODY"$'\n\nSee the Terms again.' 0
 _intake
 assert_eq "[IU9] still not the issue's words: that close is left out, the question kept open, intake passes (F14)" "pass|$QR" "$OUTCOME|$(_unclear)"
-assert_contains "[IU9] ...with a note saying why" "$(jq -r '.data.notes // [] | join("|")' "$_RES" 2>/dev/null)" "RQASKQ-1 is answered quoting words that are not in the issue"
+assert_contains "[IU9] ...with a note saying why: the close is left out" "$(jq -r '.data.notes // [] | join("|")' "$_RES" 2>/dev/null)" "RQASKQ-1 is answered quoting words that are not in the issue: \"items expire on Sundays\" — the close is left out; the question stays open"
 
 # ── IU10 / IU11 ──────────────────────────────────────────────────────────────
 print_test_section "IU10/IU11: an unchanged issue, and a failed try"

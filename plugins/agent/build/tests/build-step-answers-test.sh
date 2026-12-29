@@ -28,7 +28,7 @@
 # BS5 [R2] steps answered not needed with their reasons go to the check with
 #          the done ones, in one call; reasons it accepts pass; one with no
 #          reason goes to the check as well (no hold reads its words, ADR-077
-#          §3), and the check's refusal keeps the try from passing
+#          §9), and the check's refusal keeps the try from passing
 # BS15 #1764 run 44417314654's case: a not-needed reason the check says does
 #          not hold: unusable, its finding about step 1's answer
 # BS16 [ADR-067 §7] an accepted answer is kept while it and its step's files

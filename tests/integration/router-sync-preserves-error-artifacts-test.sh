@@ -47,6 +47,7 @@ mkdir -p "$TEST_TEMP_DIR/bin"
 cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
 printf 'CLI internal warning: rate limit nearing\n' >&2
+printf 'auth: token %s refused\n' "ghp_$(printf 'Q%.0s' {1..36})" >&2
 jq -n '{type:"result", subtype:"error_max_turns", is_error:true, error:"max_turns_reached", result:"", num_turns:13, usage:{input_tokens:100, output_tokens:0}}'
 exit 1
 MOCK
@@ -145,6 +146,10 @@ if [[ -n "$diag_stderr_path" && "$diag_stderr_path" != "absent" && -f "$diag_std
         assert_pass "T10: preserved stderr contains the original line"
     else
         assert_fail "T10: preserved stderr should contain 'rate limit nearing'" "missing"
+    fi
+    # Kept program output is masked as it is written (ADR-004 §6).
+    if grep -q "ghp_QQQQ" "$diag_stderr_path"; then assert_fail "T10b: the kept stderr masks the token" "token kept"
+    else assert_contains "T10b: the kept stderr masks the token" "$(cat "$diag_stderr_path")" "auth: token <secret> refused"
     fi
 else
     assert_fail "T9: raw-claude-stderr.txt MUST exist at cited path" "got: $diag_stderr_path"

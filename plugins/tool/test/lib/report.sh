@@ -25,16 +25,9 @@ _test_write_output_log() {
     else
         clean="$raw"
     fi
-    local n=${#clean} body
-    if (( n > cap )); then
-        printf -v body '[… %s of %s bytes truncated — the tail is kept, it is where a dying suite says why]\n%s\n' \
-            "$(( n - cap ))" "$n" "${clean: -$cap}"
-    else
-        body="$clean"$'\n'
-    fi
-    # Kept program output is masked as it is written (ADR-004 §6).
+    # Kept program output is masked, then cut to the cap, as it is written (ADR-004 §6).
     declare -F zb_keep_output_text >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/secret-patterns.sh"
-    zb_keep_output_text "$path" write "$body" || true
+    zb_keep_output_text "$path" write "$cap" "$clean"$'\n' || true
     return 0
 }
 

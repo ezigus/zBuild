@@ -101,7 +101,7 @@ _ta_before_run() {
     if ! git -C "$repo" worktree add --detach "$wt" "$base" >/dev/null 2>&1; then
         rm -rf "${wt:?}"; return 0
     fi
-    local lines log sid st v _nf _said
+    local lines sid st v _nf _said
     local -a ran=() _mk=()
     # Every file the branch added or changed in the test folders goes too: a
     # test sources helpers this try left as they were (#2830).
@@ -112,9 +112,10 @@ _ta_before_run() {
         { [[ "$tf" != */* ]] || mkdir -p "$wt/${tf%/*}"; } && cp "$repo/$tf" "$wt/$tf" 2>/dev/null && _cpd[$tf]=1
     done
     for tf in "${changed[@]}"; do [[ -n "${_cpd[$tf]:-}" ]] && ran+=("$tf"); done
-    lines="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-lines.XXXXXX")" && log="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-run.XXXXXX")" || ran=()
+    # What the run prints is read by nothing: it is not kept (ADR-004 §6).
+    lines="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-lines.XXXXXX")" || ran=()
     if [[ ${#ran[@]} -gt 0 && "$rr" -eq 0 ]]; then
-        acceptance_spec_run "$wt" "$lines" "$log" \
+        acceptance_spec_run "$wt" "$lines" /dev/null \
             "$(_acceptance_files_timeout "${ZBUILD_NEGCTL_TIMEOUT:-60}" "${ran[@]}")" "${ran[@]}" || rr=$?
     fi
     for tf in ${ran[@]+"${ran[@]}"}; do
@@ -151,7 +152,7 @@ _ta_before_run() {
         local _bi; for (( _bi = _nf; _bi < ${#_TA_BEFORE_FINDINGS[@]}; _bi++ )); do _TA_REC_FILE["${_TA_BEFORE_FINDINGS[$_bi]}"]="$tf"; done
         (( ${#_TA_BEFORE_FINDINGS[@]} > _nf )) && _TA_BEFORE_OPEN+="$tf"$'\n'
     done
-    rm -f "${lines:-}" "${log:-}" "${lines:+$lines.rc}"
+    rm -f "${lines:-}" "${lines:+$lines.rc}"
     git -C "$repo" worktree remove --force "$wt" >/dev/null 2>&1 || true
     rm -rf "${wt:?}" 2>/dev/null || true
     return 0

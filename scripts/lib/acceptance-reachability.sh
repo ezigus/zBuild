@@ -56,16 +56,6 @@ if ! declare -F zbuild_engine_tmpdir >/dev/null 2>&1; then
 fi
 
 
-# _reachability_bound_log <file> [max_bytes] — keep only the last max_bytes.
-_reachability_bound_log() {
-    local f="$1" cap="${2:-65536}"
-    [[ -n "$f" && -f "$f" ]] || return 0
-    local sz; sz="$(wc -c 2>/dev/null < "$f" || echo 0)"
-    if [[ "$sz" =~ ^[0-9]+$ && "$sz" -gt "$cap" ]]; then
-        tail -c "$cap" "$f" > "$f.tmp" 2>/dev/null && mv "$f.tmp" "$f" 2>/dev/null || true
-    fi
-}
-
 # _reachability_strip_comments — stdin without blank lines and whole-line
 # comments (`#`, `//`, `/*`). A `#!` line picks the interpreter: it is code.
 _reachability_strip_comments() {
@@ -156,7 +146,7 @@ _reachability_revert_one() {
                 [[ "$vr" == failed ]] && { found_flip=1; break; }
             done < <(acceptance_list_spec_ids "$design_md" 2>/dev/null || true)
         fi
-        [[ -n "$logfile" ]] && { zb_keep_output "$logfile" append "$lx/rev" "$lx/head"; _reachability_bound_log "$logfile"; }
+        [[ -n "$logfile" ]] && zb_keep_output "$logfile" append 65536 "$lx/rev" "$lx/head"
     fi
 
     # #2888 (ADR-069 §6): no test guards it, but a check of the suite that is
@@ -206,7 +196,7 @@ _reachability_check_flip() {
     fi
     # The tree changed: never its cached run.
     (( rc == 0 )) && { _ACCEPTANCE_RUN_CACHE_DIR="" acceptance_spec_run "$1" "$2/chead" "$3" "$t" "${_cf[@]}" || rc=$?; }
-    [[ -n "$3" ]] && zb_keep_output "$3" append "$2/crev" "$2/chead"
+    [[ -n "$3" ]] && zb_keep_output "$3" append 65536 "$2/crev" "$2/chead"
     case "$rc" in 1) return 3 ;; 2) return 2 ;; 0) ;; *) return 1 ;; esac
     while IFS=$'\t' read -r st f id _m; do [[ "$st" == passed && -n "${_bad["$f"$'\t'"$id"]:-}" ]] && return 0; done < "$2/chead"
     return 1
