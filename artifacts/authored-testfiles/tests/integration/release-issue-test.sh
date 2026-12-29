@@ -124,6 +124,25 @@ ping_outside="$(jq -Rrs 'gsub("`[^`\n]*`"; "")' <<< "$ping_body")"
 assert_eq "[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user" "1:0" \
     "$(rgf_count "$REL_TITLE"):$(grep -cE '(^|[^A-Za-z0-9_])@octocat' <<< "$ping_outside" || true)"
 
+# ─── [#2535/DSPING-1] a title writing @ as an HTML entity mentions no one ──────
+# Given: closed issues whose titles write the @ before a user's name as an entity
+rgf_install "$TEST_TEMP_DIR/rgf-enty"
+enty_titles=("thank &#64;octocat" "thank &#064;octocat" "thank &#x40;octocat" "thank &commat;octocat")
+for i in 0 1 2 3; do
+    rgf_seed "$(( 101 + i ))" "${enty_titles[$i]}" CLOSED "2026-07-05T10:00:00Z"
+done
+# When
+_prepare || true
+# Then
+enty_body="$(rgf_field "$REL_TITLE" '.body // ""')"
+for i in 0 1 2 3; do
+    assert_eq "[#2535/DSPING-1] #$(( 101 + i )) is listed, written '${enty_titles[$i]}'" "1" \
+        "$(grep -cE "^- #$(( 101 + i )) thank .*octocat" <<< "$enty_body" || true)"
+done
+enty_outside="$(jq -Rrs 'gsub("`[^`\n]*`"; "")' <<< "$enty_body")"
+assert_eq "[#2535/DSPING-1] no entity in the opened issue renders as a mention of the user" "1:0" \
+    "$(rgf_count "$REL_TITLE"):$(grep -cE '&(commat|#0*64|#[xX]0*40);octocat|(^|[^A-Za-z0-9_])@octocat' <<< "$enty_outside" || true)"
+
 # ─── [#2535/DSLONG-1] a list too long for GitHub still names every issue ──────
 # Given: 300 issues closed since the last release, numbers and titles past 65536 characters
 rgf_install "$TEST_TEMP_DIR/rgf-long"
@@ -321,6 +340,21 @@ assert_eq "[#2535/DSRCLS-1] the release was created" "1" "$(jq 'length' "$RGF_ST
 assert_eq "[#2535/DSRCLS-1] the one issue is closed" "1:CLOSED" "$(rgf_count "$REL_TITLE"):$(rgf_field "$REL_TITLE" .state)"
 cls_url="$(jq -r '.[0].url // "no release"' "$RGF_STATE/releases.json")"
 assert_contains "[#2535/DSRCLS-1] it holds a comment linking the release" "$(rgf_comments "$REL_TITLE")" "$cls_url"
+
+# ─── [#2535/DSRCLS-1] an issue already closed still gets the release link ─────
+# Given: the release was prepared and its issue closed before publishing
+rgf_install "$TEST_TEMP_DIR/rgf-clsd"
+_prepare || true
+clsd_rc=0; rgf_close "$REL_TITLE" "2026-07-05T10:00:00Z" || clsd_rc=$?
+assert_eq "[#2535/DSRCLS-1] the issue is closed before publishing" "0:CLOSED" "$clsd_rc:$(rgf_field "$REL_TITLE" .state)"
+# When
+rc_clsd=0; _pub_run || rc_clsd=$?
+# Then
+assert_eq "[#2535/DSRCLS-1] publishing an already-closed release issue succeeds" "0:1" \
+    "$rc_clsd:$(jq 'length' "$RGF_STATE/releases.json")"
+assert_eq "[#2535/DSRCLS-1] the one issue ends closed" "1:CLOSED" "$(rgf_count "$REL_TITLE"):$(rgf_field "$REL_TITLE" .state)"
+assert_contains "[#2535/DSRCLS-1] the already-closed issue holds the release link" "$(rgf_comments "$REL_TITLE")" \
+    "$(jq -r '.[0].url // "no release"' "$RGF_STATE/releases.json")"
 
 # ─── [#2535/DSRCLF-1] a release that is not published keeps its issue open ────
 # Given

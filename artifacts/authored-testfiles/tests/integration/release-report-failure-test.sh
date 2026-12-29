@@ -217,6 +217,30 @@ assert_contains_regex "[#2535/DSRACR-1] with a warning" \
     "$(tr '[:upper:]' '[:lower:]' < "$RACR/out" 2>/dev/null || true)" "(⚠|warn|could not|cannot)"
 assert_eq "[#2535/DSRACR-1] the release ends with one issue" "1" "$(rgf_count "$REL_TITLE")"
 
+# ─── [#2535/DSTWIC-1] an issue opened just after the lookup found none ─────────
+# Given: this run's lookup finds no issue; before it goes on, another run reports
+# its own failed job, opening the issue and giving the release-issue lock back
+rgf_install "$TEST_TEMP_DIR/rgf-twic"
+TWIC="$TEST_TEMP_DIR/twic"
+mkdir -p "$TWIC"
+cat > "$TWIC/hook.sh" <<HOOK
+cd "$FIX" || exit 1
+unset NO_GITHUB ZBUILD_RELEASE_ISSUE
+export ZBUILD_REPO_ROOT="$FIX" ZBUILD_RELEASE_VERSION_FILE="$FIX/VERSION"
+export GITHUB_SERVER_URL="$RUN_URL_SERVER" GITHUB_REPOSITORY="$RUN_URL_REPO" GITHUB_RUN_ID="$RUN_URL_ID"
+rc=0; bash scripts/release-report-failure.sh open-release-pr > "$TWIC/out" 2>&1 || rc=\$?
+echo "\$rc" > "$TWIC/rc"
+jq 'length' "\$RGF_STATE/issues.json" > "$TWIC/issues"
+cat "\$RGF_STATE/refs" > "$TWIC/refs"
+HOOK
+# When: this run goes on to report its failed job
+RGF_AFTER_LOOKUP="$TWIC/hook.sh" _invoke_failure_script publish || true
+# Then
+assert_eq "[#2535/DSTWIC-1] the other run opened the issue and gave the lock back in between" "0:1:" \
+    "$(cat "$TWIC/rc" 2>/dev/null || echo never-ran):$(cat "$TWIC/issues" 2>/dev/null || true):$(cat "$TWIC/refs" 2>/dev/null || true)"
+assert_contains "[#2535/DSTWIC-1] this run's comment naming its job is on that issue" "$(rgf_comments "$REL_TITLE")" "publish"
+assert_eq "[#2535/DSTWIC-1] exactly one issue has the release's title" "1" "$(rgf_count "$REL_TITLE")"
+
 # Cleanup — everything lives under $TEST_TEMP_DIR; nothing outside it changed.
 cleanup_test_env
 print_test_results
