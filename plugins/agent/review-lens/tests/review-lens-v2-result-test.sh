@@ -42,9 +42,9 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     printf '%s' "$2" > "$_RL_PROMPT"
     if [[ "$2" == *'"security" review lens'* ]]; then
-        zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/y.sh","category":"injection","severity":"CRITICAL","line":10,"message":"shell injection risk"}]}' "$2"
+        zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/y.sh","category":"injection","severity":"CRITICAL","line":10,"message":"shell injection risk"}]}' "$2"
     elif [[ "$2" == *'"performance" review lens'* ]]; then
-        zb_test_lens_lines '{"score":8,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/z.sh","category":"perf","severity":"low","line":3,"message":"repeated read"}]}' "$2"
+        zb_test_lens_lines '{"score":8,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/z.sh","category":"perf","severity":"low","line":3,"message":"repeated read"}]}' "$2"
     else
         zb_test_lens_lines '{"score":10,"findings":[]}' "$2"
     fi
@@ -58,10 +58,10 @@ mkdir -p "$artifact_dir"
 scope_manifest="$TEST_TEMP_DIR/scope-manifest.md"; printf '+ core/\n' > "$scope_manifest"
 evidence="$artifact_dir/diff.patch"
 zb_test_change_record "$artifact_dir" core/x.sh core/a.sh core/b.sh core/c.sh core/y.sh core/z.sh b.sh > /dev/null
-cat > "$evidence" <<'EOF'
-diff --git a/core/y.sh b/core/y.sh
-+ exec user input at line 10
-EOF
+# Each quoted file holds the quoted line, in the patch: no checkout (ADR-067 §7).
+for _f in core/y.sh core/z.sh core/a.sh core/b.sh core/c.sh b.sh; do
+    printf 'diff --git a/%s b/%s\n+ exec user input at line 10\n' "$_f" "$_f"
+done > "$evidence"
 
 # #1840: v2 contract migration — acceptance assertions
 # WIRING: plugins/agent/review-lens/manifest.yaml
@@ -72,7 +72,7 @@ EOF
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     printf '%s' "$2" > "$_RL_PROMPT"
-    zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/a.sh","category":"correctness","severity":"high","line":5,"message":"bug found"}]}' "$2"
+    zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/a.sh","category":"correctness","severity":"high","line":5,"message":"bug found"}]}' "$2"
     return 0
 }
 
@@ -200,7 +200,7 @@ _1840_s4_n="$TEST_TEMP_DIR/s4-n"; printf '0' > "$_1840_s4_n"
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     local n; n=$(( $(cat "$_1840_s4_n") + 1 )); printf '%s' "$n" > "$_1840_s4_n"
-    printf '%s' "$(zb_test_lens_lines '{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"b.sh","severity":"low","line":2,"message":"nit"}]}' "$2")"
+    printf '%s' "$(zb_test_lens_lines '{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"b.sh","severity":"low","line":2,"message":"nit"}]}' "$2")"
     (( n > 1 )) || printf '\n\nSome postamble reasoning text here.\nAnd a second line of it.'
     return 0
 }
@@ -353,7 +353,7 @@ fi
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     printf '%s' "$2" > "$_RL_PROMPT"
-    zb_test_lens_lines '{"score":6,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/b.sh","category":"correctness","severity":"medium","line":3,"message":"null deref"}]}' "$2"
+    zb_test_lens_lines '{"score":6,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/b.sh","category":"correctness","severity":"medium","line":3,"message":"null deref"}]}' "$2"
     return 0
 }
 out_1840_s9="$artifact_dir/lens-1840spec9-output.json"
@@ -425,7 +425,7 @@ fi
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
-    zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/c.sh","category":"injection","severity":"high","line":9,"message":"unquoted eval","introduced":true}]}' "$2"
+    zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/c.sh","category":"injection","severity":"high","line":9,"message":"unquoted eval","introduced":true}]}' "$2"
     return 0
 }
 out_2366_f="$artifact_dir/lens-2366fail-output.json"
@@ -439,7 +439,7 @@ assert_eq "[#2366] ...its findings stay where the aggregator reads them" \
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
-    zb_test_lens_lines '{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/c.sh","category":"injection","severity":"critical","line":9,"message":"old eval","introduced":false}]}' "$2"
+    zb_test_lens_lines '{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/c.sh","category":"injection","severity":"critical","line":9,"message":"old eval","introduced":false}]}' "$2"
     return 0
 }
 out_2366_p="$artifact_dir/lens-2366pre-output.json"

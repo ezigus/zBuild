@@ -116,7 +116,7 @@ _fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it h
 assert_contains "[E3] a step no requirement needs is a finding about it" "$FX" "DSSHAP-1|validator:not-asked|the step: no requirement asks for shape tests"
 _fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "w" not-asked DSSHAP-1 "no such step words")"
 assert_eq "[E4] a step quote not in the step cannot be used" "unusable" "$_DESIGN_VAL_OUTCOME"
-assert_contains "[E4] ...and the re-ask names the quote" "$(cat "$_P_FILE")" "quotes words that are not in DSSHAP-1"
+assert_contains "[E4] ...and the re-ask names the quote" "$(cat "$_P_FILE")" "quote is not in DSSHAP-1's words"
 
 print_test_section "E11: a quote is three words"
 _fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "w" not-asked DSSHAP-1 "the")"

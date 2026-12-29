@@ -71,7 +71,7 @@ printf 'ISSUE-BODY-MARKER migrate the validate plugin to contract v2\n' > "$TEST
 DESIGN="$(zb_test_design "$ART" $'DSVALI: proposed — SPEC-TEXT-MARKER validate writes a v2 result\ntype: spec\ntag: code\nrequirements: RQVALI-1\nparts: When: validate runs\nparts: Then: it writes a v2 result\n\nDSDECI: proposed — DECISION-MARKER: validate reads its input from the engine\'s index, never a path.\ntype: decision')"
 # The engine's scope_manifest is the redaction allow-list (#2302), as on #2035.
 printf '+ ./\n' > "$TEST_TEMP_DIR/scope-manifest.md"
-printf 'diff --git a/plugins/agent/validate/plugin.sh b/plugins/agent/validate/plugin.sh\n+ changed\n' > "$ART/diff.patch"
+for _f in plugins/agent/validate/plugin.sh a.sh b.sh; do printf 'diff --git a/%s b/%s\n+ changed\n' "$_f" "$_f"; done > "$ART/diff.patch"
 zb_test_change_record "$ART" plugins/agent/validate/plugin.sh a.sh b.sh > /dev/null
 # #2364: the issue as intake hands it on — found by what it is, not its name.
 _ISSUE_RECORDS="$(zb_test_issue_output "$ART" "$(cat "$TEST_TEMP_DIR/intake.md")")"

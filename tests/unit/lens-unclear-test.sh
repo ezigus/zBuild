@@ -132,7 +132,7 @@ assert_contains "[LU3] ...saying so" "$(_flat "$_RQ/prompt-2.txt")" "has no ASSU
 assert_eq "[LU3] ...and the second answer's question is kept" "$QL" "$(_unc)"
 _fresh; _reset "$(_q "Configs are optional")" "$(_q)"; _lens
 assert_eq "[LU3] a quote not in the issue: asked again" "2" "$(_calls)"
-assert_contains "[LU3] ...saying so" "$(_flat "$_RQ/prompt-2.txt")" "quotes words that are not in the issue"
+assert_contains "[LU3] ...saying so" "$(_flat "$_RQ/prompt-2.txt")" "quote is not in the issue's words"
 
 print_test_section "LU4: an issue that is wrong still fails the lens"
 _fresh
