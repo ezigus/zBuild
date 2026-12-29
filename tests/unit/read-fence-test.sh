@@ -182,6 +182,22 @@ for _p in '**/*.sh' "$RF_R/scripts/*.sh"; do
     assert_eq "[#2660/DSGLIN-1] Glob pattern $_p" "allow" "$(_dec "$(zb_rf_ask "$H" Glob "$(_pat "$_p")")")"
 done
 
+# ── DSSCGR DSSCGL ───────────────────────────────────────────────────────────
+# Given — a call with read-files and no GitHub token, its stage scratch outside
+# the repository
+mkdir -p "$RF_SCRATCH/sub" "$RF_T/scratch-other"
+echo x > "$RF_SCRATCH/sub/f.txt"; echo x > "$RF_T/scratch-other/f.txt"
+_h="$(zb_rf_pre "$W")"
+# When — the model asks to Grep, or to Glob in, the stage scratch folder
+# Then — allowed; a sibling folder whose name begins with the scratch's is not
+for _p in "$RF_SCRATCH" "$RF_SCRATCH/sub"; do
+    assert_eq "[#2660/DSSCGR-1] Grep $_p" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$_p")")")"
+    assert_eq "[#2660/DSSCGL-1] Glob in $_p" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$_p")")")"
+done
+assert_eq "[#2660/DSSCGL-1] Glob pattern naming the scratch" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_pat "$RF_SCRATCH/*")")")"
+assert_eq "[#2660/DSSCGR-1] Grep a sibling of the scratch" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$RF_T/scratch-other")")")"
+assert_eq "[#2660/DSSCGL-1] Glob in a sibling of the scratch" "deny" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$RF_T/scratch-other")")")"
+
 # ── DSOWNF ──────────────────────────────────────────────────────────────────
 # Given — a stage call whose notes file and reply file lie outside the repository
 export ZBUILD_STATE_DIR="$RF_T/state-own"
@@ -193,33 +209,53 @@ _h="$(zb_rf_pre "$W")"
 # Then — allowed
 assert_eq "[#2660/DSOWNF-1] its notes file" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$_notes")")")"
 assert_eq "[#2660/DSOWNF-1] its reply file, in the stage scratch" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$RF_SCRATCH/writer-reply.txt")")")"
+# ── DSNTGR ──────────────────────────────────────────────────────────────────
+# Given — the same call, its notes file outside the repository, beside another
+# stage's notes file
+echo n > "${_notes%/*}/other-stage.md"
+# When — the model asks to Grep its notes file
+# Then — allowed; the other stage's notes and the folder holding both are not
+assert_eq "[#2660/DSNTGR-1] Grep its notes file" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$_notes")")")"
+assert_eq "[#2660/DSNTGR-1] Grep another stage's notes" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "${_notes%/*}/other-stage.md")")")"
+assert_eq "[#2660/DSNTGR-1] Grep the notes folder" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "${_notes%/*}")")")"
 # Cleanup
 unset ZBUILD_STATE_DIR
 
 # ── DSCOPY DSGRCP DSGLCP ────────────────────────────────────────────────────
-# Given — a judging call (no edit-files, no run-commands) in a run holding the copy
+# Given — a run holding the copy of the code from before the change, and calls
+# with read-files that are not given the copy by name: a judge's and writing ones
 export ZBUILD_STATE_DIR="$RF_T/state-copy"
 mkdir -p "$ZBUILD_STATE_DIR/artifacts"
 # shellcheck source=../../scripts/lib/judge.sh
 source "$REPO_ROOT/scripts/lib/judge.sh"
 COPY=""; judge_base_dir_v COPY "$RF_R"
 assert_file_exists "[#2660/DSCOPY-1] the run holds the copy" "$COPY/scripts/a.sh"
-_j="$(zb_rf_pre "$(zb_rf_plugin judge 'read-files, read-git')")"
-# When — the judge reads, searches or lists in the copy
-# Then — allowed
-assert_eq "[#2660/DSCOPY-1] a judge reads the copy" "allow" "$(_dec "$(zb_rf_ask "$_j" Read "$(_rd "$COPY/scripts/a.sh")")")"
-assert_eq "[#2660/DSGRCP-1] a judge searches the copy" "allow" "$(_dec "$(zb_rf_ask "$_j" Grep "$(_gp "$COPY/scripts")")")"
-assert_eq "[#2660/DSGLCP-1] a judge lists the copy" "allow" "$(_dec "$(zb_rf_ask "$_j" Glob "$(_gl "$COPY/scripts")")")"
-
-# ── DSNOJG ──────────────────────────────────────────────────────────────────
-# Given — a writing call, in a run that holds the copy
-for _words in 'read-files, edit-files, run-commands' 'read-files, edit-files' 'read-files, run-commands'; do
+for _words in 'read-files, read-git' 'read-files' 'read-files, edit-files, run-commands' \
+    'read-files, edit-files' 'read-files, run-commands'; do
     _h="$(zb_rf_pre "$(zb_rf_plugin build "$_words")")"
-    # When — its model asks to Read a file in the copy
-    # Then — refused
-    assert_eq "[#2660/DSNOJG-1] a call with $_words is refused the copy" "deny" \
+    # When — that call's model asks to Read a file in the copy
+    # Then — allowed
+    assert_eq "[#2660/DSCOPY-1] a call with $_words reads the copy" "allow" \
         "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$COPY/scripts/a.sh")")")"
 done
+# Given — build's writing call, not given the copy by name
+_h="$(zb_rf_pre "$(zb_rf_plugin build 'read-files, edit-files, run-commands')")"
+# When — its model asks to Grep, or to Glob in, a folder in the copy
+# Then — allowed
+assert_eq "[#2660/DSGRCP-1] build's call searches the copy" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$COPY/scripts")")")"
+assert_eq "[#2660/DSGLCP-1] build's call lists the copy" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$COPY/scripts")")")"
+# Given — the same call in a run whose state folder holds no copy
+export ZBUILD_STATE_DIR="$RF_T/state-nocopy"
+mkdir -p "$ZBUILD_STATE_DIR/artifacts"
+_h="$(zb_rf_pre "$(zb_rf_plugin build 'read-files, edit-files, run-commands')")"
+# When — its model asks to Read, Grep or Glob where the copy would be
+# Then — refused: there is no copy to make a place of
+_nc="$ZBUILD_STATE_DIR/${COPY#"$RF_T/state-copy/"}"
+assert_eq "[#2660/DSCOPY-1] with no copy, a read there is refused" "deny" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$_nc/scripts/a.sh")")")"
+assert_eq "[#2660/DSGRCP-1] with no copy, a search there is refused" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$_nc/scripts")")")"
+assert_eq "[#2660/DSGLCP-1] with no copy, a listing there is refused" "deny" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$_nc/scripts")")")"
+# Cleanup
+export ZBUILD_STATE_DIR="$RF_T/state-copy"
 
 # ── DSTEST DSGRTF DSGLTF ────────────────────────────────────────────────────
 # Given — test-author's call: given the copy, and with it the test folders
@@ -276,7 +312,7 @@ _f="$(zb_rf_ask "$_h" WebFetch "$(jq -cn --arg u "https://example.com/?k=$_key" 
 assert_eq "[#2660/DSWEBS-1] the search is refused" "deny" "$(_dec "$_o")"
 assert_eq "[#2660/DSWEBF-1] the fetch is refused" "deny" "$(_dec "$_f")"
 
-# ── DSSENT ──────────────────────────────────────────────────────────────────
+# ── DSCOPY: design's call ──────────────────────────────────────────────────────────────────
 # Given — design's writing call, run by design's own code, whose prompt names
 # the copy of the code from before the change
 _sent="$(
@@ -298,9 +334,9 @@ _sent="$(
     printf '%s' "$(cat "$RF_MOCK/decision-1" 2>/dev/null || echo no-call)"
 )"
 # Then — the read is allowed
-assert_contains "[#2660/DSSENT-1] design's prompt names the copy" "$(cat "$RF_MOCK/prompt-1" 2>/dev/null)" "$RF_T/state-design/base-code"
-if [[ "$_sent" == no-call ]]; then assert_fail "[#2660/DSSENT-1] design's call asked to read" "no call"
-else assert_eq "[#2660/DSSENT-1] design's writing call reads the copy" "allow" "$(_dec "$_sent")"; fi
+assert_contains "[#2660/DSCOPY-1] design's prompt names the copy" "$(cat "$RF_MOCK/prompt-1" 2>/dev/null)" "$RF_T/state-design/base-code"
+if [[ "$_sent" == no-call ]]; then assert_fail "[#2660/DSCOPY-1] design's call asked to read" "no call"
+else assert_eq "[#2660/DSCOPY-1] design's writing call reads the copy" "allow" "$(_dec "$_sent")"; fi
 # Cleanup
 rm -f "$RF_MOCK/read-path"
 
