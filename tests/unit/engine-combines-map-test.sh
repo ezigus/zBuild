@@ -96,7 +96,7 @@ rm -f "$ART"/lens-*.json
 _run_map a c
 assert_eq "[#1753/M3] every member passed → nothing to name" "" "${_ZB_MAP_UNFINISHED-unset}"
 assert_eq "[#1753/M4] a member that did not finish → the group reads incomplete, even when one failed" "incomplete" \
-    "$(_ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: a (timed_out)" _ZB_MAP_FAILED="a" _map_group_verdict)"
+    "$(_ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: a (timed_out)" _ZB_MAP_FAILED="b" _map_group_verdict)"
 
 # A group's word is its own: an earlier group's members never colour it, even
 # when this group ends before it sums its members up (an empty map).
