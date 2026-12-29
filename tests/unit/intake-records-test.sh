@@ -78,8 +78,9 @@ _ir12 m $'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list say
 assert_eq "[IR12] a misread finding about it is its status, and still is in the next round, where the check stands by it" "no" \
     "$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir12m-why" 2>/dev/null && echo yes || echo no)"
 _ir12 l $'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the process status zero.'
-assert_eq "[IR12] a finding the hold leaves out answers nothing: the take names the requirement" "1|yes" \
-    "$(cut -d'|' -f1 "$TEST_TEMP_DIR/ir12l" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir12l-why" 2>/dev/null && echo yes || echo no)"
+# Decision: kept unchecked — a finding whose quote is not found is kept, unchecked, and judges nothing.
+assert_eq "[IR12] a finding kept unchecked judges nothing: the try is not judged, naming it" "1|unusable|yes" \
+    "$(cat "$TEST_TEMP_DIR/ir12l" 2>/dev/null)|$(grep -qF "not judged: RQMISR" "$TEST_TEMP_DIR/ir12l-why" 2>/dev/null && echo yes || echo no)"
 _ir12 c $'RQFLAG-1: holds — the issue says so\n\nRQMISR: closed — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the exit code.'
 assert_eq "[IR12] a finding born closed is no status on it: refused, naming it" "1|unusable|yes" \
     "$(cat "$TEST_TEMP_DIR/ir12c" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir12c-why" 2>/dev/null && echo yes || echo no)"

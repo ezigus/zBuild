@@ -139,14 +139,15 @@ WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated; ASSUMED: last
 WRITE_REPLY_2="$REQS"$'\n\n'"$Q"
 _intake fresh
 assert_eq "[IU3] a quote not in the issue is asked again" "2" "$WRITES"
-assert_contains "[IU3] ...saying the words are not the issue's" "$(_flat "$TEST_TEMP_DIR/write-2")" "quotes words that are not in the issue: \"Stale items vanish\""
+assert_contains "[IU3] ...saying the words are not the issue's" "$(_flat "$TEST_TEMP_DIR/write-2")" "RQASKQ's quote is not in the issue's words: \"Stale items vanish\""
 
 rm -f "$_RES"
 WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated; ASSUMED: last updated\nkind: finding\nquote: Stale items vanish'
 WRITE_REPLY_2=""
 _intake fresh
 assert_eq "[IU4] still bad after the re-ask: the run is not stopped" "pass" "$OUTCOME"
-assert_eq "[IU4] ...the line is not kept as a question" "" "$(_unclear)"
+# Decision: kept unchecked — the question is kept, marked unchecked, for intake's check to judge.
+assert_contains "[IU4] ...the question is kept, marked unchecked" "$(_unclear)|$(jq -r '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "")] | length' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" "RQASKQ-1 | \"Stale items vanish\""
 assert_contains "[IU4] ...and intake's result notes it" "$(_notes)" "Stale items vanish"
 
 # ── IU5 / IU6 ────────────────────────────────────────────────────────────────
@@ -210,13 +211,13 @@ CHECK_REPLY_2='LOOP_COMPLETE'
 _set_gh_mock "Tidy the report" "$BODY"$'\n\nSee the Terms.' 0
 _intake
 assert_eq "[IU9] an answer whose quote is not the issue's words is asked again" "2" "$CHECKS"
-assert_contains "[IU9] ...saying so" "$(_flat "$TEST_TEMP_DIR/check-2")" "RQASKQ-1 is answered quoting words that are not in the issue"
+assert_contains "[IU9] ...saying so" "$(_flat "$TEST_TEMP_DIR/check-2")" "RQASKQ-1's quote is not in the issue's words"
 assert_eq "[IU9] ...and the question is not dropped on it" "$QR" "$(_unclear)"
 CHECK_REPLY_2="$CHECK_REPLY"
 _set_gh_mock "Tidy the report" "$BODY"$'\n\nSee the Terms again.' 0
 _intake
 assert_eq "[IU9] still not the issue's words: that close is left out, the question kept open, intake passes (F14)" "pass|$QR" "$OUTCOME|$(_unclear)"
-assert_contains "[IU9] ...with a note saying why: the close is left out" "$(jq -r '.data.notes // [] | join("|")' "$_RES" 2>/dev/null)" "RQASKQ-1 is answered quoting words that are not in the issue: \"items expire on Sundays\" — the close is left out; the question stays open"
+assert_contains "[IU9] ...with a note saying why: the close is left out" "$(jq -r '.data.notes // [] | join("|")' "$_RES" 2>/dev/null)" "RQASKQ-1's quote is not in the issue's words: \"items expire on Sundays\" — copy the issue's own words — left out"
 
 # ── IU10 / IU11 ──────────────────────────────────────────────────────────────
 print_test_section "IU10/IU11: an unchanged issue, and a failed try"
@@ -252,7 +253,7 @@ CHECK_REPLY=$'RQASKQ-1: closed — not needed: the moon decides\nquote: items ex
 CHECK_REPLY_2='LOOP_COMPLETE'
 _set_gh_mock "Tidy the report" "$BODY"$'\n\nSee the Terms once more.' 0
 _intake
-assert_contains "[IU13] not needed, quoting words not in the issue: asked again" "$(_flat "$TEST_TEMP_DIR/check-2" 2>/dev/null)" "RQASKQ-1 is answered quoting words that are not in the issue"
+assert_contains "[IU13] not needed, quoting words not in the issue: asked again" "$(_flat "$TEST_TEMP_DIR/check-2" 2>/dev/null)" "RQASKQ-1's quote is not in the issue's words"
 assert_eq "[IU13] ...and the question stays open" "$QR" "$(_unclear)"
 CHECK_REPLY=$'RQASKQ-1: closed — answered: the second rule says a week\nquote: Old items are dropped after a week'
 _set_gh_mock "Tidy the report" "$BODY"$'\n\nSee the Terms at last.' 0

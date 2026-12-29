@@ -108,7 +108,7 @@ _ireq_take() {
     # form is left out.
     while IFS= read -r _n; do
         [[ -n "$_n" ]] || continue
-        if [[ "$_n" == *" — left out" ]]; then _INTAKE_REQ_NOTES+="$_n"$'\n'
+        if [[ "$_n" == *" — left out" || "$_n" == *" — kept, marked unchecked" ]]; then _INTAKE_REQ_NOTES+="$_n"$'\n'
         elif [[ "$_n" == *" is a question"* || "$_n" == *" has no quote:"* ]]; then _INTAKE_REQ_NOTES+="${_n%% — copy*} — left out"$'\n'
         # A line the reader could not use: its record is left out (#2887).
         elif [[ "$_n" =~ ^line\ [0-9]+:\  ]]; then _INTAKE_REQ_NOTES+="$_n — left out"$'\n'
@@ -174,7 +174,7 @@ _ireq_hold() {
                 else ($o | .fields += {type: $t, fix: "requirement", about: (if $t == "missing" then (($tx | it_about($q)) // ($tx[0].id // "")) else $ab end)}) as $n
                   | .claims += [$n | f_claim]
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}]
-                  | .cq += [{line: $o.line, code: $o.code, t: $t, q: $q}] end
+                  | .cq += [{line: $o.line, code: $o.code, t: $t, q: $q, u: ($o.fields.unchecked // "")}] end
             elif $call == "check" and $o.op == "new" and ($o | rec_isfinding) and (($o.fields.type // "question") | IN("question") | not) then
               .hard += ["line \($o.line): \($o.code) is of type \($o.fields.type): say what is wrong as a finding of type missing, misread or not-asked"]
             elif $o.op == "new" and ($o | rec_isfinding) and (($o.fields.type // "question") | IN("question") | not) then
@@ -226,7 +226,7 @@ _ireq_hold() {
         | holdout([(.qs | tojson),
             ([(.limits // [])[] | "\(.id)\u001f\(.text | one)"] | join("\n")),
             ([.words[] | "\(.code)\u001f\(.text | one)"] | join("\n")),
-            ([.cq[] | "\(.line)\u001f\(.code)\u001f\(.t)\u001f\(.q | one)"] | join("\n")),
+            ([.cq[] | "\(.line)\u001f\(.code)\u001f\(.t)\u001f\(.u | one)\u001f\(.q | one)"] | join("\n")),
             ({claims, open: ([$mine[] | select(rec_live)] | length)} | tojson)])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
@@ -248,15 +248,18 @@ _ireq_hold() {
             || _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code is not in the issue's words: \"${text:0:100}\" — copy the requirement from the issue as it is written, whole sentences, never a paraphrase or a part of a sentence"
     done <<< "${_ZB_REC_HOLD_X[2]:-}"
     # The check's findings quote the issue's words (F14: one with none is left
-    # out, with a note; not-asked needs no quote).
-    local left=""
-    while IFS=$'\x1f' read -r l code text q; do
-        [[ -n "$code" && -z "$q" && "$text" != not-asked ]] || continue
+    # out, with a note; not-asked needs no quote). One kept unchecked (its quote
+    # not found, ADR-077 §9) is kept, and not judged.
+    local left="" u
+    while IFS=$'\x1f' read -r l code text u q; do
+        [[ -n "$code" ]] || continue
+        [[ -n "$u" ]] && { left+="${left:+ }$code"; continue; }
+        [[ -z "$q" && "$text" != not-asked ]] || continue
         zb_rec_hold_leave "$l" "$code has no quote: quote: <the issue's words it is about, copied as they are>"; left+="${left:+ }$code"
     done <<< "${_ZB_REC_HOLD_X[3]:-}"
     zb_rec_hold_leave_apply
-    # F14, F15: a finding of the check's left out is not judged: the try
-    # cannot pass, and closes nothing (kept with the reply, [5]).
+    # F14, F15: a finding of the check's left out or kept unchecked is not
+    # judged: the try cannot pass, and closes nothing (kept with the reply, [5]).
     _ZB_REC_HOLD_X[5]="$left"
     return 0
 }
