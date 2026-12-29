@@ -1,3 +1,3 @@
 # authored_by: test-author
-06322d474ec88024894f51f1d603c6b49a6dc5372bc210d9bd8f2b9f6647e80a  tests/unit/read-fence-test.sh
-d4ded21b9d940754ab42c9b5eaea72ff46341f4082380de6a51ed2d477dace54  tests/unit/read-redact-test.sh
+90ce079cd6c528a76d960d1fddd63c885c6f1d8a9a0ff45789561d53e5ba0f18  tests/unit/read-fence-test.sh
+b336e081c30e783886a5157dec507208b20013518b3280c0314c381dbd7459a7  tests/unit/read-redact-test.sh
