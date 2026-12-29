@@ -1,3 +1,3 @@
-Task #2535: all plan steps (1-10) done against the current design; ADR-048 now says publish lookup/close failures only warn and names DSCLSF-1/DSCLSS-1.
-The five release integration test files, lint-adr-enforced-by and lint-file-size pass. IAAENT-1 answered not-mine (design-part).
-Records are in scratch/build/build-reply.txt. Nothing left.
+Task #2535: all plan steps done against the current design (maintainer = slug owner; ADR-048 matches, Enforced by names DSPING-1).
+release-issue-test (75 pass), lint-adr-enforced-by and lint-file-size pass.
+Records (all findings answered) are in scratch/build/build-reply.txt. Nothing left.

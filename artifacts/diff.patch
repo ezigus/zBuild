@@ -199,7 +199,7 @@ index c9a6d2400..5e3f1677a 100644
    checks: read
    statuses: read
 diff --git a/docs/adr/ADR-048-releases.md b/docs/adr/ADR-048-releases.md
-index 9d985da4b..3cb12d2c0 100644
+index 9d985da4b..38fa3f582 100644
 --- a/docs/adr/ADR-048-releases.md
 +++ b/docs/adr/ADR-048-releases.md
 @@ -6,7 +6,7 @@
@@ -222,7 +222,7 @@ index 9d985da4b..3cb12d2c0 100644
 +- **Publishing.** The notes list every issue closed (a release's own left out) and pull request merged since the last release; a list that cannot be read in full (1000 or more, past what GitHub's search returns) stops the release. The run that opened an auto-merged PR publishes it. The Publish job publishes a hand-merged one, never a fork's, and skips a release published since its PR merged. A merged PR is published under the version its `VERSION` file names, never a recount. Notes longer than GitHub takes for a release's body are replaced by their heading and a link to their list in `CHANGELOG.md` at the release's tag.
  - **One at a time.** Workflow release jobs wait for each other. Every release that publishes or ships, hand-run included, holds the release lock (the ref `refs/zbuild/release-lock`), so no two run at once. A lock that cannot be given back fails the run. A lock left behind by a killed run is cleared with `gh api -X DELETE 'repos/{owner}/{repo}/git/refs/zbuild/release-lock'`, once no release is running.
 -- **Release issue.** Each release has its own issue, titled `Release v<version>`, found by that exact title among open and closed issues of any age; a search that fails stops the step, so a second issue is never opened. `scripts/release.sh` opens it when it prepares the release, listing the issues closed since the last release (`- #<n> <title>`), and a rerun reuses it. Publishing closes it with a comment linking the release, after `gh release create` succeeds. A failed job of the release workflow comments its name and a link to the run on it, through `scripts/release-report-failure.sh`, opening the issue first when it does not exist yet; that report exits 0 when GitHub cannot be reached.
-+- **Release issue.** Each release has its own issue: titled `Release v<version>` and assigned to the maintainer (`ZBUILD_RELEASE_MAINTAINER`, else the repository's owner), so the maintainer is notified. It is found by that exact title among the maintainer's issues, open and closed, listed without GitHub's search; a lookup that fails, or returns 1000 or more, opens nothing and says why. `scripts/release.sh` opens it when it prepares the release, and a rerun reuses it. It lists each issue closed since the last release (`- #<n> <title>`, no title able to mention anyone), or numbers alone when that is too long for GitHub. No release's own issue is listed there or in the notes, keeps a week from being empty, or is counted in `D`. It is looked for again and opened under a lock of its own (the ref `refs/zbuild/release-issue-lock`), so a held release lock never stops a failure report. Publishing closes it with a comment linking the release, after `gh release create` succeeds; a release that is not published keeps it open. A lookup or close that fails at publish only warns: the published release stands. A failed job of the release workflow, never one of a dry run, comments its name and a link to the run on it, through `scripts/release-report-failure.sh`: on the issue prepare opened in that job; else, for a job publishing a merged release, on the issue of the version its `VERSION` file names; else on the issue of the version the run's cadence gives. It opens the issue first when there is none, and never replaces the job's own failure.
++- **Release issue.** Each release has its own issue: titled `Release v<version>` and assigned to the maintainer, who is the repository's owner, so the maintainer is notified. It is found by that exact title among the maintainer's issues, open and closed, listed without GitHub's search; a lookup that fails, or returns 1000 or more, opens nothing and says why. `scripts/release.sh` opens it when it prepares the release, and a rerun reuses it. It lists each issue closed since the last release (`- #<n> <title>`, no title able to mention anyone), or numbers alone when that is too long for GitHub. No release's own issue is listed there or in the notes, keeps a week from being empty, or is counted in `D`. It is looked for again and opened under a lock of its own (the ref `refs/zbuild/release-issue-lock`), so a held release lock never stops a failure report. Publishing closes it with a comment linking the release, after `gh release create` succeeds; a release that is not published keeps it open. A lookup or close that fails at publish only warns: the published release stands. A failed job of the release workflow, never one of a dry run, comments its name and a link to the run on it, through `scripts/release-report-failure.sh`: on the issue prepare opened in that job; else, for a job publishing a merged release, on the issue of the version its `VERSION` file names; else on the issue of the version the run's cadence gives. It opens the issue first when there is none, and never replaces the job's own failure.
  - **Unfinished releases.** The workflow prepares no release while an earlier Release PR of this repository (never a fork's) is open, or merged and unpublished. A person clears this by merging, closing or publishing it.
  
  ## Why
@@ -240,7 +240,7 @@ index 9d985da4b..3cb12d2c0 100644
    - Publishing → `tests/integration/release-publish-test.sh` (`DSPBLS-1`, `DSPUBW-1`, `DSHAND-1`, `DSMVER-1`, `DSMVER-2`, `DSFORK-2`); `tests/integration/release-repo-agnostic-test.sh` (`DSMVER-3`); `tests/integration/release-notes-limit-test.sh` (`DSNOTE-1`, `DSNOTE-2`, `DSNOTE-3`); `tests/integration/release-notes-complete-test.sh` (`DSLIST-1`, `DSLIST-2`, `DSLIST-3`, `DSLIST-4`)
    - One at a time → `tests/integration/release-lock-test.sh` (`DSQOPN-1`, `DSQPUB-1`, `DSHRUN-1`, `DSHFRC-1`, `DSWHLD-1`, `DSPHLD-1`, `DSGIVE-1`, `DSGIVE-2`, `DSWGIV-1`, `DSSHPL-1`)
 -  - Release issue → `tests/integration/release-sh-scheduled-test.sh` (`DSRISU-1`, `DSRRRN-1`, `DSROLD-1`, `DSRSRF-1`, `DSRCLS-1`, `DSRCLF-1`); `tests/integration/release-report-failure-test.sh` (`DSRFRP-1`, `DSRFRO-1`, `DSRFRX-1`, `DSRYML-1`, `DSRYMP-1`)
-+  - Release issue → `tests/integration/release-issue-test.sh` (`DSRISU-1`, `DSRLST-1`, `DSNOWN-1`, `DSNLIS-1`, `DSRRRN-1`, `DSRSRF-1`, `DSRCLS-1`, `DSRCLF-1`, `DSCLSF-1`, `DSCLSS-1`, `DSRFAK-1`, `DSLONG-1`, `DSPOSE-1`, `DSPOSC-1`, `DSPOSN-1`, `DSNTFY-1`, `DSRACE-1`, `DSLAGR-1`); `tests/integration/release-report-failure-test.sh` (`DSROLD-1`, `DSSRFR-1`, `DSRFRP-1`, `DSRFRO-1`, `DSRFRX-1`, `DSPOSF-1`, `DSNTFR-1`, `DSRACR-1`, `DSHELD-1`); `tests/integration/release-report-workflow-test.sh` (`DSRYML-1`, `DSRYMP-1`, `DSSCHP-1`, `DSCADN-1`, `DSMRGF-1`, `DSDRYR-1`); `tests/integration/release-version-count-test.sh` (`DSDCNT-1`)
++  - Release issue → `tests/integration/release-issue-test.sh` (`DSRISU-1`, `DSRLST-1`, `DSNOWN-1`, `DSNLIS-1`, `DSRRRN-1`, `DSRSRF-1`, `DSRCLS-1`, `DSRCLF-1`, `DSCLSF-1`, `DSCLSS-1`, `DSRFAK-1`, `DSLONG-1`, `DSPOSE-1`, `DSPOSC-1`, `DSPOSN-1`, `DSNTFY-1`, `DSRACE-1`, `DSLAGR-1`, `DSPING-1`); `tests/integration/release-report-failure-test.sh` (`DSROLD-1`, `DSSRFR-1`, `DSRFRP-1`, `DSRFRO-1`, `DSRFRX-1`, `DSPOSF-1`, `DSNTFR-1`, `DSRACR-1`, `DSHELD-1`); `tests/integration/release-report-workflow-test.sh` (`DSRYML-1`, `DSRYMP-1`, `DSSCHP-1`, `DSCADN-1`, `DSMRGF-1`, `DSDRYR-1`); `tests/integration/release-version-count-test.sh` (`DSDCNT-1`)
    - Unfinished releases → `tests/integration/release-sim-gh-test.sh` (`DSOPNP-1`, `DSUNPB-1`, `DSFORK-1`)
 diff --git a/scripts/lib/release-issue.sh b/scripts/lib/release-issue.sh
 index 7eba25f37..32dc895ca 100644
@@ -418,19 +418,16 @@ index 417760c61..7f43f6d55 100644
      return 1
  }
 diff --git a/scripts/lib/release-notes.sh b/scripts/lib/release-notes.sh
-index 5d61143b5..4c1df2ae2 100755
+index 5d61143b5..8740a99e5 100755
 --- a/scripts/lib/release-notes.sh
 +++ b/scripts/lib/release-notes.sh
-@@ -27,6 +27,16 @@ _rn_repo_slug() {
+@@ -27,6 +27,13 @@ _rn_repo_slug() {
      printf '%s' "${slug:-ezigus/zBuild}"
  }
  
-+# The maintainer: a release's own issue is the one assigned to them (ADR-048 §3).
++# The maintainer, the repository's owner: a release's own issue is the one assigned to them (ADR-048 §3).
 +release_notes_maintainer() {
 +    local slug="${1:-}"
-+    if [[ -n "${ZBUILD_RELEASE_MAINTAINER:-}" ]]; then
-+        printf '%s' "$ZBUILD_RELEASE_MAINTAINER"; return 0
-+    fi
 +    [[ -n "$slug" ]] || slug="$(_rn_repo_slug)"
 +    printf '%s' "${slug%%/*}"
 +}
@@ -438,7 +435,7 @@ index 5d61143b5..4c1df2ae2 100755
  # ─── release_notes_last_tag ─────────────────────────────────────────────────
  # The tag we anchor "since last release" on. Prints the most recent release tag,
  # or empty when the repo has no tags (genesis). Overridable via ZBUILD_RELEASE_LAST_TAG.
-@@ -77,23 +87,46 @@ _rn_row() {
+@@ -77,23 +84,46 @@ _rn_row() {
  # shellcheck disable=SC2016  # jq's own variables
  _RN_CUT='($ENV.ZBUILD_RELNOTES_SINCE // "") as $since | ($since | if . == "" then 0 else sub("Z$"; "+00:00") | (.[0:19] + "Z" | fromdateiso8601) - ((.[20:22] | tonumber) * 3600 + (.[23:25] | tonumber) * 60) * (if .[19:20] == "+" then 1 else -1 end) end) as $cut'
  
@@ -586,10 +583,10 @@ index 803b99faa..82b4b6ff8 100755
      # Branch name: release/<version> by default; overridable for a date-stamped
 diff --git a/tests/integration/release-issue-test.sh b/tests/integration/release-issue-test.sh
 new file mode 100755
-index 000000000..17c56720f
+index 000000000..71f4ca894
 --- /dev/null
 +++ b/tests/integration/release-issue-test.sh
-@@ -0,0 +1,373 @@
+@@ -0,0 +1,395 @@
 +#!/usr/bin/env bash
 +# tests/integration/release-issue-test.sh — each weekly release has its own issue
 +# (ADR-048, #2535): what release.sh prepare and publish do with it.
@@ -693,6 +690,28 @@ index 000000000..17c56720f
 +        "$(grep -cE "(#|/issues/)${n}([^0-9]|\$)" <<< "$lst_body" || true)"
 +    assert_eq "[#2535/DSRLST-1] nor hold #${n}'s title" "0" "$(grep -cF -- "${other:?no seeded issue}" <<< "$lst_body" || true)"
 +done
++
++# ─── [#2535/DSPING-1] a listed title mentions no one ──────────────────────────
++# Given: issues closed since the last release whose titles hold @ before a user's name
++rgf_install "$TEST_TEMP_DIR/rgf-ping"
++ping_titles=("@octocat asked for a dry-run flag" "thank @octocat for the fix" "credit the reporter (@octocat)")
++for i in 0 1 2; do
++    rgf_seed "$(( 101 + i ))" "${ping_titles[$i]}" CLOSED "2026-07-05T10:00:00Z"
++done
++# When
++_prepare || true
++# Then
++ping_body="$(rgf_field "$REL_TITLE" '.body // ""')"
++# what a reader sees: invisible separators and code-span marks taken away
++ping_seen="$(jq -Rrs 'gsub("<!--.*?-->|</?[a-z]+[^>]*>|&#8203;|&#x200[Bb];|&ZeroWidthSpace;|&#8288;|[\u200b\u200c\u200d\u2060`]"; "")' <<< "$ping_body")"
++for i in 0 1 2; do
++    want="- #$(( 101 + i )) ${ping_titles[$i]}"
++    assert_eq "[#2535/DSPING-1] the issue lists '${want}'" "1" "$(grep -cxF -- "$want" <<< "$ping_seen" || true)"
++done
++# GitHub mentions where a name follows @ directly, outside a code span
++ping_outside="$(jq -Rrs 'gsub("`[^`\n]*`"; "")' <<< "$ping_body")"
++assert_eq "[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user" "1:0" \
++    "$(rgf_count "$REL_TITLE"):$(grep -cE '(^|[^A-Za-z0-9_])@octocat' <<< "$ping_outside" || true)"
 +
 +# ─── [#2535/DSLONG-1] a list too long for GitHub still names every issue ──────
 +# Given: 300 issues closed since the last release, numbers and titles past 65536 characters
