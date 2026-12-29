@@ -95,7 +95,7 @@ assert_eq "[IR13] overturned with a quote, it no longer stands; its requirement 
     "$(_ir13 o | cut -d'|' -f1)|$(cat "$TEST_TEMP_DIR/ir12o" 2>/dev/null)"
 _ir12 n "$_BADM"; _ir12 n $'RQFLAG-1: holds — the issue says so\n\nRQMISR-1: confirmed — it reads two ways'
 assert_eq "[IR13] confirmed with no quote, it does not stand: a claim with no evidence does not stand" "no" \
-    "$(_ir13 n | cut -d'|' -f1 | grep -qx -e open -e confirmed && echo yes || echo no)"
+    "$(_s="$(_ir13 n)"; [[ "${_s%%|*}" == open || "${_s%%|*}" == confirmed ]] && echo yes || echo no)"
 
 print_test_section "IR10: open items"
 SD="$TEST_TEMP_DIR/sd"; mkdir -p "$SD/artifacts" "$SD/saved"
