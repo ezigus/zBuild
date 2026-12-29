@@ -407,9 +407,12 @@ assert_eq "[LR19] no finding is kept without one" "0" \
 print_test_section "LR20: the fixer is shown the outcome"
 # What build is shown: the change's maker, so a finding about the change waits on it.
 _build_shown() {
-    local _kd="" _o=""
+    local _kd="" _o="" _mk=""
     zb_manifest_kinds_v _kd "$REPO_ROOT/config/stages/build.yaml" || return 1
-    zb_rec_render_sections_v _o build "$_kd" "change:build @BU:build @LC:lens-correctness" "change:build" "" build \
+    # The makers, worked out by the engine's own code from the stages' files.
+    declare -F zb_records_makers_v >/dev/null 2>&1 || source "$REPO_ROOT/scripts/lib/records-seen.sh"
+    zb_records_makers_v _mk "$REPO_ROOT/plugins" build lens-correctness
+    zb_rec_render_sections_v _o build "$_kd" "$_mk" "change:build" "" build \
         "$A/build-output.json" "$A/lens-correctness-output.json" || return 1
     printf '%s' "$_o"
 }
