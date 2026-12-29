@@ -44,7 +44,7 @@ EOF
 }
 
 # _rl_check_v <lens> <records> <change> <prefix> <tier> — the check of the
-# lens's open findings and suspicions, unchecked ones too (audit D7) (#2552,
+# lens's open findings and suspicions, unchecked ones too (audit D7), and its questions kept unchecked (#2552,
 # ADR-069), every round (it keeps
 # no answer, ADR-067 §7), through the call take: each confirmed, overturned or
 # closed on its record. _RL_CHECK_RC is 130 or 10 when the call was cut short;
@@ -57,10 +57,12 @@ _rl_check_v() {
     _RL_CHECK_RC=0; _RL_CHECK_NOTE=""; _RL_KNOCKED=0
     local by="${by:-}"; [[ -n "$by" ]] || _rl_by_v by "$lens"
     [[ -s "$rec" ]] || return 0
-    open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .fields.type != "question" and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
+    open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and (.fields.type != "question" or (.fields.unchecked // "") != "")) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
     local -a fs=("${_RL_FILES[@]:-$rec}")
-    zb_quote_form_v _ZB_CHK_FORM "$by" finding.finding   # the quote: line its rules show and hold (ADR-077 §9)
+    # The quote: line its rules show and hold, its types' (ADR-077 §9); a question kept unchecked is judged too (ADR-068 §4).
+    local _qf="" _qq=""; zb_quote_form_v _qf "$by" finding.finding; zb_quote_form_v _qq "$by" finding.question
+    _ZB_CHK_FORM="$_qf; or ${_qq#quote: }"
     msg="$(zb_rec_message engine "$by" "$open" "" "${fs[@]}" 2>/dev/null)" || msg=""
     if [[ -z "$msg" ]] || ! prompt="$(stage_prompt_compose_parts --fresh --answers "$open" "$(_rl_check_prompt "$change")")"; then
         _RL_CHECK_NOTE="the check could not be run: its prompt could not be composed"

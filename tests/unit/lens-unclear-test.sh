@@ -36,6 +36,9 @@
 #              record's line, its quote: under it) counts; one whose quote is
 #              not in the issue leaves the question open and costs the review
 #              nothing
+# LU10 [change] (ADR-068 §4) a question kept unchecked (its quote not found
+#              after the re-ask) is judged by the lens's check like a finding:
+#              confirmed with the issue's words it stands, checked
 # LU9 [change] (#2615, ADR-012) the lens never reads the checkout the suite
 #             runs from: it reads the test's own repository
 set -uo pipefail
@@ -167,6 +170,13 @@ assert_contains "[LU7] ...and the result notes it" "$(_notes)" "${PX}CNFG is a q
 _fresh; _reset "$(_q "" "")" "not the form at all"; _lens
 assert_eq "[LU7] a re-ask answered worse: the first report stands" "pass" "$(_res .outcome)"
 assert_eq "[LU7] ...after the one re-ask" "2" "$(_calls)"
+
+print_test_section "LU10: a question kept unchecked is judged by the check"
+_fresh; _reset "$(_q "the config is optional")" "$(_q "the config is optional")"
+printf '%s\n' "${PX}CNFG-1: confirmed — the issue leaves it open" "quote: issue: On a missing config file, exit with an error." > "$TEST_TEMP_DIR/check-reply"
+ZB_TEST_LENS_CHECK_REPLY="$TEST_TEMP_DIR/check-reply" _lens
+assert_eq "[LU10] confirmed by the check, the question stands, checked" "confirmed|" \
+    "$(_res '[.records[] | select(.id == "'"${PX}"'CNFG-1")][0] | "\(.state)|\(.fields.unchecked // "")"')"
 
 print_test_section "LU8: a closed question is recorded"
 _fresh; _reset "$(_q)"; _lens
