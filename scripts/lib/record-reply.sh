@@ -397,7 +397,7 @@ _zb_rec_hold_split() {
 }
 zb_rec_reply_take() {
     local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _left _left_new _held _txt _pass _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=() _keep_r="[]" _keep_u=""
-    _p="$_prompt"; _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""
+    _p="$_prompt"; _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""; _ZB_QC_ADDED=()
     # What the model cannot fix is said before it is asked: rc 3. A file that cannot
     # be used keeps the library's rc 2 for the status line. With no file yet and a
     # message that carries nothing, there is nothing to find broken: no jq (ADR-065).

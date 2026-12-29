@@ -180,7 +180,7 @@ _zb_qc_record_words_v() {
 # it, no ./, a//b as a/b, the repository's own absolute prefix taken off.
 _zb_qc_path_v() {
     local -n _zqp="$1"; local _r="${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}"
-    zb_trace_path_v _zqp "$2"; _r="${_r%/}"
+    zb_trace_path_v _zqp "$2"; zb_trace_path_v _r "${_r%/}"
     [[ "$_zqp" == "$_r"/* ]] && _zqp="${_zqp#"$_r"/}"
     return 0
 }

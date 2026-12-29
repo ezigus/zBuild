@@ -20,6 +20,8 @@
 # QH7 [change] the own-quote rule compares where a quote lands, not its text:
 #              ./a.sh, `a.sh`, the absolute path, a value in quote marks, and a
 #              line cut short with … are each refused as the record's own quote
+# QH8 [change] the lines a change added are read once a hold, for every
+#              quoted file: three change records, one git call
 # QH6 [change] a stage's prompt shows each type's quote: line from its stage
 #              file, in the words its refusal names (zb_quote_form_v); one
 #              of several places, each; an answer's, the stage's answer_quotes
@@ -45,6 +47,7 @@ R="$(setup_git_temp_repo quote-hold)"
     git add -A; git commit -q -m base
     git checkout -q -b feature
     printf 'kept_line = 1\nnew_line = 3\nthe lock is released here\n' > a.sh
+    printf 'b_line = 1\n' > b.sh; printf 'c_line = 1\n' > c.sh
     git add -A; git commit -q -m feature
 )
 export ZB_QUOTE_REPO="$R" ZB_QUOTE_BASE_COMMIT
@@ -152,6 +155,26 @@ assert_eq "[QH7] \`a.sh\` is its own quote" "1" "$(_qh7 'code: `a.sh` | new_line
 assert_eq "[QH7] the absolute path is its own quote" "1" "$(_qh7 "code: $R/a.sh | new_line = 3")"
 assert_eq "[QH7] the line in quote marks is its own quote" "1" "$(_qh7 'code: a.sh | "new_line = 3"')"
 assert_eq "[QH7] the line cut short with … is refused" "1" "$(_qh7 'code: a.sh | new_line…')"
+
+# ── QH8 ──────────────────────────────────────────────────────────────────────
+print_test_section "QH8: added lines read once a hold"
+BU8="$A/build8-output.json"; _ZB_QC_ADDED=()
+REPLY1="BUSTPA: done — a
+step: DSSTEP-1
+quote: code: a.sh | new_line = 3
+
+BUSTPB: done — b
+step: DSSTEP-2
+quote: code: b.sh | b_line = 1
+
+BUSTPC: done — c
+step: DSSTEP-3
+quote: code: c.sh | c_line = 1"; REPLY2=""
+: > "$A/git8"
+( git() { [[ " $* " == *" diff "* ]] && printf x >> "$A/git8"; command git "$@"; }
+  _take "$BU8" "$SBU" build "" "" "$BU8" )
+assert_eq "[QH8] three quoted files, one git diff" "1|3" \
+    "$(wc -c < "$A/git8" | tr -d ' ')|$(jq '[.records[] | select(.kind == "change" and (.fields.unchecked // "") == "")] | length' "$BU8" 2>/dev/null)"
 
 # ── QH5 ──────────────────────────────────────────────────────────────────────
 print_test_section "QH5: a new record's quote"

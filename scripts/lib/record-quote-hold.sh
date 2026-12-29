@@ -82,6 +82,26 @@ _zb_rec_qh_own_v() {
     return 0
 }
 
+# _zb_rec_qh_added_load <by> <check> — the lines this change added, by one git
+# call for every file a quote of the reply names in a place narrowed to them,
+# read once a take (zb_rec_reply_take clears them: the tree may have moved since
+# the last call), never again on its re-ask's passes (ADR-065).
+_zb_rec_qh_added_load() {
+    local _all="${_ZB_REC_REPLY_QUOTES:-}" _e _pl _x _jqs_path _jqs_txt _p; local -a _f=() _fs=()
+    zb_quote_places_load || return 0
+    while [[ -n "$_all" ]]; do
+        _e="${_all%%$'\x1e'*}"; [[ "$_all" == *$'\x1e'* ]] && _all="${_all#*$'\x1e'}" || _all=""
+        IFS=$'\x1f' read -r -d '' -a _f <<< "$_e"
+        _zb_rec_qh_places_v _pl "$1" "${_f[3]}" "$2" || continue
+        for _x in $_pl; do
+            [[ "${_ZB_QP_HOW[$_x]:-}" == + ]] && _judge_quote_split "${_f[4]}" || continue
+            _zb_qc_path_v _p "$_jqs_path"; _fs+=("$_p"); break
+        done
+    done
+    (( ${#_fs[@]} )) && zb_quote_added_load "${_fs[@]}"
+    return 0
+}
+
 # zb_rec_quote_hold <ops-var> <soft-var> <by> <stage-json> — each quote the reply gives
 # (_ZB_REC_REPLY_QUOTES, from the reader) checked; why one fails is added to
 # <soft-var>, a line each (asked about once). A new record whose quote fails is
@@ -92,9 +112,8 @@ zb_rec_quote_hold() {
     local -a _f=()
     _ZB_QH_STALE=""
     [[ -n "$_all" ]] || return 0
-    # The lines a change added are read anew for each reply: the tree may have moved since.
-    _ZB_QC_ADDED=()
     [[ "${4:-}" == *'"closes":true'* ]] && _ck=1
+    _zb_rec_qh_added_load "$_by" "$_ck"
     while [[ -n "$_all" ]]; do
         _e="${_all%%$'\x1e'*}"; [[ "$_all" == *$'\x1e'* ]] && _all="${_all#*$'\x1e'}" || _all=""
         IFS=$'\x1f' read -r -d '' -a _f <<< "$_e"; _f[${#_f[@]}-1]="${_f[${#_f[@]}-1]%$'\n'}"
