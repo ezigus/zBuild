@@ -68,6 +68,26 @@ _judge_holds() {
     [[ -n "$_jh_u" && " $_jh_t " == *"$_jh_u"* ]]
 }
 
+# _zb_unclear_words_hold <text> <quote> — rc 0 when <text> holds <quote> as
+# whole words, spacing and the marks a quote may drop aside (_judge_marks_v);
+# a backslash escape is read as the character it stands for, as _judge_holds does.
+_zb_unclear_words_hold() {
+    local _zwh_t _zwh_q _zwh_r _zwh_pre _zwh_post _zwh_try _zwh_u
+    _judge_marks_v _zwh_t "$1"; _judge_words_v _zwh_t "$_zwh_t"; _zwh_t=" $_zwh_t "
+    _zwh_u="${2//\\\\/$'\x01'}"; _zwh_u="${_zwh_u//\\/}"; _zwh_u="${_zwh_u//$'\x01'/\\}"
+    for _zwh_try in "$2" "$_zwh_u"; do
+        _judge_marks_v _zwh_q "$_zwh_try"; _judge_words_v _zwh_q "$_zwh_q"
+        [[ -n "$_zwh_q" ]] || continue
+        _zwh_r="$_zwh_t"
+        while [[ "$_zwh_r" == *"$_zwh_q"* ]]; do
+            _zwh_pre="${_zwh_r%%"$_zwh_q"*}"; _zwh_post="${_zwh_r#*"$_zwh_q"}"
+            [[ "${_zwh_pre: -1}" != [[:alnum:]] && "${_zwh_post:0:1}" != [[:alnum:]] ]] && return 0
+            _zwh_r="${_zwh_r#"$_zwh_pre"?}"
+        done
+    done
+    return 1
+}
+
 # _judge_bare_path_v <var> — the file name of a quote without the backticks or
 # bold marks a model writes around it (#1805 run 42556446368): formatting is not
 # the judge's to get right (#2472).

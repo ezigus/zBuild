@@ -47,16 +47,16 @@ zb_quote_place_problem_v() {
 # zb_quote_place_says_v <var> <entry> — what the prompt shows for <entry>, and
 # every refusal names: `code: <file> | <a line this change added>`.
 zb_quote_place_says_v() {
-    local -n _zqps="$1"; local _p="${2%%.*}" _s
+    local -n _zqps="$1"; local _zqps_p="${2%%.*}" _zqps_s
     zb_quote_places_load
-    _s="${_ZB_QP_SAYS[$_p]:-<words>}"
-    [[ "$2" == *.* && -n "${_ZB_QP_NARROW[$2]:-}" ]] && _s="${_s%<*}<${_ZB_QP_NARROW[$2]}>"
-    _zqps="$_p: $_s"
+    _zqps_s="${_ZB_QP_SAYS[$_zqps_p]:-<words>}"
+    [[ "$2" == *.* && -n "${_ZB_QP_NARROW[$2]:-}" ]] && _zqps_s="${_zqps_s%<*}<${_ZB_QP_NARROW[$2]}>"
+    _zqps="$_zqps_p: $_zqps_s"
 }
 
 # zb_quote_places_say_v <var> <entries> — each of <entries>' forms, joined "; or ".
 zb_quote_places_say_v() {
-    local -n _zqpl="$1"; local _e _s
+    local -n _zqpl="$1"; local _zqpl_e _zqpl_s
     _zqpl=""
-    for _e in $2; do zb_quote_place_says_v _s "$_e"; _zqpl+="${_zqpl:+; or }$_s"; done
+    for _zqpl_e in $2; do zb_quote_place_says_v _zqpl_s "$_zqpl_e"; _zqpl+="${_zqpl:+; or }$_zqpl_s"; done
 }

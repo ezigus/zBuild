@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# scripts/lib/quote-check.sh — the one check every quote takes, whenever it is
+# given (ADR-077 §9). A quote names its place with a label (code:,
+# code-before:, test:, issue:, record:, the engine's list in
+# config/quote-places.txt); the type's stage file lists the places it may
+# name. The check refuses a place the type does not list, naming those it
+# does in the words the prompt shows, and looks in that place with its one
+# strictness: a line place, within one line of the file; a words place, whole
+# words. A quote with no label is read as its type's places, in order.
+#
+# Where it looks, as the stage hands it on (else found here, once):
+#   ZB_QUOTE_REPO         the code now (ZBUILD_REPO_ROOT, else the folder)
+#   ZB_QUOTE_BASE_DIR     the code before the change, checked out; else
+#   ZB_QUOTE_BASE_COMMIT  its commit (the branch's merge base)
+#   ZB_QUOTE_ISSUE        the issue's words
+#   ZB_QUOTE_RECORDS      the records files a record: quote looks in
+#
+# Sourced library: no set -euo pipefail.
+
+[[ -n "${_ZB_QUOTE_CHECK_LOADED:-}" ]] && return 0
+_ZB_QUOTE_CHECK_LOADED=1
+# shellcheck source=quote-places.sh
+source "${BASH_SOURCE[0]%/*}/quote-places.sh"
+# shellcheck source=judge-quotes.sh
+declare -F judge_quote_check_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/judge-quotes.sh"
+
+# The line and the place the last quote was found in, for the caller.
+# shellcheck disable=SC2034
+ZB_QUOTE_LINE="" ZB_QUOTE_PLACE=""
+declare -gA _ZB_QC_ADDED=()
+
+# _zb_qc_base_commit_v <var> — the commit before the change, found once.
+_zb_qc_base_commit_v() {
+    local -n _zqb="$1"
+    if [[ -z "${ZB_QUOTE_BASE_COMMIT+x}" ]]; then
+        ZB_QUOTE_BASE_COMMIT=""
+        declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/merge-base.sh" 2>/dev/null
+        declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 \
+            && zbuild_resolve_merge_base_v ZB_QUOTE_BASE_COMMIT "${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}" 2>/dev/null
+        : "${ZB_QUOTE_BASE_COMMIT:=${ZBUILD_RUN_START_COMMIT:-}}"
+    fi
+    _zqb="$ZB_QUOTE_BASE_COMMIT"
+}
+
+# _zb_qc_lines <why_var> <where> <path> <text> — <text> within one line of
+# <path> now, or before the change; ZB_QUOTE_LINE the line.
+_zb_qc_lines() {
+    local -n _zql="$1"; local _w="$2" _p="$3" _t="$4" _repo="${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}" _b _body _l
+    _repo="${_repo%/}"
+    case "$_p" in "$_repo"/*) _p="${_p#"$_repo"/}" ;; /*) _zql="names $_p, which is not a file of the repository"; return 1 ;; esac
+    [[ "/$_p/" != *"/../"* ]] || { _zql="names $_p, which is not a file of the repository"; return 1; }
+    if [[ "$_w" == before ]]; then
+        if [[ -n "${ZB_QUOTE_BASE_DIR:-}" ]]; then
+            [[ -f "$ZB_QUOTE_BASE_DIR/$_p" ]] && _body="$(<"$ZB_QUOTE_BASE_DIR/$_p")" || { _zql="names $_p, which was no file before this change"; return 1; }
+        else
+            _zb_qc_base_commit_v _b
+            [[ -n "$_b" ]] && _body="$(git -C "$_repo" show "$_b:$_p" 2>/dev/null)" || { _zql="names $_p, which was no file before this change"; return 1; }
+        fi
+    else
+        [[ -f "$_repo/$_p" ]] || { _zql="names $_p, which is not a file of the repository"; return 1; }
+        _body="$(<"$_repo/$_p")"
+    fi
+    # One line at a time, so a match never spans two.
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        _judge_holds "$_l" "$_t" && { ZB_QUOTE_LINE="$_l"; return 0; }
+    done <<< "$_body"
+    _zql="is not in $_p${_w/#before/ as it was before this change}, on one line: $_t"
+    [[ "$_w" == before ]] || _zql="is not in $_p, on one line: $_t"
+    return 1
+}
+
+# _zb_qc_added <why_var> <path> <text> — <text> a line this change added to
+# <path>, or a piece of exactly one; ZB_QUOTE_LINE that whole line. With no
+# commit before the change, a line of the file.
+_zb_qc_added() {
+    local -n _zqa="$1"; local _p="$2" _t="$3" _repo="${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}" _b _l _c _q _u=""
+    local -a _add=() _hit=()
+    _zb_qc_base_commit_v _b
+    [[ -n "$_b" ]] || { _zb_qc_lines _zqa now "$_p" "$_t"; return; }
+    if [[ -z "${_ZB_QC_ADDED[$_b|$_p]+x}" ]]; then
+        _c=""
+        while IFS= read -r _l; do
+            [[ "$_l" == '+++ '* || "$_l" != '+'* ]] || _c+="${_l:1}"$'\x1e'
+        done < <(GIT_LITERAL_PATHSPECS=1 git -C "$_repo" diff -U0 --no-color --no-ext-diff "$_b" -- "$_p" 2>/dev/null)
+        _ZB_QC_ADDED[$_b|$_p]="$_c"
+    fi
+    _c="${_ZB_QC_ADDED[$_b|$_p]}"
+    while [[ -n "$_c" ]]; do _add+=("${_c%%$'\x1e'*}"); _c="${_c#*$'\x1e'}"; done
+    [[ "$_t" == *\\* ]] && _judge_unescape_v _u "$_t"
+    for _q in "$_t" ${_u:+"$_u"}; do
+        _hit=()
+        for _l in ${_add[@]+"${_add[@]}"}; do
+            _judge_holds "$_l" "$_q" || continue
+            _judge_holds "$_q" "$_l" && { ZB_QUOTE_LINE="$_l"; return 0; }   # the whole line
+            _hit+=("$_l")
+        done
+        (( ${#_hit[@]} == 1 )) && { ZB_QUOTE_LINE="${_hit[0]}"; return 0; }
+    done
+    (( ${#_hit[@]} > 1 )) && { _zqa="is part of more than one line this change added in $_p: $_t — quote the whole line"; return 1; }
+    if [[ -f "$_repo/$_p" ]]; then
+        while IFS= read -r _l || [[ -n "$_l" ]]; do
+            _judge_holds "$_l" "$_t" && { ZB_QUOTE_LINE="$_l"; _zqa="is in a line that was there before this change: $_l"; return 1; }
+        done < "$_repo/$_p"
+    fi
+    _zqa="is in no line this change added in $_p: $_t"
+    return 1
+}
+
+# _zb_qc_record_words_v <var> <id> — the latest words of record <id>, from
+# ZB_QUOTE_RECORDS; rc 1 when no file holds it.
+_zb_qc_record_words_v() {
+    local -n _zqr="$1"; local -a _fs=()
+    read -r -a _fs <<< "${ZB_QUOTE_RECORDS:-}"
+    (( ${#_fs[@]} )) || return 1
+    _zqr="$(jq -rn --arg i "$2" 'first(inputs | .records[]? | select(.id == $i) | .text) // empty' "${_fs[@]}" 2>/dev/null)"
+    [[ -n "$_zqr" ]]
+}
+
+# _zb_qc_in <why_var> <entry> <body> <about> — <body> in the place <entry> names.
+_zb_qc_in() {
+    local -n _zqi="$1"; local _e="$2" _b="$3" _p="${2%%.*}" _jqs_path _jqs_txt _id _wd _says
+    zb_quote_place_says_v _says "$_e"
+    case "${_ZB_QP_MATCH[$_p]:-}" in
+        line)
+            _judge_quote_split "$_b" || { _zqi="is not $_says"; return 1; }
+            if [[ "${_ZB_QP_FILES[$_p]:-}" == tests ]]; then
+                declare -F zb_is_test_path >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/test-paths.sh"
+                zb_is_test_path "$_jqs_path" "${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-}}" || { _zqi="names $_jqs_path, which is no test file"; return 1; }
+            fi
+            if [[ "$_e" == *.added ]]; then _zb_qc_added _zqi "$_jqs_path" "$_jqs_txt"
+            else _zb_qc_lines _zqi "${_ZB_QP_IN[$_p]}" "$_jqs_path" "$_jqs_txt"; fi ;;
+        words)
+            if [[ "${_ZB_QP_IN[$_p]}" == record ]]; then
+                _id="$4"
+                [[ "$_b" =~ ^([A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+)[[:space:]]*\|[[:space:]]*(.*)$ ]] && { _id="${BASH_REMATCH[1]}"; _b="${BASH_REMATCH[2]}"; }
+                [[ -n "$_id" ]] || { _zqi="is not $_says"; return 1; }
+                _zb_qc_record_words_v _wd "$_id" || { _zqi="names $_id, which is no record"; return 1; }
+                _zb_unclear_words_hold "$_wd" "$_b" && return 0
+                _zqi="is not in $_id's words: \"${_b:0:100}\" — copy them from it"; return 1
+            fi
+            _zb_unclear_words_hold "${ZB_QUOTE_ISSUE:-}" "$_b" && return 0
+            _zqi="is not in the issue's words: \"${_b:0:100}\" — copy the issue's own words"; return 1 ;;
+        *) _zqi="names $_p, a place the engine does not have"; return 1 ;;
+    esac
+}
+
+# zb_quote_check_v <why_var> <quote> <entries> [about] — rc 0 when <quote> is
+# in a place of <entries> (place or place.narrowing, the type's list) it may
+# name; else rc 1, <why_var> what is wrong, to follow "<id>'s quote ".
+# ZB_QUOTE_PLACE is the place it was found in, ZB_QUOTE_LINE its line.
+# shellcheck disable=SC2034  # ZB_QUOTE_LINE and ZB_QUOTE_PLACE are the caller's
+zb_quote_check_v() {
+    local -n _zqc="$1"; local _zqc_q="$2" _zqc_es="$3" _zqc_ab="${4:-}" _zqc_lab="" _zqc_body _zqc_e _zqc_cand="" _zqc_forms _jqs_path _jqs_txt _zqc_w=""
+    _zqc="" ZB_QUOTE_LINE="" ZB_QUOTE_PLACE=""
+    zb_quote_places_load || { _zqc="cannot be checked: the engine's list of places cannot be read"; return 1; }
+    _zqc_q="${_zqc_q#"${_zqc_q%%[![:space:]]*}"}"; _zqc_q="${_zqc_q%"${_zqc_q##*[![:space:]]}"}"
+    zb_quote_places_say_v _zqc_forms "$_zqc_es"
+    [[ -n "$_zqc_q" ]] || { _zqc="is empty: quote $_zqc_forms"; return 1; }
+    if [[ "$_zqc_q" =~ ^([a-z]+(-[a-z]+)*):[[:space:]]*(.*)$ && -n "${_ZB_QP_IN[${BASH_REMATCH[1]}]+x}" ]]; then
+        _zqc_lab="${BASH_REMATCH[1]}"; _zqc_body="${BASH_REMATCH[3]}"
+        for _zqc_e in $_zqc_es; do [[ "${_zqc_e%%.*}" == "$_zqc_lab" ]] && _zqc_cand+=" $_zqc_e"; done
+        [[ -n "$_zqc_cand" ]] || { _zqc="names $_zqc_lab, a place it may not quote: quote $_zqc_forms"; return 1; }
+    else
+        # No label: the type's places of the quote's shape, in order.
+        _zqc_body="$_zqc_q"
+        local _zqc_shape=words; _judge_quote_split "$_zqc_q" && _zqc_shape=line
+        for _zqc_e in $_zqc_es; do [[ "${_ZB_QP_MATCH[${_zqc_e%%.*}]:-}" == "$_zqc_shape" ]] && _zqc_cand+=" $_zqc_e"; done
+        [[ -n "$_zqc_cand" ]] || { _zqc="is not $_zqc_forms"; return 1; }
+    fi
+    for _zqc_e in $_zqc_cand; do
+        _zqc_w=""
+        _zb_qc_in _zqc_w "$_zqc_e" "$_zqc_body" "$_zqc_ab" && { ZB_QUOTE_PLACE="${_zqc_e%%.*}"; return 0; }
+        [[ -n "$_zqc" ]] || _zqc="$_zqc_w"
+    done
+    return 1
+}
