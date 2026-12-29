@@ -15,13 +15,14 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 # _ia_check_prompt <change> — the check's own three parts; the findings are
 # under Records, marked answer this (ADR-067 §2).
 _ia_check_prompt() {
+    local _IA_CHK_RULES=""; zb_check_rules_text_v _IA_CHK_RULES
     cat <<PROMPT
 ## What you own
 Your job: for each finding marked answer this under Records, judge whether the
 change really falls short of the issue as it says. Read the code it names and
 the issue's words. Judge only these findings: add none of your own.
 
-$(zb_check_rules_text)
+${_IA_CHK_RULES}
 
 ## What you judge against
 THE CHANGE — the commit the branch started from and the files it changed; read

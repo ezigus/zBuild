@@ -91,7 +91,7 @@ assert_eq "[QC4] a line of a file the change made and has not committed is a lin
 _w=""; zb_quote_check_v _w 'code: new-file.sh | made_now = 5' 'code.added'
 git -C "$R" add new-file.sh
 zb_quote_where repo="$R"
-assert_eq "[QC4] ...and once git tracks it, read anew where the quotes are set" "ok" "$(_c 'code: new-file.sh | made_now = 5' 'code.added')"
+assert_eq "[QC4] ...and once git tracks it, still a line it added" "ok" "$(_c 'code: new-file.sh | made_now = 5' 'code.added')"
 git -C "$R" rm -q --cached new-file.sh; mv "$R/new-file.sh" "$TEST_TEMP_DIR/"
 
 # ── QC5 ──────────────────────────────────────────────────────────────────────

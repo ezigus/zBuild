@@ -173,7 +173,8 @@ _ta_check() {
     if [[ -n "$unc" ]]; then
         local _qa="" _qb=""; zb_quote_form_v _qa test-author finding.already-done; zb_quote_form_v _qb test-author finding.own-check
         _ZB_CHK_FORM="$_qa; or ${_qb#quote: }"
-        _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$(zb_check_rules_text)"
+        local _rules=""; zb_check_rules_text_v _rules
+        _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_rules"
     fi
     msg="$(zb_rec_message engine test-author "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "" "$rec" "$design" 2>/dev/null)" || { _TA_CHECK_OUTCOME=broken; return 0; }
     framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "$(_ta_check_own)" "$_own" \

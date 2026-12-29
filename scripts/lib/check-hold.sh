@@ -16,13 +16,13 @@
 [[ -n "${_ZB_CHECK_HOLD_LOADED:-}" ]] && return 0
 _ZB_CHECK_HOLD_LOADED=1
 
-# zb_check_rules_text [quote line] — what the check is told of a finding kept
-# unchecked; [quote line], the quote: line of the findings' types from the stage
-# file (zb_quote_form_v), as its refusal names it (_ZB_CHK_FORM, else code:).
-zb_check_rules_text() {
-    _ZB_CHK_FORM="${1:-${_ZB_CHK_FORM:-quote: code: <file> | <a line of the code as it is now>}}"
-    cat <<EOF
-Answer once for each finding, by its id, a line on its record, then a blank line:
+# zb_check_rules_text_v <var> — what the check is told of a finding kept
+# unchecked, with the quote: line of the findings' types from the stage file
+# (_ZB_CHK_FORM, set by zb_quote_form_v; else code:), as its refusal names it.
+zb_check_rules_text_v() {
+    local -n _zcr="$1"
+    : "${_ZB_CHK_FORM:=quote: code: <file> | <a line of the code as it is now>}"
+    _zcr="Answer once for each finding, by its id, a line on its record, then a blank line:
 <the finding's id>: confirmed — <why it can happen>
 <the finding's id>: overturned — <why it cannot happen>
 ${_ZB_CHK_FORM}
@@ -34,8 +34,7 @@ as it was written (its quote was not found, or it did not say what would be
 accepted): confirm it only with a quote: line
 under the confirmed line, holding the whole line that shows it can happen;
 close it, as you overturn it, only with a quote: line under the closed line,
-holding the whole line that shows it cannot happen.
-EOF
+holding the whole line that shows it cannot happen."
 }
 
 # zb_check_hold <ops> — the take's hook for a check call. Reads _ZB_CHK_REC

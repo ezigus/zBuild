@@ -21,6 +21,7 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 # _rl_check_prompt <change> — the check's own three parts; the findings are
 # under Records, marked answer this (ADR-067 §2): this text names none.
 _rl_check_prompt() {
+    local _RL_CHK_RULES=""; zb_check_rules_text_v _RL_CHK_RULES
     cat <<EOF
 ## What you own
 Your job: for each finding marked answer this under Records, try to show that it cannot happen. Read the
@@ -29,7 +30,7 @@ can happen unless you can show it cannot on a real run — its trigger never
 occurs, or something already stops it. Judge only these findings: add none of
 your own.
 
-$(zb_check_rules_text)
+${_RL_CHK_RULES}
 
 ## What you judge against
 THE CHANGE — the commit the branch started from and the files it changed; read

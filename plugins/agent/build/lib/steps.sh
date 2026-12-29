@@ -47,7 +47,7 @@ _bstep_find() { _BUILD_STEP_FINDINGS+=("$1"); _BUILD_STEP_ABOUT+=("${2:-}"); }
 # its check call could not run (ADR-067 §6: it fails closed); _BUILD_STEP_RC 130
 # when that call was interrupted.
 _build_steps_check() {
-    local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-output.json" n sid cid st txt q cur base="" qf w _jqs_path _jqs_txt
+    local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-output.json" n sid cid st txt q cur qf w _jqs_path _jqs_txt
     _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_RAN=1 _BUILD_STEP_VAL=0
     _BUILD_TRACE_PRE="" _BUILD_TRACE_PRE_FOR=""
     local count=${#_BUILD_STEP_DESC[@]} _bsc=""
@@ -89,8 +89,7 @@ _build_steps_check() {
              | "TH\u001f" + (.text | split(" traces to no ")[0] | gsub("[\t\n\u001f]"; " ")))' "$rec" 2>/dev/null)
         _BUILD_TRACE_PRE_FOR="$rec"
     fi
-    zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true
-    : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
+    zb_quote_where repo="$repo"   # its base is the quote check's, resolved once a run
     # Every quoted file's added lines, by one git call (ADR-065).
     local -a qfs=(); local -A qseen=()
     for sid in "${!rq[@]}"; do
@@ -98,7 +97,6 @@ _build_steps_check() {
         qf=""; _judge_quote_split "${rq[$sid]}" && zb_trace_path_v qf "$_jqs_path"
         [[ -n "$qf" && -z "${qseen[$qf]+x}" ]] && { qseen[$qf]=1; qfs+=("$qf"); }
     done
-    zb_quote_where repo="$repo" base_commit="$base"
     zb_quote_added_load ${qfs[@]+"${qfs[@]}"}
     local -a judge=(); local -A whole=()
     for (( n = 1; n <= count; n++ )); do
@@ -271,7 +269,8 @@ _build_steps_judge() {
     [[ -n "${_BSJ_GONE// }" ]] && _own+=$'\n'"$ZB_CHECK_GONE_RULE"
     if [[ -n "$unc" ]]; then
         zb_quote_form_v _ZB_CHK_FORM build finding.own-check
-        _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$(zb_check_rules_text)"
+        local _rules=""; zb_check_rules_text_v _rules
+        _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_rules"
     fi
     framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}" "$(_build_steps_judge_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }

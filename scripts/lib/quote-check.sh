@@ -35,7 +35,6 @@ declare -gA _ZB_QC_ADDED=() _ZB_QC_RECWORDS=()
 # a patch, for a stage run with no checkout of it (ADR-067 §7); set before its take.
 zb_quote_where() {
     local _a
-    _ZB_QC_ADDED=()   # a new pass: the tree may have moved since the last
     for _a in "$@"; do
         case "$_a" in
             repo=*) ZB_QUOTE_REPO="${_a#*=}" ;; base_dir=*) ZB_QUOTE_BASE_DIR="${_a#*=}" ;;
@@ -148,13 +147,16 @@ _zb_qc_added() {
     done
     if [[ -f "$_repo/$_p" ]]; then
         # A file git does not track yet (made by this change: git diff does not
-        # show it) is all lines this change added.
-        local _was=1; git -C "$_repo" ls-files --error-unmatch -- "$_p" >/dev/null 2>&1 || _was=""
+        # show it) is all lines this change added; one with added lines is tracked.
+        local _was=1 _all=""; ZB_QUOTE_LINE=""
+        [[ -n "${_ZB_QC_ADDED[$_b|$_p]}" ]] || git -C "$_repo" ls-files --error-unmatch -- "$_p" >/dev/null 2>&1 || _was=""
         while IFS= read -r _l || [[ -n "$_l" ]]; do
-            _zb_qc_whole "$_l" "$_t" || continue
-            ZB_QUOTE_LINE="$_l"; [[ -n "$_was" ]] || return 0
-            _zqa="is a line that was there before this change: $_l — quote a line this change added"; return 1
+            [[ -n "$_was" ]] || _all+="$_l"$'\x1e'
+            [[ -z "$ZB_QUOTE_LINE" ]] && _zb_qc_whole "$_l" "$_t" && ZB_QUOTE_LINE="$_l"
         done < "$_repo/$_p"
+        # Its lines are kept as the ones it added, for the next quote of it.
+        [[ -n "$_was" ]] || { _ZB_QC_ADDED[$_b|$_p]="$_all"; [[ -n "$ZB_QUOTE_LINE" ]] && return 0; }
+        [[ -n "$ZB_QUOTE_LINE" ]] && { _zqa="is a line that was there before this change: $ZB_QUOTE_LINE — quote a line this change added"; return 1; }
     fi
     _zqa="is not a whole line this change added in $_p: $_t — copy one line you added, whole"
     return 1
