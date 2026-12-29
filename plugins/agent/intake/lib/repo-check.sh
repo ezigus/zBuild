@@ -254,13 +254,14 @@ _intake_repo_check() {
             _irc_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
         case "$rc" in
             0) ;;
-            4)  local _rv="" _rr=""
-                _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
-                _INTAKE_REPO_OUTCOME="$(router_reason_disposition "${_rr:-}" 2>/dev/null || true)"
-                _INTAKE_REPO_OUTCOME="${_INTAKE_REPO_OUTCOME:-unavailable}" _INTAKE_REPO_REASON="the model call failed (${_rr:-rc=$_ZB_REC_TAKE_ASK_RC})"
+            # One mapping for every stage's check call (ADR-068 §4); its reason in intake's words.
+            *)  zb_check_call_fail_v _INTAKE_REPO_OUTCOME "$rc"
+                case "$rc" in
+                    4) _INTAKE_REPO_REASON="the model call failed (rc=$_ZB_REC_TAKE_ASK_RC)" ;;
+                    2) _INTAKE_REPO_REASON="the answer could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: }" ;;
+                    *) _INTAKE_REPO_REASON="the records could not be written: ${_ZB_REC_TAKE_WHY:-the records write failed}" ;;
+                esac
                 return 1 ;;
-            2)  _INTAKE_REPO_OUTCOME=unusable _INTAKE_REPO_REASON="the answer could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: }"; return 1 ;;
-            *)  _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="the records could not be written: ${_ZB_REC_TAKE_WHY:-the records write failed}"; return 1 ;;
         esac
         local said="${_ZB_REC_HOLD_X[0]:-}" left="${_ZB_REC_HOLD_X[2]:-}"
         _INTAKE_REPO_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"

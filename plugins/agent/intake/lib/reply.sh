@@ -35,6 +35,7 @@ _IRC_TYPES='"already-true", "contradicts-adr", "gone"'
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
 declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
+declare -F zb_check_call_fail_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 # The issue-text kind is hydrate's: its reader (audit D2/D3).
 # shellcheck source=../../../../scripts/lib/stage-readers.sh
 declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
@@ -124,11 +125,8 @@ _ireq_take() {
             fi
             _ireq_check_close "$file" && return 0
             _ireq_broken 1 "$file" "the check's findings could not be closed" ;;
-        4)  local _rv _rr
-            _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
-            _INTAKE_REQ_OUTCOME="$(router_reason_disposition "${_rr:-}" 2>/dev/null || true)"
-            [[ -n "$_INTAKE_REQ_OUTCOME" ]] || _INTAKE_REQ_OUTCOME=unavailable ;;
-        2)  _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="$_ZB_REC_TAKE_WHY" ;;
+        # One mapping for every stage's check call (ADR-068 §4).
+        4|2) zb_check_call_fail_v _INTAKE_REQ_OUTCOME "$rc"; _INTAKE_REQ_WHY="$_ZB_REC_TAKE_WHY" ;;
         *)  _ireq_broken "$_ZB_REC_LIB_RC" "$file" "$_ZB_REC_TAKE_WHY" ;;
     esac
     return 1

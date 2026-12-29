@@ -22,6 +22,7 @@ _ZBUILD_DESIGN_VALIDATE_LOADED=1
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge.sh"
 # shellcheck source=judged-rules.sh
 source "${BASH_SOURCE[0]%/*}/judged-rules.sh"
+declare -F zb_check_call_fail_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 
 _DVAL_CHECKS="uncovered none not-asked untestable how contradicts duplicate new-owner status test unhandled"
 
@@ -324,10 +325,8 @@ _design_validate() {
            [[ -z "$_left" ]] || { _DESIGN_VAL_OUTCOME=unusable; _DESIGN_VAL_WHY="not judged: $_left${_ZB_REC_TAKE_NOTES:+ ($_ZB_REC_TAKE_NOTES)}"; return 1; }
            # F14: what was left out is said in design's result.
            _DESIGN_VAL_NOTES="${_ZB_REC_TAKE_NOTES:-}" ;;
-        4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
-           _DESIGN_VAL_OUTCOME="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_DESIGN_VAL_OUTCOME" ]] || _DESIGN_VAL_OUTCOME=unavailable; return 1 ;;
-        2) _DESIGN_VAL_OUTCOME=unusable; _DESIGN_VAL_WHY="$_ZB_REC_TAKE_WHY"; return 1 ;;
-        *) _DESIGN_VAL_OUTCOME=broken; _DESIGN_VAL_WHY="$_ZB_REC_TAKE_WHY"; return 1 ;;
+        # One mapping for every stage's check call (ADR-068 §4).
+        *) zb_check_call_fail_v _DESIGN_VAL_OUTCOME "$rc"; _DESIGN_VAL_WHY="$_ZB_REC_TAKE_WHY"; return 1 ;;
     esac
     return 0
 }

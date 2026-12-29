@@ -37,6 +37,27 @@ close it, as you overturn it, only with a quote: line under the closed line,
 holding the whole line that shows it cannot happen."
 }
 
+# zb_check_call_fail_v <var> <rc> — how a check call's take that did not land
+# ends its stage, one mapping for every stage (ADR-068 §4): a failed model call
+# is the router's disposition (a signal: interrupted), a reply that cannot be
+# used is unusable, a records write that failed is broken; an event says so.
+# <var> is empty for rc 0.
+zb_check_call_fail_v() {
+    local -n _zcf="$1"; local _rv="" _rr=""
+    _zcf=""
+    case "$2" in
+        0) return 0 ;;
+        4) declare -F _router_rc_classify >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/router-rc-classify.sh"
+           _router_rc_classify "${_ZB_REC_TAKE_ASK_RC:-1}" _rv _rr 2>/dev/null || true
+           _zcf="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; : "${_zcf:=unavailable}" ;;
+        2) _zcf=unusable ;;
+        *) _zcf=broken ;;
+    esac
+    declare -F emit_event >/dev/null 2>&1 \
+        && emit_event "stage.call_failed" "stage=${ZBUILD_CURRENT_STAGE:-}" "call=${ZBUILD_ROUTE_CALL:-check}" "disposition=$_zcf" "reason=${_ZB_REC_TAKE_WHY:-rc $2}"
+    return 0
+}
+
 # zb_check_hold <ops> — the take's hook for a check call. Reads _ZB_CHK_REC
 # (the records file) and _ZB_CHK_OPEN (the findings shown, space-separated);
 # sets _ZB_CHK_KNOCKED to how many it knocks down. A confirmed one confirmed

@@ -288,10 +288,9 @@ _build_steps_judge() {
            # unusable, and the next check asks for it (ADR-067 §6).
            [[ -z "${_BSJ_LEFT:-}" || -n "$_BUILD_STEP_DISP" ]] || { _BUILD_STEP_DISP=unusable; _BUILD_STEP_NOTE="not judged: $_BSJ_LEFT"; } ;;
         4) (( _ZB_REC_TAKE_ASK_RC == 130 )) && { _BUILD_STEP_RC=130; return 0; }
-           local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
-           _BUILD_STEP_DISP="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_BUILD_STEP_DISP" ]] || _BUILD_STEP_DISP=unavailable ;;
-        2) _BUILD_STEP_DISP=unusable; _BUILD_STEP_NOTE="${_ZB_REC_TAKE_WHY#unusable: }" ;;
-        *) _BUILD_STEP_DISP=broken; _BUILD_STEP_NOTE="$_ZB_REC_TAKE_WHY" ;;
+           zb_check_call_fail_v _BUILD_STEP_DISP "$rc" ;;
+        # One mapping for every stage's check call (ADR-068 §4).
+        *) zb_check_call_fail_v _BUILD_STEP_DISP "$rc"; _BUILD_STEP_NOTE="${_ZB_REC_TAKE_WHY#unusable: }" ;;
     esac
     # Its open findings keep the try from passing (_BUILD_STEP_VAL): they are
     # records of build's already, kept by the check that raised them.

@@ -44,6 +44,8 @@
 #   IAR22 [change] ...overturned with a quote, it is dropped and the stage passes
 #   IAR23 [change] with no finding unchecked, no check call is made
 #   IAR24 [change] a confirm quoting the finding's own quote is refused
+#   IAR25 [change] a check call whose reply cannot be used ends the stage
+#                  unusable, as every stage's check does, never a judged fail
 #   IAR18 [change] it sees the change (#2737, ADR-077 amended): shown build's change
 #                 record, asked its status on it, and that status is kept
 #   IAR19 [change] that status is owed: a reply with none, and no finding, is
@@ -213,14 +215,14 @@ assert_eq "[IAR8] a requirement with no answer is asked again" "2|pass" "$(grep 
 _setup s8b
 _IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | this line is not in the file at all\n\nRQPATH-1: holds — none'
 _IAR_ANSWER_2="$_IAR_ANSWER"; _run
-# Decision: kept unchecked — its check is asked too (calls 3 and 4: its reply here cannot be used), so the finding stands.
-assert_eq "[IAR8] a quote not in its file, twice → asked again, kept unchecked, its check asked; then fail" "4|fail" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
+# Decision: kept unchecked — its check is asked too (calls 3 and 4). Decision: a failed check call maps the same way in every stage — its reply here cannot be used, so the stage is unusable.
+assert_eq "[IAR8] a quote not in its file, twice → asked again, kept unchecked, its check asked; then unusable" "4|unusable" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
 assert_eq "[IAR8] ...the finding kept, marked unchecked" "1" "$(_recs '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "")] | length')"
 
 _setup s8c   # the take keeps the first reply when the re-ask is unusable: the stage reads that reply, not the rejected one
 _IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | this line is not in the file at all\n\nRQPATH-1: holds — none'
 _IAR_ANSWER_2=$'RQINDX-1: holds — read\n\nRQPUSH-1: holds — reported'; _run
-assert_eq "[IAR8] a kept first reply is the one the stage reads: its unmet finding stays open, the stage fails" "4|fail|open" \
+assert_eq "[IAR8] a kept first reply is the one the stage reads: its unmet finding stays open; its check unusable, the stage is too" "4|unusable|open" \
     "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
 
 print_test_section "IAR9: every open requirement judged each run"
@@ -330,10 +332,15 @@ assert_eq "[IAR22] overturned with a quote by its check: dropped, and the stage 
     "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
 _setup s24; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ"
 _IAR_ANSWER_3=$'IAPUSH-1: confirmed — it is not reported\nquote: p.sh | this line is not in the file at all'; _run
-assert_eq "[IAR24] confirmed quoting the finding's own quote: refused, as every answer is (ADR-077 §9); it stays unchecked" "fail|yes" \
+# Decision: a failed check call maps the same way — the refused confirm, asked again, leaves the check unusable.
+assert_eq "[IAR24] confirmed quoting the finding's own quote: refused, as every answer is (ADR-077 §9); it stays unchecked, the stage unusable" "unusable|yes" \
     "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | if (.fields.unchecked // "") != "" then "yes" else "no" end')"
 # Decision: a quote is compared by where it lands — the finding's own quote, never found, lands nowhere: refused as not found.
 assert_contains "[IAR24] ...saying why" "$(cat "$_IAR_PROMPT")" "IAPUSH-1's quote is not a whole line of p.sh"
+_setup s25; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ" _IAR_ANSWER_3="not the form at all"; _run
+assert_eq "[IAR25] the check's reply unusable, asked again: the stage is unusable, not judged" "unusable" "$(_res .outcome)"
+assert_eq "[IAR25] ...with the one event every stage's failed check emits" "unusable" \
+    "$(jq -r 'select(.type == "stage.call_failed") | .data.disposition' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -n 1)"
 _setup s23; _IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nRQPATH-1: holds — none'
 _IAR_ANSWER_2="" _IAR_ANSWER_3="IAPUSH-1: overturned — it should never be asked"; _run
 assert_eq "[IAR23] no finding unchecked: one call, no check, the finding stands" "1|fail|open" \

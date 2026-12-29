@@ -40,7 +40,7 @@ PROMPT
 # its findings then stand, unchecked, and fail the stage.
 _ia_check() {
     local rec="$1" tier="$2" change="$3" body="" open="" msg="" prompt rc=0 notes="${_ZB_REC_TAKE_NOTES:-}"
-    _IA_CHECK_NOTE=""
+    _IA_CHECK_NOTE="" _IA_CHECK_DISP=""
     [[ -s "$rec" ]] || return 0
     IFS= read -r -d '' body < "$rec" || true
     [[ "$body" == *'"unchecked"'* ]] || return 0
@@ -59,6 +59,6 @@ _ia_check() {
         zb_check_hold "$prompt" "$tier" > /dev/null 2>&1 || rc=$?
     # The notes the stage reports are its main call's.
     _ZB_REC_TAKE_NOTES="$notes"
-    [[ "$rc" == 0 ]] || _IA_CHECK_NOTE="the check could not be used (${_ZB_REC_TAKE_WHY:-rc $rc}), so each unchecked finding stands"
+    zb_check_call_fail_v _IA_CHECK_DISP "$rc"
     return 0
 }

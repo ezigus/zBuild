@@ -193,10 +193,8 @@ _ta_check() {
            # Its good verdicts are kept; a test record still unjudged makes the
            # check unusable, and the next check asks for it (ADR-067 §6).
            [[ -z "${_TCK_LEFT:-}" || -n "$_TA_CHECK_OUTCOME" ]] || _TA_CHECK_OUTCOME=unusable ;;
-        4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
-           _TA_CHECK_OUTCOME="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_TA_CHECK_OUTCOME" ]] || _TA_CHECK_OUTCOME=unavailable ;;
-        2) _TA_CHECK_OUTCOME=unusable ;;
-        *) _TA_CHECK_OUTCOME=broken ;;
+        # One mapping for every stage's check call (ADR-068 §4).
+        *) zb_check_call_fail_v _TA_CHECK_OUTCOME "$rc" ;;
     esac
     _ta_check_count "$rec"
 }
