@@ -26,7 +26,7 @@
 #              the model added before its re-asked reply is taken
 # QH9 [change] a quote under an answer, in a stage whose answers quote nothing,
 #              costs only that quote line: the answer stands, the quote is left
-#              out with a note (ADR-067 §5)
+#              out with a note (ADR-067 §5); a type with no quote field, the same
 # QH6 [change] a stage's prompt shows each type's quote: line from its stage
 #              file, in the words its refusal names (zb_quote_form_v); one
 #              of several places, each; an answer's, the stage's answer_quotes
@@ -205,6 +205,16 @@ _take "$LU9" '{"by":"lens-rules","prefix":"LU","creates":["finding"]}' lens-rule
 assert_eq "[QH9] the answer stands, with no quote" "holds|" \
     "$(jq -r --arg i "$_c9" '[.answers[]? | select(.id == $i)][0] | "\(.state // .to // "")|\(.note.quote // .quote // "")"' "$LU9" 2>/dev/null)"
 assert_contains "[QH9] ...the quote left out, with a note" "$_ZB_REC_TAKE_NOTES" "$_c9's quote cannot be given"
+
+REPLY1="BUHAND: open — the step cannot be done as written
+kind: finding
+about: DSSTEP-1
+fix: design-part
+type: handed
+quote: code: a.sh | new_line = 3"; REPLY2=""
+_take "$BU9" "$SBU" build "" "" "$BU9"
+assert_contains "[QH9] a type with no quote: the note names the type, said once" "$_ZB_REC_TAKE_NOTES" \
+    "BUHAND's quote cannot be given: a handed has no field quote — the quote is left out"
 
 # ── QH5 ──────────────────────────────────────────────────────────────────────
 print_test_section "QH5: a new record's quote"

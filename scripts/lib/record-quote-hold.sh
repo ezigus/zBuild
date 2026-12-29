@@ -134,8 +134,9 @@ zb_rec_quote_hold() {
         _w=""
         if [[ -z "$_pl" ]]; then
             # A quote its type does not allow costs only its own line (ADR-067 §5).
-            _tn="${_f[3]#*.}"; _strip+=" ${_f[0]}"
-            _zqh_soft+="${_zqh_soft:+$'\n'}${_f[1]}'s quote cannot be given: ${_f[3]:+a ${_tn:-${_f[3]%.}} has no field quote}${_f[3]:-an answer of yours has no quote} — the quote is left out"; continue
+            _tn="${_f[3]#*.}"; _strip+=" ${_f[0]}"; _w="an answer of yours has no quote"
+            [[ -z "${_f[3]}" ]] || _w="a ${_tn:-${_f[3]%.}} has no field quote"
+            _zqh_soft+="${_zqh_soft:+$'\n'}${_f[1]}'s quote cannot be given: $_w — the quote is left out"; continue
         elif ! zb_quote_check_v _w "${_f[4]}" "$_pl" "${_f[6]}"; then
             _w="${_f[1]}'s quote $_w"
         elif [[ -n "${_f[5]}" ]] && { zb_quote_landing_v _qb; _zb_rec_qh_own_v _ob "${_f[5]}" "${_f[6]}"; [[ "$_qb" == "$_ob" ]]; }; then
