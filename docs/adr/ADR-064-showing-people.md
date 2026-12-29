@@ -17,7 +17,7 @@ A sidecar the runner starts and reaps reads the run's events and the stages' out
 
 ### §3 — Rows
 
-- One row per stage try, newest first, each its own paragraph. A stage nothing woke reads "skipped — nothing waits on it"; one not run because what it requires failed says so; a map's stages each have a row, followed by the group's. The group's word reads incomplete when a stage in it did not finish, failed when one failed by the one rule for failed (ADR-021 §3), and finished only otherwise; a stage's own pass or fail is never read.
+- One row per stage try, newest first, each its own paragraph. A stage nothing woke reads "skipped — nothing waits on it"; one not run because what it requires failed says so; a map's stages each have a row, followed by the group's. The group's row reads incomplete when a stage in it did not finish, failed when one failed by the one rule for failed (ADR-021 §3), and finished only otherwise (its `map.group.complete` verdict: incomplete, failed or pass); a stage's own pass or fail is never read.
 - A try's word follows the one rule for failed (ADR-021 §3): a try that broke keeps its own word; otherwise "failed — waiting on it: <ids>" when something open waits on its stage; otherwise "finished". A stage's own pass or fail is never shown.
 - Counts are of records, never of failing stages: "<open> of <all> records open". Each open record is listed with the stage it waits on, by its id. Records restored from an earlier run are shown like the run's own.
 - A row's summary is kept as it was when the row last closed (`status-comment-rows.json`).
