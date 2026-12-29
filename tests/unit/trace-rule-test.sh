@@ -190,8 +190,9 @@ print_test_section "T3: build's prompt"
 source "$REPO_ROOT/plugins/agent/build/lib/prompt.sh"
 _bp="$(_flat "$(_build_compose_instructions)")"
 _br=""; ( source "$REPO_ROOT/plugins/agent/build/lib/reply.sh" >/dev/null 2>&1; _build_records_instructions_v _br "$TEST_TEMP_DIR/r.txt"; printf '%s' "$_br" ) > "$TEST_TEMP_DIR/t3-rec" 2>/dev/null
+# Decision: a quote names its place first, in the words its check names (ADR-077 §9): build's answer quotes code.added.
 assert_contains "[T3] a fixed answer to a finding quotes a line it added" "$(_flat "$(cat "$TEST_TEMP_DIR/t3-rec")")" \
-    "<its id>: fixed — <what you changed> quote: <file> | <a line you added for it>"
+    "<its id>: fixed — <what you changed> quote: code: <file> | <a line this change added>"
 assert_contains "[T3] ...every change traces to a step of the plan, in the rule" "$_bp" \
     "Everything here must trace to a step of the plan."
 assert_contains "[#2855/OK3] ...a test that asks for more than it was given is a change to the test" "$_bp" \

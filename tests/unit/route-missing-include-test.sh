@@ -51,6 +51,8 @@ _INCLUDES=(
     core/event-bus/event-bus.sh
     core/output/stage-io.sh
     scripts/lib/env-scrub.sh
+    # ADR-004 §6: a call's stderr is kept by the one writer of kept output, masked.
+    scripts/lib/secret-patterns.sh
     core/redaction/scope-redaction.sh
     scripts/lib/router-rc-classify.sh
     scripts/lib/tier-resolve.sh

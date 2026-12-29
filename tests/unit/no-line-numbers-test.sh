@@ -72,7 +72,8 @@ assert_contains "[L1] ...and a stage whose every call judges" "$_judge" "$_RULE"
 print_test_section "L2: a lens is not asked for a line"
 _lp="$(_rl_build_lens_prompt correctness "diff --git a/a.sh b/a.sh")"
 assert_not_contains "[L2] the review lens's report has no line field" "$_lp" '"line"'
-assert_contains "[L2] ...and still asks for a quote" "$_lp" 'quote: <file> |'
+# Decision: a quote names its place first (ADR-077 §9): a lens's quote of the code is labelled code:.
+assert_contains "[L2] ...and still asks for a quote" "$_lp" 'quote: code: <file> |'
 _sp="$(_rl_build_lens_prompt security "diff --git a/a.sh b/a.sh")"
 assert_not_contains "[L2] the security lens is not asked for file:line" "$_sp" "file:line"
 

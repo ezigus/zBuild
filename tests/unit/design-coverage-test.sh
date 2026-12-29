@@ -21,6 +21,7 @@
 #   J1     several SPECs that name one requirement are judged together (#1801)
 #   E1/E2  every gap in one answer, not capped (#2245)
 #   #2032  a failed call is classified, even after an answer was printed
+#   DC1    a failed check call sends stage.call_failed (ADR-068 §6)
 #   #2366  an answer with no record is unusable
 #   RA     an unusable answer is asked again once, told what was wrong (ADR-077
 #          §6); a failed call is not
@@ -138,7 +139,7 @@ assert_eq "[#2032] rc=124 → timed_out" "timed_out" "$_DESIGN_VAL_OUTCOME"
 route_to_model() { return 1; }
 : > "$ZBUILD_EVENTS_JSONL"; _cov
 assert_eq "[#2032] any other non-zero rc → unavailable" "unavailable" "$_DESIGN_VAL_OUTCOME"
-assert_eq "[#2032] ...with the one event every stage's failed check sends (ADR-068 §6)" "unavailable" "$(jq -r 'select(.type == "stage.call_failed") | .data.disposition' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -n 1)"
+assert_eq "[DC1] a failed check call sends the one event every stage's failed check sends (ADR-068 §6)" "unavailable" "$(jq -r 'select(.type == "stage.call_failed") | .data.disposition' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -n 1)"
 route_to_model() { printf '%s' "$OK"; return 124; }
 _cov
 assert_eq "[#2032] an answer printed and then a timeout is still a timeout" "timed_out" "$_DESIGN_VAL_OUTCOME"

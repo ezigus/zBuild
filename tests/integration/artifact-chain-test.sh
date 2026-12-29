@@ -48,6 +48,21 @@ install_envelope_mock_claude \
     "$(zb_test_lens_lines '{"score":8,"findings":[{"file":"scripts/lib/helpers.sh","category":"injection","severity":"low","message":"m","quote":"_ZBUILD_HELPERS_LOADED=1","accepted_if":"the change no longer does this","trigger":"a caller sources helpers.sh twice","introduced":false,"fix":"code"}]}' "LYCODE: open —")"
 
 # ─── Write a minimal scope manifest so redaction passes ──────────────────────
+# Decision: a lens whose check cannot be used is not judged (ADR-068 §6), so the
+# model answers the check as a model would: confirmed on each finding it is shown.
+mv "$TEST_TEMP_DIR/bin/claude" "$TEST_TEMP_DIR/bin/claude-lens"
+cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
+#!/usr/bin/env bash
+p="$(cat)"
+if [[ "$p" == *"Your job: for each finding marked answer this under Records"* ]]; then
+    r="$(awk '/^### / { on = (index($0, "### finding:") == 1) } on && /^- [A-Z0-9]+-[0-9]+ \([^)]*answer this/ { print $2 ": confirmed — it can happen\n" }' <<< "$p")"
+    jq -n --arg r "$r" '{type:"result",subtype:"success",result:$r,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
+else
+    printf '%s' "$p" | exec "${0%/*}/claude-lens" "$@"
+fi
+MOCK
+chmod +x "$TEST_TEMP_DIR/bin/claude"
+
 printf '+ ./\n' | atomic_write "$STATE_DIR/scope-manifest.md"
 
 # Create a minimal platforms.json so intake does not fail
@@ -91,6 +106,8 @@ source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
 # Build's change to the quoted file, as a run has before the lenses: what the
 # lens finding is about (audit D5/F22).
 zb_test_change_record "$ARTIFACTS_DIR" scripts/lib/helpers.sh > /dev/null
+# Its inputs and the engine's blocks, as its dispatch writes them (ADR-067 §2).
+zb_test_index_dir "$ARTIFACTS_DIR"; ZBUILD_CURRENT_STAGE=lens-security zb_test_dispatch_blocks lens-security "$STATE_DIR" intake build > /dev/null
 
 set +e
 ( export ZBUILD_CURRENT_STAGE=lens-security ZBUILD_REPO_ROOT="$REPO_ROOT"

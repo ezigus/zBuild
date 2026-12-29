@@ -96,7 +96,8 @@ assert_eq "[OS4] a finding about another record: the part is still owed" "yes|no
 # Each ends, as every stage's hold does, with the library's holdout.
 _hout() { _zb_rec_hold_split "$(jq -r "$_ZB_REC_HOLD_JQ"'{ops: .} | holdout([])' <<< "$1")"; }
 _hold() { _hout "$(jq -c --arg a "$_HOLD_ABOUT" 'map(if .op == "new" then .fields.about = $a else . end)' <<< "$1")"; }
-_ask() { printf x >> "$T/calls"; printf 'BUFLAG: open — the part reads it twice\ntype: own-check\nfix: design-part\ncheck: the step\nquote: core/x.sh | x\n\n%s: holds — -h prints it' "$_rq"; }
+# Decision: every quote is checked when it is given (ADR-077 §9); these replies quote nothing, so a quote of no file costs no re-ask here.
+_ask() { printf x >> "$T/calls"; printf 'BUFLAG: open — the part reads it twice\ntype: own-check\nfix: design-part\ncheck: the step\n\n%s: holds — -h prints it' "$_rq"; }
 _take() { : > "$T/calls"; zb_rec_reply_take "$A/build-output.json" "$_msg" "$ST" _ask "the prompt" _hold > /dev/null 2>&1; _tk="$?|$(wc -c < "$T/calls" | tr -d ' ')"; }
 _HOLD_ABOUT="$_dp"; _take; _o5="$_tk"
 assert_eq "[OS5] the hold names the part: written, asked once" "0|1" "$_o5"
@@ -160,7 +161,7 @@ done
 
 # OS10: build answers the step with its change, as its prompt asks (build's
 # take: a new record of its is a change unless it says otherwise).
-_ask10() { printf x >> "$T/calls"; printf 'BUSTEP: done — reads the flag once in main\nstep: %s\nquote: core/x.sh | x\n\n%s: holds — -h prints it' "$_dp" "$_rq"; }
+_ask10() { printf x >> "$T/calls"; printf 'BUSTEP: done — reads the flag once in main\nstep: %s\n\n%s: holds — -h prints it' "$_dp" "$_rq"; }
 for _h10 in _hout ""; do
     : > "$T/calls"; zb_rec_reply_take "$T/os10-${_h10:-none}.json" "$_msg" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask10 "the prompt" $_h10 > /dev/null 2>&1
     assert_eq "[OS10] a change naming the step is its status on it (hold: ${_h10:-none}): written, asked once" "0|1" "$?|$(wc -c < "$T/calls" | tr -d ' ')"
