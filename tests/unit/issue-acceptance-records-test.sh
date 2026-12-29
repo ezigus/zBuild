@@ -332,7 +332,8 @@ _setup s24; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ"
 _IAR_ANSWER_3=$'IAPUSH-1: confirmed — it is not reported\nquote: p.sh | this line is not in the file at all'; _run
 assert_eq "[IAR24] confirmed quoting the finding's own quote: refused, as every answer is (ADR-077 §9); it stays unchecked" "fail|yes" \
     "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | if (.fields.unchecked // "") != "" then "yes" else "no" end')"
-assert_contains "[IAR24] ...saying why" "$(cat "$_IAR_PROMPT")" "IAPUSH-1's quote is its own record's"
+# Decision: a quote is compared by where it lands — the finding's own quote, never found, lands nowhere: refused as not found.
+assert_contains "[IAR24] ...saying why" "$(cat "$_IAR_PROMPT")" "IAPUSH-1's quote is not a whole line of p.sh"
 _setup s23; _IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nRQPATH-1: holds — none'
 _IAR_ANSWER_2="" _IAR_ANSWER_3="IAPUSH-1: overturned — it should never be asked"; _run
 assert_eq "[IAR23] no finding unchecked: one call, no check, the finding stands" "1|fail|open" \

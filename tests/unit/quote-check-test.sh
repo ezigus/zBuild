@@ -112,6 +112,7 @@ assert_contains "[QC6] a piece of a word is no word" "$(_c 'issue: run sto' 'iss
 # ── QC7 ──────────────────────────────────────────────────────────────────────
 print_test_section "QC7: a pattern of files"
 assert_eq "[QC7] an ADR's line, for code narrowed to ADRs" "ok" "$(_c 'code: docs/adr/fixture-x.md | A run stops at its time limit.' 'code.adr')"
+assert_eq "[QC7] ...named from ./, the same file" "ok" "$(_c 'code: ./docs/adr/fixture-x.md | A run stops at its time limit.' 'code.adr')"
 assert_contains "[QC7] another file's line is refused" "$(_c 'code: a.sh | new_line_two = 4 and more' 'code.adr')" "no: names a.sh: quote code: <file> | <a line of an ADR, from docs/adr/>"
 
 cleanup_test_env

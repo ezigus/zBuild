@@ -72,12 +72,14 @@ _zb_rec_qh_places_v() {
     [[ -n "$_k" ]]
 }
 
-# _zb_rec_qh_body_v <var> <quote> — the quote without its label, spaced as one.
-_zb_rec_qh_body_v() {
-    local -n _zqhb="$1"; local _q="$2"; local -a _zqhb_w=()
-    zb_quote_places_load
-    [[ "$_q" =~ ^([a-z]+(-[a-z]+)*):[[:space:]]*(.*)$ && -n "${_ZB_QP_IN[${BASH_REMATCH[1]}]+x}" ]] && _q="${BASH_REMATCH[3]}"
-    read -r -a _zqhb_w <<< "$_q"; _zqhb="${_zqhb_w[*]}"
+# _zb_rec_qh_own_v <var> <own quote> <about> — where a record's own quote lands,
+# read in every place (its label, else its shape, says which); a quote no
+# longer found lands nowhere, and no answer's quote is it.
+_zb_rec_qh_own_v() {
+    local -n _zqho="$1"; local _w=""
+    _zqho=$'\x1d'
+    zb_quote_check_v _w "$2" "code code-before test issue record" "$3" && zb_quote_landing_v _zqho
+    return 0
 }
 
 # zb_rec_quote_hold <ops-var> <soft-var> <by> <stage-json> — each quote the reply gives
@@ -103,10 +105,10 @@ zb_rec_quote_hold() {
         _w=""
         if [[ -z "$_pl" ]]; then
             _tn="${_f[3]#*.}"; _w="${_f[1]}'s quote cannot be given: ${_f[3]:+a ${_tn:-${_f[3]%.}} has no field quote}${_f[3]:-an answer of yours has no quote}"
-        elif [[ -n "${_f[5]}" ]] && { _zb_rec_qh_body_v _qb "${_f[4]}"; _zb_rec_qh_body_v _ob "${_f[5]}"; [[ "$_qb" == "$_ob" ]]; }; then
-            _w="${_f[1]}'s quote is its own record's: an answer quotes what shows it, never the line it answers"
         elif ! zb_quote_check_v _w "${_f[4]}" "$_pl" "${_f[6]}"; then
             _w="${_f[1]}'s quote $_w"
+        elif [[ -n "${_f[5]}" ]] && { zb_quote_landing_v _qb; _zb_rec_qh_own_v _ob "${_f[5]}" "${_f[6]}"; [[ "$_qb" == "$_ob" ]]; }; then
+            _w="${_f[1]}'s quote is its own record's: an answer quotes what shows it, never the line it answers"
         else _w=""; fi
         [[ -n "$_w" ]] || continue
         # A claim is never lost to its quote: a new record is kept, marked

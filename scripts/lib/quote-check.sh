@@ -23,10 +23,11 @@ _ZB_QUOTE_CHECK_LOADED=1
 source "${BASH_SOURCE[0]%/*}/quote-places.sh"
 # shellcheck source=judge-quotes.sh
 declare -F judge_quote_check_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/judge-quotes.sh"
+declare -F zb_trace_path_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/trace.sh"
 
 # The line and the place the last quote was found in, for the caller.
 # shellcheck disable=SC2034
-ZB_QUOTE_LINE="" ZB_QUOTE_PLACE=""
+ZB_QUOTE_LINE="" ZB_QUOTE_PLACE="" ZB_QUOTE_PATH=""
 declare -gA _ZB_QC_ADDED=() _ZB_QC_RECWORDS=()
 
 # zb_quote_where <name=value>… — where a stage's quotes are looked for: repo,
@@ -175,6 +176,23 @@ _zb_qc_record_words_v() {
     [[ -n "$_zqr" ]]
 }
 
+# _zb_qc_path_v <var> <path> — <path> as the check resolves it: no marks around
+# it, no ./, a//b as a/b, the repository's own absolute prefix taken off.
+_zb_qc_path_v() {
+    local -n _zqp="$1"; local _r="${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}"
+    zb_trace_path_v _zqp "$2"; _r="${_r%/}"
+    [[ "$_zqp" == "$_r"/* ]] && _zqp="${_zqp#"$_r"/}"
+    return 0
+}
+
+# zb_quote_landing_v <var> — where the quote zb_quote_check_v last found lands:
+# its file (or record, or the issue) and its line (or words), spaced as one; two
+# quotes that land in one place are one quote, however each was written.
+zb_quote_landing_v() {
+    local -n _zql2="$1"; local -a _w=()
+    read -r -a _w <<< "$ZB_QUOTE_LINE"; _zql2="$ZB_QUOTE_PATH|${_w[*]}"
+}
+
 # _zb_qc_in <why_var> <entry> <body> <about> — <body> in the place <entry> names.
 _zb_qc_in() {
     local -n _zqi="$1"; local _e="$2" _b="$3" _p="${2%%.*}" _jqs_path _jqs_txt _id _wd _says
@@ -182,6 +200,8 @@ _zb_qc_in() {
     case "${_ZB_QP_MATCH[$_p]:-}" in
         line)
             _judge_quote_split "$_b" || { _zqi="is not $_says"; return 1; }
+            # One name a file: as the check resolves it, for every comparison (ADR-077 §9).
+            _zb_qc_path_v _jqs_path "$_jqs_path"; ZB_QUOTE_PATH="$_jqs_path"
             # shellcheck disable=SC2053  # a narrowing's pattern is meant to match
             [[ "$_e" != *.* || "${_ZB_QP_HOW[$_e]}" == + || "$_jqs_path" == ${_ZB_QP_HOW[$_e]} ]] \
                 || { _zqi="names $_jqs_path: quote $_says"; return 1; }
@@ -197,10 +217,10 @@ _zb_qc_in() {
                 [[ "$_b" =~ ^([A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+)[[:space:]]*\|[[:space:]]*(.*)$ ]] && { _id="${BASH_REMATCH[1]}"; _b="${BASH_REMATCH[2]}"; }
                 [[ -n "$_id" ]] || { _zqi="is not $_says"; return 1; }
                 _zb_qc_record_words_v _wd "$_id" || { _zqi="names $_id, which is no record"; return 1; }
-                _zb_unclear_words_hold "$_wd" "$_b" && return 0
+                _zb_unclear_words_hold "$_wd" "$_b" && { ZB_QUOTE_PATH="$_id"; ZB_QUOTE_LINE="$_b"; return 0; }
                 _zqi="is not in $_id's words: \"${_b:0:100}\" — copy them from that record"; return 1
             fi
-            _zb_unclear_words_hold "${ZB_QUOTE_ISSUE:-}" "$_b" && return 0
+            _zb_unclear_words_hold "${ZB_QUOTE_ISSUE:-}" "$_b" && { ZB_QUOTE_PATH="issue"; ZB_QUOTE_LINE="$_b"; return 0; }
             _zqi="is not in the issue's words: \"${_b:0:100}\" — copy the issue's own words"; return 1 ;;
         *) _zqi="names $_p, a place the engine does not have"; return 1 ;;
     esac
@@ -213,7 +233,7 @@ _zb_qc_in() {
 # shellcheck disable=SC2034  # ZB_QUOTE_LINE and ZB_QUOTE_PLACE are the caller's
 zb_quote_check_v() {
     local -n _zqc="$1"; local _zqc_q="$2" _zqc_es="$3" _zqc_ab="${4:-}" _zqc_lab="" _zqc_body _zqc_e _zqc_cand="" _zqc_forms _jqs_path _jqs_txt _zqc_w=""
-    _zqc="" ZB_QUOTE_LINE="" ZB_QUOTE_PLACE=""
+    _zqc="" ZB_QUOTE_LINE="" ZB_QUOTE_PLACE="" ZB_QUOTE_PATH=""
     zb_quote_places_load || { _zqc="cannot be checked: the engine's list of places cannot be read"; return 1; }
     _zqc_q="${_zqc_q#"${_zqc_q%%[![:space:]]*}"}"; _zqc_q="${_zqc_q%"${_zqc_q##*[![:space:]]}"}"
     zb_quote_places_say_v _zqc_forms "$_zqc_es"

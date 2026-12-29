@@ -17,6 +17,9 @@
 # QH4 [change] an answer that confirms or disputes a record quotes something
 #              other than that record's own quote
 # QH5 [change] a new record's quote is checked the same way
+# QH7 [change] the own-quote rule compares where a quote lands, not its text:
+#              ./a.sh, `a.sh`, the absolute path, a value in quote marks, and a
+#              line cut short with … are each refused as the record's own quote
 # QH6 [change] a stage's prompt shows each type's quote: line from its stage
 #              file, in the words its refusal names (zb_quote_form_v); one
 #              of several places, each; an answer's, the stage's answer_quotes
@@ -133,6 +136,22 @@ assert_contains "[QH4] its record's own quote is asked again, named" "$(cat "$PR
     "$_lf's quote is its own record's: an answer quotes what shows it, never the line it answers"
 assert_eq "[QH4] ...and the answer with another quote is taken" "code: a.sh | the lock is released here" \
     "$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg i "$_lf" "$ZB_REC_JQ"'.answers[]? | select(.id == $i) | (.note.quote // .quote // "")' "$BU" 2>/dev/null)"
+
+# ── QH7 ──────────────────────────────────────────────────────────────────────
+print_test_section "QH7: the own quote, wherever it is written from"
+_qh7() {   # <quote> — the answer's quote, then a true other one
+    REPLY1="$_lf: fixed — the lock is released now
+quote: $1"
+    REPLY2="$_lf: fixed — the lock is released now
+quote: code: a.sh | the lock is released here"
+    _take "$BU" "$SBU" build "$_lf" "$_lf" "$LU" "$BU"
+    grep -c "$_lf's quote is its own record's\|$_lf's quote is not a whole line" "$PROMPTS"
+}
+assert_eq "[QH7] ./a.sh is its own quote" "1" "$(_qh7 'code: ./a.sh | new_line = 3')"
+assert_eq "[QH7] \`a.sh\` is its own quote" "1" "$(_qh7 'code: `a.sh` | new_line = 3')"
+assert_eq "[QH7] the absolute path is its own quote" "1" "$(_qh7 "code: $R/a.sh | new_line = 3")"
+assert_eq "[QH7] the line in quote marks is its own quote" "1" "$(_qh7 'code: a.sh | "new_line = 3"')"
+assert_eq "[QH7] the line cut short with … is refused" "1" "$(_qh7 'code: a.sh | new_line…')"
 
 # ── QH5 ──────────────────────────────────────────────────────────────────────
 print_test_section "QH5: a new record's quote"
