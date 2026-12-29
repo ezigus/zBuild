@@ -44,7 +44,7 @@
 # TR18 [change] (ADR-077 §5) test-author closes its already-done finding once
 #             it no longer finds it, saying why: no longer open, it ends no
 #             round
-# TR20 [change] (ADR-069 §7, ADR-077 §9) a finding of its kept unchecked is
+# TR20 [change] (ADR-068 §6, ADR-077 §9) a finding of its kept unchecked is
 #             judged by its check call, though no test is: confirmed with a
 #             quote it stands (and ends the round); overturned with one it is
 #             dropped; with none unchecked, no check call is made

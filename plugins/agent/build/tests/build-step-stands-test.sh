@@ -18,7 +18,7 @@
 # SQ7 [review] a leading elision mark (... or …) is set aside like a trailing one
 # SQ8 [review] a quote is tried as written and with its escapes read before it
 #          is refused as part of more than one line
-# SU1 [change] (ADR-069 §7, ADR-077 §9) a finding of build's check kept
+# SU1 [change] (ADR-068 §6, ADR-077 §9) a finding of build's check kept
 #          unchecked keeps the try from passing, and the next check judges it,
 #          though no step is judged again: confirmed with a quote it stands;
 #          overturned with one it is dropped and the try passes

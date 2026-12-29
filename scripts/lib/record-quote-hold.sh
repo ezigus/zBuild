@@ -94,8 +94,8 @@ _zb_rec_qh_own_v() {
 
 # _zb_rec_qh_added_load <by> <check> — the lines this change added, by one git
 # call for every file a quote of the reply names in a place narrowed to them,
-# read once a take (zb_rec_reply_take clears them: the tree may have moved since
-# the last call), never again on its re-ask's passes (ADR-065).
+# read anew for each reply (zb_rec_reply_take clears them after each ask: the
+# model may have changed files), never again on one reply's passes (ADR-065).
 _zb_rec_qh_added_load() {
     local _all="${_ZB_REC_REPLY_QUOTES:-}" _e _pl _x _jqs_path _jqs_txt _p; local -a _f=() _fs=()
     zb_quote_places_load || return 0

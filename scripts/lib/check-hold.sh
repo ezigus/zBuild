@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/check-hold.sh — a stage's check call on its own findings, the
-# rules every such check holds a reply to (ADR-069 §7, ADR-077 §9): a lens's
+# rules every such check holds a reply to (ADR-068 §6, ADR-077 §9): a lens's
 # check, and the check calls of issue-acceptance, test-author and build on a
 # finding of theirs kept unchecked.
 #

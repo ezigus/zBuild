@@ -25,7 +25,7 @@
 # D5 [change] a reported requirement counts as handled for ending the call
 # D6 [change] (#2677) the finding names the kind that must change: a design
 #             part for a report that holds, or one kept unchecked that its
-#             check confirms (ADR-069 §7)
+#             check confirms (ADR-068 §6)
 # U1 [change] (#2474) a SPEC its check finds no test can prove ends the round:
 #             the stage fails, its finding for design
 # D7 [change] (review on #2569; #2677 step 4) it is test-author's record naming
