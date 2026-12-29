@@ -40,7 +40,7 @@ R="$(setup_git_temp_repo quote-check)"
     git add -A; git commit -q -m base
     git checkout -q -b feature
     printf 'kept_line = 1\nnew_line = 3\nnew_line_two = 4\nlong_line = the words of a long line\nfi\n' > a.sh
-    mkdir -p docs/adr; printf 'A run stops at its time limit.\n' > docs/adr/ADR-001-x.md
+    mkdir -p docs/adr; printf 'A run stops at its time limit.\n' > docs/adr/fixture-x.md
     mkdir -p tests; printf 'assert_eq "x" "$y"\n' > tests/t-test.sh
     git add -A; git commit -q -m feature
 )
@@ -100,7 +100,7 @@ assert_contains "[QC6] a piece of a word is no word" "$(_c 'issue: run sto' 'iss
 
 # ── QC7 ──────────────────────────────────────────────────────────────────────
 print_test_section "QC7: a pattern of files"
-assert_eq "[QC7] an ADR's line, for code narrowed to ADRs" "ok" "$(_c 'code: docs/adr/ADR-001-x.md | A run stops at its time limit.' 'code.adr')"
+assert_eq "[QC7] an ADR's line, for code narrowed to ADRs" "ok" "$(_c 'code: docs/adr/fixture-x.md | A run stops at its time limit.' 'code.adr')"
 assert_contains "[QC7] another file's line is refused" "$(_c 'code: a.sh | new_line_two = 4 and more' 'code.adr')" "no: names a.sh: quote code: <file> | <a line of an ADR, from docs/adr/>"
 
 cleanup_test_env
