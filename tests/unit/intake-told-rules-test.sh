@@ -100,8 +100,8 @@ _row_w TR2 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype
 _row_w TR2 'RQFLAG-1: rejudge — the words changed' "only your stage's code moves a requirement to rejudge, when the issue's words for it change" "$(_with_list)"
 Q=$'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.'
 QL="$TEST_TEMP_DIR/qlist"; W=("$Q") C=('LOOP_COMPLETE'); _go "$QL"
-_row_w TR2 'RQASKQ-1: wrong — it is clear' \
-    "the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, answers a finding of its checks (missing, misread, not-asked, already-true, contradicts-adr, gone) by its id, or closes a finding of its own" "$QL"
+# A question of its own is never answered fixed or wrong, as every reader holds (ADR-077 §5.3).
+_row_w TR2 'RQASKQ-1: wrong — it is clear' "is never answered fixed or wrong" "$QL"
 # #2660's stop: the writing call closes its own question too, in the form its reader holds it to.
 _row_w TR2 'RQASKQ-1: closed — the issue is clear now' "is closed saying answered: <the issue's words that answer it>, or not needed: <why>" "$QL"
 _row_w TR2 'RQCODE-1: removed — not wanted' "is removed only once the issue no longer states it" "$(_with_list)"

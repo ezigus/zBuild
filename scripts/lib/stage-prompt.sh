@@ -447,7 +447,8 @@ zb_record_form_v() {
 # reader takes a finding of its own, in place of fixed, wrong or closed (#2660).
 zb_record_answer_form_v() {
     local -n _zraf="$1"; local other="" _fk="" _fl="" _fd="" _w _mk=0 _own="A finding of yours: answer it fixed or wrong by its id, saying why, or close it once you no longer find it:
-<its id>: closed — <why you no longer find it>"
+<its id>: closed — <why you no longer find it>
+A question of yours is never answered fixed or wrong: close it, saying why."
     [[ -n "${5:-}" ]] && _own="$5"
     zb_run_fix_kinds_v _fk _fl _fd
     for _w in $2; do [[ " $_fk " == *" $_w "* ]] && _mk=1; done

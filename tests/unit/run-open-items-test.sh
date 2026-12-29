@@ -281,13 +281,20 @@ assert_contains "[R5] the end-of-run banner says it" "$_e5" "its last try: the i
   eb_emit_event "pipeline.end" "status=failed" "reason=out_of_tries:intake" >/dev/null 2>&1 )
 assert_contains "[R5] the live status comment says it" "$(rsc_render_body "$_s5/events.jsonl" "$_s5")" \
     "its last try: the issue's requirements could not be written"
+# (scope review) the engine's own stop lines too: run_end_words given no reason
+# of the stage reads it from the run's state dir, which the engine sets; given
+# "" it says none.
+assert_contains "[R5] the engine's stop line (no reason given) says it" \
+    "$(ZBUILD_STATE_DIR="$_s5" run_end_words out_of_tries:intake 0)" "its last try: the issue's requirements could not be written"
+assert_eq "[R5] ...and given \"\" says none" "stopped: intake found no way forward in its tries" \
+    "$(ZBUILD_STATE_DIR="$_s5" run_end_words out_of_tries:intake 0 "")"
 # (security review) the end words leave the machine as the open items do:
 # through the scope redactor, so a private path a reason names is hidden.
 printf '+ ./\n' > "$_s5/scope-manifest.md"
 _o5="$(run_text_outbound "$_s5" "stopped: intake — its last try: the change touched .zbuild/secrets/key.txt")"
 assert_eq "[R5] the end words, cleaned for GitHub, hide a private path" "no|yes" \
     "$([[ "$_o5" == *".zbuild/secrets/key.txt"* ]] && echo yes || echo no)|$([[ "$_o5" == *"<private>"* ]] && echo yes || echo no)"
-assert_contains "[R5] ...and when cleaning fails, still says why the run stopped, without the stage's reason" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" '[[ -n "$words" ]] || words="$(run_end_words "$end_reason"'
+assert_contains "[R5] ...and when cleaning fails, still says why the run stopped, without the stage's reason" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" '[[ -n "$words" ]] || words="$(run_end_words "$end_reason" "$(open_items_count "$ZBUILD_STATE_DIR")" "")"'
 assert_contains "[R5] the pipeline workflow cleans its end words so" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" 'words="$(run_text_outbound "$ZBUILD_STATE_DIR"'
 assert_contains "[R5] the pipeline workflow's end words carry it" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" 'run_end_why "$ZBUILD_STATE_DIR"'
 

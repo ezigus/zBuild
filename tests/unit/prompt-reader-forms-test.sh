@@ -19,6 +19,9 @@
 #     anew (its source, which follows its new words); a limit stays a limit
 #     (red-team review); a quote under the close of a finding that has one is
 #     still refused (design's question keeps the issue's words)
+# PF6 [change] a question of a stage's own is never answered fixed or wrong
+#     (ADR-077 §5.3, ADR-068 §3): every reader refuses it, in the words every
+#     writing prompt shows (scope review: design's reader took it)
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -124,6 +127,17 @@ zb_rec_apply "$D" design '[{"op":"new","kind":"finding","code":"DSASKQ","text":"
 DST='{"by":"design","prefix":"DS","creates":["design-part","finding"],"edits":true}'
 assert_contains "[PF5] design's question, quoting the issue, closed with another quote: refused, its quote kept" \
     "$(_read "$D" design "$DST" "DSASKQ-1" $'DSASKQ-1: closed — answered: the issue says so\nquote: words the issue never wrote')" "quote of DSASKQ-1"
+
+# ── PF6 ──────────────────────────────────────────────────────────────────────
+print_test_section "PF6: a question of your own is never answered fixed or wrong"
+D6="$TEST_TEMP_DIR/d6/design-output.json"; mkdir -p "${D6%/*}"
+zb_rec_apply "$D6" design '[{"op":"new","kind":"finding","code":"DSASKQ","text":"a or b; ASSUMED: a","fields":{"type":"question","about":"HYTEXT-1","fix":"issue-text","quote":"the words"}}]' > /dev/null
+for _w in fixed wrong; do
+    assert_contains "[PF6] design's own question answered $_w: refused" \
+        "$(_read "$D6" design "$DST" "DSASKQ-1" "DSASKQ-1: $_w — settled")" "DSASKQ-1 is a question of yours: it is never answered fixed or wrong"
+done
+_af6=""; zb_record_answer_form_v _af6 "design-part"
+assert_contains "[PF6] ...as the default answer form tells every stage" "$_af6" "A question of yours is never answered fixed or wrong"
 
 cleanup_test_env
 print_test_results

@@ -140,8 +140,11 @@ run_end_words() {
     local reason="${1:-}" n="${2:-0}" with="" last=""
     [[ "$n" =~ ^[0-9]+$ ]] || n=0
     [[ "$n" -gt 0 ]] && with=" with $(_open_items_n "$n" "open item")"
-    # #2660: why the stage's last try failed, one line, masked and capped as any reason.
-    [[ -n "${3:-}" ]] && { _run_end_clean_v last "$3"; last=" — its last try: $last"; }
+    # #2660: why the stage's last try failed, one line, masked and capped as any
+    # reason; not given, read from the run the engine set (every stop line says it).
+    local why="${3-}"
+    [[ $# -lt 3 && "$reason" == out_of_tries:?* ]] && why="$(run_end_why "${ZBUILD_STATE_DIR:-}" "$reason")"
+    [[ -n "$why" ]] && { _run_end_clean_v last "$why"; last=" — its last try: $last"; }
     case "$reason" in
         max_iterations)
             printf 'ran out of rounds%s' "$with" ;;

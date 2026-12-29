@@ -128,12 +128,12 @@ def fieldval($kn; $key; $val):
         elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
         elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
-          # An answer word on its own record (ADR-077 §5): holds is what its check states
-          # (rec_held); any finding of its own its writing call answers or closes
-          # (one rule, #2863). One it raised itself has no check to read an
-          # answer: fixed or wrong closes it, the answer its reason.
+          # An answer word on its own record (ADR-077 §5): holds is what its check states; a finding
+          # its writing call answers or closes (#2863), one it raised itself closed by it; never a question.
           | if (($K.answers // []) | index($hdr.state)) != null and ($K.states | index($hdr.state)) == null then
-              (if isfinding($K) and ($r | rec_handed($S.by))
+              (if isfinding($K) and ($r.fields.type // "") == "question"
+                 then bad("\($id) is a question of yours: it is never answered fixed or wrong; close it, saying why") | .ans[$id] = true
+               elif isfinding($K) and ($r | rec_handed($S.by))
                  then .ops += [{op: "move", id: $id, at: $r.state, to: rec_closeto, note: {text: "\($hdr.state) — \($hdr.text)"}, line: $k}]
                    | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
                elif (isfinding($K) | not) and ($S.closes != true)
