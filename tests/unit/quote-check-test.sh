@@ -29,6 +29,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/quote-check.sh
 source "$REPO_ROOT/scripts/lib/quote-check.sh"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
 
 print_test_header "one check for every quote"
 setup_test_env "quote-check"
@@ -49,7 +51,8 @@ export ZB_QUOTE_REPO="$R" ZB_QUOTE_BASE_COMMIT
 ZB_QUOTE_BASE_COMMIT="$(git -C "$R" rev-parse main 2>/dev/null || git -C "$R" rev-parse master)"
 export ZB_QUOTE_ISSUE="The run stops at 345 minutes, and says why."
 RF="$TEST_TEMP_DIR/design-output.json"
-printf '%s\n' '{"output":1,"records":[{"id":"DSSTEP-1","kind":"design-part","text":"adds the flag to the command","fields":{},"history":[]}]}' > "$RF"
+_ds=""; zb_rec_new_v _ds "$RF" design design-part DSSTEP "adds the flag to the command" '{"type":"decision"}'
+assert_eq "[QC1] (fixture) the record is made by the records library" "DSSTEP-1" "$_ds"
 export ZB_QUOTE_RECORDS="$RF"
 _c() { local w=""; zb_quote_check_v w "$1" "$2" "${3:-}" && printf 'ok' || printf 'no: %s' "$w"; }
 
@@ -90,7 +93,7 @@ printf 'made_now = 5\n' > "$R/new-file.sh"
 assert_eq "[QC4] a line of a file the change made and has not committed is a line it added" "ok" "$(_c 'code: new-file.sh | made_now = 5' 'code.added')"
 _w=""; zb_quote_check_v _w 'code: new-file.sh | made_now = 5' 'code.added'
 git -C "$R" add new-file.sh
-zb_quote_where repo="$R"
+zb_quote_where repo="$R"; _ZB_QC_ADDED=()   # a new try reads it anew
 assert_eq "[QC4] ...and once git tracks it, still a line it added" "ok" "$(_c 'code: new-file.sh | made_now = 5' 'code.added')"
 git -C "$R" rm -q --cached new-file.sh; mv "$R/new-file.sh" "$TEST_TEMP_DIR/"
 

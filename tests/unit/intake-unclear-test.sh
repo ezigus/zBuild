@@ -147,7 +147,8 @@ WRITE_REPLY_2=""
 _intake fresh
 assert_eq "[IU4] still bad after the re-ask: the run is not stopped" "pass" "$OUTCOME"
 # Decision: kept unchecked — the question is kept, marked unchecked, for intake's check to judge.
-assert_contains "[IU4] ...the question is kept, marked unchecked" "$(_unclear)|$(jq -r '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "")] | length' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" "RQASKQ-1 | \"Stale items vanish\""
+assert_contains "[IU4] ...the question is kept" "$(_unclear)" "RQASKQ-1 | \"Stale items vanish\""
+assert_eq "[IU4] ...marked unchecked" "1" "$(jq -r '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "")] | length' "$_REC" 2>/dev/null)"
 assert_contains "[IU4] ...and intake's result notes it" "$(_notes)" "Stale items vanish"
 
 # ── IU5 / IU6 ────────────────────────────────────────────────────────────────

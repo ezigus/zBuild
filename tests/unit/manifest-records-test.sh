@@ -217,8 +217,10 @@ assert_eq "[M8] places of the engine's list, and a narrowing code has, pass" "0|
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        quotes:*/}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M8] a type that carries a quote and lists no place fails, named" "1|yes" \
     "$_rc|$(_has "$_o" "records: type slow-file carries a quote and lists no place it may name: quotes: [place, …], of code, code-before, test, issue, record")"
-_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, quote?]}" 'outputs:' "$_out" "$_pth" "$_typ"
-assert_eq "[M8] ...an optional quote too" "0" "$_rc"
+_d8=("${_decl[@]/#        fields:*/        fields: [check, quote?]}"); _d8=("${_d8[@]/#        quotes:*/}")
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_d8[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M8] ...an optional quote too" "1|yes" \
+    "$_rc|$(_has "$_o" "records: type slow-file carries a quote and lists no place it may name")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        quotes:*/        quotes: [code, nowhere]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M8] a place the engine does not have fails, named" "1|yes" \
     "$_rc|$(_has "$_o" "records: type slow-file: nowhere is no place a quote may name; the places are code, code-before, test, issue, record")"
