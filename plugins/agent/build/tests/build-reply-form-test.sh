@@ -14,9 +14,8 @@
 #              reply that leaves it unanswered is asked again, naming it
 # BR3 [change] build's rules: a change record names a design step, one a step;
 #              asked again once (the call run again), then unusable; a done one
-#              quotes its line or says not needed — asked again once, then that
-#              change is left out with a note, the rest kept, so its step is
-#              still owed (audit E, F14: the one rule)
+#              with no quote is taken whatever its words say: no hold reads a
+#              claim's words to decide about its quote (ADR-077 §3)
 # BR4 [change] the step check reads the change records, and its check call is
 #              shown each one it judges (a done one too): a step with none is a
 #              finding of build's; a quote that is no line this branch added in
@@ -108,9 +107,13 @@ assert_eq "[BR3] a second record for a step, then one naming no step: unusable" 
 mv "$REC" "$REC.kept"
 _NQ=$'BUNOQT: done — read the flag\nstep: DSSTEP-1\n\nTAFAIL-1: fixed — the flag is kept now\nquote: scripts/zbuild | flag="$1"\n\nTAOWED-1: fixed — it reads scripts/zbuild now\nquote: scripts/zbuild | flag="$1"'
 _take "$_NQ" "$_NQ" > "$TEST_TEMP_DIR/br3"
-assert_eq "[BR3] a done change with no quote: asked again, then left out; the rest of the reply written" "0||1|0|fixed" \
+# No hold reads a claim's words to decide about its quote (ADR-077 §3): a
+# done change with no quote is taken whatever its words say; the step check
+# judges it.
+assert_eq "[BR3] a done change with no quote, its words saying nothing of why: taken, not asked again" "0||0|1|fixed" \
     "$(cat "$TEST_TEMP_DIR/br3")|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.kind == "change")] | length')|$(_rec '[.answers[] | select(.id == "TAFAIL-1")][0].state')"
-assert_contains "[BR3] ...with a note naming it" "${_BUILD_TAKE_NOTES:-}" "BUNOQT is done: quote the line that does it"
+_lacks3="${_BUILD_TAKE_NOTES:-}"
+if [[ "$_lacks3" != *"BUNOQT is done: quote"* ]]; then assert_pass "[BR3] ...with no note asking for a quote"; else assert_fail "[BR3] ...with no note asking for a quote" "$_lacks3"; fi
 mv "$REC.kept" "$REC"
 _take $'BUSTEP-1: done — read the flag, kept in flag\nquote: scripts/zbuild | flag="$1"' > /dev/null
 

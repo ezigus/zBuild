@@ -130,8 +130,12 @@ assert_contains "[PF5] ...but not limit: false: a limit stays a limit" \
 D="$TEST_TEMP_DIR/d5/design-output.json"; mkdir -p "${D%/*}"
 zb_rec_apply "$D" design '[{"op":"new","kind":"finding","code":"DSASKQ","text":"a or b; ASSUMED: a","fields":{"type":"question","about":"HYTEXT-1","fix":"issue-text","quote":"the real words"}}]' > /dev/null
 DST='{"by":"design","prefix":"DS","creates":["design-part","finding"],"edits":true}'
-assert_contains "[PF5] design's question, quoting the issue, closed with another quote: refused, its quote kept" \
-    "$(_read "$D" design "$DST" "DSASKQ-1" $'DSASKQ-1: closed — answered: the issue says so\nquote: words the issue never wrote')" "quote of DSASKQ-1"
+# A quote belongs to the words it was given with (ADR-077 §3): the close's goes
+# with the close's words; the question keeps its own with its own words.
+zb_rec_apply "$D" design "$(_ops "$D" design "$DST" "DSASKQ-1" $'DSASKQ-1: closed — answered: the issue says so\nquote: other words of the issue')" > /dev/null
+assert_eq "[PF5] design's question, quoting the issue, closed with another quote: the question keeps its own" \
+    "the real words|other words of the issue" \
+    "$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[0] | "\(rec_said[0].quote)|\(rec_quote)"' "$D")"
 
 # ── PF6 ──────────────────────────────────────────────────────────────────────
 print_test_section "PF6: a question of your own is never answered fixed or wrong"

@@ -103,7 +103,7 @@ QL="$TEST_TEMP_DIR/qlist"; W=("$Q") C=('LOOP_COMPLETE'); _go "$QL"
 # A question of its own is never answered fixed or wrong, as every reader holds (ADR-077 §5.3).
 _row_w TR2 'RQASKQ-1: wrong — it is clear' "is never answered fixed or wrong" "$QL"
 # #2660's stop: the writing call closes its own question too, in the form its reader holds it to.
-_row_w TR2 'RQASKQ-1: closed — the issue is clear now' "is closed saying answered: <the issue's words that answer it>, or not needed: <why>" "$QL"
+_row_w TR2 'RQASKQ-1: closed — the issue is clear now' "is closed saying answered: <how the issue answers it>, or not needed: <why>" "$QL"
 _row_w TR2 'RQCODE-1: removed — not wanted' "is removed only once the issue no longer states it" "$(_with_list)"
 _row_w TR2 $'RQFLAG: open — Add a flag that prints\nsource: HYTEXT-1:2' "never a paraphrase or a part of a sentence"
 _row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding' "quote: <the issue's unclear words, copied as they are>"
@@ -127,10 +127,10 @@ _row_c TR3 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype
 # #2660's sweep: the finding block shows a quote: line, which a not-asked may not have.
 _row_c TR3 $'RQNOTA: open — a note on when to run it — ACCEPTED IF: it is not listed\nkind: finding\ntype: not-asked\nabout: RQPRNT-1\nquote: Print its value when set.' \
     "a not-asked has no field quote"
-W=("$Q") C=('RQASKQ-1: closed — answered: words the issue never wrote' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cqa"
+W=("$Q") C=($'RQASKQ-1: closed — answered: it is clear\nquote: words the issue never wrote' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cqa"
 _told TR3 "$CJ" "quote the issue's own words that answer it"
 W=("$Q") C=('RQASKQ-1: closed — because' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cq"
-_told TR3 "$CJ" "is closed saying answered: <the issue's words that answer it>, or not needed: <why>"
+_told TR3 "$CJ" "is closed saying answered: <how the issue answers it>, or not needed: <why>"
 # The check's last rule: the shared reader refuses every other line first, so
 # only the prompt is read for it.
 assert_contains "[TR3] the check is told what it does, and nothing else" "$(_flat "$(_nth "$CJ" 1)")" \
@@ -182,7 +182,7 @@ NOHOLD=1 W=("$Q") C=('RQASKQ-1: closed — because' 'LOOP_COMPLETE'); _go "$TEST
 _a5="$(grep -vxF -f <(printf '%s\n' "$(_nth "$CJ" 1)") <<< "$(_nth "$CJ" 2)")"
 assert_contains "[TR5] the ask again names the status still owed" "$(_flat "$_a5")" "is owed an answer"
 assert_contains "[TR5] ...and, in the same ask, the question closed in the wrong form" "$(_flat "$_a5")" \
-    "is closed saying answered: <the issue's words that answer it>, or not needed: <why>"
+    "is closed saying answered: <how the issue answers it>, or not needed: <why>"
 NOHOLD=""
 
 cleanup_test_env

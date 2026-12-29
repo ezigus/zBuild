@@ -90,7 +90,7 @@ print_test_section "DU1/DU2: #1764's carried question"
 _fresh; _run "$OK"$'\n\n'"$ANSWERED"
 _P="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
 assert_contains "[DU1] the check is shown the carried question" "$_P" "- DSASKQ-1 (answer this): a new comment, or the ADR-064 one?; ASSUMED: the ADR-064 one"
-assert_contains "[DU1] ...and the answer forms" "$_P" "<its id>: closed — <the issue's words that answer it>"
+assert_contains "[DU1] ...and the answer forms" "$_P" "<its id>: closed — answered: <how the issue answers it>"
 assert_contains "[DU1] ...and the issue's words to judge it against: its text, under Records" "$_P" "- HYTEXT-1: the issue body: the issue; form: body; parts: [1] the issue [2] The holder is in the run-status comment."
 assert_eq "[DU2] the answer is taken" "" "$_DESIGN_VAL_OUTCOME"
 assert_eq "[DU2] the check retires the question, with the issue's words" "closed|the comment ADR-064 already posts and edits for every run" "$FX"
@@ -112,7 +112,7 @@ print_test_section "DU4: asked again"
 _fresh; _run "$OK"
 assert_eq "[DU4] no answer for the question: it stays open, the check not unusable" ":open:2" "$_DESIGN_VAL_OUTCOME:${FX%%|*}:$(_calls)"
 assert_contains "[DU4] ...asked again, naming it" "$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P_FILE")" "DSASKQ-1"
-_fresh; _run "$OK"$'\n\nDSASKQ-1: closed — a label holds it'
+_fresh; _run "$OK"$'\n\nDSASKQ-1: closed — answered: a label holds it\nquote: a label holds it'
 assert_eq "[DU4] an answer quoting words not in the issue: not used, the question stays open" ":open:2" "$_DESIGN_VAL_OUTCOME:${FX%%|*}:$(_calls)"
 assert_contains "[DU4] ...the re-ask says so" "$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P_FILE")" "not in the issue"
 

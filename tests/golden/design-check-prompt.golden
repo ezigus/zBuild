@@ -86,8 +86,9 @@ For every question under TO JUDGE (a finding of the plan's, its
 assumption after ASSUMED:): confirm it when the issue still leaves it open —
 <its id>: confirmed — <why the issue still leaves it open>
 — or retire it, when the issue answers it, quoting the issue's words that
-answer it, copied as they are (they are checked against the issue) —
-<its id>: closed — <the issue's words that answer it>
+answer it under it, copied as they are (they are checked against the issue) —
+<its id>: closed — answered: <how the issue answers it>
+quote: <the issue's words that answer it>
 — or when it is not needed —
 <its id>: closed — not needed: <why>
 
@@ -96,7 +97,7 @@ the record it is about, of the requirement, or <file> | <one line of it> for
 new-owner and status. It is checked: one that is not there makes the answer
 unusable.
 
-A new record has a code and no number: the number is added for you. A record's words go on its record line. A line starting with "| " carries on the line just above it, so a record's "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record's own line. Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.
+A new record has a code and no number: the number is added for you. A record's words go on its record line. A line starting with "| " carries on the line just above it, so a record's "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record's own line. A quote goes with the words it is under: a record given new words with no quote: line under them has no quote. Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.
 
 Every assumption the change makes about something outside its own code is
 named and handled: a service, a repository setting (a label, a branch rule, a

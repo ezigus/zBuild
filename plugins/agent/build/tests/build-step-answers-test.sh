@@ -27,7 +27,8 @@
 # BS4 [R1] a "done" whose quote is in a file outside the step's areas is refused without asking the check
 # BS5 [R2] steps answered not needed with their reasons go to the check with
 #          the done ones, in one call; reasons it accepts pass; one with no
-#          reason is refused before the check is asked
+#          reason goes to the check as well (no hold reads its words, ADR-077
+#          §3), and the check's refusal keeps the try from passing
 # BS15 #1764 run 44417314654's case: a not-needed reason the check says does
 #          not hold: unusable, its finding about step 1's answer
 # BS16 [ADR-067 §7] an accepted answer is kept while it and its step's files
@@ -254,13 +255,13 @@ assert_eq "[BS5] reasons the check accepts: build passes, with no finding, after
 assert_contains "[BS5] the check is shown the reason" "$(cat "$JPROMPT" 2>/dev/null)" "release.sh already removes the label"
 assert_contains "[BS5] build's summary carries the answer" "$(cat "$AD/build-summary.md" 2>/dev/null)" \
     "DSAMND-1: not needed: claim_coordinator_claim already adds zbuild:claimed"
-# Audit E, F14 (one rule): the answer with no reason is asked again once, then
-# left out with a note; the rest is kept and judged; its step is still owed.
-JUDGE_REPLY="$OK2"
+# No hold reads its words to decide about its quote (ADR-077 §3): the answer
+# with no reason goes to the check with the rest, and the check refuses it.
+JUDGE_REPLY="$(_chk x BUAMND-1 "it gives no reason the step is not needed")"$'\n\n'"$OK2"
 _run bs5b $'BUAMND: done — not needed\nstep: DSAMND-1\n\n'"$DONE2"
-assert_eq "[BS5] a not needed with no reason: left out, never done, so the try does not pass" "no|no" \
-    "$([[ "$(_outcome)" == pass ]] && echo yes || echo no)|$(jq -r '[.records[]? | select(.kind == "change" and .fields.step == "DSAMND-1" and .state == "done")] | if length > 0 then "yes" else "no" end' "$AD/build-output.json" 2>/dev/null || echo no)"
-assert_contains "[BS5] ...with a note saying why" "$(jq -r '.data.notes // ""' "$AD/build-output.json" 2>/dev/null)" "is done: quote the line that does it"
+assert_eq "[BS5] a not needed with no reason: judged with the rest, refused, so the try does not pass" "no|1" \
+    "$([[ "$(_outcome)" == pass ]] && echo yes || echo no)|$(_ncalls)"
+assert_contains "[BS5] ...the check's finding is about it" "$(_findings)" "BUAMND-1|it gives no reason"
 assert_contains "[BS5] ...and the rest is kept: the other step's answer is judged" "$(cat "$JPROMPT" 2>/dev/null)" "release.sh"
 
 # ── BS15–BS17: a not-needed is judged ────────────────────────────────────────

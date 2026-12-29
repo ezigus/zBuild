@@ -208,10 +208,11 @@ _ireq_hold() {
             elif $call == "write" and $o.op == "reword" and $r != null and $r.kind == "requirement" then .ops += [$o]
             # Either call closes a finding of its own (ADR-077 §5: one rule), in the one form.
             elif $o.op == "move" and $r != null and ($r | rec_isfinding) and $o.to == rec_closeto then
-              (($o.note.text // "") | capture("^\\s*answered\\s*:\\s*(?<q>.*)$"; "i").q // null) as $q
-              | if $q == null and (($o.note.text // "") | test("^\\s*not needed\\s*:"; "i") | not) then
-                  .hard += ["line \($o.line): \($o.id) is closed saying answered: <the issue'"'"'s words that answer it>, or not needed: <why>"]
-                else .ops += [$o] | if $q != null then .answers += [{id: $o.id, q: $q, line: $o.line}] else . end end
+              # Its quote, when it gives one, is checked, whatever its words say (ADR-077 §3).
+              ($o.note.quote // "") as $q
+              | if (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i") | not) then
+                  .hard += ["line \($o.line): \($o.id) is closed saying answered: <how the issue answers it>, or not needed: <why>"]
+                else .ops += [$o] | if $q != "" then .answers += [{id: $o.id, q: $q, line: $o.line}] else . end end
             # An edit is held as a creation is (#2678): a requirement an edit
             # makes a limit is held to the limit'"'"'s rule.
             elif $o.op == "field" and $r != null and $o.after.kind == "requirement" and $o.after.fields.limit == true
@@ -253,12 +254,12 @@ _ireq_hold() {
         _ireq_in_norm "$text" "$_IREQ_NI" \
             && _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$code is a limit, and the issue still states it (\"${text:0:80}\"): a limit is removed only once the issue no longer states it"
     done <<< "${_ZB_REC_HOLD_X[2]:-}"
-    # The words that answer a question are the issue's (#2571); a close whose
-    # words are not is left out with a note, the question still open (F14).
+    # A close's quote is the issue's words (#2571); a close quoting others is
+    # left out with a note, the question still open (F14).
     while IFS=$'\x1f' read -r code q l; do
         [[ -n "$code" ]] || continue
         _zb_unclear_words_hold "$_IREQ_ISSUE" "$q" \
-            || zb_rec_hold_leave "$l" "$code is answered with words that are not in the issue: \"${q:0:100}\" — quote the issue's own words that answer it"
+            || zb_rec_hold_leave "$l" "$code is answered quoting words that are not in the issue: \"${q:0:100}\" — quote the issue's own words that answer it"
     done <<< "${_ZB_REC_HOLD_X[3]:-}"
     # A requirement is the issue's own words: asked again once, then kept (#2569).
     while IFS=$'\x1f' read -r code text; do

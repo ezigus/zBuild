@@ -89,32 +89,24 @@ _build_msg_v() {
 }
 
 # _build_hold <ops> — build's rules on its reply (the take's hook). A change
-# record names a design step (step:), one record a step; one done quotes a line
-# (<file> | <line>) or says "not needed: <why>": one that does neither is left
-# out with a note, the rest kept, so its step is still owed (audit E, F14: the
-# one rule). A finding of build's is about a design step, for design. Reads _BUILD_RECF and _BUILD_STEP_IDS (" <ids> ").
+# record names a design step (step:), one record a step; its quote, when it
+# has one, the step check checks, whatever its words say (ADR-077 §3). A
+# finding of build's is about a design step, for design. Reads _BUILD_RECF and _BUILD_STEP_IDS (" <ids> ").
 _build_hold() {
     local out _rf="$_BUILD_RECF" l w
     [[ -s "$_rf" ]] || _rf=/dev/null
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg steps "${_BUILD_STEP_IDS:- }" --slurpfile f "$_rf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         ([($f[0] // {}).records[]? | select(.kind == "change") | {key: (.fields.step // ""), value: .id}] | from_entries) as $have
         | ([($f[0] // {}).records[]? | {key: .id, value: .}] | from_entries) as $by
-        | ([.[] | select(.op == "field" and .field == "quote") | {key: .id, value: .value}] | from_entries) as $qf
         | def isstep($s): ($steps | contains(" \($s) "));
           def untraced($s): (($by[$s].fields.check // "") | . == "change-check" or . == "build-check") and ($by[$s].text // "" | test(" traces to no (design )?step"));
-          def doneok($t; $q): ($q // "") != "" or ($t | test("^\\s*not needed\\s*:"; "i"));
         reduce .[] as $o ({ops: [], hard: [], seen: {}, left: []};
           if $o.op == "new" and $o.kind == "change" then
             ($o.fields.step // "") as $s
             | if (isstep($s) | not) then .hard += ["line \($o.line): \($o.code) names no step of the plan: step: <one of the steps shown>"]
               elif $have[$s] != null then .hard += ["line \($o.line): step \($s) has your change record \($have[$s]): change it by its id"]
               elif .seen[$s] then .hard += ["line \($o.line): step \($s) has two change records in this reply: one a step"]
-              elif ($o.to // $o.state) == "done" and (doneok($o.text; $o.fields.quote) | not) then .left += ["\($o.line)\u001f\($o.code) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why> — left out"]
               else .seen[$s] = true | .ops += [$o | .fields.type = "step-work"] end
-          elif ($o.op == "move" or $o.op == "reword") and ($by[$o.id].kind // "") == "change"
-               and (($o.to // $by[$o.id].state) == "done")
-               and (doneok($o.note.text // ""; $qf[$o.id] // $by[$o.id].fields.quote) | not) then
-            .left += ["\($o.line)\u001f\($o.id) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why> — left out"]
           elif $o.op == "new" and ($o | rec_isfinding) then
             # For design (audit D5/F22, A2): about one design step, or one
             # finding of build'"'"'s about a file that traces to no step.

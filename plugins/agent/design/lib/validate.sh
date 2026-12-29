@@ -85,8 +85,9 @@ For every question under TO JUDGE (a finding of the plan's, its
 assumption after ASSUMED:): confirm it when the issue still leaves it open —
 <its id>: confirmed — <why the issue still leaves it open>
 — or retire it, when the issue answers it, quoting the issue's words that
-answer it, copied as they are (they are checked against the issue) —
-<its id>: closed — <the issue's words that answer it>
+answer it under it, copied as they are (they are checked against the issue) —
+<its id>: closed — answered: <how the issue answers it>
+quote: <the issue's words that answer it>
 — or when it is not needed —
 <its id>: closed — not needed: <why>
 
@@ -203,18 +204,18 @@ _dval_hold() {
         (.ops + .qclose) as $all | ([.raised[] | del(.line)]) as $rn
         | ([$all[] | select(.op == "answer") | .id] + [$rn[] | .about] + ($qs | split(" "))) as $done
         | holdout([(.qclose | tojson),
-            ([.qclose[] | "\(.id)\u001f\(.note.text // "" | one)"] | join("\n")),
+            ([.qclose[] | "\(.id)\u001f\(.note.quote // "" | one)"] | join("\n")),
             ([.quotes[] | "\(.code)\u001f\(.c)\u001f\(.about)\u001f\(.line)\u001f\(.q | one)\u001f\(wordsof(.about) | one)"] | join("\n")),
             (.raised | tojson), ($all | tojson), ($rn | tojson),
             ([($reqs + " " + $parts) | split(" ")[] | select(. != "") | select(. as $i | $done | index($i) | not)] | join(" "))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     local _qc="${_ZB_REC_HOLD_X[0]:-[]}" _rw="${_ZB_REC_HOLD_X[3]:-[]}" _qall=1
-    # #2571 (ADR-069 §3): the check retires a question the issue answers,
-    # quoting the issue (checked); one that does not quote it stays open.
+    # #2571 (ADR-069 §3): the check retires a question; its quote, when it
+    # gives one, is checked against the issue, whatever its words say (ADR-077 §3).
     local _qok="" _qi=0 _qt
     while IFS=$'\x1f' read -r k _qt; do
         [[ -n "$k" ]] || { _qi=$((_qi + 1)); continue; }
-        if [[ "$_qt" =~ ^[[:space:]]*[Nn]ot\ needed ]] || _zb_unclear_words_hold "${_DVAL_ISSUE:-}" "$_qt"; then _qok+="${_qok:+,}$_qi"
+        if [[ -z "$_qt" ]] || _zb_unclear_words_hold "${_DVAL_ISSUE:-}" "$_qt"; then _qok+="${_qok:+,}$_qi"
         else _qall=0; _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k is retired quoting words that are not in the issue: \"${_qt:0:100}\" — copy the issue's own words"; fi
         _qi=$((_qi + 1))
     done <<< "${_ZB_REC_HOLD_X[1]:-}"

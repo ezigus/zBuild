@@ -53,10 +53,11 @@ decision you can make yourself. It is shown to the people who can answer it."
 # its reader holds it to (#2660: the writing call was shown another and refused).
 zb_question_close_form_v() {
     local -n _zqc="$1"
-    _zqc="A question is closed saying answered: <the issue's words that answer it>, or not needed: <why>; for answered,
-quote the issue's own words that answer it:
-  <its id>: closed — answered: <the issue's words that answer it>
-  <its id>: closed — not needed: <why>"
+    _zqc="A question is closed saying answered: <how the issue answers it>, or not needed: <why>; for answered, quote the issue's own words that answer it under it:
+  <its id>: closed — answered: <how the issue answers it>
+  quote: <the issue's words that answer it>
+  <its id>: closed — not needed: <why>
+A quote is the issue's own words: it is checked against the issue."
 }
 
 # What a stage that works from the design parts is told instead (#2571 R5): it asks
