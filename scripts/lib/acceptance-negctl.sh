@@ -53,17 +53,6 @@ source "$_ACCEPTANCE_NEGCTL_DIR/env-scrub.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+="
 # shellcheck source=./acceptance-negctl-paths.sh
 source "$_ACCEPTANCE_NEGCTL_DIR/acceptance-negctl-paths.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-negctl-paths.sh"
 
-# _negctl_bound_log <file> [max_bytes] — keep only the last max_bytes of a log so
-# a runaway test cannot blow up the state dir. Default cap 64 KiB.
-_negctl_bound_log() {
-    local f="$1" cap="${2:-65536}"
-    [[ -n "$f" && -f "$f" ]] || return 0
-    local sz; sz="$(wc -c 2>/dev/null < "$f" || echo 0)"
-    if [[ "$sz" =~ ^[0-9]+$ && "$sz" -gt "$cap" ]]; then
-        tail -c "$cap" "$f" > "$f.tmp" 2>/dev/null && mv "$f.tmp" "$f" 2>/dev/null || true
-    fi
-}
-
 # _negctl_emit_whole_run_skip <design_md> <reason> — #1715: a whole-run skip's
 # reason is run-wide but the roster of unverified SPECs is not, so emit one line
 # per declared SPEC. Falls back to the pre-#1715 bare line when the roster cannot
@@ -219,7 +208,6 @@ acceptance_negctl_check() {
         acceptance_spec_run "$repo_root" "$lx/head" "$logh" "$tsec" "${testfiles[@]}" || rh=$?; ph="$ACC_RUN_PROBLEM"
         if [[ -n "$logb" ]]; then
             zb_keep_output "$logb" append 65536 "$lx/base"; zb_keep_output "$logh" append 65536 "$lx/head"
-            _negctl_bound_log "$logb"; _negctl_bound_log "$logh"
         fi
         if [[ "$rb" -eq 1 || "$rh" -eq 1 ]]; then
             [[ "$rb" -ne 1 ]] || printf 'NEGCTL ERROR results_unusable on the code from before this change: %s\n' "$pb"

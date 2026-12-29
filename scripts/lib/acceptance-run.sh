@@ -115,7 +115,6 @@ acceptance_spec_run() {
             elif (( ZB_RT_COUNT == 0 )); then ACC_RUN_PROBLEM="the results command (${ZB_RT[results]:-}) printed no result line: no test ran"
             else rc=0; fi ;;
     esac
-    [[ "$olog" == /dev/null ]] || rm -f "$olog"
     if [[ -n "$id" ]]; then
         cat "$out" > "$dir/$id.out" 2>/dev/null
         printf '%s\t%s\n' "$rc" "${ACC_RUN_PROBLEM//$'\n'/ }" > "$dir/$id.rc"
