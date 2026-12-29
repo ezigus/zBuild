@@ -195,7 +195,7 @@ _review_lens_run_inner() {
     # It fills in what each entry is about from the quote (audit D5/F22).
     local rc=0 st="{\"by\":\"$by\",\"prefix\":\"$px\",\"creates\":[\"finding\"]}"
     _RL_REC="$rec" _RL_BASE="$_rl_base" _RL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _RL_PATCH="$_rl_patch"
-    zb_quote_where issue="$_RL_ISSUE" repo="$_RL_REPO" base_commit="$_rl_base"
+    zb_quote_where issue="$_RL_ISSUE" repo="$_RL_REPO" base_commit="$_rl_base" patch="$_rl_patch"
     # ADR-027 Pattern 1: the call is tagged as the lens's; an outer caller's tag is kept.
     local _prev_artifact_env="${ZBUILD_ROUTER_ARTIFACT_ID-__UNSET__}"
     export ZBUILD_ROUTER_ARTIFACT_ID="review-lens"

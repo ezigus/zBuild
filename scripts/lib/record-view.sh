@@ -172,7 +172,7 @@ def msgof($from; $to; $c; $o): (map({key: .id, value: .}) | from_entries) as $ix
      of: ($c | map({key: ., value: ($ix[.] | birth)}) | from_entries),
      after: ($c | map({key: ., value: ($ix[.] | lastmove)}) | from_entries),
      # What a quote given in the reply is checked against (ADR-077 §9).
-     said: ($c | map({key: ., value: {w: ($ix[.] | rec_words), q: ($ix[.] | rec_quote)}}) | from_entries)};'
+     said: ($c | map({key: ., value: {w: ($ix[.] | rec_qwords), q: ($ix[.] | rec_quote)}}) | from_entries)};'
 
 # _zb_rec_view_run <defs> [jq args…] -- <file…> — the view program, with
 # <defs> defining `viewtail`, applied to the view; its output is left in

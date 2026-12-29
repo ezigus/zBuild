@@ -31,7 +31,7 @@ def zb_rec_quotes($mine; $m):
         own: (if .op == "move" and (.to == rec_standsto or .to == rec_knockedto) then ($r.fields.quote // "") else "" end)} end) as $x
    | ($x.ab | tostring | split(" ") | map(select(. != ""))[0] // "") as $ab
    | ([($q | capture("^record:\\s*(?<i>[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+)").i)?, $ab] | map(select(. != "")) | unique) as $ids
-   | [(.line | tostring), (.id // .code), .op, $x.t, $q, $x.own, $ab] + [$ids[] | ., ($mine[.].words // $m.said[.].w // "")]
+   | [(.line | tostring), (.id // .code), .op, $x.t, $q, $x.own, $ab] + [$ids[] | ., ($mine[.].qw // $m.said[.].w // "")]
    | map(zb_rec_qflat) | join("\u001f")] | join("\u001e");'
 
 declare -gA _ZB_QH_PLACES=()

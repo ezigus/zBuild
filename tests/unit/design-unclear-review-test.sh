@@ -110,7 +110,7 @@ assert_eq "[DR5] left out after the re-ask: the check is not unusable, the quest
     "$_DESIGN_VAL_OUTCOME|$([[ "$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")" != closed ]] && echo yes || echo no)"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; _design_write_outcome "$TEST_TEMP_DIR/dr5" pass design_produced ) 2>/dev/null
 assert_contains "[DR5] ...and the note reaches design's result" "$(jq -r '.data.notes // [] | join("\n")' "$TEST_TEMP_DIR/dr5/design-output.json" 2>/dev/null)" \
-    "DSASKQ-1 is retired quoting words that are not in the issue"
+    "DSASKQ-1's quote is not in the issue's words"
 REC="$_REC0"
 
 print_test_section "DR4: design may close its own question (one rule, #2863)"
@@ -135,7 +135,7 @@ _N6=$'DSASKQ-1: closed — not needed: the moon decides\nquote: the comment the 
 _run "$OK"$'\n\n'"$_N6" "$OK"$'\n\n'"$_N6"
 assert_eq "[DR6] said not needed, quoting words not in the issue: left out, the question still open" "open" "$(_st6)"
 assert_eq "[DR6] ...the check is not unusable" "" "$_DESIGN_VAL_OUTCOME"
-assert_contains "[DR6] ...the re-ask names its quote" "$(cat "$_P_FILE")" "DSASKQ-1 is retired quoting words that are not in the issue"
+assert_contains "[DR6] ...the re-ask names its quote" "$(cat "$_P_FILE")" "DSASKQ-1's quote is not in the issue's words"
 REC="$(zb_test_design "$TEST_TEMP_DIR/d6b" "$_DTXT")"
 _run "$_A4" "$OK"$'\n\n'"$_A4"
 assert_eq "[DR6] words that are not the issue's, its quote the issue's: retired" "closed" "$(_st6)"

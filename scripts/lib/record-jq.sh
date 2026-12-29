@@ -139,6 +139,8 @@ def f_claim: [(.fields.type // "" | if . == "note" then "finding" else . end), (
 def f_same($recs): f_claim as $k | first(($recs[]? | objects | select((.fields.about // "") == $k[1] and rec_isfinding and f_claim == $k and rec_live)), null);
 def rec_raise($have): f_same($have) as $r | if $r == null then . else empty end;
 def rec_words: (([.history[]? | .text // empty] | last) // .text);
+# What a quote of the record may copy (ADR-077 §9): its latest words and the words of its fields.
+def rec_qwords: [rec_words, ((.fields // {}) | del(.quote) | [.. | strings][])] | join(" ");
 def rec_was($by): ((.answers // []) | map(select(.by == $by)) | last | .after // null) as $a
   | if $a == null then null else ($a | tostring | split("@")[0]) as $at
     | if $at == rec_lastmove or any((.statuses // [])[]; .by == $by) then null

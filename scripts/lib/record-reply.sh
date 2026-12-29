@@ -85,7 +85,7 @@ def fieldval($kn; $key; $val):
     then [$own.records[] | . as $r | select($rules[$r.kind] != null and ($rules[$r.kind].states | index($r.state)) == null)
           | "SETUP the rules have no state \(.state) for a \(.kind) (\(.id)): put the state back in the rules, or the record in one of its states (zb_rec_check names each)"][0]
     else
-($own.records | map({key: .id, value: {kind, state, set: (.fields | keys), fields: rec_fields, words: rec_words}}) | from_entries) as $mine
+($own.records | map({key: .id, value: {kind, state, set: (.fields | keys), fields: rec_fields, words: rec_words, qw: rec_qwords}}) | from_entries) as $mine
 | ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
 # CRLF is one line break; a bare carriage return, a vertical tab, a form feed
 # and the Unicode line breaks end a line too (one pass, then a plain split).

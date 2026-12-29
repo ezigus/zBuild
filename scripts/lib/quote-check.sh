@@ -30,13 +30,15 @@ ZB_QUOTE_LINE="" ZB_QUOTE_PLACE=""
 declare -gA _ZB_QC_ADDED=() _ZB_QC_RECWORDS=()
 
 # zb_quote_where <name=value>… — where a stage's quotes are looked for: repo,
-# base_dir, base_commit, issue (the ZB_QUOTE_* above); set before its take.
+# base_dir, base_commit, issue (the ZB_QUOTE_* above), and patch: the change as
+# a patch, for a stage run with no checkout of it (ADR-067 §7); set before its take.
 zb_quote_where() {
     local _a
     for _a in "$@"; do
         case "$_a" in
             repo=*) ZB_QUOTE_REPO="${_a#*=}" ;; base_dir=*) ZB_QUOTE_BASE_DIR="${_a#*=}" ;;
             base_commit=*) ZB_QUOTE_BASE_COMMIT="${_a#*=}" ;; issue=*) ZB_QUOTE_ISSUE="${_a#*=}" ;;
+            patch=*) ZB_QUOTE_PATCH="${_a#*=}" ;;
         esac
     done
 }
@@ -59,12 +61,27 @@ _zb_qc_whole() { _judge_holds "$1" "$2" && _judge_holds "$2" "$1"; }
 
 # _zb_qc_lines <why_var> <where> <path> <text> — <text> a whole line of
 # <path> now, or before the change; ZB_QUOTE_LINE the line.
+# _zb_qc_patch_lines_v <var> <now|before> <path> — <path>'s lines in the
+# change's patch: those it keeps and adds (now), or keeps and removes (before).
+_zb_qc_patch_lines_v() {
+    local -n _zpl="$1"; local _l _in="" _keep='+'
+    [[ "$2" == before ]] && _keep='-'
+    _zpl=""
+    while IFS= read -r _l; do
+        if [[ "$_l" == 'diff --git '* ]]; then [[ "$_l" == *" b/$3" ]] && _in=1 || _in=""
+        elif [[ -n "$_in" && "$_l" != '+++ '* && "$_l" != '--- '* && ( "${_l:0:1}" == "$_keep" || "${_l:0:1}" == ' ' ) ]]; then _zpl+="${_l:1}"$'\n'
+        fi
+    done <<< "$ZB_QUOTE_PATCH"
+}
+
 _zb_qc_lines() {
     local -n _zql="$1"; local _w="$2" _p="$3" _t="$4" _repo="${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}" _b _body _l
     _repo="${_repo%/}"
     case "$_p" in "$_repo"/*) _p="${_p#"$_repo"/}" ;; /*) _zql="names $_p, which is not a file of the repository"; return 1 ;; esac
     [[ "/$_p/" != *"/../"* ]] || { _zql="names $_p, which is not a file of the repository"; return 1; }
-    if [[ "$_w" == before ]]; then
+    if [[ -n "${ZB_QUOTE_PATCH:-}" && ! -f "$_repo/$_p" ]]; then
+        _zb_qc_patch_lines_v _body "$_w" "$_p"
+    elif [[ "$_w" == before ]]; then
         if [[ -n "${ZB_QUOTE_BASE_DIR:-}" ]]; then
             [[ -f "$ZB_QUOTE_BASE_DIR/$_p" ]] && _body="$(<"$ZB_QUOTE_BASE_DIR/$_p")" || { _zql="names $_p, which was no file before this change"; return 1; }
         else
