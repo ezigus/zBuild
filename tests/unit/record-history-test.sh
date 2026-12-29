@@ -132,8 +132,12 @@ zb_rec_apply "$DS" design "$_ops" > /dev/null 2>&1; _rc6=$?
 assert_eq "[H6] ...kept in its own file; the finding still open" "0|wrong|open" \
     "$_rc6|$(jq -r --arg i "$_f" '[.answers[] | select(.id == $i)][-1].state' "$DS")|$(jq -r --arg i "$_f" '.records[] | select(.id == $i) | .state' "$DS")"
 assert_eq "[H6] ...and the file passes the file check" "0" "$(zb_rec_check "$DS" > /dev/null 2>&1; echo $?)"
+# A question is confirmed or closed, never answered fixed or wrong (ADR-077 §5.3,
+# ADR-068 §3, decided with the user 2026-12-29): one its writing call raised it closes.
 _rd "$WR" "$_g: wrong — no race"
-assert_eq "[H6] ...a question its writing call raised it answers, as one its check raised" "|answer|wrong" "$_probs|$(jq -r '.[0].op' <<< "$_ops")|$(jq -r '.[0].state' <<< "$_ops")"
+assert_contains "[H6] ...a question its writing call raised is never answered wrong" "$_probs" "$_g is a question of yours: it is never answered fixed or wrong"
+_rd "$WR" "$_g: closed — not needed: no race"
+assert_eq "[H6] ...it closes it" "|move|closed" "$_probs|$(jq -r '.[0].op' <<< "$_ops")|$(jq -r '.[0].to' <<< "$_ops")"
 _rd "$WR" "$_g: closed — the trap holds the lock"
 assert_eq "[H6] ...or closed by it (one rule, #2863)" "|closed" "$_probs|$(jq -r '.[0].to' <<< "$_ops")"
 _rd "$WR" "$_p: wrong — not my part"
