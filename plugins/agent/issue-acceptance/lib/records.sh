@@ -48,7 +48,8 @@ _ia_hold() {
         zb_stage_index_records_v _rf "${_IA_ART:-}" || { _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     fi
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$ZB_REQUIREMENT_JQ"'
+    local _qu="" _qq=""; zb_quote_form_v _qu issue-acceptance finding.unmet; zb_quote_form_v _qq issue-acceptance finding.question
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg qu "$_qu" --arg qq "$_qq" --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$ZB_REQUIREMENT_JQ"'
         input as $in | ([inputs] | about_map) as $am | $in
         | ($reqs | split(" ") | map(select(. != ""))) as $rq
         | ($lims | split(" ") | map(select(. != ""))) as $lm
@@ -71,7 +72,7 @@ _ia_hold() {
               # The one requirement or limit it is about (audit A2), and the one kind to fix.
               | ($o | f_about[0] // "") as $ab | ($o.fields.fix // "") as $fx
               | if ($t | IN("unmet", "broken-limit", "unasked", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a finding of yours is unmet, broken-limit, unasked or question"]
-                elif $q == "" then .hard += ["line \($o.line): \($o.code) has no quote: quote: <file> | <the line that shows it>"]
+                elif $q == "" then .hard += ["line \($o.line): \($o.code) has no quote: \(if $t == "question" then $qq else $qu end)"]
                 elif ($t | IN("unasked", "question")) and $ab != "" then .hard += ["line \($o.line): \($o.code) is \($t) and about \($ab): \(if $t == "unasked" then "an unasked part is about no requirement" else "a question is about the issue'"'"'s words: name the requirement in its text" end), with no about: line"]
                 elif $t != "unasked" and $t != "question" and ($shown | length) == 0 and ($ab != "" or $t == "broken-limit") then .hard += ["line \($o.line): \($o.code) is about \(if $ab == "" then "a limit" else $ab end): no requirement or limit was shown to you, so a finding is about the issue itself, with no about: line"]
                 elif $t != "unasked" and $t != "question" and ($shown | length) > 0 and ($shown | index($ab)) == null then .hard += ["line \($o.line): \($o.code) is about \(if $ab == "" then "nothing" else $ab end): a finding is about one requirement or limit shown to you: about: <its id>"]

@@ -61,8 +61,7 @@ _rl_by_v() {
 # test, design-part, or issue-text when the issue itself is wrong); a suspicion says
 # what would confirm it (one that does not is left out, a note saying why,
 # #2584); every finding quotes a line of the code now or before the change —
-# the take checks each quote where its type's places say, and leaves out one
-# that is not there (ADR-077 §9). The same claim stands, one closed is
+# the take checks each quote where its type's places say (ADR-077 §9). The same claim stands, one closed is
 # raised anew, one overturned is never raised again (audit A2). A question (#2571, #2679) quotes the issue's words
 # and says the reading it judged by (ASSUMED:); one that does not is asked
 # about again, then left out with a note. It closes one by a
@@ -78,7 +77,8 @@ _rl_hold() {
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
     # The template's fail_on, for which findings the lens holds (rl_held).
     local _fo="${ZBUILD_CURRENT_STAGE:-}"; _fo="_TPL_STAGE_FAIL_ON_${_fo//[^A-Za-z0-9_]/_}"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --slurpfile f "$_src" --arg on " ${!_fo:-} " --rawfile mraw /dev/fd/4 "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$_RL_HELD_JQ"'
+    local _lqf="" _lqq=""; zb_quote_form_v _lqf "${ZBUILD_CURRENT_STAGE:-}" finding.finding; zb_quote_form_v _lqq "${ZBUILD_CURRENT_STAGE:-}" finding.question
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg lqf "$_lqf" --arg lqq "$_lqq" --slurpfile f "$_src" --arg on " ${!_fo:-} " --rawfile mraw /dev/fd/4 "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$_RL_HELD_JQ"'
         input as $in | ([inputs] | about_map) as $ab | $in
         | ($f[0] // {records: []}) as $doc
         # The one record a finding is about (audit D5/F22, A2): the quoted
@@ -103,9 +103,9 @@ _rl_hold() {
               ($o | if (.fields.severity | type) == "string" then .fields.severity |= ascii_downcase else . end) as $o
               | ($o.fields.type // "") as $t | ($o.fields.fix // "") as $fx | ($o.fields.quote // "") as $q
               | if ($t | IN("finding", "suspicion", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a lens reports a finding, a suspicion or a question"]
-                elif $t == "question" and ($q | said | not) then .soft += ["\($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
+                elif $t == "question" and ($q | said | not) then .soft += ["\($o.code) is a question: quote the issue'"'"'s unclear words under it, \($lqq)"]
                 elif $t == "question" and ($o.text | test("ASSUMED:"; "i") | not) then .soft += ["\($o.code) is a question and has no ASSUMED: give the readings you see and the one you judged by, ASSUMED: <the reading>"]
-                elif ($q | said | not) or ($t != "question" and ($q | contains(" | ") | not)) then .hard += ["line \($o.line): \($o.code) has no quote: quote: <file> | <the line that shows it>"]
+                elif ($q | said | not) or ($t != "question" and ($q | contains(" | ") | not)) then .hard += ["line \($o.line): \($o.code) has no quote: \($lqf)"]
                 elif $t != "question" and (($o.fields.severity // "") | IN("low", "medium", "high", "critical") | not) then .hard += ["line \($o.line): \($o.code) has no severity: low, medium, high or critical"]
                 elif $t != "question" and ($o.fields.introduced | type) != "boolean" then .hard += ["line \($o.line): \($o.code) does not say whether the change introduced it: introduced: true or false"]
                 elif $t == "suspicion" and ($o.fields.confirm_by | filler) then .soft += ["\($o.code) is a suspicion that says nothing would confirm it, so it was left out: confirm_by: <what would confirm or rule it out>"]

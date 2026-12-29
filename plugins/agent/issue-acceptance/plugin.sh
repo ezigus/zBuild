@@ -82,6 +82,7 @@ below with no about: line. With
 nothing to raise, answer LOOP_COMPLETE alone.
 
 "
+    local _qu="" _qn="" _qq=""; zb_quote_form_v _qu issue-acceptance finding.unmet; zb_quote_form_v _qn issue-acceptance finding.unasked; zb_quote_form_v _qq issue-acceptance finding.question
     cat <<EOF
 You are checking whether a finished CHANGE does what an issue asked for.
 
@@ -103,7 +104,7 @@ ${P}CODE: open — <what the change does not do> — ACCEPTED IF: <the requireme
 type: unmet
 about: <the requirement's id>
 ${_fl}
-quote: <file> | <the line that shows it>
+${_qu}
 
 - unmet — a requirement the change does not meet in full.
 - broken-limit — a LIMIT, something the change must not do, that code the
@@ -119,7 +120,7 @@ Each is a finding of yours, quoting the code that does it; it is taken out of
 the change:
 ${P}CODE: open — <what the change does, and why no requirement asks for it> — ACCEPTED IF: the change without it
 type: unasked
-quote: <file> | <one line of the code that does it>
+${_qn}
 When words of the issue could be read as asking for it, it is not one of these:
 ask about them instead.
 
@@ -127,7 +128,7 @@ Words of the issue that could be read two ways are a question, quoting them;
 judge the requirement by the reading you assumed, and say which in the finding:
 ${P}CODE: open — <the requirement's id>: <the question, and the reading you assumed> — ACCEPTED IF: <what the issue should say>
 type: question
-quote: <the issue's words, as they are>
+${_qq}
 A question is never a verdict: the requirement is still judged.
 A finding raised about one of your records is answered by its id:
 ${_ans}
@@ -138,9 +139,7 @@ unmet: say which assumption in the finding. To see whether one about GitHub
 holds — that a label, a branch or a setting exists — check it, read-only, with
 zbuild-gh-get <endpoint> [jq-filter] rather than guess it.
 
-A QUOTE is <file> | <one line from it, at least three words>, copied as it is,
-with no quote marks around it: it is checked, and a finding whose quote is not
-in that file cannot be checked. A holds needs no quote.
+A holds needs no quote.
 ${_rf}
 
 ## What you judge against

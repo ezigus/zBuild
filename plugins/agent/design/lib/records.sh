@@ -78,7 +78,8 @@ _design_hold() {
     declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
     zb_reader_load issue-text || { _ZB_REC_HOLD_WHY="the issue-text reader cannot be loaded"; return 2; }
     local _own=/dev/null; [[ -s "${_DESIGN_RECF:-}" ]] && _own="$_DESIGN_RECF"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile rq "$_rqf" --slurpfile own "$_own" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'        def itxs: [$rq[]? | objects | .records[]? | objects | select(it_current) | .id];
+    local _qq=""; zb_quote_form_v _qq design finding.question
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg qq "$_qq" --slurpfile rq "$_rqf" --slurpfile own "$_own" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'        def itxs: [$rq[]? | objects | .records[]? | objects | select(it_current) | .id];
         # A part'"'"'s rules, for a new part and for a part as an edit leaves it
         # (#2678: an edit is held as a creation is).
         def partbad($c; $f):
@@ -104,7 +105,7 @@ _design_hold() {
             partbad($o.id; $o.after.fields) as $b
             | if $b != null then .hard += ["line \($o.line): \($b)"] else .ops += [$o] end
           elif $o.op == "new" and ($o | rec_isfinding) then
-            if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
+            if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, \($qq)"]
             elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]
             # A question is about the issue'"'"'s text as it stands (audit D5/F22).
             elif (itxs | length) == 0 then .qsoft += ["line \($o.line): \($o.code) is a question, and no issue text is shown to be about: leave it out"]

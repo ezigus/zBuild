@@ -46,7 +46,7 @@ _build_compose_instructions() {
     local _framing="Your job is to edit the working tree to make the code do what the
 plan's steps below decide. You have Read, Edit, Write, and Bash tools available."
     # #2629 (ADR-069): what build was handed, in the rule every stage is given.
-    local _trace=""; zb_trace_rule_v _trace "a step of the plan" "a design part"
+    local _trace="" _bqa=""; zb_trace_rule_v _trace "a step of the plan" "a design part"; zb_quote_form_v _bqa build ""
     cat <<BUILD_PROMPT
 ${_framing}
 
@@ -63,7 +63,7 @@ ${_framing}
   when its fix needs another file, raise a finding (fix: design-part) asking
   for a step whose areas hold it.
 - An answer fixed to a finding names a file you changed for it, under it:
-  quote: <file> | <a line you added>.
+  ${_bqa}.
 - When a step is gone from the plan, undo what you changed for it, unless the
   plan's current steps now name it: the branch's change holds only what the
   current steps and tests ask for.

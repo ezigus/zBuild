@@ -35,14 +35,16 @@ declare -F zb_rec_loop_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 # _build_records_instructions_v <var> <reply file> — what build's prompt says
 # about its records.
 _build_records_instructions_v() {
-    local -n _bri="$1"; local px _bri_steps="" _rf="" _bri_ans=""; px="${_BUILD_PX:-BU}"; zb_record_form_v _rf
-    zb_record_answer_form_v _bri_ans "change finding" "quote: <file> | <a line you added for it>"
+    local -n _bri="$1"; local px _bri_steps="" _rf="" _bri_ans="" _bqa="" _bqs=""; px="${_BUILD_PX:-BU}"; zb_record_form_v _rf
+    # Each quote: line from build's stage file, in the check's words (ADR-077 §9).
+    zb_quote_form_v _bqa build ""; zb_quote_form_v _bqs build change.step-work
+    zb_record_answer_form_v _bri_ans "change finding" "$_bqa"
     # #2565: design's steps, when it wrote any, are each answered.
     (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _bri_steps="Answer every step of the plan with a change record of yours, by the step's id:
 
 ${px}STEP: done — <what you did>
 step: <the step's id>
-quote: <file> | <a line this change added that does the step>
+${_bqs}
 
 ${px}STEP: done — not needed: <why, in terms the code shows: the file and what in it already does the step>
 step: <the step's id>

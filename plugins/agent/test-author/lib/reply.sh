@@ -39,7 +39,8 @@ _ta_px() { printf '%s' "${_TA_PX:-TA}"; }
 # _ta_records_instructions_v <var> <reply file> — what test-author's prompt
 # says about its records.
 _ta_records_instructions_v() {
-    local -n _tri="$1"; local px _rf="" _tans=""; px="$(_ta_px)"; zb_record_form_v _rf
+    local -n _tri="$1"; local px _rf="" _tans="" _tqd=""; px="$(_ta_px)"; zb_record_form_v _rf
+    zb_quote_form_v _tqd test-author finding.already-done
     zb_record_answer_form_v _tans "test finding"
     _tri="Write your records to this file as you go — a record line, its fields, a
 blank line after each; it is your answer, and what it holds when your time
@@ -55,7 +56,7 @@ the code from before this change that already does it:
 ${px}DONE: open — <the SPEC's id> is already met by the code from before this change: <how>
 kind: finding
 about: <the SPEC's id>
-quote: <file> | <the line of the code from before this change that does it>
+${_tqd}
 The quote is checked in that code. ${_rf}"
 }
 
@@ -78,14 +79,15 @@ _ta_hold() {
     local out
     # One jq (ADR-065): its ops and problems.
     local _own=/dev/null; [[ -s "${_TA_HOLD_REC:-}" ]] && _own="$_TA_HOLD_REC"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    local _tqd=""; zb_quote_form_v _tqd test-author finding.already-done
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg tqd "$_tqd" --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine
         | reduce .[] as $o ({ops: [], hard: []};
           if $o.op == "new" and ($o | rec_isfinding) then
             ($o | f_about[0] // "") as $a
             | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a | if . == "" then "nothing" else . end): a finding of yours is about a SPEC of the contract: about: <its id>"]
               elif ($code | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a), which is no [code] SPEC: only a [code] SPEC'"'"'s test must fail on the code from before this change, so only it can be already met — write its test"]
-              elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line of the code from before this change that does it>"]
+              elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: \($tqd)"]
               else .ops += [$o | .fields = (.fields + {type: "already-done", fix: "design-part"}) | .line as $l | rec_raise($mine) | . + {line: $l}] end
           elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings about a SPEC already met"]
           else .ops += [$o] end)
@@ -168,7 +170,11 @@ _ta_check() {
     done
     local _own="THE SPECS — the plan's parts of type spec, under Records."$'\n'"THE PLAN'S STEPS — its parts of type step, under Records."$'\n\n'"YOUR TEST RECORDS — those marked answer this, under Records."$'\n\n'"THEIR CHECKS WITH NO TAG, by file:"$'\n'"${lines:-(none)}"
     [[ -n "$gspecs$gtests" ]] && _own+=$'\n'"$ZB_CHECK_GONE_RULE"
-    [[ -n "$unc" ]] && _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$(zb_check_rules_text)"
+    if [[ -n "$unc" ]]; then
+        local _qa="" _qb=""; zb_quote_form_v _qa test-author finding.already-done; zb_quote_form_v _qb test-author finding.own-check
+        _ZB_CHK_FORM="$_qa; or ${_qb#quote: }"
+        _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$(zb_check_rules_text)"
+    fi
     msg="$(zb_rec_message engine test-author "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "" "$rec" "$design" 2>/dev/null)" || { _TA_CHECK_OUTCOME=broken; return 0; }
     framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "$(_ta_check_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
@@ -215,7 +221,8 @@ _tck_hold() {
     # One jq (ADR-065): its ops and problems, then what it raised (JSON) and
     # what it leaves unanswered. The take has checked each quote (ADR-077 §9).
     local _tf=/dev/null; [[ -s "${_TCK_REC:-}" ]] && _tf="$_TCK_REC"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --arg docs "${_TCK_DOCS:- }" --slurpfile f "$_tf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    local _tqo=""; zb_quote_form_v _tqo test-author finding.own-check
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg tqo "$_tqo" --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --arg docs "${_TCK_DOCS:- }" --slurpfile f "$_tf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         # The same claim raised again (audit A2): it stands; a closed
         # or overturned one is never raised again under its id (D-3).
         ([($f[0] // {}).records[]? | select(rec_isfinding and ((.fields.check // "") | startswith("validator:")))]) as $mine
@@ -231,7 +238,7 @@ _tck_hold() {
               elif $c == "untestable" and ($specs | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is untestable: about the SPEC no test can prove: about: <its id>"]
               elif ($sp | not) and ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the test records shown: about: <its id>"]
               elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
-              elif ($sp | not) and (($o.fields.quote // "") == "") then .soft += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line>"]
+              elif ($sp | not) and (($o.fields.quote // "") == "") then .soft += ["line \($o.line): \($o.code) quotes nothing: \($tqo)"]
               # The kind to fix: design for a SPEC no test can prove or no doc, else the test.
               else ($o | .fields = (.fields + {type: "own-check", check: "validator:\($c)", fix: (if $sp then "design-part" else "test" end)})) as $n
                 | .ops += [$n | rec_raise($mine) | . + {line: $o.line}]
@@ -252,7 +259,8 @@ _ta_check_own() {
     declare -F zb_trace_rule_v >/dev/null 2>&1 \
         || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh" 2>/dev/null
     zb_trace_rule_v _tr "a SPEC or a step's change" "a design part"
-    cat <<'EOF'
+    local _tqo=""; zb_quote_form_v _tqo test-author finding.own-check
+    cat <<EOF
 Your job: judge each test record — a test file and the SPECs
 it proves. Open the file. Each assertion tagged with a SPEC must test what that
 SPEC demands: its When, and each of its Thens, a check that fails when the code
@@ -271,7 +279,7 @@ Your finding about a test, one for each thing wrong, looks like this:
 TACHCK: open — <what is wrong> — ACCEPTED IF: <what must be true for it to be accepted>
 check: <corresponds for an assertion that does not test what its SPEC demands, unasked for a check no SPEC and no step asks for, sections for a test not laid out in its sections (# Given, # When, # Then), cleanup for a test that changes something outside its own sandbox and does not put it back>
 about: <its id>
-quote: <the file> | <the line, copied as it is>
+${_tqo}
 
 When a SPEC is something no test could prove — no test could observe it — the SPEC
 must be rewritten:

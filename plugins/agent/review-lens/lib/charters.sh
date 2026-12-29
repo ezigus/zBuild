@@ -50,6 +50,7 @@ _rl_lens_job_v() {
 _rl_build_lens_prompt() {
     local lens="$1" evidence="$2" P="${3:-RL}" shown="${4:-}" job="" rf=""
     local _rl_ans="" _fk="" _fl="" _fd=""; [[ -n "$shown" ]] && zb_record_answer_form_v _rl_ans finding
+    local _lqf="" _lqq=""; zb_quote_form_v _lqf "lens-$lens" finding.finding; zb_quote_form_v _lqq "lens-$lens" finding.question
     zb_run_fix_kinds_v _fk _fl _fd
     _rl_lens_job_v job "$lens" || job=""
     zb_record_form_v rf
@@ -101,7 +102,7 @@ introduced: <true if this change introduced or worsened it, or did not do what t
 trigger: <what makes it happen on a real run>
 outcome: <what this problem threatens, stated so that every case of it is covered>
 ${_fl}
-quote: <file> | <the exact line that shows it, copied from the file as it is now, or a line the change removed>
+${_lqf}
 - fix: names the kind that must change; the record it is about is filled
   in from the quote.
 - outcome: names what the problem threatens, never only this case. Not this:
@@ -144,13 +145,13 @@ Words of the issue that could be read two ways are a question, quoting them;
 judge by the reading you assumed and say which:
 ${P}CODE: open — <the readings you see>; ASSUMED: <the reading you judged by> — ACCEPTED IF: <what the issue should say>
 type: question
-quote: <the issue's unclear words, copied as they are>
+${_lqq}
 The quote is the issue's own words: it is checked against the issue. An issue
 whose words could mean either of two things is not wrong: it is a question,
 not a finding about the issue. A question is no finding: it fails nothing. One of yours the
 issue answers is answered by its id, the issue's words that answer it under it:
 <its id>: open — answered: <how the issue answers it>
-quote: <the issue's words that answer it>
+${_lqq}
 ${shown:+
 THE RECORDS under Records: your findings so far, the findings raised
 about them, and the records of the kinds you answer or read. Keep a finding of yours that

@@ -16,22 +16,25 @@
 [[ -n "${_ZB_CHECK_HOLD_LOADED:-}" ]] && return 0
 _ZB_CHECK_HOLD_LOADED=1
 
-# zb_check_rules_text — what the check is told of a finding kept unchecked.
+# zb_check_rules_text [quote line] — what the check is told of a finding kept
+# unchecked; [quote line], the quote: line of the findings' types from the stage
+# file (zb_quote_form_v), as its refusal names it (_ZB_CHK_FORM, else code:).
 zb_check_rules_text() {
-    cat <<'EOF'
+    _ZB_CHK_FORM="${1:-${_ZB_CHK_FORM:-quote: code: <file> | <a line of the code as it is now>}}"
+    cat <<EOF
 Answer once for each finding, by its id, a line on its record, then a blank line:
 <the finding's id>: confirmed — <why it can happen>
 <the finding's id>: overturned — <why it cannot happen>
-quote: code: <file> | <the whole line of code that shows it cannot happen>
+${_ZB_CHK_FORM}
 <the finding's id>: closed — <what in the change now stops it>
 
 An overturn stands only on a quote that is a whole line of the file it names,
 and not the finding's own line. A finding marked unchecked could not be checked
 as it was written (its quote was not found, or it did not say what would be
 accepted): confirm it only with a quote: line
-under the confirmed line, holding the whole line of code that shows it can
-happen; close it, as you overturn it, only with a quote: line under the closed
-line, holding the whole line of code that shows it cannot happen.
+under the confirmed line, holding the whole line that shows it can happen;
+close it, as you overturn it, only with a quote: line under the closed line,
+holding the whole line that shows it cannot happen.
 EOF
 }
 
@@ -42,7 +45,7 @@ EOF
 # (audit F30).
 zb_check_hold() {
     local out
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg open "$_ZB_CHK_OPEN" --slurpfile f "$_ZB_CHK_REC" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg form "${_ZB_CHK_FORM:-quote: code: <file> | <a line of the code as it is now>}" --arg open "$_ZB_CHK_OPEN" --slurpfile f "$_ZB_CHK_REC" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         ($open | split(" ") | map(select(. != ""))) as $shown
         | ([$f[0].records[]? | {key: .id, value: .}] | from_entries) as $rc
         | def knock($o; $now): {op: "move", id: $o.id, to: rec_knockedto, at: $now, line: $o.line,
@@ -61,7 +64,7 @@ zb_check_hold() {
               | ($rc[$o.id].state // rec_initial) as $now
               | if $o.to == rec_standsto and unc($o) then conf($o; $now)
                 elif $o.to == rec_standsto and $now == rec_standsto then .
-                elif drops($o) and noq($o) then .hard += ["line \($o.line): \($o.id) is \($o.to) with no quote: quote: code: <file> | <the line that shows it cannot happen>"]
+                elif drops($o) and noq($o) then .hard += ["line \($o.line): \($o.id) is \($o.to) with no quote: \($form)"]
                 elif drops($o) then .knocked += 1 | .ops += [$o | .at = $now | .to = rec_knockedto
                     | .note = {text: "\(.note.text // "it cannot happen") — shown by: \(.note.quote)", quote: .note.quote}]
                 # Confirmed keeps the words of the finding: the reason of the check is not them (K19).

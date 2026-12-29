@@ -59,6 +59,7 @@ _rl_check_v() {
     open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .fields.type != "question" and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
     local -a fs=("${_RL_FILES[@]:-$rec}")
+    zb_quote_form_v _ZB_CHK_FORM "$by" finding.finding   # the quote: line its rules show and hold (ADR-077 §9)
     msg="$(zb_rec_message engine "$by" "$open" "" "${fs[@]}" 2>/dev/null)" || msg=""
     if [[ -z "$msg" ]] || ! prompt="$(stage_prompt_compose_parts --fresh --answers "$open" "$(_rl_check_prompt "$change")")"; then
         _RL_CHECK_NOTE="the check could not be run: its prompt could not be composed"

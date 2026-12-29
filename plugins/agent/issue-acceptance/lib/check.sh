@@ -45,6 +45,9 @@ _ia_check() {
     [[ "$body" == *'"unchecked"'* ]] || return 0
     open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and (.fields.unchecked // "") != "") | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
+    # The quote: line its rules show and hold, its types' (ADR-077 §9).
+    local _qa="" _qb=""; zb_quote_form_v _qa issue-acceptance finding.unmet; zb_quote_form_v _qb issue-acceptance finding.question
+    _ZB_CHK_FORM="$_qa; or ${_qb#quote: }"
     msg="$(zb_rec_message engine issue-acceptance "$open" "" "$rec" 2>/dev/null)" || msg=""
     if [[ -z "$msg" ]] || ! prompt="$(stage_prompt_compose_parts --fresh --answers "$open" "$(_ia_check_prompt "$change")")"; then
         _IA_CHECK_NOTE="the check could not be run: its prompt could not be composed"; return 0

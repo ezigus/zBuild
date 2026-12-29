@@ -27,7 +27,10 @@ _DVAL_CHECKS="uncovered none not-asked untestable how contradicts duplicate new-
 
 # _dval_prompt_own — what the validator owns, and its reply form.
 _dval_prompt_own() {
-    local _px="${_DCK_ID_PREFIX:-DS}" _rf=""; zb_record_form_v _rf
+    local _px="${_DCK_ID_PREFIX:-DS}" _rf="" _qr="" _qi="" _qb="" _qc=""; zb_record_form_v _rf
+    # Each place's form in the words the check's refusal names (ADR-077 §9).
+    zb_quote_place_says_v _qr record; zb_quote_place_says_v _qi issue
+    zb_quote_place_says_v _qb code-before; zb_quote_place_says_v _qc code
     cat <<EOF2
 You are checking whether a PLAN, written as its records, covers what an ISSUE
 asked for, part by part. Find EVERY problem, not only the first: only what you
@@ -51,7 +54,7 @@ cover looks like this:
 ${_px}COVR: open — <what no SPEC covers> — ACCEPTED IF: <what the SPECs must demand for it to be covered>
 check: uncovered
 about: <the requirement's id>
-quote: <the requirement's own words that no SPEC covers>
+quote: ${_qr}, the requirement's own words that no SPEC covers
 When nothing a test could observe would show a requirement met, no SPEC can
 cover it and the issue must be fixed by its owner: check: none, and ACCEPTED IF
 says what the requirement must say for a test to observe it.
@@ -62,7 +65,7 @@ looks like this:
 ${_px}CHCK: open — <the line>: <the problem>: <why> — ACCEPTED IF: <what must be true of it to be accepted>
 check: <the problem>
 about: <its id>
-quote: <words from that line>
+quote: ${_qr}, words from that line
 
 <the line> is Title (its words), Given, When, Then, And, or the step or the
 decision itself. <the problem> is one of:
@@ -73,8 +76,8 @@ ${_DJR_LINES_B}
   doc: <yes or no>
   before: <yes or no>
   work: <yes or no>
-  — say in its words what shows them, and quote the code: <file> | <one line
-  of it> — a line of the code from before this change, or of the document,
+  — say in its words what shows them, and quote the code: ${_qb}; or
+  ${_qc} — a line of the code from before this change, or of the document,
   that shows the fact the tag gets wrong. The status the facts give is
   worked out from them; facts that give the SPEC's own tag cannot be used.
 For untestable or how, ACCEPTED IF is what a test could observe after the When
@@ -85,16 +88,14 @@ For every question under TO JUDGE (a finding of the plan's, its
 assumption after ASSUMED:): confirm it when the issue still leaves it open —
 <its id>: confirmed — <why the issue still leaves it open>
 — or retire it, when the issue answers it, quoting the issue's words that
-answer it under it, copied as they are (they are checked against the issue) —
+answer it under it —
 <its id>: closed — answered: <how the issue answers it>
-quote: <the issue's words that answer it>
+quote: ${_qi}
 — or when it is not needed —
 <its id>: closed — not needed: <why>
 
-A quote is copied as it is from what it names, with no quote marks: words of
-the record it is about, of the requirement, or <file> | <one line of it> for
-new-owner and status. It is checked: one that is not there makes the answer
-unusable.
+A finding's quote is ${_qr} for the requirement or part it is about, or
+${_qi}; for new-owner, ${_qb}; for status, as above.
 EOF2
     printf '\n%s\n' "$_rf"
     printf '\n%s\nThe decisions must name each outside assumption the plan makes and how it is handled; one not named, or named without how it is handled, is a finding: check: unhandled.\n' "${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}"
@@ -153,7 +154,8 @@ _dval_hold() {
     # One jq on the usual path (ADR-065): its ops with the questions it retires
     # and what it leaves unjudged worked out as if every quote holds; a jq more
     # only when a question's words or a quote do not.
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg reqs "$_DVAL_REQS" --arg parts "$_DVAL_PARTS" --arg checks "$_DVAL_CHECKS" --arg qs "${_DVAL_QS:-}" --arg shown "${_DVAL_SHOWN:-$_DVAL_PARTS}" \
+    local _qrf=""; zb_quote_place_says_v _qrf record
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg qrf "$_qrf" --arg reqs "$_DVAL_REQS" --arg parts "$_DVAL_PARTS" --arg checks "$_DVAL_CHECKS" --arg qs "${_DVAL_QS:-}" --arg shown "${_DVAL_SHOWN:-$_DVAL_PARTS}" \
             --slurpfile f "$_rf" --slurpfile rqf "$_rqf" "$ZB_REC_JQ $_ZB_REC_HOLD_JQ"'
         # The words of a record the validator was shown (a design part: its words,
         # fields and parts; or a requirement of intake), for its quote checks.
@@ -184,7 +186,7 @@ _dval_hold() {
                 elif $c == "untestable" and ($o.text | test("^\\s*(Then|And)\\b"; "i") | not) then .soft += ["line \($o.line): \($o.code): untestable is only for a Then or an And: start the finding with the line, Then: or And:"]
                 elif $c == "duplicate" and ($o.text | test("^\\s*When\\b"; "i") | not) then .soft += ["line \($o.line): \($o.code): duplicate is only for the When: start the finding with When:"]
                 elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
-                elif ($o.fields.quote // "") == "" then .soft += ["line \($o.line): \($o.code) has no quote: quote: <words from what it is about>"]
+                elif ($o.fields.quote // "") == "" then .soft += ["line \($o.line): \($o.code) has no quote: quote: \($qrf), words from what it is about"]
                 elif $c == "status" and ([$o.fields.doc, $o.fields.before, $o.fields.work] | any(. != "yes" and . != "no")) then .soft += ["line \($o.line): \($o.code) is a status finding: doc:, before: and work: are each yes or no"]
                 elif $c == "status" and (status($o.fields) == tagof($ab[0])) then .soft += ["line \($o.line): \($o.code)'"'"'s facts give [\(status($o.fields))], the tag \($ab[0]) has: a status finding is only for a SPEC whose tag is wrong"]
                 else (if $c == "status" then .x = " — it is [\(status($o.fields))], not [\(tagof($ab[0]))]" else .x = "" end) as $s
