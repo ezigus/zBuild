@@ -103,6 +103,8 @@ _map_summary_raw() {
 
 _strategy_run_map() {
     _ZB_STRATEGY_OUTCOME="failed"
+    # A group's word is its own: no earlier group's members colour it, on any path.
+    _ZB_MAP_UNFINISHED=""; _ZB_MAP_HALTED=""; _ZB_MAP_FAILED=""
     local pool_id="$1" gid="$2" stages_in="$3" state_file="$4" plugins_root="$5"
     local max_raw="${6:-}" on_member_error="${7:-collect}"
     local success_count=0 fail_count=0 stage="$gid"

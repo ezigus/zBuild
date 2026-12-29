@@ -21,6 +21,9 @@
 # MR9 (audit C5 of D-2) a member that finished with something open waiting on
 #     it is failed on the run's log, by the one failed rule, naming what
 #     waits: never "finished"
+# MR10 the group's word is failed when a member failed by the one failed
+#     rule (ADR-077), incomplete when one did not finish, else pass; its row
+#     shows it
 # MR8 (engine-stage-reports SPEC-8's outcome, for a map: a report is not dropped
 #     by the kind of group it ran in) a member's owned files reach the run's
 #     stage reports, as a loop member's do
@@ -206,6 +209,16 @@ assert_eq "[MR9] beta's line: failed, naming what waits on it" "1" \
     "$(grep -cE '✗ beta — failed — still waiting on it: ALWORK-1' <<< "$_log9" || true)"
 assert_eq "[MR9] ...never finished" "0" "$(grep -cE '✓ beta — finished' <<< "$_log9" || true)"
 assert_eq "[MR9] alpha, nothing waiting on it, finished" "1" "$(grep -cE '✓ alpha — finished' <<< "$_log9" || true)"
+
+
+print_test_section "MR10: the group's word, by the one failed rule"
+_gv() { jq -r 'select(.type == "map.group.complete") | .data.verdict' "$TEST_TEMP_DIR/$1/events/events.jsonl" 2>/dev/null; }
+assert_eq "[MR10] a member something waits on → the group reads failed" "failed" "$(_gv waits)"
+_g9="$(_row waits '**1 lenses**')"
+assert_contains "[MR10] ...and its row shows it failed" "$_g9" "· **failed**"
+assert_eq "[MR10] ...never finished on its row" "0" "$(grep -c '· \*\*finished\*\*' <<< "$_g9" || true)"
+assert_eq "[MR10] all finished, nothing waits (beta's own fail not read) → pass" "pass" "$(_gv complete)"
+assert_eq "[MR10] a member did not finish → incomplete" "incomplete" "$(_gv incomplete)"
 
 print_test_results
 exit $((FAIL > 0))

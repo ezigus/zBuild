@@ -29,9 +29,9 @@ _map_write_summary() {
     local stage="$1" state_file="$2" n="$3"; shift 3
     local -a elems=("${@:1:$n}")
     local state_dir art i raw res line body="" outcome reason sum _sf
-    local -a unfinished=() halted=()
+    local -a unfinished=() halted=() failed=()
     local _resp _tl_hit=0
-    _ZB_MAP_UNFINISHED=""; _ZB_MAP_HALTED=""
+    _ZB_MAP_UNFINISHED=""; _ZB_MAP_HALTED=""; _ZB_MAP_FAILED=""
     declare -F disposition_response_v >/dev/null 2>&1 \
         || source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd ".." && pwd)/disposition.sh" 2>/dev/null || true
     state_dir="$(dirname "$state_file")"; art="${ZBUILD_ARTIFACT_DIR:-$state_dir/artifacts}"
@@ -85,7 +85,7 @@ _map_write_summary() {
             declare -F zb_stage_failed >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../loop-waits.sh" 2>/dev/null || true
             if declare -F zb_stage_failed >/dev/null 2>&1 \
                 && zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-${BASH_SOURCE[0]%/*}/../../../plugins}" "$state_dir" complete "$outcome" "${elems[$i]}"; then
-                _ml="✗ ${elems[$i]} — failed — $_ZB_STAGE_FAILED_WHY"
+                _ml="✗ ${elems[$i]} — failed — $_ZB_STAGE_FAILED_WHY"; failed+=("${elems[$i]}")
             fi
         else _ml="✗ ${elems[$i]} — $outcome${reason:+: $reason}"; fi
         printf '%s\n' "$_ml" >&"${ZBUILD_STAGE_IO_FD:-2}" || true
@@ -106,6 +106,7 @@ _map_write_summary() {
     else
         head="all $n $noun finished"
     fi
+    _ZB_MAP_FAILED="${failed[*]}"
     if [[ ${#halted[@]} -gt 0 ]]; then
         local hl="" p; for p in "${halted[@]}"; do hl+="${hl:+; }$p"; done
         _ZB_MAP_HALTED="$hl"
@@ -116,8 +117,11 @@ _map_write_summary() {
 }
 
 # _map_group_verdict — the group's word on its complete event, after
-# _map_write_summary: incomplete when a member did not finish, else pass
-# (#1753; audit C2: a member's own fail is not read — what it found is records).
+# _map_write_summary: incomplete when a member did not finish, failed when one
+# failed by the one rule its log line uses (ADR-021 §3: something open waits
+# on it), else pass. A member's own pass or fail is never read (audit C2).
 _map_group_verdict() {
-    if [[ -n "${_ZB_MAP_UNFINISHED:-}" ]]; then printf 'incomplete'; else printf 'pass'; fi
+    if [[ -n "${_ZB_MAP_UNFINISHED:-}" ]]; then printf 'incomplete'
+    elif [[ -n "${_ZB_MAP_FAILED:-}" ]]; then printf 'failed'
+    else printf 'pass'; fi
 }
