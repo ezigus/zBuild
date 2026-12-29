@@ -310,6 +310,30 @@ rc_clf=0; RGF_FAIL_RELEASE_CREATE=1 _pub_run || rc_clf=$?
 assert_eq "[#2535/DSRCLF-1] publish fails when gh release create fails" "1" "$(( rc_clf != 0 ))"
 assert_eq "[#2535/DSRCLF-1] the issue is still open" "OPEN" "$(rgf_field "$REL_TITLE" .state)"
 
+# ─── [#2535/DSCLSF-1] an issue that cannot be closed still publishes, warned ──
+# Given: the release's issue is open and GitHub refuses to close it
+rgf_install "$TEST_TEMP_DIR/rgf-clsf"
+_prepare || true
+assert_eq "[#2535/DSCLSF-1] prepare left the release's issue open" "1:OPEN" "$(rgf_count "$REL_TITLE"):$(rgf_field "$REL_TITLE" .state)"
+# When
+rc_clsf=0; RGF_FAIL_CLOSE=1 _pub_run || rc_clsf=$?
+# Then
+assert_eq "[#2535/DSCLSF-1] publishing succeeds" "0:1" "$rc_clsf:$(jq 'length' "$RGF_STATE/releases.json")"
+assert_contains_regex "[#2535/DSCLSF-1] the run warns that the release issue could not be closed" \
+    "$(cat "$RUN_OUT" "$RUN_ERR" | tr '[:upper:]' '[:lower:]')" "(could not|cannot|failed to) close (the )?release('s)? issue"
+
+# ─── [#2535/DSCLSS-1] a failed issue search still publishes, and is said ──────
+# Given: GitHub can create the release, but the search for its issue fails
+rgf_install "$TEST_TEMP_DIR/rgf-clss"
+# When
+rc_clss=0; RGF_FAIL_SEARCH=1 _pub_run || rc_clss=$?
+# Then
+clss_log="$(cat "$RUN_OUT" "$RUN_ERR" | tr '[:upper:]' '[:lower:]')"
+assert_eq "[#2535/DSCLSS-1] publishing succeeds" "0:1" "$rc_clss:$(jq 'length' "$RGF_STATE/releases.json")"
+assert_contains_regex "[#2535/DSCLSS-1] the run says the issue search failed" "$clss_log" \
+    "(issue.*(search|look ?up|listing).*fail|could not (search|look|list|find).*issue)"
+assert_eq "[#2535/DSCLSS-1] no issue is opened" "0:0" "$(rgf_count "$REL_TITLE"):$(_creates)"
+
 # ─── [#2535/DSPOSC-1] publishing leaves an outsider's issue open ──────────────
 # Given: the only issue with the title is open and unassigned
 rgf_install "$TEST_TEMP_DIR/rgf-posc"
