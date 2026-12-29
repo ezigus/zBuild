@@ -90,10 +90,19 @@ rsc_records_v() {
             && { zb_rec_done_v _RSC_DONE _RSC_WAITS _RSC_NOBODY "$seen" "$mk" "${_rsf[@]}" 2>/dev/null || { _RSC_DONE=" "; _RSC_WAITS=""; _RSC_NOBODY=""; }; }
         _RSC_DONE_SD="$sd"
     fi
-    local id w mk="${ZBUILD_RECORDS_MAKERS:-}"
+    local id w mk="${ZBUILD_RECORDS_MAKERS:-}" hi=-1 isq=0 au=0 t
+    local -a outl=()
+    # ADR-064 §3: what only the issue's author can settle — a kind a stops_run
+    # stage makes ("!<stage>" in the makers), or a record under its prefix.
+    local auk=" " aup=" "
+    for t in $mk; do
+        [[ "$t" == [a-z]*:* && " $mk " == *" !${t#*:} "* ]] && auk+="${t%%:*} "
+        [[ "$t" == @*:* && " $mk " == *" !${t#*:} "* ]] && { t="${t#@}"; aup+="${t%%:*} "; }
+    done
     while IFS= read -r l; do
         [[ -n "$l" ]] || continue
         if _rsc_record_head "$l"; then
+            _rsc_flag_author; isq=0; au=0
             id="${_RSC_REF//$'\u200b'/}"; keep=1
             [[ "$closed" == *" $_RSC_STATE "* || "$_RSC_DONE" == *" $id "* ]] && keep=0
             w=$'\n'"$_RSC_WAITS"
@@ -108,9 +117,25 @@ rsc_records_v() {
                 l+=" (no stage in this run creates ${w//,/ or })"
             fi
         fi
-        (( keep )) && _rrv+="${_rrv:+$'\n'}$l"
+        if (( keep )); then
+            [[ "$l" == "- **"* ]] && hi=${#outl[@]}
+            [[ "$l" == "  - type: question" ]] && isq=1
+            if [[ "$l" == "  - fix: "* ]]; then for t in ${l#  - fix: }; do [[ "$auk" == *" $t "* ]] && au=1; done; fi
+            t="${l#  - about: }"; t="${t//$'\u200b'/}"
+            [[ "$l" == "  - about: "* && "$aup" == *" ${t:0:2} "* ]] && au=1
+            outl+=("$l")
+        fi
     done <<< "$out"
+    _rsc_flag_author
+    local IFS=$'\n'; _rrv="${outl[*]}"
     return 0
+}
+
+# _rsc_flag_author — the record just read (head at outl[hi]), when it is an open
+# question only the issue's author can settle, is flagged so it stands out.
+_rsc_flag_author() {
+    (( hi >= 0 && isq && au )) || { hi=-1; return 0; }
+    outl[hi]="${outl[hi]/): /): **needs you: edit the issue** — }"; hi=-1
 }
 
 # rsc_records_items_v <var> <stages-var> <state_dir> — every open record of
