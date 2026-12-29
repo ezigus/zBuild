@@ -154,8 +154,8 @@ _dval_hold() {
     # One jq on the usual path (ADR-065): its ops with the questions it retires
     # and what it leaves unjudged worked out as if every quote holds; a jq more
     # only when a question's words or a quote do not.
-    local _qrf=""; zb_quote_place_says_v _qrf record
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg qrf "$_qrf" --arg reqs "$_DVAL_REQS" --arg parts "$_DVAL_PARTS" --arg checks "$_DVAL_CHECKS" --arg qs "${_DVAL_QS:-}" --arg shown "${_DVAL_SHOWN:-$_DVAL_PARTS}" \
+    local _qrf="" _qis=""; zb_quote_place_says_v _qrf record; zb_quote_place_says_v _qis issue
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg qrf "$_qrf" --arg qis "$_qis" --arg reqs "$_DVAL_REQS" --arg parts "$_DVAL_PARTS" --arg checks "$_DVAL_CHECKS" --arg qs "${_DVAL_QS:-}" --arg shown "${_DVAL_SHOWN:-$_DVAL_PARTS}" \
             --slurpfile f "$_rf" --slurpfile rqf "$_rqf" "$ZB_REC_JQ $_ZB_REC_HOLD_JQ"'
         # The words of a record the validator was shown (a design part: its words,
         # fields and parts; or a requirement of intake), for its quote checks.
@@ -180,7 +180,7 @@ _dval_hold() {
             elif $o.op == "new" and ($o | rec_isfinding) then
               ($o.fields.check // "") as $c | ($o | f_about) as $ab
               | if ($ck | index($c)) == null then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: one of \($ck | join(", "))"]
-                elif ($ab | length) == 1 and ($qq | index($ab[0])) != null then .soft += ["line \($o.line): \($o.code) is about a question: a question is \(rec_standsto), or you retire it: <its id>: \(rec_standsto) — <why the issue still leaves it open>, or <its id>: \(rec_closeto) — answered: <how the issue answers it>, with quote: <the words of the issue that answer it> on the line under it"]
+                elif ($ab | length) == 1 and ($qq | index($ab[0])) != null then .soft += ["line \($o.line): \($o.code) is about a question: a question is \(rec_standsto), or you retire it: <its id>: \(rec_standsto) — <why the issue still leaves it open>, or <its id>: \(rec_closeto) — answered: <how the issue answers it>, with quote: \($qis) on the line under it"]
                 elif ($ab | length) != 1 or (($rq + $sh) | index($ab[0])) == null then .soft += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement or part you were shown: about: <its id>"]
                 # #2467 (ADR-069 §3): untestable is for a Then or an And, duplicate for a When.
                 elif $c == "untestable" and ($o.text | test("^\\s*(Then|And)\\b"; "i") | not) then .soft += ["line \($o.line): \($o.code): untestable is only for a Then or an And: start the finding with the line, Then: or And:"]

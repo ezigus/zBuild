@@ -121,7 +121,7 @@ _fresh; _run "$OK"$'\n\nDSCHCK: open — the comment is not named — ACCEPTED I
 _a11="$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P_FILE" | tr -s '[:space:]' ' ')"
 assert_contains "[DU11] asked again in the question's own words: confirmed, or retired" "$_a11" "is about a question: a question is confirmed, or you retire it"
 assert_eq "[DU11] ...never holds, a word the question does not take" "0" "$(grep -c 'a question holds' <<< "$_a11" || true)"
-assert_contains "[DU11] ...retired in the prompt's close form, its quote on a line under it" "$_a11" "<its id>: closed — answered: <how the issue answers it>, with quote: <the words of the issue that answer it> on the line under it"
+assert_contains "[DU11] ...retired in the prompt's close form, its quote on a line under it" "$_a11" "<its id>: closed — answered: <how the issue answers it>, with quote: issue: <the issue's words, as they are> on the line under it"
 
 print_test_section "DU5: kept like the other parts"
 _fresh; _run "$OK"$'\n\n'"$ANSWERED"
