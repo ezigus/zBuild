@@ -269,10 +269,10 @@ _design_validate() {
     local _DESIGN_RECF="$rec"
     _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_GONE="$gone" _DVAL_QS="$qs" _DVAL_SHOWN="$shown" _DVAL_ISSUE="$issue" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_BASE="${_DESIGN_BASE_DIR:-}" _DVAL_TIER="$tier"
     zb_quote_where issue="$issue" repo="$_DVAL_REPO" base_dir="$_DVAL_BASE" records="$rec${rf:+ $rf}"
-    local framed _own _rules=""
+    local framed _own _rules _ZB_CHK_FORM
+    [[ -z "$unc" ]] || { zb_quote_form_v _ZB_CHK_FORM design finding.own-check; zb_check_rules_text_v _rules; }
     _own="$(_dval_prompt_judge "$reqv" "$desv" "$lims" "${_DESIGN_BASE_DIR:-}" "$issue")"
     if [[ -n "$unc" ]]; then
-        local _ZB_CHK_FORM=""; zb_quote_form_v _ZB_CHK_FORM design finding.own-check; zb_check_rules_text_v _rules
         _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_rules"
     fi
     # What it answers: the parts, questions and requirements it judges now, and its findings kept unchecked.
