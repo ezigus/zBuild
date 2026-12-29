@@ -136,8 +136,9 @@ route_to_model() { return 124; }
 _cov
 assert_eq "[#2032] rc=124 → timed_out" "timed_out" "$_DESIGN_VAL_OUTCOME"
 route_to_model() { return 1; }
-_cov
+: > "$ZBUILD_EVENTS_JSONL"; _cov
 assert_eq "[#2032] any other non-zero rc → unavailable" "unavailable" "$_DESIGN_VAL_OUTCOME"
+assert_eq "[#2032] ...with the one event every stage's failed check sends (ADR-068 §6)" "unavailable" "$(jq -r 'select(.type == "stage.call_failed") | .data.disposition' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -n 1)"
 route_to_model() { printf '%s' "$OK"; return 124; }
 _cov
 assert_eq "[#2032] an answer printed and then a timeout is still a timeout" "timed_out" "$_DESIGN_VAL_OUTCOME"

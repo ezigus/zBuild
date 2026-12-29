@@ -138,7 +138,7 @@ _ireq_take() {
             ;;
         # One mapping for every stage's check call (ADR-068 §4).
         4|2) zb_check_call_fail_v _INTAKE_REQ_OUTCOME "$rc"; _INTAKE_REQ_WHY="$_ZB_REC_TAKE_WHY" ;;
-        *)  _ireq_broken "$_ZB_REC_LIB_RC" "$file" "$_ZB_REC_TAKE_WHY" ;;
+        *)  zb_check_call_fail_v _INTAKE_REQ_OUTCOME "$rc"; _ireq_broken "$_ZB_REC_LIB_RC" "$file" "$_ZB_REC_TAKE_WHY" ;;
     esac
     return 1
 }

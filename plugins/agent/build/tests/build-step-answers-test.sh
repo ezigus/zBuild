@@ -365,9 +365,10 @@ assert_eq "[BS35] its handed finding closed, the check says the step can be done
 
 # ── BS11: a check call that fails ────────────────────────────────────────────
 print_test_section "BS11: a check call that fails is not a pass"
-JUDGE_REPLY=""; JUDGE_RC=1
+JUDGE_REPLY=""; JUDGE_RC=1; : > "$ZBUILD_EVENTS_JSONL"
 _run bs11 "$DONE1_OK"$'\n\n'"$DONE2"
 assert_eq "[BS11] rc 1: build's outcome is the call's disposition" "unavailable" "$(_outcome)"
+assert_eq "[BS11] ...with the one event every stage's failed check sends (ADR-068 §6)" "unavailable" "$(jq -r 'select(.type == "stage.call_failed") | .data.disposition' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -n 1)"
 JUDGE_RC=124
 _run bs11b "$DONE1_OK"$'\n\n'"$DONE2"
 assert_eq "[BS11] rc 124: timed_out" "timed_out" "$(_outcome)"
