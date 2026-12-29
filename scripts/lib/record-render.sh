@@ -254,9 +254,10 @@ zb_rec_render_sections_v() {
           + ([$r | f_about[] | "; about \(tostring | word | cleanc)"] | join(""))
           + ([$r | f_kinds[] | "; \(tostring | word | cleanc) must change"] | join(""))
           # Every other field its kind declares (ADR-067 §4); never who raised it (§3), nor a file where an output is (§1).
-          + ([($rules[$r.kind].fields // {}) | keys_unsorted[] | select(IN("quote", "failure", "type", "about", "fix", "raised", "log") | not) as $k
+          + ([($rules[$r.kind].fields // {}) | keys_unsorted[] | select(IN("quote", "failure", "type", "about", "fix", "raised", "log", "same_as") | not) as $k
               | ($r.fields | objects | .[$k]) | select(. != null and . != false and . != "" and . != [])
               | "; \($k): \(if type == "array" then to_entries | map("[\(.key + 1)] \(.value | tostring)") | join(" ") else tostring end | word | cleanc)"] | join(""))
+          + ([$r.fields | objects | .same_as | strings | "; same kind as \(word | cleanc): its fix covered the case, not the outcome — fix both for the outcome"] | join(""))
           + ([($r.answers // []) | map(objects) | group_by(.by)[] | last
               | "; answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""));
       # A group holding another'"'"'s records is headed by its kind'"'"'s answer
@@ -272,8 +273,10 @@ zb_rec_render_sections_v() {
         | ($v | map({key: .id, value: .}) | from_entries) as $byid | [$answers | splits("\\s+") | select(. != "")] as $al
         | ([$al[], ($al[] | $byid[.] // empty | .fields | objects | .. | strings | select($byid[.] != null))] | map({key: ., value: true}) | from_entries) as $jd
         | ($v | donemap(seenmap($seen); $m)) as $dm
-        | ($v | stagesel($by; $self; ($sees | kindlist(0)); ($sees | kindlist(1)); $m; $dm) | map(if $jd[.r.id] then .how = "full" else . end)) as $sel
-        | ($sel + (([$sel[].r.id | {key: ., value: true}] | from_entries) as $in | [$v[] | select($jd[.id] and ($in[.id] | not)) | {r: ., how: "full", g: .kind}])) as $items
+        | ($v | stagesel($by; $self; ($sees | kindlist(0)); ($sees | kindlist(1)); $m; $dm) | map(if $jd[.r.id] then .how = "full" else . end)) as $sel0
+        # One drawn in full draws the earlier finding it names as the same kind (same_as): that fix covered its case only.
+        | ([$sel0[] | select(.how == "full") | .r.fields | objects | .same_as | strings | {key: ., value: true}] | from_entries) as $sa
+        | ($sel0 | map(if $sa[.r.id] then .how = "full" else . end)) as $sel | ($sel + (([$sel[].r.id | {key: ., value: true}] | from_entries) as $in | [$v[] | select(($jd[.id] or $sa[.id]) and ($in[.id] | not)) | {r: ., how: "full", g: .kind}])) as $items
         | (if $aset == "1" then $al else [($sel | selowes($by; $self; $dm), seldue($by; $self; $dm))[]] end | map({key: ., value: true}) | from_entries) as $am
         | ([$kt | split("\n")[] | capture("^- (?<k>[a-z-]+): (?<d>.*)$")? | {key: .k, value: .d}] | from_entries) as $desc
         | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi

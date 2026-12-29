@@ -458,6 +458,7 @@ zb_test_lens_lines() {
             "introduced: \(if .introduced == false then "false" else "true" end)",
             (if .trigger then "trigger: \(.trigger)" else empty end),
             "fix: \(.fix | fixkind)",
+            "outcome: \(.outcome // "no case of it happens: \(.message // "")")",
             (if (.quote // "") != "" or (.file // "") != "" then "quote: \(q)" else empty end),
             ""
           else "\($px)F\(1000 + $i | tostring | .[1:]): open — \(.)", "type: finding", "" end),
@@ -468,6 +469,7 @@ zb_test_lens_lines() {
             "introduced: true",
             "trigger: \(.suspicion // "")",
             "fix: \(.fix | fixkind)",
+            "outcome: \(.outcome // "no case of it happens: \(.suspicion // "")")",
             (if .confirm_by then "confirm_by: \(.confirm_by)" else empty end),
             (if (.quote // "") != "" or (.file // "") != "" then "quote: \(q)" else empty end),
             ""

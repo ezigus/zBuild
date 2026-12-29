@@ -67,7 +67,7 @@ CH="$(zb_test_change_record "$artifact_dir" core/x.sh)"
 _f() {  # <severity> <quote> <message> — a finding record under the lens's prefix ($P)
     local c="${3^^}"; c="${c//[^A-Z]/}"; c="${c:0:4}"; while (( ${#c} < 3 )); do c+=X; done
     # A blank line before each block: $( ) keeps no trailing one.
-    printf '\n\n%s%s: open — %s — ACCEPTED IF: it is fixed\ntype: finding\nseverity: %s\ncategory: logic\nintroduced: true\ntrigger: a normal run\nfix: change\nquote: core/x.sh | %s' "$P" "$c" "$3" "$1" "$2"
+    printf '\n\n%s%s: open — %s — ACCEPTED IF: it is fixed\ntype: finding\nseverity: %s\ncategory: logic\nintroduced: true\ntrigger: a normal run\nfix: change\noutcome: no run is harmed by it\nquote: core/x.sh | %s' "$P" "$c" "$3" "$1" "$2"
 }
 P=""
 _px() { _rl_prefix_v P "$1"; }

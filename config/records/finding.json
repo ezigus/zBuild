@@ -117,6 +117,13 @@
     "category": {
       "type": "string"
     },
+    "outcome": {
+      "type": "string"
+    },
+    "same_as": {
+      "type": "string",
+      "holds": "id"
+    },
     "introduced": {
       "type": "boolean"
     },

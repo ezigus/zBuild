@@ -17,7 +17,7 @@ A finding is a record of a problem. The engine defines the finding kind (`config
 
 ### §2 — Fields
 
-`about` (the one record the problem is in, never empty), `fix` (the kind that must change; several as words when no one can tell which), `check`, `accepted_if` (what would be accepted), `quote` (`<file> | <line>`, or the issue's words), `files`, `log`, `failure`, `trigger`, `severity`, `introduced`, `category`, `confirm_by`, `proven`, `reason`, `issue`, and three the engine sets, never a model: `unchecked`, `judged`, `answered`. Which a type carries, and which it requires, is in the raising stage's declaration.
+`about` (the one record the problem is in, never empty), `fix` (the kind that must change; several as words when no one can tell which), `check`, `accepted_if` (what would be accepted), `quote` (`<file> | <line>`, or the issue's words), `files`, `log`, `failure`, `trigger`, `severity`, `introduced`, `category`, `confirm_by`, `proven`, `reason`, `issue`, `outcome` (what the problem threatens, stated so that every case of it is covered), `same_as` (an earlier finding of the raiser's of the same kind, whose fix covered its case, not the outcome), and three the engine sets, never a model: `unchecked`, `judged`, `answered`. Which a type carries, and which it requires, is in the raising stage's declaration. A lens's finding, suspicion and note each name their `outcome`: its reader refuses a new one with none, in the words its prompt shows, and a `same_as` that names no finding of its own. The stage a finding waits on is shown its outcome; one with `same_as` is shown the earlier finding too, in full, told that fix covered the case, not the outcome.
 
 ### §3 — States
 
@@ -54,7 +54,7 @@ Every problem in one shape, routed by the kind that must change, lets any stage 
 ## Enforced by
 
 - §1 → `tests/unit/unclear-questions-shown-test.sh`; `tests/unit/lens-fail-rule-test.sh`; `plugins/agent/review-lens/tests/review-lens-records-test.sh`
-- §2 → `tests/unit/record-declared-types-test.sh`; `tests/unit/record-entries-test.sh`
+- §2 → `tests/unit/record-declared-types-test.sh`; `tests/unit/record-entries-test.sh`; `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR19, LR20, LR21; `tests/unit/record-rules-test.sh` RL1
 - §3 → `tests/unit/record-file-test.sh` F4; `tests/unit/design-unclear-judged-test.sh`
 - §4 → `tests/unit/finding-answers-test.sh`; `tests/unit/not-mine-handoff-test.sh`; `tests/unit/check-answer-words-test.sh`; `tests/unit/intake-told-rules-test.sh` TR4; `tests/unit/own-finding-close-test.sh` OF3; `tests/unit/previous-work-by-kind-test.sh` PW7; `plugins/agent/intake/tests/intake-repo-check-answers-test.sh` RA1, RA2, RA3, RA5; `tests/unit/run-kinds-on-fix-test.sh` RK1, RK2, RK3, NK1, NK2; `tests/unit/own-by-kind-test.sh` OK1; `tests/unit/design-judged-rules-test.sh` OK2; `tests/unit/trace-rule-test.sh` OK3; `tests/unit/lint-record-readers-test.sh` NK4; `plugins/agent/review-lens/tests/review-lens-records-test.sh` NK5; `tests/unit/prompt-reader-forms-test.sh` PF6
 - §5 → `tests/unit/finding-routing-test.sh`; `tests/unit/finding-goes-to-fixer-test.sh`; `tests/unit/stage-router-test.sh`
