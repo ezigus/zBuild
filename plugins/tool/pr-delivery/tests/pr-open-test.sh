@@ -222,7 +222,7 @@ source "$REPO_ROOT/scripts/lib/record-file.sh"
 rm -f "$PR_RESULT_JSON"
 NOTE_REC="$ARTIFACTS_DIR/lens-sre-output.json"
 ZBUILD_RUN_ID=t4b ZBUILD_STAGE_TRY=1 zb_rec_new_v _i4b "$NOTE_REC" lens-sre finding LENOEV 'no event on failure — ACCEPTED IF: a failure is logged' \
-    '{"type": "note", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
+    '{"type": "note", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "outcome": "no case of it happens", "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
 zb_test_stage_index "$STATE_DIR/stage-inputs-4b.json" "$ARTIFACTS_DIR"
 GH4B_LOG="$TEST_TEMP_DIR/gh-4b.log"; : > "$GH4B_LOG"; export GH4B_LOG
 git() {

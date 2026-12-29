@@ -32,18 +32,22 @@ _zb_unclear_esc_v() { "${_ZB_UNCLEAR_ESC:-zb_md_text_v}" "$1" "$2"; }
 _zb_unclear_as_is_v() { printf -v "$1" '%s' "$2"; }
 
 # _zb_unclear_section_v <var> <stage> <array_name> — one stage's questions
-# (lines as written), or empty when none is readable.
+# (lines as written, each after a 1 when only the issue's author can settle it,
+# else 0), or empty when none is readable.
 _zb_unclear_section_v() {
-    local -n _zus="$1" _zus_a="$3"; local _zus_l _zus_p _zus_id _zus_q _zus_r _zus_as _zus_x=""
+    local -n _zus="$1" _zus_a="$3"; local _zus_l _zus_p _zus_id _zus_q _zus_r _zus_as _zus_x="" _zus_au _zus_fl="**needs you: edit the issue** — "
+    [[ "${_ZB_UNCLEAR_ESC:-}" == _zb_unclear_as_is_v ]] && _zus_fl="needs you: edit the issue — "
     _zus=""
     for _zus_l in ${_zus_a[@]+"${_zus_a[@]}"}; do
+        _zus_au=""; [[ "${_zus_l:0:1}" == 1 ]] && _zus_au="$_zus_fl"   # only the issue's author can settle it
+        _zus_l="${_zus_l:1}"
         # A line the form does not split is still shown, as it is (never dropped).
         zb_unclear_parse_v _zus_p "$_zus_l" || { _zb_unclear_esc_v _zus_l "$_zus_l"; _zus_x+=$'\n'"- ${_zus_l}"; continue; }
         local -a _zus_f=(); _zb_unclear_split_v _zus_f "$_zus_p"
         _zus_id="${_zus_f[0]}"; _zus_q="${_zus_f[1]}"; _zus_r="${_zus_f[2]}"; _zus_as="${_zus_f[3]}"
         _zb_unclear_esc_v _zus_id "$_zus_id"; _zb_unclear_esc_v _zus_q "$_zus_q"
         _zb_unclear_esc_v _zus_r "$_zus_r"; _zb_unclear_esc_v _zus_as "$_zus_as"
-        _zus_x+=$'\n'"- ${_zus_id}: ${_zus_q:+\"$_zus_q\" — }${_zus_r} — assumed: ${_zus_as}"
+        _zus_x+=$'\n'"- ${_zus_id}: ${_zus_au}${_zus_q:+\"$_zus_q\" — }${_zus_r} — assumed: ${_zus_as}"
     done
     [[ -n "$_zus_x" ]] || return 0
     _zus="**Questions $2 could not settle** (it went on with the assumption shown):"$'\n'"$_zus_x"
@@ -89,7 +93,7 @@ _zb_unclear_suspected_v() {
 # (the status comment renders on every tick); else one jq for them all.
 zb_unclear_records_markdown_v() {
     local -n _zrm_out="$1"; shift
-    local _zrm_f _zrm_c _zrm_l _zrm_t _zrm_st _zrm_cur="" _zrm_s _zrm_all=""
+    local _zrm_f _zrm_c _zrm_l _zrm_t _zrm_st _zrm_cur="" _zrm_s _zrm_all="" _zrm_x _zrm_au
     local -a _zrm_fs=() _zrm_q=() _zrm_r=() _zrm_u=()
     _zrm_out=""
     for _zrm_f in "$@"; do
@@ -101,12 +105,13 @@ zb_unclear_records_markdown_v() {
     done
     (( ${#_zrm_fs[@]} )) || return 0
     declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-jq.sh"
+    declare -F zb_records_author_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/records-seen.sh"
     _zrm_all="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg run "${ZBUILD_RUN_ID:-}" --argjson max "$_ZB_UNCLEAR_READ_MAX" --argjson lmax "$_ZB_UNCLEAR_LINE_MAX" "$ZB_REC_JQ"'
         def flat: tostring | gsub("[\\p{Cntrl}]"; " ") | .[:$lmax];
         def line: (.text | sub("\\s+—\\s+ACCEPTED IF:.*$"; "") | flat) as $t | (($t | capture("^(?<r>.*?)[;,]?\\s*ASSUMED:\\s*(?<a>.*)$"; "i")) // {r: $t, a: ""}) as $p
             | "UNCLEAR \(.id) | \"\(.fields.quote // "")\" | \($p.r) | ASSUMED: \($p.a)" | flat;
         inputs | (.by // "" | flat) as $st | [.records[]? | select(rec_isfinding)] as $f
-        | ([$f[] | select(.fields.type == "question" and rec_live)][:$max][] | "Q\u001f\($st)\u001f\(line)"),
+        | ([$f[] | select(.fields.type == "question" and rec_live)][:$max][] | "Q\u001f\($st)\u001f\(.fields.fix // "" | if type == "array" then join(" ") else tostring end | flat)\u001e\(.fields.about // "" | flat)\u001e\(line)"),
           ([$f[] | select(.fields.type == "question" and .state == rec_closeto and $run != "" and ((.history | last | .run) // "") == $run)][:$max][]
             | (.history | last) as $h | ($h.text // "" | flat) as $w
             | "R\u001f\($st)\u001f\(.id)\t\(if ($w | ascii_downcase | startswith("not needed")) then "not needed" else "answered" end)\t\($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i"))\t\($h.quote // .fields.quote // "" | flat)"),
@@ -129,6 +134,8 @@ zb_unclear_records_markdown_v() {
             fi
             _zrm_cur="$_zrm_st"; _zrm_q=(); _zrm_r=(); _zrm_u=()
         fi
+        # A question only the issue's author can settle is flagged (ADR-064 §3).
+        [[ "$_zrm_t" == Q ]] && { _zrm_x="${_zrm_l#*$'\x1e'}"; zb_records_author_v _zrm_au "${_zrm_l%%$'\x1e'*}" "${_zrm_x%%$'\x1e'*}"; _zrm_l="$_zrm_au${_zrm_x#*$'\x1e'}"; }
         case "$_zrm_t" in Q) _zrm_q+=("$_zrm_l") ;; R) _zrm_r+=("$_zrm_l") ;; S) _zrm_u+=("$_zrm_l") ;; esac
     done <<< "$_zrm_all"
     return 0

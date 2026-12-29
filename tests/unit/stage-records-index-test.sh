@@ -129,7 +129,7 @@ _TPL_STAGE_TYPE_lens=map _TPL_MAP_ELEMENTS_lens="lens-a,lens-b"
 # Written as the repository's stages write them: the file's name is the
 # index's business, the writer checks the stage.
 _p=""; zb_rec_new_v _p "$A/maker \"notes\".json" design design-part DSSTEP "add the flag" > /dev/null
-_la=""; zb_rec_new_v _la "$A/lens-a-output.json" lens-tests finding LTTEST "a finding" "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "design-part"}')" > /dev/null
+_la=""; zb_rec_new_v _la "$A/lens-a-output.json" lens-tests finding LTTEST "a finding" "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "design-part", outcome: "no case of it happens"}')" > /dev/null
 stage_result_write "$A/user-output.json" pass "user read it" > /dev/null
 _rp="$A"
 
@@ -147,7 +147,7 @@ assert_eq "[RI9] lens-b's file, its verdict alone, is not listed" \
     "$(jq -r '[.records[]?] | sort | join("|")' "$_idx" 2>/dev/null)"
 _RI9F=(); zb_run_records_files_v _RI9F "$PR" "$STATE"
 assert_eq "[RI9] ...nor among the run's records files" "0" "$(printf '%s\n' "${_RI9F[@]}" | grep -c 'lens-b' || true)"
-_lb=""; zb_rec_new_v _lb "$A/lens-b-output.json" lens-security finding LYTEST "b finding" "$(jq -cn --arg p "$_p" '{type: "finding", severity: "low", introduced: true, about: $p, fix: "design-part"}')" > "$TEST_TEMP_DIR/lb.err" 2>&1 || cat "$TEST_TEMP_DIR/lb.err"
+_lb=""; zb_rec_new_v _lb "$A/lens-b-output.json" lens-security finding LYTEST "b finding" "$(jq -cn --arg p "$_p" '{type: "finding", severity: "low", introduced: true, about: $p, fix: "design-part", outcome: "no case of it happens"}')" > "$TEST_TEMP_DIR/lb.err" 2>&1 || cat "$TEST_TEMP_DIR/lb.err"
 _idx=""; _inputs_resolve_stage_v _idx user "$PR" "$STATE"
 assert_eq "[RI9] ...once its records are written after the verdict, it is" \
     "$_rp/lens-a-output.json|$_rp/lens-b-output.json|$_rp/maker \"notes\".json" \

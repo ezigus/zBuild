@@ -202,7 +202,7 @@ assert_eq "[DR6] ...and its answer is kept in design's records" "fixed" "$(_rec 
 
 # ── DR8 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=9
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/lens-scope-output.json" lens-scope finding LSSCOP "DSPRNT-1 prints more than asked" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "design-part"}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/lens-scope-output.json" lens-scope finding LSSCOP "DSPRNT-1 prints more than asked" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "design-part", "outcome": "no case of it happens"}' >/dev/null )
 # Records reach a stage only through the input index (audit B: F29).
 _IX+=("lens_scope_records=$ART/lens-scope-output.json"); zb_test_stage_index "$FIX/state/stage-inputs.json" "${_IX[@]}"
 W=('LSSCOP-1: wrong — the issue asks for the value printed')

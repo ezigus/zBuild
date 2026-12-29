@@ -41,7 +41,7 @@ A="$TEST_TEMP_DIR/a"; mkdir -p "$A"
 _p="" _lf="" _q=""
 zb_rec_new_v _p "$A/design-output.json" design design-part DSSTEP "add the flag" > /dev/null
 zb_rec_new_v _lf "$A/lens-correctness-output.json" lens-correctness finding LCNULL "an empty name is read as none" \
-    "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "change"}')" > /dev/null
+    "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "change", outcome: "no case of it happens"}')" > /dev/null
 zb_rec_new_v _q "$A/design-output.json" design finding DSASKQ "does --flag take a value?" \
     "$(jq -cn --arg p "$_p" '{type: "question", about: $p, fix: "design-part", quote: "add the flag"}')" > /dev/null
 LC='{"by":"lens-correctness","prefix":"LC","creates":["finding"],"closes":true}'
@@ -100,7 +100,7 @@ _cw3() {
         _ "$REPO_ROOT" "$A/lens-correctness-output.json" "$_lf" "$_lf2" "$LC" "$1" "$TEST_TEMP_DIR"
 }
 _lf2=""; zb_rec_new_v _lf2 "$A/lens-correctness-output.json" lens-correctness finding LCLOOP "the loop runs once too often" \
-    "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "change"}')" > /dev/null
+    "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "change", outcome: "no case of it happens"}')" > /dev/null
 _o3="$(_cw3 "$_lf: stands — it can happen")"
 assert_eq "[CW3] the renamed word for a finding that stands is taken" "$_lf>stands" "${_o3%%|*}"
 assert_contains "[CW3] ...and the finding left unanswered is named in the renamed words" "${_o3#*|}" "$_lf2 has no answer: stands, refuted or closed"

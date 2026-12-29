@@ -78,7 +78,7 @@ assert_eq "[J8] a records file that holds no finding: nothing carried, no jq" "[
 
 # ── J10 ──────────────────────────────────────────────────────────────────────
 L10="$TEST_TEMP_DIR/l10/artifacts"; mkdir -p "$L10"; _l10=""
-zb_rec_new_v _l10 "$L10/lens-scope-output.json" lens-scope finding LSWIPE "a wipe" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "change"}'
+zb_rec_new_v _l10 "$L10/lens-scope-output.json" lens-scope finding LSWIPE "a wipe" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "change", "outcome": "no case of it happens"}'
 zb_test_index_dir "$L10"
 : > "$TEST_TEMP_DIR/jqn10"
 _r10="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
@@ -89,7 +89,7 @@ assert_eq "[J10] ...and it is owed by the stage that creates its kind" "$_l10" "
 
 # ── J9 ───────────────────────────────────────────────────────────────────────
 L9="$TEST_TEMP_DIR/l9/artifacts"; mkdir -p "$L9"; _l9=""
-zb_rec_new_v _l9 "$L9/lens-correctness-output.json" lens-correctness finding LCWIPE "an empty name wipes the folder" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "change"}'
+zb_rec_new_v _l9 "$L9/lens-correctness-output.json" lens-correctness finding LCWIPE "an empty name wipes the folder" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "change", "outcome": "no case of it happens"}'
 zb_rec_new_v _b9 "$L9/build-output.json" build change BUCHG "the name is checked" '{}' > /dev/null
 # build's answer, made as its take makes it: the reply read against the message, then written.
 # shellcheck source=../../scripts/lib/record-reply.sh

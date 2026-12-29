@@ -292,7 +292,7 @@ zb_manifest_records_check() {
                 _fields="$(jq -r '.fields | keys | join(" ")' "$_kf" 2>/dev/null)"
                 read -r -a _fs <<< "${_dv[type.$_w.$_t.fields]:-}"
                 for _f in ${_fs[@]+"${_fs[@]}"}; do
-                    _f="${_f%\?}"   # field? is optional (audit F16/D11)
+                    _f="${_f%\?}"; _f="${_f%!}"   # field? is optional (audit F16/D11); field! required of new records
                     [[ " $_fields " == *" $_f "* ]] || { printf '%s: records: type %s: %s is not a field of %s\n' "$_rel" "$_t" "$_f" "$_w"; _bad=1; }
                 done
             elif [[ "$_k" =~ ^type\.([a-z-]+)\.([a-z0-9-]+)\.(raise_when|fields)$ && -z "${_dv[type.${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.description]:-}" ]]; then

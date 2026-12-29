@@ -100,7 +100,7 @@ assert_contains "[PF4] the check is told an unchecked finding is closed only wit
 A4="$TEST_TEMP_DIR/a4"; mkdir -p "$A4/src"; printf 'x=1\nreturn "$x"\n' > "$A4/src/a.sh"
 _p4=""; zb_rec_new_v _p4 "$A4/design-output.json" design design-part DSSTEP "add the flag" > /dev/null
 _lf4=""; zb_rec_new_v _lf4 "$A4/lens-correctness-output.json" lens-correctness finding LCNULL "an empty name is read as none" \
-    "$(jq -cn --arg p "$_p4" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "change", quote: "src/a.sh | x=1", unchecked: "its quote is no line of the file"}')" > /dev/null
+    "$(jq -cn --arg p "$_p4" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "change", outcome: "no case of it happens", quote: "src/a.sh | x=1", unchecked: "its quote is no line of the file"}')" > /dev/null
 _pf4() {   # <reply> — the lens check's reader and hold: its moves | its refusals
     bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/record-file.sh"; source "$1/scripts/lib/record-reply.sh"
         source "$1/scripts/lib/judge-quotes.sh"; source "$1/plugins/agent/review-lens/lib/records.sh" 2>/dev/null; source "$1/plugins/agent/review-lens/lib/check.sh"

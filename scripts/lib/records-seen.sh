@@ -68,6 +68,25 @@ zb_records_seen_v() { _zb_records_map_v "$1" answers 0 "${@:2}"; }
 # "kind:id,id … @PX:id …" (#2677 step 4: where a finding goes).
 zb_records_makers_v() { _zb_records_map_v "$1" creates 1 "${@:2}"; }
 
+# zb_records_author_v <var> <fix words> <about id> — <var> 1 when only the
+# issue's author can settle a record (ADR-064 §3): its fix names a kind, or its
+# about a record under the prefix, of a stage marked stops_run ("!<stage>" in
+# ZBUILD_RECORDS_MAKERS); else 0. In this shell.
+zb_records_author_v() {
+    local -n _zra="$1"; local _mk=" ${ZBUILD_RECORDS_MAKERS:-} " _t _s _w _hit
+    _zra=0
+    [[ "$_mk" == *" !"* ]] || return 0
+    for _t in $_mk; do
+        [[ "$_t" == *:* ]] || continue
+        _hit=0; _s="${_t#*:}"
+        for _s in ${_s//,/ }; do [[ "$_mk" == *" !$_s "* ]] && _hit=1; done
+        (( _hit )) || continue
+        if [[ "$_t" == @* ]]; then [[ -n "$3" && "${3:0:2}" == "${_t:1:2}" ]] && _zra=1
+        else for _w in $2; do [[ "$_w" == "${_t%%:*}" ]] && _zra=1; done; fi
+    done
+    return 0
+}
+
 # zb_records_kinds_text_v <var> <plugins_root> <stage…> — the run's record
 # kinds as a prompt lists them (#2677 step 5; #2860, ADR-067 §3): each kind
 # once, by what it is and never by who makes it, with its words and what each
@@ -135,6 +154,7 @@ _zb_records_types_v() {
         read -r -a _fs <<< "${_ztd[type.$_k.$_t.fields]:-}"
         for _f in ${_fs[@]+"${_fs[@]}"}; do
             [[ "$_f" == *\? ]] && _f="${_f%\?} (optional)"
+            _f="${_f%!}"   # field! is required of what you write
             _l+="${_l:+, }$_f"
         done
         _zrt+="  - type $_t: ${_ztd[type.$_k.$_t.description]:-}.$_rw Fields: $_l."$'\n'

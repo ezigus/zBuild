@@ -392,6 +392,7 @@ _OUT=$'\noutcome: no name a caller passes can remove anything outside the folder
 _TOLD="outcome: <what this problem threatens, stated so that every case of it is covered>"
 rm -rf "$A"; _A1="$F_NOOUT"; _A2="$F_HIGH"; _A3="$CHECK_OK"; _lens correctness
 assert_contains "[LR19] the prompt asks for it" "$(cat "$_P.1")" "$_TOLD"
+assert_eq "[LR19] ...and its field list never says it is optional (what the reader requires, the call is told)" "0" "$(grep -c 'outcome (optional)' "$_P.1" || true)"
 assert_contains "[LR19] one with no outcome is asked again, in the prompt's words" "$(cat "$_P.2" 2>/dev/null)" "LCWIPE has no outcome: $_TOLD"
 assert_eq "[LR19] ...and the outcome given then is kept" "no name a caller passes can remove anything outside the folder" \
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.outcome // "none"')"
@@ -422,6 +423,10 @@ assert_contains "[LR21] build is told the first fix covered the case, not the ou
     "same kind as LCWIPE-1: its fix covered the case, not the outcome"
 assert_eq "[LR21] ...the earlier one closed" "closed" "$(_recs correctness '.records[] | select(.id == "LCWIPE-1") | .state')"
 assert_contains "[LR21] ...and shown in full too" "$_shown" "- LCWIPE-1 (closed"
+_BADSAME="${_SAME//LCDOTS/LCELSE}"; _BADSAME="${_BADSAME//same_as: LCWIPE-1/same_as: LSWORK-1}"
+rm -rf "$A"; _A1="$_BADSAME"; _A2="${_BADSAME//same_as: LSWORK-1/same_as: }"; _A3=""; _lens correctness
+assert_contains "[LR21] same_as naming no finding of the lens's own is asked again, saying so" "$(cat "$_P.2" 2>/dev/null)" \
+    "LCELSE names LSWORK-1 on same_as: and it is no finding of yours"
 
 cleanup_test_env
 print_test_results
