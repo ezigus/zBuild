@@ -15,7 +15,8 @@
 # QC4 [change] code narrowed to the lines this change added takes only such a
 #              line, whole: a line that was there before, or a piece of an added
 #              line, is refused; a file this change makes and has not yet
-#              committed is all added lines
+#              committed is all added lines; a file outside the repository
+#              (by ../ or an absolute path) is refused
 # QC7 [change] code narrowed to a pattern of files takes only a line of those
 #              files
 # QC5 [change] a quote with no label is read as its type's places, in the order
@@ -96,6 +97,10 @@ git -C "$R" add new-file.sh
 zb_quote_where repo="$R"; _ZB_QC_ADDED=()   # a new try reads it anew
 assert_eq "[QC4] ...and once git tracks it, still a line it added" "ok" "$(_c 'code: new-file.sh | made_now = 5' 'code.added')"
 git -C "$R" rm -q --cached new-file.sh; mv "$R/new-file.sh" "$TEST_TEMP_DIR/"
+# A line quote never leaves the repository: a sibling folder's file, by ../ or by its absolute path.
+mkdir -p "${R%/}-sib"; printf 'sib_line = 1\n' > "${R%/}-sib/x.sh"
+assert_contains "[QC4] a line of a file outside the repository, by ../, is refused" "$(_c "code: ../${R##*/}-sib/x.sh | sib_line = 1" 'code.added')" "which is not a file of the repository"
+assert_contains "[QC4] ...by its absolute path too" "$(_c "code: ${R%/}-sib/x.sh | sib_line = 1" 'code.added')" "which is not a file of the repository"
 
 # ── QC5 ──────────────────────────────────────────────────────────────────────
 print_test_section "QC5: no label"

@@ -79,8 +79,7 @@ _zb_qc_patch_lines_v() {
 _zb_qc_lines() {
     local -n _zql="$1"; local _w="$2" _p="$3" _t="$4" _repo="${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}" _b _body _l
     _repo="${_repo%/}"
-    case "$_p" in "$_repo"/*) _p="${_p#"$_repo"/}" ;; /*) _zql="names $_p, which is not a file of the repository"; return 1 ;; esac
-    [[ "/$_p/" != *"/../"* ]] || { _zql="names $_p, which is not a file of the repository"; return 1; }
+    [[ "$_p" == "$_repo"/* ]] && _p="${_p#"$_repo"/}"   # outside paths are refused by _zb_qc_in
     if [[ -n "${ZB_QUOTE_PATCH:-}" && ! -f "$_repo/$_p" ]]; then
         _zb_qc_patch_lines_v _body "$_w" "$_p"
     elif [[ "$_w" == before ]]; then
@@ -202,6 +201,8 @@ _zb_qc_in() {
             _judge_quote_split "$_b" || { _zqi="is not $_says"; return 1; }
             # One name a file: as the check resolves it, for every comparison (ADR-077 §9).
             _zb_qc_path_v _jqs_path "$_jqs_path"; ZB_QUOTE_PATH="$_jqs_path"
+            # A line quote never leaves the repository: no absolute path (its own prefix is off), no ../.
+            [[ "$_jqs_path" != /* && "/$_jqs_path/" != *"/../"* ]] || { _zqi="names $_jqs_path, which is not a file of the repository"; return 1; }
             # shellcheck disable=SC2053  # a narrowing's pattern is meant to match
             [[ "$_e" != *.* || "${_ZB_QP_HOW[$_e]}" == + || "$_jqs_path" == ${_ZB_QP_HOW[$_e]} ]] \
                 || { _zqi="names $_jqs_path: quote $_says"; return 1; }
