@@ -294,7 +294,7 @@ printf '+ ./\n' > "$_s5/scope-manifest.md"
 _o5="$(run_text_outbound "$_s5" "stopped: intake — its last try: the change touched .zbuild/secrets/key.txt")"
 assert_eq "[R5] the end words, cleaned for GitHub, hide a private path" "no|yes" \
     "$([[ "$_o5" == *".zbuild/secrets/key.txt"* ]] && echo yes || echo no)|$([[ "$_o5" == *"<private>"* ]] && echo yes || echo no)"
-assert_contains "[R5] ...and when cleaning fails, still says why the run stopped, without the stage's reason" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" '[[ -n "$words" ]] || words="$(run_end_words "$end_reason" "$(open_items_count "$ZBUILD_STATE_DIR")" "")"'
+assert_contains "[R5] ...and when cleaning fails, still says why the run stopped, and that the stage's reason is held back (sre review)" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" '[[ -n "$words" ]] || words="$(run_end_words "$end_reason" "$(open_items_count "$ZBUILD_STATE_DIR")" "its reason could not be cleaned, so it is not shown")"'
 # (red-team review) the stage's reason is cleaned before it is cut, so a private
 # path at the cut is still hidden: the workflow cleans the reason itself first.
 assert_contains "[R5] the pipeline workflow cleans the stage's reason before the words cut it" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" \
