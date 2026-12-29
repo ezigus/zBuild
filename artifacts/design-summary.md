@@ -1,6 +1,6 @@
 ## design — pass
 
-- 37 SPEC(s): DSRISU-1, DSRLST-1, DSNOWN-1, DSNLIS-1, DSRRRN-1, DSROLD-1, DSRSRF-1, DSRCLS-1, DSRCLF-1, DSRFRP-1, DSRYML-1, DSRYMP-1, DSSCHP-1, DSRFRO-1, DSCADN-1, DSRFAK-1, DSRFRX-1, DSADRM-1, DSADEN-1, DSSRFR-1, DSMRGF-1, DSLONG-1, DSPOSE-1, DSPOSF-1, DSPOSC-1, DSPOSN-1, DSNTFY-1, DSNTFR-1, DSRACE-1, DSRACR-1, DSLAGR-1, DSDRYR-1, DSDCNT-1, DSHELD-1, DSCLSF-1, DSCLSS-1, DSPING-1
+- 38 SPEC(s): DSRISU-1, DSRLST-1, DSNOWN-1, DSNLIS-1, DSRRRN-1, DSROLD-1, DSRSRF-1, DSRCLS-1, DSRCLF-1, DSRFRP-1, DSRYML-1, DSRYMP-1, DSSCHP-1, DSRFRO-1, DSCADN-1, DSRFAK-1, DSRFRX-1, DSADRM-1, DSADEN-1, DSSRFR-1, DSMRGF-1, DSLONG-1, DSPOSE-1, DSPOSF-1, DSPOSC-1, DSPOSN-1, DSNTFY-1, DSNTFR-1, DSRACE-1, DSRACR-1, DSLAGR-1, DSDRYR-1, DSDCNT-1, DSHELD-1, DSCLSF-1, DSCLSS-1, DSPING-1, DSTWIC-1
 
 - DSRISU-1 (covers RQISS-1, RQRED-1): Preparing a release opens one issue titled with the release's version
 - DSRLST-1 (covers RQLST-1, RQRED-1): The release's issue lists the number and title of each issue closed since the last release
@@ -39,3 +39,4 @@
 - DSCLSF-1 (covers RQCLS-1, RQKEEP-1): A release whose issue cannot be closed is still published, with a warning
 - DSCLSS-1 (covers RQSRC-1, RQKEEP-1): A release whose issue cannot be searched for is still published, and the run says the issue search failed
 - DSPING-1 (covers RQLST-1): A title listed on the release's issue mentions no one
+- DSTWIC-1 (covers RQISS-1, RQREU-1): A run that found no release issue, while another run then opened it and gave the release-issue lock back, uses that issue and opens no second one.
