@@ -37,6 +37,8 @@ records:
   creates: [finding]
   answers: [requirement, change]
   sees: [design-part, issue-text]
+  # An answer of its own quotes the code that shows it (ADR-077 §9).
+  answer_quotes: [code]
   types:
     finding:
       unmet:
