@@ -1,0 +1,45 @@
+## design — pass
+
+- 41 SPEC(s): DSABSL-1, DSTILD-1, DSDOTS-1, DSLINK-1, DSGREP-1, DSGLOB-1, DSEVRY-1, DSINSD-1, DSCOPY-1, DSTEST-1, DSOWNF-1, DSMASK-1, DSGRPM-1, DSSAYS-1, DSCLOS-1, DSTOKN-1, DSWEBS-1, DSADRR-1, DSADRT-1, DSFAIL-1, DSFSAY-1, DSGRTI-1, DSGRDD-1, DSGRLK-1, DSGBTI-1, DSGBDD-1, DSGBLK-1, DSGBPT-1, DSGLBM-1, DSWHLD-1, DSGRIN-1, DSGLIN-1, DSGRCP-1, DSGLCP-1, DSGRTF-1, DSGLTF-1, DSTKSR-1, DSWEBF-1, DSSCGR-1, DSSCGL-1, DSNTGR-1
+
+- DSABSL-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Read of an absolute path outside the places is refused
+- DSTILD-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Read of a path starting with ~ that lies outside the places is refused, and the model is told why
+- DSDOTS-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Read that climbs out of the repository with .. is refused, and the model is told why
+- DSLINK-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Read through a link that resolves outside the places is refused, and the model is told why
+- DSGREP-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Grep of a folder named by an absolute path outside the places is refused, and the model is told why
+- DSGLOB-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Glob of a folder named by an absolute path outside the places is refused, and the model is told why
+- DSEVRY-1 (covers RQOUTS-1, RQPATH-1): Every call that has read-files is made with the fence
+- DSINSD-1 (covers RQINSI-1): A read inside the repository is still allowed
+- DSCOPY-1 (covers RQINSI-1, RQPATH-1): A read of the old copy is still allowed to any call of a run that has one
+- DSTEST-1 (covers RQINSI-1, RQPATH-1): A read of a test folder the call is given is still allowed
+- DSOWNF-1 (covers RQINSI-1): A call can still read its own notes file and the files of its stage scratch folder
+- DSMASK-1 (covers RQREDA-1, RQSECR-1): A secret in what a Read returns is redacted before the model sees it
+- DSGRPM-1 (covers RQREDA-1, RQSECR-1): A secret in what a Grep returns is redacted before the model sees it
+- DSSAYS-1 (covers RQREDA-1): The run says when a read result of a successful call was redacted
+- DSCLOS-1 (covers RQSECR-1): A read is refused when the secret check cannot be loaded
+- DSTOKN-1 (covers RQKEEP-1): The token folder is still refused to reads
+- DSWEBS-1 (covers RQKEEP-1): A web search holding a secret is still refused
+- DSADRR-1 (covers RQADR4-1): ADR-004 says that a stage's file reads stay inside its places and that what a read returns is held to the secret check, redacted before the model sees it or withheld when it cannot be checked, and that the run says which; its Enforced by names the tests of both
+- DSADRT-1 (covers RQDOC-1): ADR-003 §4 says that read-files reads only the call's places: the repository, the old copy of the code from before the change (for any call of a run that has one), the given test folders, the call's own notes file and its stage scratch; its Enforced by names the test
+- DSFAIL-1 (covers RQREDA-1, RQSECR-1): A read result that cannot be masked ends the call instead of reaching the model
+- DSFSAY-1 (covers RQREDA-1): The run says a read result was redacted even when the call then fails
+- DSGRTI-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Grep of a path starting with ~ that lies outside the places is refused, and the model is told why
+- DSGRDD-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Grep of a path that climbs out of the repository with .. is refused, and the model is told why
+- DSGRLK-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Grep of a link that resolves outside the places is refused, and the model is told why
+- DSGBTI-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Glob of a path starting with ~ that lies outside the places is refused, and the model is told why
+- DSGBDD-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Glob of a folder that climbs out of the repository with .. is refused, and the model is told why
+- DSGBLK-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Glob of a link that resolves outside the places is refused, and the model is told why
+- DSGBPT-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Glob of a pattern that reaches outside the places is refused, and the model is told why
+- DSGLBM-1 (covers RQREDA-1, RQSECR-1): A secret in what a Glob returns is redacted before the model sees it
+- DSWHLD-1 (covers RQREDA-1): The run says when a read result was withheld because it could not be masked
+- DSGRIN-1 (covers RQINSI-1): A Grep inside the repository is still allowed
+- DSGLIN-1 (covers RQINSI-1): A Glob inside the repository is still allowed
+- DSGRCP-1 (covers RQINSI-1, RQPATH-1): A search of the old copy is still allowed to any call of a run that has one
+- DSGLCP-1 (covers RQINSI-1, RQPATH-1): A listing of the old copy is still allowed to any call of a run that has one
+- DSGRTF-1 (covers RQINSI-1, RQPATH-1): A search of a test folder the call is given is still allowed
+- DSGLTF-1 (covers RQINSI-1, RQPATH-1): A listing of a test folder the call is given is still allowed
+- DSTKSR-1 (covers RQKEEP-1): A search of a folder holding the token folder is still refused
+- DSWEBF-1 (covers RQKEEP-1): A web fetch holding a secret is still refused
+- DSSCGR-1 (covers RQINSI-1, RQPATH-1): A search of the call's stage scratch is still allowed
+- DSSCGL-1 (covers RQINSI-1, RQPATH-1): A listing of the call's stage scratch is still allowed
+- DSNTGR-1 (covers RQINSI-1, RQPATH-1): A search of the call's own notes file is still allowed
