@@ -276,8 +276,8 @@ _e5="$(bash -c "
 assert_contains "[R5] the end-of-run banner says it" "$_e5" "its last try: the issue's requirements could not be written"
 # (correctness review) the live status comment's end line too.
 ( source "$REPO_ROOT/core/event-bus/event-bus.sh"
-  export ZBUILD_EVENTS_JSONL="$_s5/events.jsonl" ZBUILD_RUN_ID=r5 ZBUILD_ISSUE=2660
-  eb_emit_event "pipeline.start" "run_id=r5" "issue=2660" >/dev/null 2>&1
+  export ZBUILD_EVENTS_JSONL="$_s5/events.jsonl" ZBUILD_RUN_ID=r5 ZBUILD_ISSUE=90000001
+  eb_emit_event "pipeline.start" "run_id=r5" "issue=90000001" >/dev/null 2>&1
   eb_emit_event "pipeline.end" "status=failed" "reason=out_of_tries:intake" >/dev/null 2>&1 )
 assert_contains "[R5] the live status comment says it" "$(rsc_render_body "$_s5/events.jsonl" "$_s5")" \
     "its last try: the issue's requirements could not be written"
