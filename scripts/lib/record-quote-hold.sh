@@ -108,7 +108,7 @@ _zb_rec_qh_added_load() {
 # kept, marked unchecked, for its stage's check to judge; any other op is taken
 # out of <ops-var>. _ZB_QH_STALE is set when the ops change: what is owed is judged again.
 zb_rec_quote_hold() {
-    local -n _zqh_ops="$1" _zqh_soft="$2"; local _by="$3" _ck="" _all="${_ZB_REC_REPLY_QUOTES:-}" _e _pl _w _qb _ob _tn _left="" _unc=""
+    local -n _zqh_ops="$1" _zqh_soft="$2"; local _by="$3" _ck="" _all="${_ZB_REC_REPLY_QUOTES:-}" _e _pl _w _qb _ob _tn _left="" _unc="" _strip=""
     local -a _f=()
     _ZB_QH_STALE=""
     [[ -n "$_all" ]] || return 0
@@ -123,7 +123,9 @@ zb_rec_quote_hold() {
         _zb_rec_qh_places_v _pl "$_by" "${_f[3]}" "$_ck" || continue
         _w=""
         if [[ -z "$_pl" ]]; then
-            _tn="${_f[3]#*.}"; _w="${_f[1]}'s quote cannot be given: ${_f[3]:+a ${_tn:-${_f[3]%.}} has no field quote}${_f[3]:-an answer of yours has no quote}"
+            # A quote its type does not allow costs only its own line (ADR-067 §5).
+            _tn="${_f[3]#*.}"; _strip+=" ${_f[0]}"
+            _zqh_soft+="${_zqh_soft:+$'\n'}${_f[1]}'s quote cannot be given: ${_f[3]:+a ${_tn:-${_f[3]%.}} has no field quote}${_f[3]:-an answer of yours has no quote} — the quote is left out"; continue
         elif ! zb_quote_check_v _w "${_f[4]}" "$_pl" "${_f[6]}"; then
             _w="${_f[1]}'s quote $_w"
         elif [[ -n "${_f[5]}" ]] && { zb_quote_landing_v _qb; _zb_rec_qh_own_v _ob "${_f[5]}" "${_f[6]}"; [[ "$_qb" == "$_ob" ]]; }; then
@@ -136,11 +138,12 @@ zb_rec_quote_hold() {
             _unc+="${_f[0]}"$'\x1f'"its quote ${_w#*"'s quote "}"$'\n'; _zqh_soft+="${_zqh_soft:+$'\n'}$_w — kept, marked unchecked"
         else _left+=" ${_f[0]}"; _zqh_soft+="${_zqh_soft:+$'\n'}$_w — left out"; fi
     done
-    [[ -n "$_left$_unc" ]] || return 0
+    [[ -n "$_left$_unc$_strip" ]] || return 0
     _ZB_QH_STALE=1
-    _zqh_ops="$(jq -c --arg b "$_left " --arg u "$_unc" '($u | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
+    _zqh_ops="$(jq -c --arg b "$_left " --arg s "$_strip " --arg u "$_unc" '($u | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
         | [.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)
-           | if .op == "new" and $u[.line | tostring] then .fields.unchecked = $u[.line | tostring] else . end]' <<< "$_zqh_ops")"
+           | if .op == "new" and $u[.line | tostring] then .fields.unchecked = $u[.line | tostring] else . end
+           | if ($s | contains($l)) then del(.fields.quote, .note.quote) else . end]' <<< "$_zqh_ops")"
 }
 
 # zb_quote_form_v <var> <by> <kind.type> — the quote: line a prompt shows for

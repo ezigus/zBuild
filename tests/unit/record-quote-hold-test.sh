@@ -22,6 +22,9 @@
 #              line cut short with … are each refused as the record's own quote
 # QH8 [change] the lines a change added are read once a hold, for every
 #              quoted file: three change records, one git call
+# QH9 [change] a quote under an answer, in a stage whose answers quote nothing,
+#              costs only that quote line: the answer stands, the quote is left
+#              out with a note (ADR-067 §5)
 # QH6 [change] a stage's prompt shows each type's quote: line from its stage
 #              file, in the words its refusal names (zb_quote_form_v); one
 #              of several places, each; an answer's, the stage's answer_quotes
@@ -175,6 +178,17 @@ quote: code: c.sh | c_line = 1"; REPLY2=""
   _take "$BU8" "$SBU" build "" "" "$BU8" )
 assert_eq "[QH8] three quoted files, one git diff" "1|3" \
     "$(wc -c < "$A/git8" | tr -d ' ')|$(jq '[.records[] | select(.kind == "change" and (.fields.unchecked // "") == "")] | length' "$BU8" 2>/dev/null)"
+
+# ── QH9 ──────────────────────────────────────────────────────────────────────
+print_test_section "QH9: a quote line a type does not allow costs only that line"
+BU9="$A/build9-output.json" LU9="$A/lens-rules9-output.json"
+_c9=""; zb_rec_new_v _c9 "$BU9" build change BUSTEP "adds the line" '{"type":"step-work","step":"DSSTEP-1","quote":"code: a.sh | new_line = 3"}'
+REPLY1="$_c9: holds — the line is right
+quote: code: a.sh | kept_line = 1"; REPLY2=""
+_take "$LU9" '{"by":"lens-rules","prefix":"LU","creates":["finding"]}' lens-rules "$_c9" "$_c9" "$BU9" "$LU9"
+assert_eq "[QH9] the answer stands, with no quote" "holds|" \
+    "$(jq -r --arg i "$_c9" '[.answers[]? | select(.id == $i)][0] | "\(.state // .to // "")|\(.note.quote // .quote // "")"' "$LU9" 2>/dev/null)"
+assert_contains "[QH9] ...the quote left out, with a note" "$_ZB_REC_TAKE_NOTES" "$_c9's quote cannot be given"
 
 # ── QH5 ──────────────────────────────────────────────────────────────────────
 print_test_section "QH5: a new record's quote"
