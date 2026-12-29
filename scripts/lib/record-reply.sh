@@ -185,7 +185,7 @@ def fieldval($kn; $key; $val):
               else .ops[.cur].note.fix = $fx | .last = null end
           # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it; under its own finding'"'"'s, when you may not set its fields, the move'"'"'s (#2660).
           elif (notekeys | index($fkey)) != null and ($op.op == "answer" or ($op.op == "move" and isfinding($rules[$mine[$op.id].kind]) and $S.closes != true and ($mine[$op.id].set | index($fkey)) == null) or $rules[$mine[$op.id].kind].fields[$fkey] == null
-                  or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) and (((($rules[$mine[$op.id].kind].raiser_owes // []) | index($mine[$op.id].state)) != null and $rules[$mine[$op.id].kind].fields[$fkey].anew == true) | not)))
+                  or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) and ($mine[$op.id] | rec_anew($rules[$mine[$op.id].kind]; $fkey) | not)))
             then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
           elif $op.op == "answer" then .probs += ["line \($k): under an answer to a record you did not make, only why, accepted if, quote and fix"] | .last = null
           # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
@@ -197,7 +197,7 @@ def fieldval($kn; $key; $val):
           elif (linesfields | index($fkey)) != null and .lf["\(.cur)|\($fkey)"] != null then
             .lf["\(.cur)|\($fkey)"] as $j | .ops[$j].items += [$fc.val] | .last = {at: "item", i: $j}
           else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, items: [$fc.val], line: $k, ptext: ($op.note.text // null)}
-                        + (if ($mine[$op.id].set | index($fkey)) == null then {fresh: true} elif $S.edits != true and (((($rules[$mine[$op.id].kind].raiser_owes // []) | index($mine[$op.id].state)) != null and $rules[$mine[$op.id].kind].fields[$fkey].anew == true) | not) then {again: true} else {} end)]
+                        + (if ($mine[$op.id].set | index($fkey)) == null then {fresh: true} elif $S.edits != true and ($mine[$op.id] | rec_anew($rules[$mine[$op.id].kind]; $fkey) | not) then {again: true} else {} end)]
             | .lf["\(.cur)|\($fkey)"] = (.ops | length - 1)
             | .last = {at: "op", i: (.ops | length - 1)} end end
     elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a \"| \" line carries on the one above; leave out any sentence of your own"]

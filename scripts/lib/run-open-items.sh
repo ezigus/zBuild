@@ -250,7 +250,7 @@ run_end_why() {
     f="${1:-}/artifacts/$s-output.json"
     [[ -f "$f" && ! -L "$f" ]] || return 0
     # An earlier round's passing output is no reason for this stop (sre review).
-    jq -r 'select((.outcome // "") | IN("pass", "complete") | not) | .reason // empty | strings' "$f" 2>/dev/null || true
+    jq -r 'select((.outcome // "") | IN("pass", "complete") | not) | .reason // empty | strings | gsub("[\\n\\r\\t]"; " ")' "$f" 2>/dev/null || true
 }
 
 # run_end_reason <state_dir> — the engine's code for why the run ended: the last

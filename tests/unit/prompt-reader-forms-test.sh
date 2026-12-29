@@ -57,6 +57,9 @@ assert_eq "[PF1] its own finding answered so: taken" "" \
     "$(_read "$B" build "$BST" "BUFIND-1" $'BUFIND-1: fixed — design changed the step\nquote: src/a.sh | a line I added here')"
 assert_eq "[PF1] ...the quote kept with the close, not as the finding's field" "closed|src/a.sh | a line I added here" \
     "$(_ops "$B" build "$BST" "BUFIND-1" $'BUFIND-1: fixed — design changed the step\nquote: src/a.sh | a line I added here' | jq -r '.[0] | "\(.to)|\(.note.quote)"')"
+# (claude review) and no change to the finding's own quote field rides with it.
+assert_eq "[PF1] ...no field change to the finding" "0" \
+    "$(_ops "$B" build "$BST" "BUFIND-1" $'BUFIND-1: fixed — design changed the step\nquote: src/a.sh | a line I added here' | jq '[.[] | select(.op == "field")] | length')"
 
 # ── PF2 ──────────────────────────────────────────────────────────────────────
 print_test_section "PF2: a change record moved straight to the state build's prompt asks"

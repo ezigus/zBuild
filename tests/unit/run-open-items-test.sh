@@ -255,6 +255,9 @@ assert_eq "[R5] ...nor a stage with no output" "" "$(run_end_why "$_s5" out_of_t
 # (sre review) an output a passing try left in an earlier round is no reason
 # for this stop: shown only when it does not say the stage passed.
 mkdir -p "$TEST_TEMP_DIR/r5p/artifacts"; stage_result_write "$TEST_TEMP_DIR/r5p/artifacts/build-output.json" pass "all checks hold" > /dev/null
+# (claude review) run_end_why gives one line itself, whoever calls it.
+mkdir -p "$TEST_TEMP_DIR/r5m/artifacts"; stage_result_write "$TEST_TEMP_DIR/r5m/artifacts/build-output.json" fail $'line one\nline two' > /dev/null
+assert_eq "[R5] ...the reason, one line" "line one line two" "$(run_end_why "$TEST_TEMP_DIR/r5m" out_of_tries:build)"
 assert_eq "[R5] ...never the reason of an output that says the stage passed" "" "$(run_end_why "$TEST_TEMP_DIR/r5p" out_of_tries:build)"
 _w8="$(run_end_words out_of_tries:intake 11 "$_why5")"; _guard "$_w8"
 assert_contains "[R5] the stop line says why the last try failed" "$_w8" "intake found no way forward in its tries — its last try: $_why5"
@@ -298,7 +301,7 @@ assert_contains "[R5] ...and when cleaning fails, still says why the run stopped
 # (red-team review) the stage's reason is cleaned before it is cut, so a private
 # path at the cut is still hidden: the workflow cleans the reason itself first.
 assert_contains "[R5] the pipeline workflow cleans the stage's reason before the words cut it" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" \
-    '"$(run_text_outbound "$ZBUILD_STATE_DIR" "$(run_end_why "$ZBUILD_STATE_DIR" "$end_reason")")"'
+    'why="$(run_text_outbound "$ZBUILD_STATE_DIR" "$(run_end_why "$ZBUILD_STATE_DIR" "$end_reason")")"'
 assert_contains "[R5] the pipeline workflow cleans its end words so" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" 'words="$(run_text_outbound "$ZBUILD_STATE_DIR"'
 assert_contains "[R5] the pipeline workflow's end words carry it" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" 'run_end_why "$ZBUILD_STATE_DIR"'
 
