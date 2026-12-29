@@ -22,6 +22,8 @@
 #              line cut short with … are each refused as the record's own quote
 # QH8 [change] the lines a change added are read once a hold, for every
 #              quoted file: three change records, one git call
+# QH10 [change] the lines a change added are read anew after each ask: a line
+#              the model added before its re-asked reply is taken
 # QH9 [change] a quote under an answer, in a stage whose answers quote nothing,
 #              costs only that quote line: the answer stands, the quote is left
 #              out with a note (ADR-067 §5)
@@ -62,6 +64,8 @@ PROMPTS="$A/prompts"; : > "$PROMPTS"
 _ask() {   # the first reply, then the second (or the first again)
     printf '%s\n---\n' "$1" >> "$PROMPTS"
     local n; n=$(( $(cat "$A/calls" 2>/dev/null || echo 0) + 1 )); printf '%s' "$n" > "$A/calls"
+    # A model that edits the repository before its second reply (_ask2, when a test gives one).
+    (( n == 2 )) && declare -F _ask2 >/dev/null && _ask2
     if (( n == 1 )); then printf '%s' "$REPLY1"; else printf '%s' "${REPLY2:-$REPLY1}"; fi
 }
 _take() {   # <file> <stage json> <by> <carries> <owes> <files…> — the take of REPLY1 (REPLY2)
@@ -178,6 +182,18 @@ quote: code: c.sh | c_line = 1"; REPLY2=""
   _take "$BU8" "$SBU" build "" "" "$BU8" )
 assert_eq "[QH8] three quoted files, one git diff" "1|3" \
     "$(wc -c < "$A/git8" | tr -d ' ')|$(jq '[.records[] | select(.kind == "change" and (.fields.unchecked // "") == "")] | length' "$BU8" 2>/dev/null)"
+
+# ── QH10 ─────────────────────────────────────────────────────────────────────
+print_test_section "QH10: the lines added are read anew after each ask"
+BU10="$A/build10-output.json"
+REPLY1="BUSTPN: done — n
+step: DSSTEP-1
+quote: code: a.sh | made_between = 9"; REPLY2="$REPLY1"
+_ask2() { printf 'made_between = 9\n' >> "$R/a.sh"; }
+_take "$BU10" "$SBU" build "" "" "$BU10"; unset -f _ask2
+assert_eq "[QH10] a line the model added before its second reply, quoted there, is taken" "1|" \
+    "$(jq -r '[.records[] | select(.kind == "change")] | "\(length)|\(.[0].fields.unchecked // "")"' "$BU10" 2>/dev/null)"
+git -C "$R" checkout -q -- a.sh
 
 # ── QH9 ──────────────────────────────────────────────────────────────────────
 print_test_section "QH9: a quote line a type does not allow costs only that line"
