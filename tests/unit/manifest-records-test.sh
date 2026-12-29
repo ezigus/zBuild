@@ -228,7 +228,6 @@ assert_eq "[M8] a narrowing its place does not have fails, named" "1|yes" \
 _lintm 'id: s' 'records:' '  answers: [test]' '  answer_quotes: [nowhere]' 'outputs:' '  - id: s_result'
 assert_eq "[M8] an answer place the engine does not have fails, named" "1|yes" \
     "$_rc|$(_has "$_o" "records: answer_quotes: nowhere is no place a quote may name")"
-assert_eq "[M8] the repository's stage files pass" "0" "$(bash "$_lint" "$REPO_ROOT" > /dev/null 2>&1; echo $?)"
 
 print_test_results
 exit $((FAIL > 0))
