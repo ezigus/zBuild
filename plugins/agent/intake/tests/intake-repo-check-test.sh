@@ -148,7 +148,8 @@ _setup ic6
 _IC_ANSWER="$_BADQ"$'\n\n'"$H_S"
 _run
 assert_eq "[IC6] asked again once" "2" "$(_calls)"
-assert_eq "[IC6] then the finding is left out, the rest kept: RQSKIP-1's holds written, no finding" "RQSKIP-1|0" "$(_holds)|$(_open)"
+# Decision: kept unchecked — the finding is kept, marked unchecked; its requirement is not judged.
+assert_eq "[IC6] then the finding is kept, marked unchecked, the rest kept: RQSKIP-1's holds written, the finding open" "RQSKIP-1|1" "$(_holds)|$(_open)"
 assert_eq "[IC6] ...its requirement not judged: unusable — never a stop on a guess" "unusable" "$(_out)"
 assert_contains "[IC6] ...naming the requirement" "$(_why)" "RQEVNT-1"
 assert_contains "[IC6] ...and the note says which quote" "$(_why)" 'written elsewhere'
@@ -225,9 +226,10 @@ assert_contains "[IC12] the reason names one" "$(_why)" "RQSKIP-1 is already tru
 assert_contains "[IC12] ...and the other" "$(_why)" "RQEVNT-1 contradicts an ADR"
 
 print_test_section "IC13: a quote is checked for every judgement"
-_ic13() {   # _ic13 <label> <block for RQEVNT-1> — a bad quote: left out with a note
+_ic13() {   # _ic13 <label> <block for RQEVNT-1> — a bad quote: kept unchecked, with a note (decision: kept unchecked)
     _setup "ic13-$RANDOM"; _IC_ANSWER="$2"$'\n\n'"$H_S"; _run
-    assert_eq "[IC13] $1 → asked again, then left out: the rest kept, unusable naming RQEVNT-1" "2 unusable RQSKIP-1 0 yes" \
+    local _k=1 _how="kept unchecked"; [[ "$1" == *"no quote"* ]] && { _k=0; _how="left out"; }   # no quote at all is the form's problem
+    assert_eq "[IC13] $1 → asked again, then $_how: the rest kept, unusable naming RQEVNT-1" "2 unusable RQSKIP-1 $_k yes" \
         "$(_calls) $(_out) $(_holds) $(_open) $([[ "$(_why)" == *RQEVNT-1* ]] && echo yes || echo no)"
 }
 _ic13f() {   # _ic13f <label> <block for RQEVNT-1> — not the reply's form: nothing kept
@@ -266,14 +268,14 @@ _run
 assert_contains "[IC16] the prompt names the commit the branch began from" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "the repository at commit $_base, where this run's branch began on the default branch"
 
 # The branch's earlier work added lib/new.sh; a finding quoting it is not about
-# the repository judged, so it is asked again, then left out.
+# the repository judged, so it is asked again, then kept unchecked (decision: kept unchecked).
 _setup ic16b
 ( cd "$_S/repo" && git init -q -b main && git config user.email t@t && git config user.name t && printf 'artifacts/\n' > .gitignore && git add -A && git commit -qm base \
   && git checkout -q -b zbuild/issue-1722 && printf 'every shape_floor event has a reason now\n' > lib/new.sh && git add -A && git commit -qm "earlier work on the issue" ) >/dev/null 2>&1
 _NEWQ=$'RQNEWQ: open — every shape_floor event already has a reason — ACCEPTED IF: the requirement is dropped\ntype: already-true\nabout: RQEVNT-1\nquote: lib/new.sh | every shape_floor event has a reason now'
 _IC_ANSWER="$_NEWQ"$'\n\n'"$H_S"
 ZBUILD_STATE_DIR="$TEST_TEMP_DIR/ic16b-state" _run
-assert_eq "[IC16] a quote of a line only the branch added is not taken: no finding, intake does not fail on it" "0|no" \
+assert_eq "[IC16] a quote of a line only the branch added is not taken: kept unchecked, intake does not fail on it" "1|no" \
     "$(_open)|$([[ "$(_out)" == fail ]] && echo yes || echo no)"
 judge_base_release "$TEST_TEMP_DIR/ic16b-state" "$_S/repo" test >/dev/null 2>&1 || true
 
@@ -373,8 +375,9 @@ assert_eq "[IC25] a finding: intake fails, saying the issue needs rewriting" "fa
     "$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")|$([[ "$(jq -r .reason "$ARTIFACT_DIR/intake-output.json")" == *"the issue needs rewriting"* ]] && echo yes || echo no)"
 assert_contains "[IC25] ...its summary lists it" "$(cat "$ARTIFACT_DIR/intake-summary.md")" "RQEVNT-1"
 _whole $'RQEVNT-1: holds — still needed\n\nRQCITE: open — the issue cites ADR-057 §4; ADR-057 has no §4; ASSUMED: the issue\'s words\ntype: question\nquote: See ADR-057 §4 for the rule.'
-assert_eq "[IC25] a question the repository check left out: intake passes and its result notes it (#2780)" "pass|yes" \
-    "$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")|$(grep -qF 'quotes words that are not in the issue' "$ARTIFACT_DIR/intake-output.json" && echo yes || echo no)"
+# Decision: kept unchecked — the question is kept, marked unchecked; a question fails nothing.
+assert_eq "[IC25] a question the repository check kept unchecked: intake passes and its result notes it (#2780)" "pass|yes" \
+    "$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")|$(grep -qF "quote is not in the issue's words" "$ARTIFACT_DIR/intake-output.json" && echo yes || echo no)"
 assert_file_not_exists "[IC25] no issue-check stage file" "$REPO_ROOT/config/stages/issue-check.yaml"
 assert_eq "[IC25] no template runs issue-check" "" "$(grep -l 'issue-check' "$REPO_ROOT"/config/templates/*.yaml 2>/dev/null)"
 

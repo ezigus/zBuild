@@ -288,10 +288,19 @@ _irc_finish() {
         | [.records[]? | select(rec_isfinding and rec_live and ((.fields.type // "") | IN('"$_IRC_TYPES"'))) | (.fields.about // "") as $a
             | (rec_words | ltrimstr($a + " ")) as $t
             | {line: "- \($a) (\($words[$a] // "")) \($t) — \(rec_quote)", name: "\($a) \($w[.fields.type])"}] as $p
-        | [($total | if . == 0 then 1 else . end), ($p | length), ([$p[].name] | join(", ")), ([$p[].line] | join("\n"))]
+        # One kept unchecked (its quote not found, ADR-077 §9) is not judged.
+        | ([.records[]? | select(rec_isfinding and rec_live and (.fields.unchecked // "") != "" and ((.fields.type // "") | IN('"$_IRC_TYPES"'))) | .fields.about // .id] | unique | join(" ")) as $unc
+        | [($total | if . == 0 then 1 else . end), ($p | length), ([$p[].name] | join(", ")), $unc, ([$p[].line] | join("\n"))]
         | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$1" 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its own records could not be read"; return 1; }
-    IFS=$'\x1e' read -r -d '' total n names _INTAKE_REPO_BODY <<< "$o" || true
+    local unc
+    IFS=$'\x1e' read -r -d '' total n names unc _INTAKE_REPO_BODY <<< "$o" || true
     _INTAKE_REPO_BODY="${_INTAKE_REPO_BODY%$'\n'}"
+    # A finding kept unchecked: its requirement is not judged, so this try
+    # cannot pass or stop the run; the check judges it again (never a stop on a guess).
+    if [[ -n "$unc" ]]; then
+        _INTAKE_REPO_OUTCOME=unusable _INTAKE_REPO_REASON="not judged: $unc — ${_INTAKE_REPO_NOTES//$'\n'/; }"
+        return 1
+    fi
     if (( n == 0 )); then _INTAKE_REPO_OUTCOME=pass; return 0; fi
     _INTAKE_REPO_OUTCOME=fail
     _INTAKE_REPO_REASON="the issue needs rewriting: $n of $total requirement(s) no longer hold against the repository as it is — $names; each finding says what the issue could ask instead"
