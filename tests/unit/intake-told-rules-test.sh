@@ -106,7 +106,7 @@ _row_w TR2 'RQASKQ-1: wrong — it is clear' "is never answered fixed or wrong" 
 _row_w TR2 'RQASKQ-1: closed — the issue is clear now' "is closed saying answered: <how the issue answers it>, or not needed: <why>" "$QL"
 _row_w TR2 'RQCODE-1: removed — not wanted' "is removed only once the issue no longer states it" "$(_with_list)"
 _row_w TR2 $'RQFLAG: open — Add a flag that prints\nsource: HYTEXT-1:2' "never a paraphrase or a part of a sentence"
-_row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding' "quote: <the issue's unclear words, copied as they are>"
+_row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding' "quote: issue: <the issue's words, as they are>"
 _row_w TR2 $'RQASKQ: open — a number or a name\nkind: finding\nquote: Add a --flag option.' "<the readings you see>; ASSUMED: <the reading you act on>"
 _row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: words the issue never wrote' "copy the issue's own words"
 assert_contains "[TR2] the call is told a question with no issue text to be about is left out" "$(_flat "$(_nth "$WJ" 1)")" "there is no issue text for it to be about: leave it out"
@@ -119,7 +119,7 @@ _row_c TR3 $'RQMISR: open — narrower than the issue — ACCEPTED IF: the whole
 _row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nabout: RQFLAG-1\nquote: Print its value when set.' \
     "what the list misses is about no requirement: no about: line"
 _row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing' \
-    "quote: <the issue's words it is about, copied as they are>"
+    "quote: issue: <the issue's words, as they are>"
 _row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: words the issue never wrote' \
     "copy the issue's own words"
 _row_c TR3 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1' \
@@ -128,7 +128,7 @@ _row_c TR3 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype
 _row_c TR3 $'RQNOTA: open — a note on when to run it — ACCEPTED IF: it is not listed\nkind: finding\ntype: not-asked\nabout: RQPRNT-1\nquote: Print its value when set.' \
     "a not-asked has no field quote"
 W=("$Q") C=($'RQASKQ-1: closed — answered: it is clear\nquote: words the issue never wrote' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cqa"
-_told TR3 "$CJ" "quote the issue's own words that answer it"
+_told TR3 "$CJ" "copy the issue's own words"
 W=("$Q") C=('RQASKQ-1: closed — because' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cq"
 _told TR3 "$CJ" "is closed saying answered: <how the issue answers it>, or not needed: <why>"
 # The check's last rule: the shared reader refuses every other line first, so

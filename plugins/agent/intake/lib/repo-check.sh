@@ -32,6 +32,7 @@ _IRC_SAY='{"already-true": "is already true today", "contradicts-adr": "contradi
 _irc_prompt() {
     local start="the repository as it is now" what="ISSUE REQUIREMENTS — the issue's requirements: the requirement records marked answer this under Records." _rf=""
     zb_record_form_v _rf
+    local _qa="" _qc="" _qq=""; zb_quote_form_v _qa intake finding.already-true; zb_quote_form_v _qc intake finding.contradicts-adr; zb_quote_form_v _qq intake finding.question
     [[ -n "$3" ]] && start="the repository at commit $3, where this run's branch began on the default branch. The branch's own commits after it are earlier work on this issue, not the repository as it is: read files as they are at that commit (git show $3:<path>, git log $3)"
     [[ "${4:-}" == goal ]] && what="ISSUE REQUIREMENTS — the run's goal, as one record marked answer this under Records: judge it whole, as one requirement."
     cat <<EOF
@@ -50,7 +51,8 @@ one that does not hold has the code RQ, then 3 or
 RQCODE: open — <what is wrong> — ACCEPTED IF: <what the issue could ask instead, or: the requirement is dropped>
 type: <already-true, contradicts-adr or gone>
 about: <the requirement's id>
-quote: <file> | <the line that shows it>
+${_qa}
+(a contradicts-adr finding: ${_qc})
 
 - already-true — the repository already does what it asks.
 - contradicts-adr — a live ADR decided otherwise, and the issue does not say it
@@ -74,8 +76,7 @@ there, or it says something else — write a question for the
 person reviewing, its code made as above:
 RQCODE: open — <what the issue cites>; <what the ADR holds instead>; ASSUMED: <the reading you act on>
 type: question
-quote: <the issue's words that cite it, copied as they are>
-A quote that is not the issue's words is left out, with a note — copy the issue's own words.
+${_qq}
 A question goes to the person reviewing and does not stop the run: judge each
 requirement as above all the same. In all: the repository check judges each
 requirement it is shown, and asks a question about an ADR the issue cites that
@@ -92,10 +93,8 @@ ones about the code it names. An issue written long ago may name files or
 behaviour that later changes removed: look for them, and when they are gone,
 find out with git log what removed or replaced them.
 
-A QUOTE is <file> | <one line from it, at least three words>, copied as it
-is, with no quote marks around it: it is checked, and a finding whose quote is
-not in that file is left out, so its requirement is not judged. A
-contradicts-adr quote is an ADR's line, from docs/adr/. A holds needs no quote.
+A holds needs no quote. A finding whose quote is not found is kept, marked
+unchecked, and its requirement is not judged until it is.
 
 ## What you must not do
 - Do not change any file: you read only.
@@ -119,7 +118,8 @@ EOF
 _irc_hold() {
     local out l k ab q left=""
     local src=/dev/null; [[ -s "$_IRC_REC" ]] && src="$_IRC_REC"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg reqs "$_IRC_SHOWN" --slurpfile f "$src" --slurpfile tf "${_IRC_TEXTS:-/dev/null}" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'
+    local _qq="" _qf=""; zb_quote_form_v _qq intake finding.question
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg reqs "$_IRC_SHOWN" --arg qq "$_qq" --slurpfile f "$src" --slurpfile tf "${_IRC_TEXTS:-/dev/null}" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'
         ($reqs | split(" ") | map(select(. != ""))) as $shown
         | '"$_IRC_SAY"' as $say
         | ([$f[0].records[]? | select(rec_isfinding and ((.fields.type // "") | IN('"$_IRC_TYPES"')))]) as $mine
@@ -129,7 +129,7 @@ _irc_hold() {
             if $o.op == "answer" and $o.state == "holds" and ($shown | index($o.id)) != null then
               .held[$o.id] = true | .ops += [$o | .text = "the repository: \(.text)"]
             elif $o.op == "new" and ($o.fields.type // "") == "question" then
-              if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote: <the issue'"'"'s words that cite it, copied as they are>"]
+              if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: \($qq)"]
               elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: say what the ADR holds instead, then ASSUMED: <the reading you act on>"]
               else ($o | .text = "the repository: \(.text)" | .fields = (.fields + {type: "question", fix: "issue-text", about: ($tx | it_about($o.fields.quote))})) as $n
                 | .qclaims += [$n | f_claim] | .qs += [$n | rec_raise($mq)] end
@@ -159,9 +159,11 @@ _irc_hold() {
     # The questions join the ops, in the shell. The take has checked every quote (ADR-077 §9).
     if [[ "$qs" == "[]" ]]; then :
     elif [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${qs#[}"; fi
-    while IFS=$'\x1f' read -r l k _ ab q; do
+    local t
+    while IFS=$'\x1f' read -r l k t ab q; do
         [[ -n "$k" && -z "$q" ]] || continue
-        zb_rec_hold_leave "$l" "line $l: $k has no quote: quote: <file> | <the line that shows it> — left out: $ab is not judged"
+        zb_quote_form_v _qf intake "finding.$t"
+        zb_rec_hold_leave "$l" "line $l: $k has no quote: $_qf — left out: $ab is not judged"
         left+="${left:+ }$ab"
     done <<< "${_ZB_REC_HOLD_X[1]:-}"
     zb_rec_hold_leave_apply

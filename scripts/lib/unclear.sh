@@ -32,30 +32,39 @@ source "${BASH_SOURCE[0]%/*}/record-jq.sh"
 # _ZB_UNCLEAR_LINE_MAX characters, from a records file of at most
 # _ZB_UNCLEAR_FILE_MAX characters.
 _ZB_UNCLEAR_READ_MAX=50 _ZB_UNCLEAR_LINE_MAX=500 _ZB_UNCLEAR_FILE_MAX=1048576
-# zb_question_record_rules_v <var> <prefix> — the rule a stage that writes its
+# _zb_question_quote_v <var> <by> — the quote: line of <by>'s question, from its
+# stage file, in the words the check's refusal names (ADR-077 §9).
+_zb_question_quote_v() {
+    local -n _zqq="$1"
+    declare -F zb_quote_form_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-quote-hold.sh"
+    zb_quote_form_v _zqq "${2:-${ZBUILD_CURRENT_STAGE:-}}" finding.question
+    [[ -n "$_zqq" ]] || { zb_quote_place_says_v _zqq issue; _zqq="quote: $_zqq"; }
+}
+
+# zb_question_record_rules_v <var> <prefix> [by] — the rule a stage that writes its
 # records in the reply form is told about what is unclear in the issue (#2678;
 # decided with the user 2026-12-06: every rebuilt stage in the new shape): a
 # question is a finding of its own, with the issue's words quoted under it.
 zb_question_record_rules_v() {
-    local -n _zqr="$1"
+    local -n _zqr="$1"; local _qq=""; _zb_question_quote_v _qq "${3:-}"
     _zqr="When the issue's words could mean either of two things, do not guess in
 silence, and do not leave it undecided. Write a question, a record of its own:
 ${2}ASKQ: open — <the readings you see>; ASSUMED: <the reading you act on>
 kind: finding
-quote: <the issue's unclear words, copied as they are>
+$_qq
 The quote is the issue's own words: it is checked against the issue. Pick one
 reading and act on it: work as if it were the answer. A question is about what
 the issue means, never about how to make it, and it never takes the place of a
 decision you can make yourself. It is shown to the people who can answer it."
 }
 
-# zb_question_close_form_v <var> — how a question is closed, in the one form
+# zb_question_close_form_v <var> [by] — how a question is closed, in the one form
 # its reader holds it to (#2660: the writing call was shown another and refused).
 zb_question_close_form_v() {
-    local -n _zqc="$1"
+    local -n _zqc="$1"; local _qq=""; _zb_question_quote_v _qq "${2:-}"
     _zqc="A question is closed saying answered: <how the issue answers it>, or not needed: <why>; for answered, quote the issue's own words that answer it under it:
   <its id>: closed — answered: <how the issue answers it>
-  quote: <the issue's words that answer it>
+  $_qq
   <its id>: closed — not needed: <why>
 A quote is the issue's own words: it is checked against the issue."
 }

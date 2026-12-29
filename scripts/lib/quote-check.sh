@@ -190,7 +190,7 @@ _zb_qc_in() {
                 [[ -n "$_id" ]] || { _zqi="is not $_says"; return 1; }
                 _zb_qc_record_words_v _wd "$_id" || { _zqi="names $_id, which is no record"; return 1; }
                 _zb_unclear_words_hold "$_wd" "$_b" && return 0
-                _zqi="is not in $_id's words: \"${_b:0:100}\" — copy them from it"; return 1
+                _zqi="is not in $_id's words: \"${_b:0:100}\" — copy them from that record"; return 1
             fi
             _zb_unclear_words_hold "${ZB_QUOTE_ISSUE:-}" "$_b" && return 0
             _zqi="is not in the issue's words: \"${_b:0:100}\" — copy the issue's own words"; return 1 ;;

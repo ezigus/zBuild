@@ -17,6 +17,9 @@
 # QH4 [change] an answer that confirms or disputes a record quotes something
 #              other than that record's own quote
 # QH5 [change] a new record's quote is checked the same way
+# QH6 [change] a stage's prompt shows each type's quote: line from its stage
+#              file, in the words its refusal names (zb_quote_form_v); one
+#              of several places, each; an answer's, the stage's answer_quotes
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -113,6 +116,7 @@ _take "$TA" "$STA" test-author "$_d" "" "$TA"
 assert_eq "[QH3] left out: the quote stays" "code-before: a.sh | kept_line = 1" "$(_q "$TA" "$_d")"
 assert_contains "[QH3] ...naming the places it may" "$_ZB_REC_TAKE_NOTES" \
     "$_d's quote names issue, a place it may not quote: quote code-before: <file> | <a line of the code from before this change>"
+_QH3_NOTES="$_ZB_REC_TAKE_NOTES"
 
 # ── QH4 ──────────────────────────────────────────────────────────────────────
 print_test_section "QH4: an answer quotes something other than its record's own quote"
@@ -143,6 +147,18 @@ assert_eq "[QH5] a new record whose quote is not there, asked again, is kept, ma
     "1|its quote is not a whole line of a.sh as it was before this change: the run is stopped here — copy one line of it, whole" \
     "$(jq -r '[.records[] | select(.id | startswith("TADON2"))] | "\(length)|\(.[0].fields.unchecked // "")"' "$TA")"
 assert_contains "[QH5] ...asked about once, named" "$(cat "$PROMPTS")" "TADON2's quote is not a whole line of a.sh as it was before this change"
+
+# ── QH6 ──────────────────────────────────────────────────────────────────────
+print_test_section "QH6: the quote: line a prompt shows, from the stage file"
+_qf=""; zb_quote_form_v _qf test-author finding.already-done
+assert_eq "[QH6] one place: its label and its form" "quote: code-before: <file> | <a line of the code from before this change>" "$_qf"
+assert_contains "[QH6] ...the words its refusal names" "$_QH3_NOTES" "a place it may not quote: quote ${_qf#quote: }"
+zb_quote_form_v _qf test-author finding.own-check
+assert_eq "[QH6] several places: each" "quote: code: <file> | <a line of the code as it is now>; or test: <file> | <a line of a test file>" "$_qf"
+zb_quote_form_v _qf intake finding.contradicts-adr
+assert_eq "[QH6] a narrowed place: its narrowing's form" "quote: code: <file> | <a line of an ADR, from docs/adr/>" "$_qf"
+zb_quote_form_v _qf build ""
+assert_eq "[QH6] an answer's: the stage's answer_quotes" "quote: code: <file> | <a line this change added>" "$_qf"
 
 cleanup_test_env
 print_test_results

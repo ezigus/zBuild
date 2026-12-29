@@ -144,7 +144,8 @@ _ireq_hold() {
     # One jq (ADR-065): its ops and problems, then its questions (JSON) and, a
     # line each, each limit's words, each requirement's words and each check
     # finding's quote. The take has checked every quote (ADR-077 §9).
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "$_IREQ_FILE" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
+    local _qq="" _qm=""; zb_quote_form_v _qq intake finding.question; zb_quote_form_v _qm intake finding.missing
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "$_IREQ_FILE" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg call "$_IREQ_CALL" --arg qq "$_qq" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
         [$f[0].records[]? | objects] as $recs
         | ($recs | map({key: .id, value: .}) | from_entries) as $by
         | ([$tf[0].records[]? | objects | select(it_current)]) as $tx
@@ -191,7 +192,7 @@ _ireq_hold() {
             # A question in the wrong form is left out, and asked again once
             # (soft): a bad question never stops intake (#2571).
             elif $o.op == "new" and ($o | rec_isfinding) then
-              if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote: <the issue'"'"'s unclear words, copied as they are>"]
+              if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: \($qq)"]
               elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: <the readings you see>; ASSUMED: <the reading you act on>"]
               else ($tx | it_about($o.fields.quote)) as $ab
                 # A question is about the issue text it quotes (audit D5/F22, A2: one, never none).
@@ -255,7 +256,7 @@ _ireq_hold() {
         [[ -n "$code" ]] || continue
         [[ -n "$u" ]] && { left+="${left:+ }$code"; continue; }
         [[ -z "$q" && "$text" != not-asked ]] || continue
-        zb_rec_hold_leave "$l" "$code has no quote: quote: <the issue's words it is about, copied as they are>"; left+="${left:+ }$code"
+        zb_rec_hold_leave "$l" "$code has no quote: $_qm"; left+="${left:+ }$code"
     done <<< "${_ZB_REC_HOLD_X[3]:-}"
     zb_rec_hold_leave_apply
     # F14, F15: a finding of the check's left out or kept unchecked is not

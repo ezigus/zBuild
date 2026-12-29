@@ -121,3 +121,16 @@ zb_rec_quote_hold() {
         | [.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)
            | if .op == "new" and $u[.line | tostring] then .fields.unchecked = $u[.line | tostring] else . end]' <<< "$_zqh_ops")"
 }
+
+# zb_quote_form_v <var> <by> <kind.type> — the quote: line a prompt shows for
+# that type of <by>'s (an answer's: ""), from its stage file, in the words the
+# check's refusal names: `quote: code: <file> | <a line this change added>`;
+# several places, each, joined "; or ". Empty when the type quotes nothing.
+zb_quote_form_v() {
+    local -n _zqf="$1"; local _zqf_p="" _zqf_s=""
+    _zqf=""
+    _zb_rec_qh_places_v _zqf_p "$2" "$3" || return 0
+    [[ -n "$_zqf_p" ]] || return 0
+    zb_quote_places_say_v _zqf_s "$_zqf_p"
+    _zqf="quote: $_zqf_s"
+}
