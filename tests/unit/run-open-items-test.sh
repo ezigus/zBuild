@@ -275,9 +275,11 @@ _e5="$(bash -c "
 " 2>&1)"
 assert_contains "[R5] the end-of-run banner says it" "$_e5" "its last try: the issue's requirements could not be written"
 # (correctness review) the live status comment's end line too.
-jq -cn '{ts:"2026-10-06T10:00:00.000Z", run_id:"r5", issue:2660, type:"pipeline.start", data:{run_id:"r5", issue:"2660"}, schema_version:1}' > "$_s5/events.jsonl"
-jq -cn '{ts:"2026-10-06T11:00:00.000Z", run_id:"r5", issue:2660, type:"pipeline.end", data:{status:"failed", reason:"out_of_tries:intake"}, schema_version:1}' >> "$_s5/events.jsonl"
-assert_contains "[R5] the live status comment says it" "$(ZBUILD_STATUS_NOW=2026-10-06T11:00:00Z rsc_render_body "$_s5/events.jsonl" "$_s5")" \
+( source "$REPO_ROOT/core/event-bus/event-bus.sh"
+  export ZBUILD_EVENTS_JSONL="$_s5/events.jsonl" ZBUILD_RUN_ID=r5 ZBUILD_ISSUE=2660
+  eb_emit_event "pipeline.start" "run_id=r5" "issue=2660" >/dev/null 2>&1
+  eb_emit_event "pipeline.end" "status=failed" "reason=out_of_tries:intake" >/dev/null 2>&1 )
+assert_contains "[R5] the live status comment says it" "$(rsc_render_body "$_s5/events.jsonl" "$_s5")" \
     "its last try: the issue's requirements could not be written"
 # (security review) the end words leave the machine as the open items do:
 # through the scope redactor, so a private path a reason names is hidden.

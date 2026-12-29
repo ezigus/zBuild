@@ -89,6 +89,25 @@ _rc4="$(_rl_check_prompt "the change" | tr -s '[:space:]' ' ')"
 # with no quote is refused, "is closed with no quote: quote: <file> | <the line …>".
 assert_contains "[PF4] the check is told an unchecked finding is closed only with a quote: line" "$_rc4" \
     "close it, as you overturn it, only with a quote: line under the closed line"
+# (tests review) and the reader itself: closed with no quote is refused, in
+# words the prompt holds; closed with a whole line of code as quote is taken.
+A4="$TEST_TEMP_DIR/a4"; mkdir -p "$A4/src"; printf 'x=1\nreturn "$x"\n' > "$A4/src/a.sh"
+_p4=""; zb_rec_new_v _p4 "$A4/design-output.json" design design-part DSSTEP "add the flag" > /dev/null
+_lf4=""; zb_rec_new_v _lf4 "$A4/lens-correctness-output.json" lens-correctness finding LCNULL "an empty name is read as none" \
+    "$(jq -cn --arg p "$_p4" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "change", unchecked: "its quote is no line of the file"}')" > /dev/null
+_pf4() {   # <reply> — the lens check's reader and hold: its moves | its refusals
+    bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/record-file.sh"; source "$1/scripts/lib/record-reply.sh"
+        source "$1/plugins/agent/review-lens/lib/records.sh" 2>/dev/null; source "$1/plugins/agent/review-lens/lib/check.sh"
+        m="$(zb_rec_message engine lens-correctness "$3" "" "$2")"; o="" p=""
+        zb_rec_reply_ops_v o p "$2" "$m" "{\"by\":\"lens-correctness\",\"prefix\":\"LC\",\"creates\":[\"finding\"],\"closes\":true}" "$4"
+        _RL_REC="$2" _RL_OPEN="$3" _RL_REPO="$5"; _rl_check_hold "$o"
+        printf "%s|%s" "$(jq -r "[.[] | select(.op == \"move\") | .to] | join(\" \")" <<< "${_ZB_REC_HOLD_OPS:-[]}")" "$_ZB_REC_HOLD_HARD"' \
+        _ "$REPO_ROOT" "$A4/lens-correctness-output.json" "$_lf4" "$1" "$A4"
+}
+assert_eq "[setup] the lens's unchecked finding is written" "LCNULL-1" "$_lf4"
+_o4="$(_pf4 "$_lf4: closed — it does not happen")"
+assert_contains "[PF4] the reader refuses an unchecked finding closed with no quote" "${_o4#*|}" "$_lf4 is closed with no quote: quote:"
+assert_contains "[PF4] ...for what the prompt told it: the line that shows it cannot happen" "$_rc4" "shows it cannot happen"
 
 # ── PF5 ──────────────────────────────────────────────────────────────────────
 print_test_section "PF5: what a rejudged requirement takes anew, and what a close cannot change"
