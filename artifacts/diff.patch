@@ -199,7 +199,7 @@ index c9a6d2400..5e3f1677a 100644
    checks: read
    statuses: read
 diff --git a/docs/adr/ADR-048-releases.md b/docs/adr/ADR-048-releases.md
-index 9d985da4b..38fa3f582 100644
+index 9d985da4b..a5cd8c2e7 100644
 --- a/docs/adr/ADR-048-releases.md
 +++ b/docs/adr/ADR-048-releases.md
 @@ -6,7 +6,7 @@
@@ -240,10 +240,10 @@ index 9d985da4b..38fa3f582 100644
    - Publishing → `tests/integration/release-publish-test.sh` (`DSPBLS-1`, `DSPUBW-1`, `DSHAND-1`, `DSMVER-1`, `DSMVER-2`, `DSFORK-2`); `tests/integration/release-repo-agnostic-test.sh` (`DSMVER-3`); `tests/integration/release-notes-limit-test.sh` (`DSNOTE-1`, `DSNOTE-2`, `DSNOTE-3`); `tests/integration/release-notes-complete-test.sh` (`DSLIST-1`, `DSLIST-2`, `DSLIST-3`, `DSLIST-4`)
    - One at a time → `tests/integration/release-lock-test.sh` (`DSQOPN-1`, `DSQPUB-1`, `DSHRUN-1`, `DSHFRC-1`, `DSWHLD-1`, `DSPHLD-1`, `DSGIVE-1`, `DSGIVE-2`, `DSWGIV-1`, `DSSHPL-1`)
 -  - Release issue → `tests/integration/release-sh-scheduled-test.sh` (`DSRISU-1`, `DSRRRN-1`, `DSROLD-1`, `DSRSRF-1`, `DSRCLS-1`, `DSRCLF-1`); `tests/integration/release-report-failure-test.sh` (`DSRFRP-1`, `DSRFRO-1`, `DSRFRX-1`, `DSRYML-1`, `DSRYMP-1`)
-+  - Release issue → `tests/integration/release-issue-test.sh` (`DSRISU-1`, `DSRLST-1`, `DSNOWN-1`, `DSNLIS-1`, `DSRRRN-1`, `DSRSRF-1`, `DSRCLS-1`, `DSRCLF-1`, `DSCLSF-1`, `DSCLSS-1`, `DSRFAK-1`, `DSLONG-1`, `DSPOSE-1`, `DSPOSC-1`, `DSPOSN-1`, `DSNTFY-1`, `DSRACE-1`, `DSLAGR-1`, `DSPING-1`); `tests/integration/release-report-failure-test.sh` (`DSROLD-1`, `DSSRFR-1`, `DSRFRP-1`, `DSRFRO-1`, `DSRFRX-1`, `DSPOSF-1`, `DSNTFR-1`, `DSRACR-1`, `DSHELD-1`); `tests/integration/release-report-workflow-test.sh` (`DSRYML-1`, `DSRYMP-1`, `DSSCHP-1`, `DSCADN-1`, `DSMRGF-1`, `DSDRYR-1`); `tests/integration/release-version-count-test.sh` (`DSDCNT-1`)
++  - Release issue → `tests/integration/release-issue-test.sh` (`DSRISU-1`, `DSRLST-1`, `DSNOWN-1`, `DSNLIS-1`, `DSRRRN-1`, `DSRSRF-1`, `DSRCLS-1`, `DSRCLF-1`, `DSCLSF-1`, `DSCLSS-1`, `DSRFAK-1`, `DSLONG-1`, `DSPOSE-1`, `DSPOSC-1`, `DSPOSN-1`, `DSNTFY-1`, `DSRACE-1`, `DSLAGR-1`, `DSPING-1`); `tests/integration/release-report-failure-test.sh` (`DSROLD-1`, `DSSRFR-1`, `DSRFRP-1`, `DSRFRO-1`, `DSRFRX-1`, `DSPOSF-1`, `DSNTFR-1`, `DSRACR-1`, `DSHELD-1`, `DSTWIC-1`); `tests/integration/release-report-workflow-test.sh` (`DSRYML-1`, `DSRYMP-1`, `DSSCHP-1`, `DSCADN-1`, `DSMRGF-1`, `DSDRYR-1`); `tests/integration/release-version-count-test.sh` (`DSDCNT-1`)
    - Unfinished releases → `tests/integration/release-sim-gh-test.sh` (`DSOPNP-1`, `DSUNPB-1`, `DSFORK-1`)
 diff --git a/scripts/lib/release-issue.sh b/scripts/lib/release-issue.sh
-index 7eba25f37..32dc895ca 100644
+index 7eba25f37..20b0f1ccd 100644
 --- a/scripts/lib/release-issue.sh
 +++ b/scripts/lib/release-issue.sh
 @@ -1,8 +1,9 @@
@@ -259,28 +259,28 @@ index 7eba25f37..32dc895ca 100644
  #
  # Sourced library: inherits caller's pipefail; no set -euo pipefail here.
  
-@@ -12,6 +13,20 @@ _ZBUILD_RELEASE_ISSUE_LOADED=1
+@@ -12,34 +13,44 @@ _ZBUILD_RELEASE_ISSUE_LOADED=1
  _ZBUILD_RELISSUE_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
  # shellcheck source=./release-notes.sh
  source "$_ZBUILD_RELISSUE_DIR/release-notes.sh"
 +# shellcheck source=./release-lock.sh
 +source "$_ZBUILD_RELISSUE_DIR/release-lock.sh"
-+# shellcheck source=./timeout-cmd.sh
-+source "$_ZBUILD_RELISSUE_DIR/timeout-cmd.sh"
-+
+ 
+-# The cutoff "since the last release": the last release tag's commit date.
 +# Held only while looking again and opening: never the release lock, which a
 +# whole release holds and a killed run may leave behind.
 +_RELISSUE_LOCK='zbuild/release-issue-lock'
 +
-+# gh, ended after a minute without an answer.
-+_relissue_gh() {
-+    _acceptance_timeout_prefix 60
-+    "${_ACCEPTANCE_TOUT[@]}" "${ZBUILD_GH_CMD:-gh}" "$@"
-+}
- 
- # The cutoff "since the last release": the last release tag's commit date.
++_relissue_gh() { _rn_timed "${ZBUILD_GH_CMD:-gh}" "$@"; }
++
++# release_issue_since [last_tag] — the cutoff "since the last release": that tag's commit date.
  release_issue_since() {
-@@ -23,23 +38,24 @@ release_issue_since() {
+     if [[ -n "${ZBUILD_RELEASE_SINCE+x}" ]]; then
+         printf '%s' "$ZBUILD_RELEASE_SINCE"; return 0
+     fi
+-    local last_tag; last_tag="$(release_notes_last_tag)"
++    local last_tag="${1-$(release_notes_last_tag)}"
+     [[ -n "$last_tag" ]] || return 0
      git log -1 --format=%cI "$last_tag" 2>/dev/null || true
  }
  
@@ -293,10 +293,11 @@ index 7eba25f37..32dc895ca 100644
 +# or full list returns 1 with a status line: never open a second issue.
  release_issue_find() {
 -    local title="Release v${1}" gh_cmd="${ZBUILD_GH_CMD:-gh}" found err rc=0
-+    local title="Release v${1}" found err rc=0
++    local title="Release v${1}" found err rc=0 who
++    who="$(release_notes_maintainer)" || return 1
      err="$(mktemp)"
 -    found="$($gh_cmd issue list --state all --search "\"${title}\" in:title" \
-+    found="$(_relissue_gh issue list --state all --assignee "$(release_notes_maintainer)" \
++    found="$(_relissue_gh issue list --state all --assignee "$who" \
          --json number,title --limit 1000 2> "$err")" || rc=$?
      if (( rc == 0 )) && (( $(jq 'length' <<< "$found") >= 1000 )); then
 -        printf 'the result is full, the exact-title issue may be unseen' > "$err"
@@ -312,7 +313,7 @@ index 7eba25f37..32dc895ca 100644
          rm -f "$err"
          return 1
      fi
-@@ -47,39 +63,54 @@ release_issue_find() {
+@@ -47,39 +58,57 @@ release_issue_find() {
      printf '%s' "$found"
  }
  
@@ -323,16 +324,18 @@ index 7eba25f37..32dc895ca 100644
  release_issue_open() {
 -    local version="$1" since="$2" gh_cmd="${ZBUILD_GH_CMD:-gh}"
 +    local version="$1" since="$2" who
-+    who="$(release_notes_maintainer)"
++    who="$(release_notes_maintainer)" || return 1
      # shellcheck disable=SC2034  # _rn_row fills every column by name
 -    local body n t l url
 -    body="Issues closed since the last release:"$'\n'
 +    local body nums n t l url head="Issues closed since the last release:"$'\n'
-+    # A zero-width space after each @: a title must not mention anyone.
++    # A zero-width space after each & and @: a title must not mention anyone,
++    # written as the sign or as a character reference.
 +    local zwsp=$'\xe2\x80\x8b'
 +    body="$head" nums="$head"
      while _rn_row n t l; do
 -        [[ -n "$n" ]] && body+="- #${n} ${t}"$'\n'
++        t="${t//&/&$zwsp}"
 +        [[ -n "$n" ]] && body+="- #${n} ${t//@/@$zwsp}"$'\n' nums+="- #${n}"$'\n'
      done < <(_rn_fetch_issues "" "$since")
      wait "$!" || { error "release issue: cannot list the issues closed since the last release"; return 1; }
@@ -375,21 +378,34 @@ index 7eba25f37..32dc895ca 100644
 +    _relissue_gh issue comment "$1" --body "$2" >/dev/null
  }
  
- # release_issue_close <number> <text> — closes it with <text> as its last comment.
+-# release_issue_close <number> <text> — closes it with <text> as its last comment.
++# release_issue_close <number> <text> — comments <text>, then closes it: gh drops
++# the comment of a close on an issue that is already closed.
  release_issue_close() {
 -    "${ZBUILD_GH_CMD:-gh}" issue close "$1" --comment "$2" >/dev/null
-+    _relissue_gh issue close "$1" --comment "$2" >/dev/null
++    release_issue_comment "$1" "$2" && _relissue_gh issue close "$1" >/dev/null
  }
 diff --git a/scripts/lib/release-lock.sh b/scripts/lib/release-lock.sh
-index 417760c61..7f43f6d55 100644
+index 417760c61..0305c5153 100644
 --- a/scripts/lib/release-lock.sh
 +++ b/scripts/lib/release-lock.sh
-@@ -14,23 +14,25 @@ source "${BASH_SOURCE[0]%/*}/helpers.sh"
+@@ -11,26 +11,36 @@ _ZBUILD_RELEASE_LOCK_LOADED=1
+ 
+ # shellcheck source=./helpers.sh
+ source "${BASH_SOURCE[0]%/*}/helpers.sh"
++# shellcheck source=./timeout-cmd.sh
++source "${BASH_SOURCE[0]%/*}/timeout-cmd.sh"
  
  _RL_REFS='repos/{owner}/{repo}/git/refs'
  _RL_REF='zbuild/release-lock'
 -_RL_CLEAR="gh api -X DELETE '${_RL_REFS}/${_RL_REF}'"
 +_rl_clear() { printf "gh api -X DELETE '%s/%s'" "$_RL_REFS" "$1"; }
++
++# gh, ended after a minute without an answer.
++_rl_gh() {
++    _acceptance_timeout_prefix 60
++    "${_ACCEPTANCE_TOUT[@]}" "${ZBUILD_GH_CMD:-gh}" "$@"
++}
  
  _rl_skipped() { [[ "${NO_GITHUB:-}" == "true" && -z "${ZBUILD_GH_CMD:-}" ]]; }
  
@@ -402,7 +418,7 @@ index 417760c61..7f43f6d55 100644
 -    out="$("${ZBUILD_GH_CMD:-gh}" api "$_RL_REFS" -f "ref=refs/${_RL_REF}" -f "sha=${sha}" 2>&1)" && return 0
 -    error "release: could not take the release lock (refs/${_RL_REF}) — another release may be running: ${out}"
 -    error "If no release is running, delete the lock left behind: ${_RL_CLEAR}"
-+    out="$("${ZBUILD_GH_CMD:-gh}" api "$_RL_REFS" -f "ref=refs/${ref}" -f "sha=${sha}" 2>&1)" && return 0
++    out="$(_rl_gh api "$_RL_REFS" -f "ref=refs/${ref}" -f "sha=${sha}" 2>&1)" && return 0
 +    error "release: could not take the release lock (refs/${ref}) — another release may be running: ${out}"
 +    error "If no release is running, delete the lock left behind: $(_rl_clear "$ref")"
      return 1
@@ -413,29 +429,61 @@ index 417760c61..7f43f6d55 100644
 -    "${ZBUILD_GH_CMD:-gh}" api -X DELETE "${_RL_REFS}/${_RL_REF}" >/dev/null && return 0
 -    error "release: could not delete the release lock; delete it with: ${_RL_CLEAR}"
 +    local ref="${1:-$_RL_REF}"
-+    "${ZBUILD_GH_CMD:-gh}" api -X DELETE "${_RL_REFS}/${ref}" >/dev/null && return 0
++    _rl_gh api -X DELETE "${_RL_REFS}/${ref}" >/dev/null && return 0
 +    error "release: could not delete the release lock (refs/${ref}); delete it with: $(_rl_clear "$ref")"
      return 1
  }
 diff --git a/scripts/lib/release-notes.sh b/scripts/lib/release-notes.sh
-index 5d61143b5..8740a99e5 100755
+index 5d61143b5..09a242640 100755
 --- a/scripts/lib/release-notes.sh
 +++ b/scripts/lib/release-notes.sh
-@@ -27,6 +27,13 @@ _rn_repo_slug() {
+@@ -15,6 +15,28 @@ _ZBUILD_RELEASE_NOTES_LOADED=1
+ _ZBUILD_RELNOTES_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
+ # shellcheck source=./helpers.sh
+ source "$_ZBUILD_RELNOTES_DIR/helpers.sh"
++# shellcheck source=./timeout-cmd.sh
++source "$_ZBUILD_RELNOTES_DIR/timeout-cmd.sh"
++
++# <cmd…>, ended after a minute without an answer.
++_rn_timed() {
++    _acceptance_timeout_prefix 60
++    "${_ACCEPTANCE_TOUT[@]}" "$@"
++}
++
++# The repository gh names; fails when it cannot.
++_rn_ask_repo() {
++    local slug
++    slug="$(_rn_timed gh repo view --json nameWithOwner --jq .nameWithOwner)" && [[ -n "$slug" ]] || return 1
++    printf '%s' "$slug"
++}
++
++# Asks once for the whole run; a failure is told by whoever needs the name.
++release_notes_pin_repo() {
++    [[ -n "${ZBUILD_RELEASE_REPO:-}" ]] && return 0
++    local slug
++    if slug="$(_rn_ask_repo 2>/dev/null)"; then export ZBUILD_RELEASE_REPO="$slug"; fi
++}
+ 
+ # Repo slug for building GitHub links. Overridable for tests; else `gh repo view`.
+ _rn_repo_slug() {
+@@ -27,6 +49,16 @@ _rn_repo_slug() {
      printf '%s' "${slug:-ezigus/zBuild}"
  }
  
-+# The maintainer, the repository's owner: a release's own issue is the one assigned to them (ADR-048 §3).
++# The maintainer, the repository's owner: a release's own issue is the one assigned
++# to them (ADR-048 §3). No fallback: another repository's owner is never used.
 +release_notes_maintainer() {
-+    local slug="${1:-}"
-+    [[ -n "$slug" ]] || slug="$(_rn_repo_slug)"
++    local slug="${1:-${ZBUILD_RELEASE_REPO:-}}"
++    if [[ -z "$slug" ]]; then
++        slug="$(_rn_ask_repo)" || { error "release issue: cannot name the repository's owner (gh repo view failed)"; return 1; }
++    fi
 +    printf '%s' "${slug%%/*}"
 +}
 +
  # ─── release_notes_last_tag ─────────────────────────────────────────────────
  # The tag we anchor "since last release" on. Prints the most recent release tag,
  # or empty when the repo has no tags (genesis). Overridable via ZBUILD_RELEASE_LAST_TAG.
-@@ -77,23 +84,46 @@ _rn_row() {
+@@ -77,23 +109,47 @@ _rn_row() {
  # shellcheck disable=SC2016  # jq's own variables
  _RN_CUT='($ENV.ZBUILD_RELNOTES_SINCE // "") as $since | ($since | if . == "" then 0 else sub("Z$"; "+00:00") | (.[0:19] + "Z" | fromdateiso8601) - ((.[20:22] | tonumber) * 3600 + (.[23:25] | tonumber) * 60) * (if .[19:20] == "+" then 1 else -1 end) end) as $cut'
  
@@ -448,12 +496,13 @@ index 5d61143b5..8740a99e5 100755
 +# closed since <since_iso>. Fails when they cannot be listed.
 +release_notes_own_closed_count() {
 +    local since="$1" who n=0 _n _t _l
-+    who="$(release_notes_maintainer "$2")"
++    who="$(release_notes_maintainer "$2")" || return 1
++    _acceptance_timeout_prefix 60
 +    # shellcheck disable=SC2016  # jq's own variables
 +    local jq_row="${_RN_OWN} ${_RN_CUT}"' | [.[] | select($since == "" or (.closedAt != null and (.closedAt | fromdateiso8601) >= $cut)) | if own then "\(.number)\u0000\(.title)\u0000\u0000" else "\u0000\u0000\u0000" end] | join("")'
 +    local args=(issue list --state closed --assignee "$who" --json "number,title,assignees,closedAt" --jq "$jq_row")
 +    [[ -n "$since" ]] && args+=(--search "closed:>=${since}")
-+    while _rn_row _n _t _l; do [[ -n "$_n" ]] && n=$(( n + 1 )); done < <(ZBUILD_RELNOTES_SINCE="$since" ZBUILD_RELNOTES_MAINTAINER="$who" _rn_whole "release issues closed" gh "${args[@]}")
++    while _rn_row _n _t _l; do [[ -n "$_n" ]] && n=$(( n + 1 )); done < <(ZBUILD_RELNOTES_SINCE="$since" ZBUILD_RELNOTES_MAINTAINER="$who" _rn_whole "release issues closed" "${_ACCEPTANCE_TOUT[@]}" gh "${args[@]}")
 +    wait "$!" || return 1
 +    printf '%s' "$n"
 +}
@@ -470,7 +519,7 @@ index 5d61143b5..8740a99e5 100755
      local milestone="$1" since="$2"
 -    local json_fields="number,title,labels,closedAt"
 +    local json_fields="number,title,labels,closedAt,assignees" who
-+    who="$(release_notes_maintainer)"
++    who="$(release_notes_maintainer)" || return 1
      # gh's `--jq` runs jq internally and has no `--arg`, but exposes the process
      # env via jq's `$ENV`. Read the since-cutoff from ZBUILD_RELNOTES_SINCE so the
      # date is injection-safe. Empty cutoff (genesis) keeps every row.
@@ -522,7 +571,7 @@ index f2f28f185..6d56f3831 100644
          [[ "$tag" =~ ^v${a}\.${b}\.[0-9]+\.([0-9]+)$ ]] && (( BASH_REMATCH[1] > floor )) && floor="${BASH_REMATCH[1]}"
      done < <(git tag -l "v${a}.${b}.*" 2>/dev/null || true)
 diff --git a/scripts/release-report-failure.sh b/scripts/release-report-failure.sh
-index ce742d222..8f201bb9b 100755
+index ce742d222..956c6966e 100755
 --- a/scripts/release-report-failure.sh
 +++ b/scripts/release-report-failure.sh
 @@ -1,7 +1,8 @@
@@ -537,7 +586,7 @@ index ce742d222..8f201bb9b 100755
  set -euo pipefail
  
  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-@@ -13,14 +14,20 @@ source "$SCRIPT_DIR/lib/version.sh"
+@@ -13,14 +14,21 @@ source "$SCRIPT_DIR/lib/version.sh"
  source "$SCRIPT_DIR/lib/release-issue.sh"
  
  _report() {
@@ -547,6 +596,7 @@ index ce742d222..8f201bb9b 100755
 -    num="$(release_issue_ensure "$version" "$(release_issue_since)")" || return 1
 +    local job="$1" merged="$2" num="${ZBUILD_RELEASE_ISSUE:-}" version
 +    cd "${ZBUILD_REPO_ROOT:-$PWD}" || return 1
++    release_notes_pin_repo
 +    if [[ -z "$num" ]]; then
 +        if [[ "$merged" == "--merged" ]]; then
 +            version="$(<"${ZBUILD_RELEASE_VERSION_FILE:-VERSION}")" && [[ "$version" =~ ^[0-9]+(\.[0-9]+){2,3}$ ]] || return 1
@@ -564,10 +614,28 @@ index ce742d222..8f201bb9b 100755
  fi
  exit 0
 diff --git a/scripts/release.sh b/scripts/release.sh
-index 803b99faa..82b4b6ff8 100755
+index 803b99faa..02a60cf55 100755
 --- a/scripts/release.sh
 +++ b/scripts/release.sh
-@@ -334,7 +334,12 @@ _release_prepare() {
+@@ -131,6 +131,8 @@ main() {
+     # The git/gh and CWD-relative ops below must act on the target repo (#1487).
+     cd "$REPO_ROOT" || { error "release: cannot cd to target repo: $REPO_ROOT"; exit 1; }
+ 
++    release_notes_pin_repo
++
+     # The clean-tree preflight must run before the stamping below dirties the tree.
+     if $ship && ! $dry_run; then
+         _release_ship_preflight
+@@ -149,7 +151,7 @@ main() {
+ _release_run() {
+     # The last release tag (empty at genesis); notes and the skip count from its commit date.
+     local last_tag; last_tag="$(release_notes_last_tag)"
+-    local since; since="$(release_issue_since)"
++    local since; since="$(release_issue_since "$last_tag")"
+     _RELEASE_SINCE="$since"
+ 
+     # ── Issues closed since the last release: the empty-week skip reads it. ───
+@@ -334,7 +336,12 @@ _release_prepare() {
      fi
  
      # The release's own issue: found by its exact title, or opened (ADR-048 §3).
@@ -583,10 +651,10 @@ index 803b99faa..82b4b6ff8 100755
      # Branch name: release/<version> by default; overridable for a date-stamped
 diff --git a/tests/integration/release-issue-test.sh b/tests/integration/release-issue-test.sh
 new file mode 100755
-index 000000000..71f4ca894
+index 000000000..a2e99cc92
 --- /dev/null
 +++ b/tests/integration/release-issue-test.sh
-@@ -0,0 +1,395 @@
+@@ -0,0 +1,429 @@
 +#!/usr/bin/env bash
 +# tests/integration/release-issue-test.sh — each weekly release has its own issue
 +# (ADR-048, #2535): what release.sh prepare and publish do with it.
@@ -712,6 +780,25 @@ index 000000000..71f4ca894
 +ping_outside="$(jq -Rrs 'gsub("`[^`\n]*`"; "")' <<< "$ping_body")"
 +assert_eq "[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user" "1:0" \
 +    "$(rgf_count "$REL_TITLE"):$(grep -cE '(^|[^A-Za-z0-9_])@octocat' <<< "$ping_outside" || true)"
++
++# ─── [#2535/DSPING-1] a title writing @ as an HTML entity mentions no one ──────
++# Given: closed issues whose titles write the @ before a user's name as an entity
++rgf_install "$TEST_TEMP_DIR/rgf-enty"
++enty_titles=("thank &#64;octocat" "thank &#064;octocat" "thank &#x40;octocat" "thank &commat;octocat")
++for i in 0 1 2 3; do
++    rgf_seed "$(( 101 + i ))" "${enty_titles[$i]}" CLOSED "2026-07-05T10:00:00Z"
++done
++# When
++_prepare || true
++# Then
++enty_body="$(rgf_field "$REL_TITLE" '.body // ""')"
++for i in 0 1 2 3; do
++    assert_eq "[#2535/DSPING-1] #$(( 101 + i )) is listed, written '${enty_titles[$i]}'" "1" \
++        "$(grep -cE "^- #$(( 101 + i )) thank .*octocat" <<< "$enty_body" || true)"
++done
++enty_outside="$(jq -Rrs 'gsub("`[^`\n]*`"; "")' <<< "$enty_body")"
++assert_eq "[#2535/DSPING-1] no entity in the opened issue renders as a mention of the user" "1:0" \
++    "$(rgf_count "$REL_TITLE"):$(grep -cE '&(commat|#0*64|#[xX]0*40);octocat|(^|[^A-Za-z0-9_])@octocat' <<< "$enty_outside" || true)"
 +
 +# ─── [#2535/DSLONG-1] a list too long for GitHub still names every issue ──────
 +# Given: 300 issues closed since the last release, numbers and titles past 65536 characters
@@ -911,6 +998,21 @@ index 000000000..71f4ca894
 +cls_url="$(jq -r '.[0].url // "no release"' "$RGF_STATE/releases.json")"
 +assert_contains "[#2535/DSRCLS-1] it holds a comment linking the release" "$(rgf_comments "$REL_TITLE")" "$cls_url"
 +
++# ─── [#2535/DSRCLS-1] an issue already closed still gets the release link ─────
++# Given: the release was prepared and its issue closed before publishing
++rgf_install "$TEST_TEMP_DIR/rgf-clsd"
++_prepare || true
++clsd_rc=0; rgf_close "$REL_TITLE" "2026-07-05T10:00:00Z" || clsd_rc=$?
++assert_eq "[#2535/DSRCLS-1] the issue is closed before publishing" "0:CLOSED" "$clsd_rc:$(rgf_field "$REL_TITLE" .state)"
++# When
++rc_clsd=0; _pub_run || rc_clsd=$?
++# Then
++assert_eq "[#2535/DSRCLS-1] publishing an already-closed release issue succeeds" "0:1" \
++    "$rc_clsd:$(jq 'length' "$RGF_STATE/releases.json")"
++assert_eq "[#2535/DSRCLS-1] the one issue ends closed" "1:CLOSED" "$(rgf_count "$REL_TITLE"):$(rgf_field "$REL_TITLE" .state)"
++assert_contains "[#2535/DSRCLS-1] the already-closed issue holds the release link" "$(rgf_comments "$REL_TITLE")" \
++    "$(jq -r '.[0].url // "no release"' "$RGF_STATE/releases.json")"
++
 +# ─── [#2535/DSRCLF-1] a release that is not published keeps its issue open ────
 +# Given
 +rgf_install "$TEST_TEMP_DIR/rgf-clf"
@@ -983,7 +1085,7 @@ index 000000000..71f4ca894
 +print_test_results
 +exit $((FAIL > 0))
 diff --git a/tests/integration/release-report-failure-test.sh b/tests/integration/release-report-failure-test.sh
-index 8f38eba3e..4b5f51a5c 100644
+index 8f38eba3e..9a13dbbd2 100644
 --- a/tests/integration/release-report-failure-test.sh
 +++ b/tests/integration/release-report-failure-test.sh
 @@ -7,8 +7,13 @@
@@ -1062,7 +1164,7 @@ index 8f38eba3e..4b5f51a5c 100644
  assert_eq "[#2535/DSRFRP-1] the report exits 0" "0" "$rc_frp"
  assert_contains "[#2535/DSRFRP-1] the issue holds a comment with the job's name" "$frp_comments" "publish"
  assert_contains "[#2535/DSRFRP-1] the comment holds the run's link" "$frp_comments" "$RUN_LINK"
-@@ -82,62 +101,121 @@ rgf_install "$TEST_TEMP_DIR/rgf-frx"
+@@ -82,62 +101,145 @@ rgf_install "$TEST_TEMP_DIR/rgf-frx"
  rc_frx=0; RGF_FAIL_ALL=1 _invoke_failure_script publish || rc_frx=$?
  # Then
  assert_eq "[#2535/DSRFRX-1] the report exits 0" "0" "$rc_frx"
@@ -1232,6 +1334,30 @@ index 8f38eba3e..4b5f51a5c 100644
 +assert_contains_regex "[#2535/DSRACR-1] with a warning" \
 +    "$(tr '[:upper:]' '[:lower:]' < "$RACR/out" 2>/dev/null || true)" "(⚠|warn|could not|cannot)"
 +assert_eq "[#2535/DSRACR-1] the release ends with one issue" "1" "$(rgf_count "$REL_TITLE")"
++
++# ─── [#2535/DSTWIC-1] an issue opened just after the lookup found none ─────────
++# Given: this run's lookup finds no issue; before it goes on, another run reports
++# its own failed job, opening the issue and giving the release-issue lock back
++rgf_install "$TEST_TEMP_DIR/rgf-twic"
++TWIC="$TEST_TEMP_DIR/twic"
++mkdir -p "$TWIC"
++cat > "$TWIC/hook.sh" <<HOOK
++cd "$FIX" || exit 1
++unset NO_GITHUB ZBUILD_RELEASE_ISSUE
++export ZBUILD_REPO_ROOT="$FIX" ZBUILD_RELEASE_VERSION_FILE="$FIX/VERSION"
++export GITHUB_SERVER_URL="$RUN_URL_SERVER" GITHUB_REPOSITORY="$RUN_URL_REPO" GITHUB_RUN_ID="$RUN_URL_ID"
++rc=0; bash scripts/release-report-failure.sh open-release-pr > "$TWIC/out" 2>&1 || rc=\$?
++echo "\$rc" > "$TWIC/rc"
++jq 'length' "\$RGF_STATE/issues.json" > "$TWIC/issues"
++cat "\$RGF_STATE/refs" > "$TWIC/refs"
++HOOK
++# When: this run goes on to report its failed job
++RGF_AFTER_LOOKUP="$TWIC/hook.sh" _invoke_failure_script publish || true
++# Then
++assert_eq "[#2535/DSTWIC-1] the other run opened the issue and gave the lock back in between" "0:1:" \
++    "$(cat "$TWIC/rc" 2>/dev/null || echo never-ran):$(cat "$TWIC/issues" 2>/dev/null || true):$(cat "$TWIC/refs" 2>/dev/null || true)"
++assert_contains "[#2535/DSTWIC-1] this run's comment naming its job is on that issue" "$(rgf_comments "$REL_TITLE")" "publish"
++assert_eq "[#2535/DSTWIC-1] exactly one issue has the release's title" "1" "$(rgf_count "$REL_TITLE")"
  
  # Cleanup — everything lives under $TEST_TEMP_DIR; nothing outside it changed.
  cleanup_test_env
@@ -1888,10 +2014,10 @@ index 60cce16d4..2f32e9fe4 100644
  print_test_results
  exit $((FAIL > 0))
 diff --git a/tests/lib/release-gh-fake.sh b/tests/lib/release-gh-fake.sh
-index 87af59060..d2a6f2507 100644
+index 87af59060..3cfbc3848 100644
 --- a/tests/lib/release-gh-fake.sh
 +++ b/tests/lib/release-gh-fake.sh
-@@ -1,23 +1,30 @@
+@@ -1,23 +1,33 @@
  #!/usr/bin/env bash
  # tests/lib/release-gh-fake.sh — a FAKE `gh` for the release-issue tests (ADR-012).
 -# A fake keeps what is written to it: issues, their comments and state, and the
@@ -1920,7 +2046,10 @@ index 87af59060..d2a6f2507 100644
 +# a listing of every state by assignee or title), RGF_FAIL_RELEASE_CREATE=1,
 +# RGF_FAIL_CLOSE=1 (GitHub refuses to close an issue),
 +# RGF_SEARCH_LAG=1 (GitHub's search does not show issues just created),
-+# RGF_ON_CREATE=<script> (run once, inside the first issue create, before it is kept).
++# RGF_ON_CREATE=<script> (run once, inside the first issue create, before it is kept),
++# RGF_AFTER_LOOKUP=<script> (run once, after the first lookup has read its answer
++# and before the caller sees it, so the caller holds what was true before).
++# As the real gh does, closing a closed issue succeeds and drops the comment.
  
  rgf_install() {
      export RGF_STATE="$1"
@@ -1928,11 +2057,11 @@ index 87af59060..d2a6f2507 100644
      printf '[]' > "$RGF_STATE/issues.json"
      printf '[]' > "$RGF_STATE/releases.json"
 +    : > "$RGF_STATE/refs"
-+    rm -f "$RGF_STATE/hook.ran"
++    rm -f "$RGF_STATE/hook.ran" "$RGF_STATE/lookup-hook.ran"
      : > "$RGF_STATE/calls.log"
      cat > "$TEST_TEMP_DIR/bin/gh" <<'FAKE'
  #!/usr/bin/env bash
-@@ -34,8 +41,39 @@ done
+@@ -34,8 +44,39 @@ done
  set -- "${args[@]}"
  printf '%s\n' "$*" >> "$S/calls.log"
  if [[ "${RGF_FAIL_ALL:-}" == 1 ]]; then echo "gh: fake: cannot reach api.github.com" >&2; exit 1; fi
@@ -1972,7 +2101,7 @@ index 87af59060..d2a6f2507 100644
  pos=(); jqf=""; fields=""; search=""; state="open"; limit=30; title=""; body=""; cmt=""
  while (( $# )); do
      case "$1" in
-@@ -48,12 +86,12 @@ while (( $# )); do
+@@ -48,12 +89,12 @@ while (( $# )); do
          --body|-b) body="$2"; shift 2 ;;
          --body-file|-F) if [[ "$2" == "-" ]]; then body="$(cat)"; else body="$(< "$2")"; fi; shift 2 ;;
          --comment|-c) cmt="$2"; shift 2 ;;
@@ -1987,7 +2116,7 @@ index 87af59060..d2a6f2507 100644
  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
  save() { printf '%s' "$1" > "$I"; }
  case "$cmd" in
-@@ -61,16 +99,22 @@ case "$cmd" in
+@@ -61,27 +102,43 @@ case "$cmd" in
      "auth status") exit 0 ;;
      "pr list") emit '[]' ;;
      "issue list")
@@ -2013,7 +2142,12 @@ index 87af59060..d2a6f2507 100644
              | sort_by(-.number) | .[:$n]' "$I")"
          if [[ -n "$fields" ]]; then
              sel="$(jq -c --arg f "$fields" '($f | split(",")) as $k
-@@ -79,9 +123,15 @@ case "$cmd" in
+                 | map(with_entries(select(.key as $x | $k | index($x))))' <<< "$sel")"
+         fi
++        if [[ -n "${RGF_AFTER_LOOKUP:-}" && "$state" == all && -n "$who" && ! -e "$S/lookup-hook.ran" ]]; then
++            : > "$S/lookup-hook.ran"
++            RGF_AFTER_LOOKUP="" bash "$RGF_AFTER_LOOKUP"
++        fi
          emit "$sel" ;;
      "issue create")
          [[ -n "$title" ]] || { echo "gh: fake: issue create needs --title" >&2; exit 1; }
@@ -2031,15 +2165,20 @@ index 87af59060..d2a6f2507 100644
          printf 'https://github.com/%s/issues/%s\n' "$slug" "$n" ;;
      "issue comment")
          [[ -n "$body" ]] || { echo "gh: fake: issue comment needs a body" >&2; exit 1; }
-@@ -90,6 +140,7 @@ case "$cmd" in
+@@ -90,8 +147,12 @@ case "$cmd" in
          save "$(jq -c --argjson n "${pos[0]}" --arg b "$body" \
              'map(if .number == $n then .comments += [{body: $b}] else . end)' "$I")" ;;
      "issue close")
 +        if [[ "${RGF_FAIL_CLOSE:-}" == 1 ]]; then echo "gh: fake: HTTP 403 not allowed to close" >&2; exit 1; fi
          [[ "$(jq --argjson n "${pos[0]:-0}" 'map(select(.number == $n)) | length' "$I")" == 1 ]] \
              || { echo "gh: fake: no issue ${pos[0]:-}" >&2; exit 1; }
++        if [[ "$(jq -r --argjson n "${pos[0]}" '.[] | select(.number == $n) | .state' "$I")" == CLOSED ]]; then
++            echo "! Issue $slug#${pos[0]} is already closed" >&2; exit 0
++        fi
          save "$(jq -c --argjson n "${pos[0]}" --arg c "$cmt" --arg now "$now" \
-@@ -117,15 +168,52 @@ FAKE
+             'map(if .number == $n then .state = "CLOSED" | .closedAt = $now
+                  | (if $c != "" then .comments += [{body: $c}] else . end) else . end)' "$I")" ;;
+@@ -117,15 +178,52 @@ FAKE
  }
  
  rgf_seed() {
