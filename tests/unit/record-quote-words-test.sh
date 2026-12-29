@@ -17,6 +17,12 @@
 #              quote
 # QW4 [change] records saved before this rule still read: a quote kept in the
 #              field is the quote of the words it was saved with
+# QW5 [change] a record made with a quote keeps it on its making note, never in
+#              its fields; the shared reading returns it; a type that needs a
+#              quote is held to the making note's
+# QW5 [change] a record made with a quote keeps it on its making note, never in
+#              its fields; the shared reading returns it; a type that needs a
+#              quote is held to the making note's
 set -uo pipefail
 # shellcheck disable=SC2016  # quotes hold literal $ on purpose
 
@@ -115,5 +121,18 @@ assert_eq "[QW4] the saved file still loads" "3" "$(zb_rec_list "$OLD" change | 
 assert_eq "[QW4] moved with new words after its quote: no quote" "" "$(_q BUSTEP-1 "$OLD")"
 assert_eq "[QW4] its quote set after its new words: the quote of those words" "a.sh | echo TWO" "$(_q BUSTEP-2 "$OLD")"
 assert_eq "[QW4] said not needed after its quote: no quote" "" "$(_q BUSTEP-3 "$OLD")"
+
+# ── QW5 ──────────────────────────────────────────────────────────────────────
+print_test_section "QW5: a new record's quote is on its making note"
+_n=""; zb_rec_new_v _n "$BU" build change BUSTEP "logs the flag" '{"type":"step-work","step":"DSSTEP-4","quote":"src/log.sh | log flag"}'
+assert_eq "[QW5] the making note holds the quote; the fields hold none" "src/log.sh | log flag|false" \
+    "$(jq -r --arg i "$_n" '.records[] | select(.id == $i) | "\(.history[0].quote // "none")|\(.fields | has("quote"))"' "$BU")"
+assert_eq "[QW5] the shared reading returns it" "src/log.sh | log flag" "$(_q "$_n")"
+IQ="$TEST_TEMP_DIR/intake-q-output.json"; _m="" _rc=0
+zb_rec_new_v _m "$IQ" intake finding RQMISS "the issue asks for a log" '{"type":"missing","about":"RQSOME-1","fix":"requirement","quote":"keep a log"}' > /dev/null || _rc=$?
+assert_eq "[QW5] a type that needs a quote is made with one, on its making note" "0|keep a log|false" \
+    "$_rc|$(jq -r --arg i "$_m" '.records[] | select(.id == $i) | "\(.history[0].quote // "none")|\(.fields | has("quote"))"' "$IQ")"
+_rc=0; zb_rec_new_v _m "$IQ" intake finding RQMISS "the issue asks for a trace" '{"type":"missing","about":"RQSOME-1","fix":"requirement"}' > /dev/null 2>&1 || _rc=$?
+assert_eq "[QW5] ...and refused without one" "1" "$_rc"
 
 print_test_results

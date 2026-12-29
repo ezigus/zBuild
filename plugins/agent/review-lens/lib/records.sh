@@ -96,7 +96,7 @@ _rl_hold() {
               # Its question the issue answers: closed, here, once its words are
               # found in the issue (only a validator closes by its reply, ADR-077).
               | if $o.op == "reword" and ($r.fields.type // "") == "question" and (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i")) then
-                  .ops += [{op: "move", id: $o.id, at: $r.state, to: rec_closeto, note: $o.note, line: $o.line}] | .quotes += [{t: "C", code: $o.id, q: ($o.note.quote // "")}]
+                  .ops += [{op: "move", id: $o.id, at: $r.state, to: rec_closeto, note: $o.note, line: $o.line}] | .quotes += [$o.note.quote // "" | select(. != "") | {t: "C", code: $o.id, q: .}]
                 elif ($o.op == "move" or $o.op == "reword") and $r != null then .ops += [$o]
                 # Its status on a record of a kind it sees (#2737, ADR-077 amended):
                 # the reader took only a word the kind answers with.

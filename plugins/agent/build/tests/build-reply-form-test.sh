@@ -97,7 +97,7 @@ assert_eq "[BR1] no step is listed: its words, areas and SPECs are drawn under R
 _r="$(_take 'ANSWER TAFAIL-1: done — fixed it' $'BUSTEP: done — read the flag\nstep: DSSTEP-1\nquote: scripts/zbuild | flag="$1"\n\nTAFAIL-1: fixed — the flag is kept now\nquote: scripts/zbuild | flag="$1"')"
 assert_eq "[BR2] an ANSWER line is a form problem: the call is run again once; the record-form reply is written" "0||1" "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")"
 assert_eq "[BR2] a change record of build's for the step, its quote" 'BUSTEP-1|done|DSSTEP-1|scripts/zbuild | flag="$1"' \
-    "$(_rec '.records[] | select(.kind == "change") | "\(.id)|\(.state)|\(.fields.step)|\(.fields.quote)"')"
+    "$(_rec '.records[] | select(.kind == "change") | "\(.id)|\(.state)|\(.fields.step)|\(((.history // [])[0].quote // .fields.quote))"')"
 assert_eq "[BR2] its answer to the finding raised for it, with its quote" 'fixed|scripts/zbuild | flag="$1"' "$(_rec '[.answers[] | select(.id == "TAFAIL-1")][0] | "\(.state)|\(.quote)"')"
 ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/test-author-output.json" test-author finding TAOWED "the flag test reads the wrong file" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null )
 _take 'BUSTEP-1: done — read the flag' 'TAOWED-1: fixed — it reads scripts/zbuild now' > /dev/null

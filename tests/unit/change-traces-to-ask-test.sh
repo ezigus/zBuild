@@ -138,7 +138,7 @@ _again() {
     test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-author-output.json" 2>/dev/null || echo MISSING)"
     # Its check's open findings: "<check>|<quote>".
-    FINDINGS="$(jq -r '.records[]? | select(.kind == "finding" and .state == "open") | "\(.fields.check)|\(.fields.quote // "")"' "$A/test-author-output.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.kind == "finding" and .state == "open") | "\(.fields.check)|\(((.history // [])[0].quote // .fields.quote) // "")"' "$A/test-author-output.json" 2>/dev/null || true)"
 }
 _keys() { cat "$TEST_TEMP_DIR/unasked-keys" 2>/dev/null; }
 _calls() { local c; c="$(cat "$TEST_TEMP_DIR/unasked-calls" 2>/dev/null)"; printf '%s' "${#c}"; }

@@ -132,7 +132,7 @@ assert_eq "[D2] ...exit 0: it finished" "0" "$RC"
 assert_eq "[D2] ...and ends the round" "true" "$ENDS"
 assert_contains "[D2] the finding names the requirement" "$FINDINGS" "DSMODE-1"
 assert_contains "[D2] ...says the old code already does it" "$FINDINGS" "already met by the code from before this change"
-assert_contains "[D2] ...and names the evidence" "$(jq -r '.records[]? | select(.state == "open") | .fields.quote // empty' "$A/test-author-output.json" 2>/dev/null)" "scripts/x.sh | mode_of()"
+assert_contains "[D2] ...and names the evidence" "$(jq -r '.records[]? | select(.state == "open") | ((.history // [])[0].quote // .fields.quote) // empty' "$A/test-author-output.json" 2>/dev/null)" "scripts/x.sh | mode_of()"
 assert_contains "[D2] the other requirement's test is committed" "$COMMITTED" "tests: acceptance assertions"
 assert_eq "[D2] its own check is not run" "" "${JUDGED:-}"
 

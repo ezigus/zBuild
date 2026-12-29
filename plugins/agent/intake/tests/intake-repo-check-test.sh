@@ -111,7 +111,7 @@ assert_contains "[IC3] the reason says the issue needs rewriting" "$(_why)" "the
 assert_contains "[IC3] ...and names the requirement" "$(_why)" "RQSKIP-1"
 assert_eq "[IC3] the check finished: rc 0; its finding stops the run, not its rc" "0" "$_RC"
 assert_eq "[IC3] its records: the problem" "1" "$(_open)"
-_f="$(_open '.[0] | "\(.text) \(.fields.quote)"')"
+_f="$(_open '.[0] | "\(.text) \(((.history // [])[0].quote // .fields.quote))"')"
 assert_contains "[IC3] the report says it is already true" "$(_sum)" "already true today"
 assert_contains "[IC3] ...why" "$_f" "the skip already says it was a skip"
 assert_contains "[IC3] ...the quote" "$_f" 'lib/check.sh | skip_reason="precondition_unmet" written with the skip'
@@ -133,7 +133,7 @@ _IC_ANSWER="$ADR_E"$'\n\n'"$H_S"
 _run
 assert_eq "[IC4] fail" "fail" "$(_out)"
 assert_contains "[IC4] the report says it contradicts an ADR" "$(_sum)" "RQEVNT-1 (every shape_floor event has a reason.) contradicts an ADR"
-assert_contains "[IC4] ...quoting the ADR" "$(_open '.[0].fields.quote')" "docs/adr/ADR-069.md | - **The shape floor is removed**"
+assert_contains "[IC4] ...quoting the ADR" "$(_open '.[0] | ((.history // [])[0].quote // .fields.quote)')" "docs/adr/ADR-069.md | - **The shape floor is removed**"
 
 print_test_section "IC5: one about something that no longer exists"
 _setup ic5

@@ -73,7 +73,7 @@ print_test_section "L1: a quote holding \\n"
 _reset "${PX}GRD: open — the guard misses a two-line form — ACCEPTED IF: a guard catches the two-line form\\ntype: finding\\nseverity: medium\\ncategory: coverage\\nintroduced: true\\ntrigger: a later change writes the value on one line\\nfix: test\\noutcome: no platform line, in any form, escapes the guard\\nquote: tests/guard.sh | printf '    Darwin)  ZBUILD_PLATFORM=macos ;;\\\\n' > \"\$_zbp_inject\""
 _lens
 assert_eq "[L1] the quote is kept as written, its \\n two characters" \
-    "tests/guard.sh | printf '    Darwin)  ZBUILD_PLATFORM=macos ;;\\n' > \"\$_zbp_inject\"" "$(jq -r '.records[0].fields.quote' "$rec" 2>/dev/null)"
+    "tests/guard.sh | printf '    Darwin)  ZBUILD_PLATFORM=macos ;;\\n' > \"\$_zbp_inject\"" "$(jq -r '.records[0] | ((.history // [])[0].quote // .fields.quote)' "$rec" 2>/dev/null)"
 assert_eq "[L1] ...and found in its file: the finding is checked" "" "$(jq -r '.records[0].fields.unchecked // ""' "$rec" 2>/dev/null)"
 assert_eq "[L1] ...on the first answer" "1" "$(_calls)"
 
@@ -106,7 +106,7 @@ _lens
 assert_eq "[#2640/SPEC-3] a not-needed block, an open line and a finding after them" "closed|open|1" \
     "$(jq -r '[.records[] | select(.fields.type == "question")] | map(.state) | join("|")' "$rec" 2>/dev/null)|$(jq -r '[.records[] | select(.fields.type | IN("finding", "note"))] | length' "$rec" 2>/dev/null)"
 assert_eq "[#2640/SPEC-3] ...and the finding keeps its own quote" 'tests/guard.sh | echo "second line"' \
-    "$(jq -r '[.records[] | select(.fields.type | IN("finding", "note"))][0].fields.quote' "$rec" 2>/dev/null)"
+    "$(jq -r '[.records[] | select(.fields.type | IN("finding", "note"))][0] | ((.history // [])[0].quote // .fields.quote)' "$rec" 2>/dev/null)"
 _reset "severity: medium\\n\\n${PX}LATE: open — a finding after a stray field — ACCEPTED IF: x" "LOOP_COMPLETE"
 _lens
 assert_contains "[#2640/SPEC-3] a stray field is no answer, and the reason names its line" "$(cat "$_RQ/prompt-2.txt" 2>/dev/null)" "line 1: a field line under no record"

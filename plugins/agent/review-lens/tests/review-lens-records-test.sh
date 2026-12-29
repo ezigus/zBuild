@@ -63,6 +63,8 @@
 #   LR21 [change] a finding of the same kind as an earlier one of the lens's
 #                names it (same_as:); the fixer is shown both, told the first
 #                fix covered the case, not the outcome
+#   LR22 [change] (ADR-077 §9) a lens closes its own question not needed, with
+#                no quote: it closes; a quote it does give is checked
 #   LR17 [change] that status is owed: none, and no finding, is asked again;
 #                a low finding whose quote is unchecked is no note (D-3, audit
 #                D7): a finding, it keeps the round going, so it is not asked
@@ -218,6 +220,8 @@ print_test_section "LR6: a question"
 rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
 _A1=$'LCWORD: open — the artifact folder or the repository; ASSUMED: the artifact folder — ACCEPTED IF: the issue says which folder\ntype: question\nquote: Clean the folder\n\nBUWORK-1: holds — the change does what it says'; _A2=""; _lens correctness
 assert_eq "[LR6] a question record, failing nothing" "question|pass" "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.type')|$(_res correctness .outcome)"
+_A1=$'LCWORD-1: open — not needed: the plugin keeps no folder of its own\n\nBUWORK-1: holds — the change does what it says'; _A2=""; _lens correctness 2
+assert_eq "[LR22] closed not needed with no quote: it closes" "closed" "$(_recs correctness '.records[] | select(.id == "LCWORD-1") | .state')"
 
 print_test_section "LR7: the check is the validator"
 rm -rf "$A"; _A1="$F_HIGH"; _A2=$'LCWIPE-1: overturned — the script ends before an empty name reaches it\nquote: core/x.sh | printf done'; _lens correctness

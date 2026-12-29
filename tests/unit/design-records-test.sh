@@ -310,7 +310,7 @@ assert_contains "[DR10] a records file design reads that cannot be read is named
 
 # ── DR13 ─────────────────────────────────────────────────────────────────────
 _v13=$'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — RQPRNT-1 is not covered — ACCEPTED IF: a SPEC says the value is printed\ncheck: uncovered\nabout: RQPRNT-1\nquote: Print its value when set.\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds'
-_q13='select(.kind == "finding" and .fields.check == "validator:uncovered" and .fields.quote == "Print its value when set.")'
+_q13='select(.kind == "finding" and .fields.check == "validator:uncovered" and ((.history // [])[0].quote // .fields.quote) == "Print its value when set.")'
 _unc() { _rec "[.records[] | $_q13 | \"\\(.id)=\\(.state)\"] | join(\" \")"; }
 _u0="$(_rec "[.records[] | $_q13][0].id")"
 export ZBUILD_STAGE_TRY=30
