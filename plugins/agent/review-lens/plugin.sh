@@ -289,7 +289,7 @@ _review_lens_run_inner() {
     [[ -s "$rec" ]] && body="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .state == rec_knockedto)
         | "- knocked down: \(.text | split(" — ACCEPTED IF:")[0]) — \(.history[-1].text // "")"]
         + [.records[]? | select(rec_isfinding and rec_live)
-        | if .fields.type == "suspicion" then (.fields.quote // "") as $q
+        | if .fields.type == "suspicion" then rec_quote as $q
             | "- suspected, not confirmed: \(.text | split(" — ACCEPTED IF:")[0]) (\($q | split(" | ")[0]): \"\($q | split(" | ")[1:] | join(" | "))\") — what would confirm it: \(.fields.confirm_by // "")"
           else "- \(.id) \(.fields.type)\(if .fields.severity then ", " + .fields.severity else "" end): \(.text)" end] | join("\n")' "$rec" 2>/dev/null)"
     stage_summary_write "$summary" "$by" "$_rl_outcome" "$_rl_reason" "${body:-- no open finding}${_RL_CHECK_NOTE:+$'\n'- $_RL_CHECK_NOTE}"

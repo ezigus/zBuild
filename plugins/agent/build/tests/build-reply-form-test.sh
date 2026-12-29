@@ -46,6 +46,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 #             stops its take, naming that file, not build's own
 # BR11 [change] a prompt larger than a program's environment may hold does not
 #             stop build's take
+# BR12 [change] (ADR-077 §3) a done step said not needed after its quoted line
+#              was taken out passes the step check: the old quote went with
+#              the old words
 # BR9 [change] build's reply is its reply file: a file it left empty is no
 #              answer (LOOP_COMPLETE) — the call's last words, prose, are never
 #              read as records
@@ -224,6 +227,22 @@ _big="$(printf '%01200000d' 0)"; printf '%s\n' "$_big" > "$PF"; unset _big
 printf 'BUSTEP-1: done — read the flag\n' > "$RF"
 _BUILD_TAKE_WHY=""; _BUILD_REPLY_FILE="$RF" _build_take "$R" "$A" "$PF" T2 > /dev/null 2>&1; _r="$?|${_BUILD_TAKE_FAIL:-}"
 assert_eq "[BR11] a prompt over the environment limit: build's reply is taken" "0|" "$_r"
+
+# ── BR12 ─────────────────────────────────────────────────────────────────────
+# Done with a line, then the line taken out and the step said not needed: the
+# old quote went with the old words (ADR-077 §3), so nothing checks it.
+_build_steps_load "$D"
+printf 'main() { :; }\nflag="$1"\nkeep_flag=1\n' > "$R/scripts/zbuild"
+_take $'BUSTEP-1: done — keeps the flag\nquote: scripts/zbuild | keep_flag=1' > /dev/null
+printf 'main() { :; }\nflag="$1"\n' > "$R/scripts/zbuild"
+_r="$(_take 'BUSTEP-1: done — not needed: the flag line already keeps it')"
+assert_eq "[BR12] a done step said not needed with no quote is taken" "0|" "$_r"
+assert_eq "[BR12] ...and has no quote" "" "$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[] | select(.id == "BUSTEP-1") | rec_quote' "$REC" 2>&1)"
+_JUDGE='BUSTEP-1: holds — it holds'; _BUILD_STEP_FINDINGS=()
+( _build_steps_check "$R" "$A" T2; printf '%s' "${_BUILD_STEP_FINDINGS[*]:-}" > "$TEST_TEMP_DIR/br12" )
+_r="$(cat "$TEST_TEMP_DIR/br12")"
+if [[ "$_r" != *"BUSTEP-1's quote"* ]]; then assert_pass "[BR12] the step check raises nothing about the quote it no longer has"
+else assert_fail "[BR12] the step check raises nothing about the quote it no longer has" "$_r"; fi
 
 print_test_results
 exit $((FAIL > 0))

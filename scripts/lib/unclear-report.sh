@@ -108,14 +108,14 @@ zb_unclear_records_markdown_v() {
     declare -F zb_records_author_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/records-seen.sh"
     _zrm_all="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg run "${ZBUILD_RUN_ID:-}" --argjson max "$_ZB_UNCLEAR_READ_MAX" --argjson lmax "$_ZB_UNCLEAR_LINE_MAX" "$ZB_REC_JQ"'
         def flat: tostring | gsub("[\\p{Cntrl}]"; " ") | .[:$lmax];
-        def line: (.text | sub("\\s+—\\s+ACCEPTED IF:.*$"; "") | flat) as $t | (($t | capture("^(?<r>.*?)[;,]?\\s*ASSUMED:\\s*(?<a>.*)$"; "i")) // {r: $t, a: ""}) as $p
-            | "UNCLEAR \(.id) | \"\(.fields.quote // "")\" | \($p.r) | ASSUMED: \($p.a)" | flat;
+        def line: rec_said[-1] as $s | ($s.text | sub("\\s+—\\s+ACCEPTED IF:.*$"; "") | flat) as $t | (($t | capture("^(?<r>.*?)[;,]?\\s*ASSUMED:\\s*(?<a>.*)$"; "i")) // {r: $t, a: ""}) as $p
+            | "UNCLEAR \(.id) | \"\($s.quote)\" | \($p.r) | ASSUMED: \($p.a)" | flat;
         inputs | (.by // "" | flat) as $st | [.records[]? | select(rec_isfinding)] as $f
         | ([$f[] | select(.fields.type == "question" and rec_live)][:$max][] | "Q\u001f\($st)\u001f\(.fields.fix // "" | if type == "array" then join(" ") else tostring end | flat)\u001e\(.fields.about // "" | flat)\u001e\(line)"),
           ([$f[] | select(.fields.type == "question" and .state == rec_closeto and $run != "" and ((.history | last | .run) // "") == $run)][:$max][]
             | (.history | last) as $h | ($h.text // "" | flat) as $w
-            | "R\u001f\($st)\u001f\(.id)\t\(if ($w | ascii_downcase | startswith("not needed")) then "not needed" else "answered" end)\t\($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i"))\t\($h.quote // .fields.quote // "" | flat)"),
-          ([$f[] | select(.fields.type == "suspicion" and rec_live)][:$max][] | (.fields.quote // "" | flat) as $q
+            | "R\u001f\($st)\u001f\(.id)\t\(if ($w | ascii_downcase | startswith("not needed")) then "not needed" else "answered" end)\t\($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i"))\t\(rec_quote | flat)"),
+          ([$f[] | select(.fields.type == "suspicion" and rec_live)][:$max][] | (rec_quote | flat) as $q
             | "S\u001f\($st)\u001f\($q | split(" | ")[0])\t\(.text | split(" — ACCEPTED IF:")[0] | flat)\t\(.fields.confirm_by // "" | flat)\t\($q | split(" | ")[1:] | join(" | "))")' \
         "${_zrm_fs[@]}" 2>/dev/null)" || {
         # Never "no questions": the reports say they could not be read.

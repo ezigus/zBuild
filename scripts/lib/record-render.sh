@@ -164,9 +164,9 @@ zb_rec_render_prompt() {
               | select($owed[$r.id] or (($rules[$r.kind].closed // []) | index($st) | not))
               | "\($r.id): \($st | word | cleanc) — \($r.text | onprompt)"
                 # A list its kind marks lines: one field line an item (#2678).
-                # A quote that is its text is not drawn again (§4).
-                + ([$r.fields | objects | del(.raised) | to_entries[] | . as $f
-                    | select($f.key != "quote" or ((($f.value | strings | word) // null) != ($r.text | word)))
+                # A quote that is its text is not drawn again (§4); the quote shown is that of its latest words (ADR-077 §3).
+                + ([$r | rec_fields | del(.raised) | to_entries[] | . as $f
+                    | select($f.key != "quote" or (($f.value | word) != ($r.text | word)))
                     | if ($rules[$r.kind].fields[$f.key].lines == true) and ($f.value | type) == "array"
                       then ($f.value[] | "\n\($f.key | cleanc): \(tostring | onprompt)")
                       else "\n\($f.key | cleanc): \($f.value | val | onprompt)" end] | join(""))
@@ -207,7 +207,7 @@ zb_rec_render_lines_v() {
       def viewtail: ($kinds | split(" ") | map(select(. != "")) | map({key: ., value: true}) | from_entries) as $k
         | makermaps($makers) as $m | (map({key: .id, value: .kind}) | from_entries) as $kindof
         | [.[] | . as $r | select($k[$r.kind] and ((($rules[$r.kind].closed // []) | index($r.state)) | not))
-            | (($r.fields | objects | .quote | strings) // "") as $q
+            | ($r | rec_quote) as $q
             | ($r | notmine) as $nm
             | (if ($r | isfinding | not) then ""
                else ($r | targets($m; $kindof)) | if length == 0 then "-" else join(" ") end end) as $tg
@@ -238,7 +238,7 @@ zb_rec_render_sections_v() {
       def capids: (.[0:40] | join(", ")) + (if length > 40 then " (\(length - 40) more)" else "" end);
       def short: .text | word | cleanc | if length > 100 then .[0:100] + "…" else . end;
       def failtail: ((.fields | objects | .failure | strings) // "") | if . != "" then " — \(word | cleanc)" else "" end;
-      def fullline($am): . as $r | (($r.fields | objects | .quote | strings) // "") as $q
+      def fullline($am): . as $r | ($r | rec_quote) as $q
         # Its state past the first, and why; its marks, with its words when this stage answered it (ADR-067 §2); words cut at 1000.
         | ($r | rec_was($by)) as $was
         | [(if $r.state == ($rules[$r.kind].initial // $r.state) then empty else "\($r.state | word | cleanc)\(($r.history // [])[-1] | (.why // .text // "") | if . != "" and . != $r.text then " — \(word | cleanc)" else "" end)" end),
@@ -349,10 +349,10 @@ zb_rec_render_people() {
             | (if (.statuses | length) == 0 then "" else "; status " + ([.statuses[] | "\(.state) by \(.by)"] | join(", ")) end) as $vd
             | if $where == "markdown"
               then "- **\($label | w | onmd)** (\("\(.state)\($vd)" | w | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"
-                + ([.fields | objects | del(.raised) | to_entries[] | "\n  - \(.key | onmd): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
+                + ([rec_fields | del(.raised) | to_entries[] | "\n  - \(.key | onmd): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
                 + ([.answers[] | "\n  - answer from \(.by | w | onmd) (\(.state | w | onmd), seen \(.seen | w | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"] | join(""))
               else "\($label | w | onterm) [\("\(.state)\($vd)" | w | onterm)] \(.text | mask | hideids($kept; $kinds) | onterm)"
-                + ([.fields | objects | del(.raised) | to_entries[] | "\n    \(.key | onterm): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
+                + ([rec_fields | del(.raised) | to_entries[] | "\n    \(.key | onterm): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
                 + ([.answers[] | "\n    answer from \(.by | w | onterm) [\(.state | w | onterm), seen \(.seen | w | onterm)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
           | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@" || return
     _res="$_ZB_REC_VIEW_OUT"

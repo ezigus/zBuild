@@ -214,8 +214,10 @@ _rl_check_hold() {
         | def rl_knock($o; $now): {op: "move", id: $o.id, to: rec_knockedto, at: $now, line: $o.line,
             note: {text: "confirmed with no line that shows it: a claim with no evidence does not stand"}};
         def rl_conf($o; $now): if ($o.note.quote // "") == "" then .ops += [rl_knock($o; $now)]
-            else .over += [{m: ((if $now == rec_standsto then [] else [$o | .op = "move" | .to = rec_standsto | .at = $now | .note = {}] end)
-                + [{op: "field", id: $o.id, field: "quote", value: $o.note.quote}, {op: "field", id: $o.id, field: "unchecked", value: null}] | map(tojson) | join(",")),
+            # Its quote goes with the words it confirms (ADR-077 §3): on the move, or said again with them.
+            else .over += [{m: ((if $now == rec_standsto then [{op: "reword", id: $o.id, at: $now, note: {text: ($rc[$o.id] | rec_words), quote: $o.note.quote}}]
+                  else [$o | .op = "move" | .to = rec_standsto | .at = $now | .note = {quote: $o.note.quote}] end)
+                + [{op: "field", id: $o.id, field: "unchecked", value: null}] | map(tojson) | join(",")),
               alt: (rl_knock($o; $now) | tojson), q: $o.note.quote, own: "", k: "c"}] end;
         def rl_unc($o): ($rc[$o.id].fields.unchecked // "") != "";
         reduce .[] as $o ({ops: [], hard: [], seen: {}, over: []};
@@ -227,7 +229,7 @@ _rl_check_hold() {
                 # Dropping one still unchecked needs the proof of an overturn (red-team on D-2).
                 elif ($o.to == rec_knockedto or ($o.to == rec_closeto and ($rc[$o.id].fields.unchecked // "") != "")) and ($o.note.quote // "") == "" then .hard += ["line \($o.line): \($o.id) is \($o.to) with no quote: quote: <file> | <the line that shows it cannot happen>"]
                 elif $o.to == rec_knockedto or ($o.to == rec_closeto and ($rc[$o.id].fields.unchecked // "") != "") then .over += [{m: ($o | .at = $now | .to = rec_knockedto
-                    | .note = {text: "\(.note.text // "it cannot happen") — shown by: \(.note.quote)"}), q: $o.note.quote, own: ($rc[$o.id].fields.quote // "")}]
+                    | .note = {text: "\(.note.text // "it cannot happen") — shown by: \(.note.quote)"}), q: $o.note.quote, own: ($rc[$o.id] | rec_quote)}]
                 # Confirmed keeps the words of the finding: the reason of the check is not them (K19).
                 else .ops += [$o | .at = $now | if .to == rec_standsto then .note = {} else . end] end
             # A confirmed one confirmed again reads as its words said again: it stays as it is.

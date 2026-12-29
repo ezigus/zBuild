@@ -265,7 +265,7 @@ _QOK='quote: core/x.sh | rm -rf "$dir/$name"'
 rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3=$'LCWIPE-1: confirmed — it can happen
 '"$_QOK"; _lens correctness
 assert_eq "[LR18] confirmed with a whole line: checked, that quote its own, a finding" "confirmed|no|core/x.sh | rm -rf \"\$dir/\$name\"|finding" \
-    "$(_recs correctness '.records[0] | "\(.state)|\(if (.fields.unchecked // "") != "" then "yes" else "no" end)|\(.fields.quote)|\(.fields.type)"')"
+    "$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[0] | "\(.state)|\(if (.fields.unchecked // "") != "" then "yes" else "no" end)|\(rec_quote)|\(.fields.type)"' "$A/lens-correctness-output.json")"
 assert_eq "[LR18] ...and, held, it fails the lens as a finding" "fail" "$(_res correctness .outcome)"
 rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3=$'LCWIPE-1: confirmed — it can happen'; _lens correctness
 assert_eq "[LR18] confirmed with no quote: overturned" "overturned" "$(_recs correctness '.records[0].state')"

@@ -142,13 +142,16 @@ zb_unclear_from_records_v() {
         [.records[]? | select(rec_isfinding and (.fields.type // "") == "question")] as $q
         # The one form people read (scripts/lib/unclear.sh), from the record:
         # its quote, its readings and the reading it took.
-        | def line: (.text | sub("\\s+—\\s+ACCEPTED IF:.*$"; "") | capture("^(?<r>.*?)[;,]?\\s*ASSUMED:\\s*(?<a>.*)$"; "i") // {r: .text, a: ""}) as $p
-            | "UNCLEAR \(.id) | \"\(.fields.quote // "")\" | \($p.r) | ASSUMED: \($p.a)";
+        # Its words and their quote ($s, from rec_said): its latest while open;
+        # closed, those before the close gave its answer.
+        | def line($s): ($s.text | sub("\\s+—\\s+ACCEPTED IF:.*$"; "") | capture("^(?<r>.*?)[;,]?\\s*ASSUMED:\\s*(?<a>.*)$"; "i") // {r: $s.text, a: ""}) as $p
+            | "UNCLEAR \(.id) | \"\($s.quote)\" | \($p.r) | ASSUMED: \($p.a)";
+          def line: line(rec_said[-1]);
         ([$q[] | select(rec_live) | line]),
           ([$q[] | select(.state == rec_closeto) | (.history | last) as $h | select(($h.run // "") == $run and ($h.try // 0) == $try)
             | ($h.text // "") as $w
             | {id, verdict: (if ($w | ascii_downcase | startswith("not needed")) then "not needed" else "answered" end),
-               why: ($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i")), quote: ($h.quote // .fields.quote // ""), question: line}])' "$3" 2>/dev/null)" || return 0
+               why: ($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i")), quote: rec_quote, question: line(rec_said | if $h.text != null and length > 1 then .[-2] else .[-1] end)}])' "$3" 2>/dev/null)" || return 0
     _iqr_u="${_o%%$'\n'*}"; _iqr_d="${_o#*$'\n'}"
     [[ "$_o" == *$'\n'* ]] || _iqr_d="[]"
 }

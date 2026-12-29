@@ -85,7 +85,7 @@ def fieldval($kn; $key; $val):
     then [$own.records[] | . as $r | select($rules[$r.kind] != null and ($rules[$r.kind].states | index($r.state)) == null)
           | "SETUP the rules have no state \(.state) for a \(.kind) (\(.id)): put the state back in the rules, or the record in one of its states (zb_rec_check names each)"][0]
     else
-($own.records | map({key: .id, value: {kind, state, set: (.fields | keys), fields, words: rec_words}}) | from_entries) as $mine
+($own.records | map({key: .id, value: {kind, state, set: (.fields | keys), fields: rec_fields, words: rec_words}}) | from_entries) as $mine
 | ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
 # CRLF is one line break; a bare carriage return, a vertical tab, a form feed
 # and the Unicode line breaks end a line too (one pass, then a plain split).
@@ -183,8 +183,8 @@ def fieldval($kn; $key; $val):
             ($fc.val | ws) as $fx
             | if $fx == "" or any($fx | splits(" +"); . as $w | fixkinds | index($w) | not) then .probs += ["line \($k): each word of an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"] | .last = null
               else .ops[.cur].note.fix = $fx | .last = null end
-          # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it; under its own finding'"'"'s, when you may not set its fields, the move'"'"'s (#2660).
-          elif (notekeys | index($fkey)) != null and ($op.op == "answer" or ($op.op == "move" and isfinding($rules[$mine[$op.id].kind]) and $S.closes != true and ($mine[$op.id].set | index($fkey)) == null) or $rules[$mine[$op.id].kind].fields[$fkey] == null
+          # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it; under its own finding'"'"'s, when you may not set its fields, the move'"'"'s (#2660); a quote always goes with the words it is under (ADR-077 §3).
+          elif (notekeys | index($fkey)) != null and ($fkey == "quote" or $op.op == "answer" or ($op.op == "move" and isfinding($rules[$mine[$op.id].kind]) and $S.closes != true and ($mine[$op.id].set | index($fkey)) == null) or $rules[$mine[$op.id].kind].fields[$fkey] == null
                   or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) and ($mine[$op.id] | rec_anew($rules[$mine[$op.id].kind]; $fkey) | not)))
             then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
           elif $op.op == "answer" then .probs += ["line \($k): under an answer to a record you did not make, only why, accepted if, quote and fix"] | .last = null

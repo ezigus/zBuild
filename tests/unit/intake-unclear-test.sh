@@ -166,7 +166,10 @@ assert_eq "[IU6] the answered question is no longer open" "" "$(_unclear)"
 assert_eq "[IU6] closed in intake's records, by its id" "RQASKQ-1" "$(_closed '.[0].id')"
 assert_eq "[IU6] ...with how it was retired" "answered" "$(_closed '.[0].verdict')"
 assert_eq "[IU6] ...the issue's words that answer it" "an item not updated for a week" "$(_closed '.[0].why')"
-assert_eq "[IU6] ...the question's own words" "Old items are dropped after a week" "$(_closed '.[0].quote')"
+# A quote belongs to the words it was given with (ADR-077 §3): the question's
+# with the question; the answer gave none.
+assert_contains "[IU6] ...the question's own words, with the question" "$(_closed '.[0].question')" '"Old items are dropped after a week"'
+assert_eq "[IU6] ...the answer quoted nothing" "" "$(_closed '.[0].quote')"
 assert_eq "[IU6] ...and the question it retired" "$QR" "$(_closed '.[0].question')"
 assert_eq "[IU6] ...and intake's result carries no copy" "0" "$(_copies)"
 assert_eq "[IU6] ...once: not again in its notes" "" "$(_notes | grep -F 'RQASKQ-1' || true)"

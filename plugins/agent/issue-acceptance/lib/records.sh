@@ -162,8 +162,8 @@ _ia_records_close() {
             | (.fields.about // "") as $ab | f_claim as $k
             | (if $reqs == null or ([$reqs[0].records[]? | select(rq) | .id] | index($ab)) == null then null else $ab end) as $a
             # A quote said again is the same, its spaces aside (rec_qnorm, as f_claim reads it).
-            | select(if .fields.type == "unasked" then (.fields.quote // "" | rec_qnorm) as $q | ($said.unasked | map(rec_qnorm) | index($q)) == null
-                     elif .fields.type == "question" then (.fields.quote // "" | rec_qnorm) as $q | ($said.questions | map(rec_qnorm) | index($q)) == null
+            | select(if .fields.type == "unasked" then (rec_quote | rec_qnorm) as $q | ($said.unasked | map(rec_qnorm) | index($q)) == null
+                     elif .fields.type == "question" then (rec_quote | rec_qnorm) as $q | ($said.questions | map(rec_qnorm) | index($q)) == null
                      elif $a == null then ($said.issue // false) | not
                      else ($said.held | index($a)) != null or ($listed != null and ($listed | index($a)) == null)
                        or (any(($said.claims // [])[]; .[1] == $a) and (($said.claims // []) | index([$k]) | not)) end)

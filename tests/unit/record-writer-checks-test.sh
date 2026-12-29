@@ -77,9 +77,9 @@ assert_eq "[W3] ...the check's is made" "|new" "$_probs|$(jq -r '.[0].op' <<< "$
 
 print_test_section "W4: a field change carries the record as it will be"
 _rd "$WR" $'BUTRAP-1: open — moved the release\nstep: DSSTEP-2\nquote: core/x.sh | trap release EXIT'
-assert_eq "[W4] the change's kind, words and fields after it" \
+assert_eq "[W4] the change's kind, words and fields after it; its quote goes with its words (ADR-077 §3)" \
     "change|moved the release|DSSTEP-2|core/x.sh | trap release EXIT" \
-    "$(jq -r '[.[] | select(.op == "field")][-1].after | "\(.kind)|\(.text)|\(.fields.step)|\(.fields.quote)"' <<< "$_ops")"
+    "$(jq -r '([.[] | select(.op == "field")][-1].after | "\(.kind)|\(.text)|\(.fields.step)|") + ([.[] | select(.op == "reword")][0].note.quote // "")' <<< "$_ops")"
 assert_eq "[W4] ...each field change, the fields given before it in the reply too" "DSSTEP-2|" \
     "$(jq -r '[.[] | select(.op == "field")][0].after | "\(.fields.step)|\(.fields.quote // "")"' <<< "$_ops")"
 

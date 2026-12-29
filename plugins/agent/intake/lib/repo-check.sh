@@ -302,7 +302,7 @@ _irc_finish() {
         | ([.records[]? | select(rq_open)] | length) as $total
         | [.records[]? | select(rec_isfinding and rec_live and ((.fields.type // "") | IN('"$_IRC_TYPES"'))) | (.fields.about // "") as $a
             | (rec_words | ltrimstr($a + " ")) as $t
-            | {line: "- \($a) (\($words[$a] // "")) \($t) — \(.fields.quote // "")", name: "\($a) \($w[.fields.type])"}] as $p
+            | {line: "- \($a) (\($words[$a] // "")) \($t) — \(rec_quote)", name: "\($a) \($w[.fields.type])"}] as $p
         | [($total | if . == 0 then 1 else . end), ($p | length), ([$p[].name] | join(", ")), ([$p[].line] | join("\n"))]
         | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$1" 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its own records could not be read"; return 1; }
     IFS=$'\x1e' read -r -d '' total n names _INTAKE_REPO_BODY <<< "$o" || true

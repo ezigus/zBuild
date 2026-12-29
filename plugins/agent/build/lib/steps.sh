@@ -77,7 +77,7 @@ _build_steps_check() {
         done < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f]"; " ");
             . as $d
             | (.records[]? | select(.kind == "change" and (.fields.step // "") != "")
-              | ["C", .fields.step, .id, .state, (rec_words | one), (.fields.quote // "" | one),
+              | ["C", .fields.step, .id, .state, (rec_words | one), (rec_quote | one),
                  (if rec_held($d; "validator:") then "1" else "" end)] | join("\u001f")),
             (.records[]? | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings) | "H\u001f\(.)"),
             (.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step") | "R\u001f\([(.fields.about | strings)][0] // "")"),
