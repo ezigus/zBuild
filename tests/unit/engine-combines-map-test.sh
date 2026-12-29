@@ -84,15 +84,19 @@ assert_eq "[M2] ZBUILD_RUN_FLAGGED is retired: never set" "unset" "${ZBUILD_RUN_
 # fail is not read, so nothing names it — only one that did not finish is named.
 assert_eq "[#1753/M3] a member that judged fail is not named for the runner" \
     "unset|" "${_ZB_MAP_NOT_PASSED-unset}|${_ZB_MAP_UNFINISHED:-}"
-# Audit C2 (ADR-077): a member's own fail is not read — the group's word says
-# only whether every member finished (it was: "fail").
-assert_eq "[#1753/M4] a group with a member that judged fail, every member finished, reads pass" "pass" "$(_map_group_verdict)"
+# Audit C2 (ADR-077): a member's own fail is not read — the group's word is
+# failed only when a member failed by the one rule (its log line's; this
+# fixture has no template, so the rule cannot read the run: MR10 of
+# map-members-reported runs it whole), else pass.
+assert_eq "[#1753/M4] every member finished, none failed by the one rule → the group reads pass" "pass" \
+    "$(_ZB_MAP_UNFINISHED="" _ZB_MAP_FAILED="" _map_group_verdict)"
+assert_eq "[#1753/M4] a member failed by the one rule → the group reads failed" "failed" \
+    "$(_ZB_MAP_UNFINISHED="" _ZB_MAP_FAILED="b" _map_group_verdict)"
 rm -f "$ART"/lens-*.json
 _run_map a c
 assert_eq "[#1753/M3] every member passed → nothing to name" "" "${_ZB_MAP_UNFINISHED-unset}"
-assert_eq "[#1753/M4] every member passed → the group reads pass" "pass" "$(_map_group_verdict)"
-assert_eq "[#1753/M4] a member that did not finish → the group reads incomplete" "incomplete" \
-    "$(_ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: a (timed_out)" _map_group_verdict)"
+assert_eq "[#1753/M4] a member that did not finish → the group reads incomplete, even when one failed" "incomplete" \
+    "$(_ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: a (timed_out)" _ZB_MAP_FAILED="a" _map_group_verdict)"
 
 print_test_section "#1753/SPEC-1: any non-pass outcome names the element"
 # Requirement: _strategy_run_map names an element in _ZB_MAP_UNFINISHED when ANY member
