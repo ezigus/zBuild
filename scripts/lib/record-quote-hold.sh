@@ -25,7 +25,7 @@ _ZB_REC_QUOTES_JQ='def zb_rec_qflat: tostring | gsub("[\n\r\u001e\u001f]"; " ");
 def zb_rec_quotes($mine; $m):
   [.[] | (if .op == "new" then .fields.quote else .note.quote end // "" | tostring) as $q
    | select($q != "" and (.op | IN("new", "move", "reword", "answer")))
-   | (if .op == "new" then {t: "\(.kind).\(.fields.type // "")", ab: (.fields.about // ""), own: ""}
+   | (if .op == "new" then {t: "\(.kind).\(.fields.type // "")\(if (.fields.type // "") == "" and (.fields.check // "") != "" then "own-check:\(.fields.check)" else "" end)", ab: (.fields.about // ""), own: ""}
       elif .op == "answer" then {t: "", ab: .id, own: ($m.said[.id].q // "")}
       else $mine[.id] as $r | {t: "\($r.kind).\($r.fields.type // "")", ab: ($r.fields.about // ""),
         own: (if .op == "move" and (.to == rec_standsto or .to == rec_knockedto) then ($r.fields.quote // "") else "" end)} end) as $x
@@ -40,7 +40,8 @@ _ZB_QH_STALE=""
 # _zb_rec_qh_places_v <var> <by> <kind.type> [check] — the places a quote of
 # that type (an answer's: "") may name, from the stage file of <by>; read once
 # a shell. A new record that names no type (<kind>.) is the type its stage's
-# hold gives it: a check's own-check, else any other type of its kind. rc 1
+# hold gives it: a check's own-check (its check's places when the stage file
+# narrows them, check_quotes:), else any other type of its kind. rc 1
 # when the stage declares no such type: its hold and the writer refuse it.
 _zb_rec_qh_places_v() {
     local -n _zqhp="$1"; local _by="$2" _t="$3" _m="" _f _p _k=""
@@ -56,8 +57,17 @@ _zb_rec_qh_places_v() {
             _k="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
             _ZB_QH_PLACES["$_by|$_k"]="${_d[type.$_k.quotes]:-}"
         done
+        for _f in "${!_d[@]}"; do
+            [[ "$_f" =~ ^type\.([a-z0-9-]+)\.([a-z0-9-]+)\.check_quotes\.([a-z0-9-]+)$ ]] || continue
+            _ZB_QH_PLACES["$_by|${BASH_REMATCH[1]}.${BASH_REMATCH[2]}:${BASH_REMATCH[3]}"]="${_d[$_f]}"
+        done
     fi
     _zqhp=""
+    # A check's own finding: the places its check narrows them to, when its stage gives them.
+    if [[ "$_t" == *.own-check:* ]]; then
+        [[ -n "${4:-}" && -n "${_ZB_QH_PLACES[$_by|$_t]+x}" ]] && { _zqhp="${_ZB_QH_PLACES[$_by|$_t]}"; return 0; }
+        _t="${_t%%.*}."
+    fi
     [[ -z "$_t" || "$_t" != ?*. ]] && { [[ -n "${_ZB_QH_PLACES[$_by|$_t]+x}" ]] || return 1; _zqhp="${_ZB_QH_PLACES[$_by|$_t]}"; return 0; }
     if [[ -n "${4:-}" ]]; then
         [[ -n "${_ZB_QH_PLACES[$_by|${_t}own-check]+x}" ]] || return 1

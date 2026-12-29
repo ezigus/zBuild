@@ -108,7 +108,9 @@ _cov "$ISSUE"
 assert_eq "[I2] an uncovered quote in the issue's words is a finding" "|RQSTEP-2|validator:uncovered" "$_DESIGN_VAL_OUTCOME|$(cut -d'|' -f1,2 <<< "$FX")"
 _REPLY="${_REPLY/even an unreadable one (a symlink counts)/words neither of them says}"
 _cov "$ISSUE"
-assert_eq "[I2] guard: a quote in neither the requirement nor the issue cannot be used" "unusable" "$_DESIGN_VAL_OUTCOME"
+# Decision: kept unchecked — a quote in neither is not taken: the finding is kept, marked unchecked.
+assert_eq "[I2] guard: a quote in neither the requirement nor the issue is not taken: kept, marked unchecked" "|RQSTEP-2" \
+    "$_DESIGN_VAL_OUTCOME|$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and (.fields.unchecked // "") != "") | .fields.about] | join(" ")' "$REC" 2>/dev/null)"
 
 # ── SPEC-1 ───────────────────────────────────────────────────────────────────
 _REPLY=$'RQSTEP-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSCNFG-1: holds — it holds'"$(_f "no SPEC refuses it" uncovered RQSTEP-2 "refuse a missing config")$(_f "nothing covers B" uncovered RQSTEP-3 "B")$(_f "nothing covers C" uncovered RQSTEP-4 "C")"

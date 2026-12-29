@@ -184,7 +184,9 @@ export ZBUILD_STAGE_TRY=7
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 7')
 V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — no SPEC — ACCEPTED IF: one does\ncheck: uncovered\nabout: RQPRNT-1\nquote: words the requirement never wrote\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
-assert_eq "[DR5] a quote that is not in what it is about: asked again, then the check could not judge (unusable)" "unusable" "$_o"
+# Decision: kept unchecked — the finding is kept, marked unchecked; the plan fails its check until it is judged again.
+assert_eq "[DR5] a quote that is not in what it is about: asked again, then kept unchecked (unusable)" "unusable|1" \
+    "$_o|$(_rec '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "" and .state == "open")] | length')"
 
 # ── DR6 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=8
@@ -195,10 +197,14 @@ _IX+=("test_author_records=$ART/test-author-output.json"); zb_test_stage_index "
 # The check could not judge RQPRNT-1 at try 7: its finding stands until design
 # answers it and the check judges it again (#2775).
 W=($'TAFLAG-1: fixed — DSFLAG-1 now says what a test sees\n\nDSVNON-1: wrong — DSPRNT-1 says what is printed: flag: 7 is printed')
-V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
+V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds\n\nDSVCOV-2: closed — a SPEC covers it\nquote: record: DSPRNT-1 | the kept value is printed')
 _o="$(_design)"
 assert_contains "[DR6] the finding another stage raised about design's part is shown to it" "$(_prompt 1)" "- TAFLAG-1 (answer this): DSFLAG-1 cannot be tested as written; about DSFLAG-1"
 assert_eq "[DR6] ...and its answer is kept in design's records" "fixed" "$(_rec '[.answers[] | select(.id == "TAFLAG-1")][0].state')"
+# ADR-068 §6: the finding kept unchecked at try 7 is judged by the check, by the rules every check holds, though nothing else is judged.
+assert_contains "[DR5] the next try's check is shown the finding kept unchecked, to answer" "$(_prompt 2)" "- DSVCOV-2 (answer this)"
+assert_eq "[DR5] ...closed with a quote that shows it cannot happen, it no longer stands" "no" \
+    "$(_rec '[.records[] | select(.id == "DSVCOV-2")][0] | if .state | IN("open", "confirmed") then "yes" else "no" end')"
 
 # ── DR8 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=9

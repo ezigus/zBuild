@@ -57,6 +57,18 @@ records:
         raise_when: "never"
         fields: [check, about, fix, quote?, doc?, before?, work?]
         quotes: [record, issue, code, code-before]
+        check_quotes:
+          new-owner: [code-before]
+          status: [code, code-before]
+          uncovered: [record, issue]
+          none: [record, issue]
+          not-asked: [record, issue]
+          untestable: [record, issue]
+          how: [record, issue]
+          contradicts: [record, issue]
+          duplicate: [record, issue]
+          test: [record, issue]
+          unhandled: [record, issue]
       question:
         description: "a part of the issue you could read more than one way, with the readings and the one you took"
         raise_when: "never"

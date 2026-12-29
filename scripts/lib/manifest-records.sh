@@ -303,6 +303,11 @@ zb_manifest_records_check() {
                 for _f in ${_dv[type.$_w.$_t.quotes]:-}; do
                     zb_quote_place_problem_v _qp "$_f"; [[ -z "$_qp" ]] || { printf '%s: records: type %s: %s\n' "$_rel" "$_t" "$_qp"; _bad=1; }
                 done
+            elif [[ "$_k" =~ ^type\.[a-z-]+\.([a-z0-9-]+)\.check_quotes\.([a-z0-9-]+)$ ]]; then
+                _t="${BASH_REMATCH[1]}"; _w="${BASH_REMATCH[2]}"
+                for _f in ${_dv[$_k]}; do
+                    zb_quote_place_problem_v _qp "$_f"; [[ -z "$_qp" ]] || { printf '%s: records: type %s: check %s: %s\n' "$_rel" "$_t" "$_w" "$_qp"; _bad=1; }
+                done
             elif [[ "$_k" =~ ^type\.([a-z-]+)\.([a-z0-9-]+)\.(raise_when|fields)$ && -z "${_dv[type.${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.description]:-}" ]]; then
                 printf '%s: records: type %s has no description\n' "$_rel" "${BASH_REMATCH[2]}"; _bad=1
             fi
@@ -332,6 +337,9 @@ zb_manifest_records_check() {
 #         description: "…"
 #         raise_when: "…"
 #         fields: [field, field]
+#         quotes: [place, place]
+#         check_quotes:
+#           <check>: [place, place]
 zb_manifest_records_decl_v() {
     local -n _zmd="$1"; local _l _in=0 _sec="" _k="" _t="" _sub="" _key _v; local -a _zmd_f=()
     [[ -r "$2" ]] || return 1
@@ -352,12 +360,17 @@ zb_manifest_records_decl_v() {
                 [[ "$_key" == words && -z "$_v" ]] && { _sub=words; continue; }
                 _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.$_key]="$_v"
             else
-                _t="$_key"
+                _t="$_key"; _sub=""
             fi
             continue
         fi
+        # A check of the type may narrow its places: check_quotes: <check>: [place, …].
+        if [[ "$_sec" == types && "$_sub" == check_quotes && "$_l" =~ ^\ {10}([a-z0-9-]+):[[:space:]]*\[([^]]*)\] ]]; then
+            _v="${BASH_REMATCH[2]//,/ }"; read -r -a _zmd_f <<< "$_v"; _zmd[type.$_k.$_t.check_quotes.${BASH_REMATCH[1]}]="${_zmd_f[*]}"; continue
+        fi
         if [[ "$_l" =~ ^\ {8}([a-z0-9_-]+):[[:space:]]*(.*)$ ]]; then
             _key="${BASH_REMATCH[1]}"; _v="${BASH_REMATCH[2]}"
+            [[ "$_sec" == types ]] && { _sub=""; [[ "$_key" == check_quotes && -z "$_v" ]] && { _sub=check_quotes; continue; }; }
             if [[ "$_sec" == kinds && "$_sub" == words ]]; then
                 _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.word.$_key]="$_v"; _zmd[kind.$_k.words]+="${_zmd[kind.$_k.words]:+ }$_key"
             elif [[ "$_sec" == types && -n "$_t" ]]; then

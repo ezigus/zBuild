@@ -160,7 +160,8 @@ assert_contains "[Q4] ...that names it and says why" "$(_l Q4b)" "RQCNFG-1"
 assert_contains "[Q4] a requirement with no answer is asked again" "$(_l Q4c)" "pass|2|"
 assert_contains "[Q4] ...naming it, as owed its status" "$(_l Q4c)" "RQCNFG-1 is owed your status"
 # #2598: the requirement costs only itself — it is unmet, could not be checked.
-assert_contains "[Q4] a quote the file does not hold, twice: unmet, the others kept" "$(_l Q4d)" "fail|"
+# Decision: a failed check call maps the same way — the check of the unchecked finding gave no usable reply: unusable.
+assert_contains "[Q4] a quote the file does not hold, twice: kept unchecked, its check unusable" "$(_l Q4d)" "unusable|"
 assert_contains "[Q4] ...asked again saying which quote" "$(_l Q4d)" "IAQUOT's quote is not a whole line of scripts/cfg.sh: it returns 9 here"
 assert_eq "[Q4] ...the finding kept, marked unchecked" "RQCNFG-1" "$(_l Q4u)"
 # (Q4e retired, #2679: there are no verdict words — UNMET: none — to misread.)

@@ -41,7 +41,9 @@
 #             the engine's closed list (config/quote-places.txt) and a narrowing
 #             that place has; a stage's answers list theirs (answer_quotes:);
 #             the lint names a type that carries a quote and lists none, and a
-#             place or narrowing the engine does not have
+#             place or narrowing the engine does not have; a check of the
+#             type may narrow them (check_quotes: <check>: [place, …]), each
+#             place checked the same way
 # M5 [change] (ADR-054 §1) the lint checks a stage file's records: the same
 #             way, its reader a file of the plugin the stage runs
 set -uo pipefail
@@ -230,6 +232,10 @@ assert_eq "[M8] a narrowing its place does not have fails, named" "1|yes" \
 _lintm 'id: s' 'records:' '  answers: [test]' '  answer_quotes: [nowhere]' 'outputs:' '  - id: s_result'
 assert_eq "[M8] an answer place the engine does not have fails, named" "1|yes" \
     "$_rc|$(_has "$_o" "records: answer_quotes: nowhere is no place a quote may name")"
+_d9=("${_decl[@]}" '        check_quotes:' '          new-owner: [code-before]' '          status: [code, nowhere]')
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_d9[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M8] a check's places are checked the same way: one the engine does not have fails, named" "1|yes" \
+    "$_rc|$(_has "$_o" "records: type slow-file: check status: nowhere is no place a quote may name")"
 
 print_test_results
 exit $((FAIL > 0))
