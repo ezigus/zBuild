@@ -161,7 +161,7 @@ assert_contains "[Q4] a requirement with no answer is asked again" "$(_l Q4c)" "
 assert_contains "[Q4] ...naming it, as owed its status" "$(_l Q4c)" "RQCNFG-1 is owed your status"
 # #2598: the requirement costs only itself — it is unmet, could not be checked.
 assert_contains "[Q4] a quote the file does not hold, twice: unmet, the others kept" "$(_l Q4d)" "fail|"
-assert_contains "[Q4] ...asked again saying which quote" "$(_l Q4d)" "IAQUOT's quote is not in scripts/cfg.sh"
+assert_contains "[Q4] ...asked again saying which quote" "$(_l Q4d)" "IAQUOT's quote is not a whole line of scripts/cfg.sh: it returns 9 here"
 assert_eq "[Q4] ...the finding kept, marked unchecked" "RQCNFG-1" "$(_l Q4u)"
 # (Q4e retired, #2679: there are no verdict words — UNMET: none — to misread.)
 
@@ -190,12 +190,13 @@ print_test_section "Q5: a review lens quotes each finding"
         jq -r '.outcome // "none"' "$ART/lens-red-team-output.json" 2>/dev/null
     }
     _f() { printf '{"score":5,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"scripts/cfg.sh","severity":"high","message":"exit code changed","introduced":true,"quote":%s}]}' "$1"; }
-    _R1="$(_f '"[[ -r \"$1\" ]] || return 3"')"; _R2=""
+    # A quote is a whole line (ADR-077 §9).
+    _R1="$(_f '"refuse_missing_config() { [[ -r \"$1\" ]] || return 3; }"')"; _R2=""
     echo "Q5a|$(_lens)|$(cat "$_N")|$(jq -r '[.records[] | select(.kind == "finding")][0] | ((.history // [])[0].quote // .fields.quote) // ""' "$ART/lens-red-team-output.json")"
     echo "Q5p|$([[ "$(cat "$_P.1")" == *'quote: <file> | <the exact line'* ]] && echo asked)"
-    _R1="$(_f '"[[ -f \"$1\" ]] || return 2"')"; _R2=""
+    _R1="$(_f '"refuse_missing_config() { [[ -f \"$1\" ]] || return 2; }"')"; _R2=""
     rm -f "$ART/lens-red-team-output.json"; echo "Q5b|$(_lens)"
-    _R1='{"score":5,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"scripts/cfg.sh","severity":"high","message":"m","introduced":true}]}'; _R2="$(_f '"[[ -r \"$1\" ]] || return 3"')"
+    _R1='{"score":5,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"scripts/cfg.sh","severity":"high","message":"m","introduced":true}]}'; _R2="$(_f '"refuse_missing_config() { [[ -r \"$1\" ]] || return 3; }"')"
     rm -f "$ART/lens-red-team-output.json"; echo "Q5c|$(_lens)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
     _R1="$(_f '"return 9"')"; _R2=""
     rm -f "$ART/lens-red-team-output.json"; echo "Q5d|$(_lens)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
@@ -212,7 +213,7 @@ assert_contains "[Q5] ...told which finding" "$(_l Q5c)" "LRF000 has no quote"
 # check judges it, and confirmed with no line that shows it, it is overturned.
 assert_contains "[Q5] a quote its file does not hold, twice: unchecked, then overturned by the check: the lens passes" "$(_l Q5d)" "pass|"
 assert_eq "[Q5] ...the finding itself overturned, not dropped" "overturned" "$(_l Q5s)"
-assert_contains "[Q5] ...asked again saying which finding" "$(_l Q5d)" "LRF000's quote is not in scripts/cfg.sh"
+assert_contains "[Q5] ...asked again saying which finding" "$(_l Q5d)" "LRF000's quote is not a whole line of scripts/cfg.sh: return 9"
 
 print_test_section "Q6: formatting aside (#2472)"
 # #1805 run 41951779189: the issue wrote `stage *k* is dispatched`; the judge
