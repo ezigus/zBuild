@@ -246,7 +246,8 @@ run_end_why() {
     s="${s#out_of_tries:}"; [[ "$s" =~ ^[A-Za-z0-9_-]+$ ]] || return 0
     f="${1:-}/artifacts/$s-output.json"
     [[ -f "$f" && ! -L "$f" ]] || return 0
-    jq -r '.reason // empty | strings' "$f" 2>/dev/null || true
+    # An earlier round's passing output is no reason for this stop (sre review).
+    jq -r 'select((.outcome // "") | IN("pass", "complete") | not) | .reason // empty | strings' "$f" 2>/dev/null || true
 }
 
 # run_end_reason <state_dir> — the engine's code for why the run ended: the last
@@ -300,11 +301,20 @@ run_completion_body() {
 # completion comment). Prints nothing when no item is open; a redactor failure
 # prints nothing too — never post unredacted.
 open_items_outbound() {
-    local sd="$1" md q manifest root
+    local sd="$1" md q
     md="$(open_items_markdown "$sd")"
     # #2508: and the questions design could not settle, cleaned the same way.
     q="$(open_items_questions "$sd")"
     [[ -n "$q" ]] && md+="${md:+$'\n\n'}${q}"
+    [[ -n "$md" ]] || return 0
+    run_text_outbound "$sd" "$md"
+}
+
+# run_text_outbound <state_dir> <text> — <text> cleaned of anything the scope
+# manifest hides, for text that leaves the machine (the open items, the end
+# words, #2660). Nothing when the redactor cannot run — never post unredacted.
+run_text_outbound() {
+    local sd="$1" md="$2" manifest root
     [[ -n "$md" ]] || return 0
     manifest="$sd/scope-manifest.md"
     if [[ ! -s "$manifest" ]]; then printf '%s\n' "$md"; return 0; fi

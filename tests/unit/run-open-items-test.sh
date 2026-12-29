@@ -252,6 +252,10 @@ stage_result_write "$_s5/artifacts/intake-output.json" fail "$_why5" > /dev/null
 assert_eq "[R5] the reason of the stage that ran out of tries is read from its output" "$_why5" "$(run_end_why "$_s5" out_of_tries:intake)"
 assert_eq "[R5] ...and no other stop has one" "" "$(run_end_why "$_s5" blocking_member_failure)"
 assert_eq "[R5] ...nor a stage with no output" "" "$(run_end_why "$_s5" out_of_tries:design)"
+# (sre review) an output a passing try left in an earlier round is no reason
+# for this stop: shown only when it does not say the stage passed.
+mkdir -p "$TEST_TEMP_DIR/r5p/artifacts"; stage_result_write "$TEST_TEMP_DIR/r5p/artifacts/build-output.json" pass "all checks hold" > /dev/null
+assert_eq "[R5] ...never the reason of an output that says the stage passed" "" "$(run_end_why "$TEST_TEMP_DIR/r5p" out_of_tries:build)"
 _w8="$(run_end_words out_of_tries:intake 11 "$_why5")"; _guard "$_w8"
 assert_contains "[R5] the stop line says why the last try failed" "$_w8" "intake found no way forward in its tries — its last try: $_why5"
 assert_contains "[R5] ...and still counts the open items" "$_w8" "with 11 open items"
@@ -275,6 +279,14 @@ jq -cn '{ts:"2026-10-06T10:00:00.000Z", run_id:"r5", issue:2660, type:"pipeline.
 jq -cn '{ts:"2026-10-06T11:00:00.000Z", run_id:"r5", issue:2660, type:"pipeline.end", data:{status:"failed", reason:"out_of_tries:intake"}, schema_version:1}' >> "$_s5/events.jsonl"
 assert_contains "[R5] the live status comment says it" "$(ZBUILD_STATUS_NOW=2026-10-06T11:00:00Z rsc_render_body "$_s5/events.jsonl" "$_s5")" \
     "its last try: the issue's requirements could not be written"
+# (security review) the end words leave the machine as the open items do:
+# through the scope redactor, so a private path a reason names is hidden.
+printf '+ ./\n' > "$_s5/scope-manifest.md"
+_o5="$(run_text_outbound "$_s5" "stopped: intake — its last try: the change touched .zbuild/secrets/key.txt")"
+assert_eq "[R5] the end words, cleaned for GitHub, hide a private path" "no|yes" \
+    "$([[ "$_o5" == *".zbuild/secrets/key.txt"* ]] && echo yes || echo no)|$([[ "$_o5" == *"<private>"* ]] && echo yes || echo no)"
+assert_contains "[R5] ...and when cleaning fails, still says why the run stopped, without the stage's reason" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" '[[ -n "$words" ]] || words="$(run_end_words "$end_reason"'
+assert_contains "[R5] the pipeline workflow cleans its end words so" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" 'words="$(run_text_outbound "$ZBUILD_STATE_DIR"'
 assert_contains "[R5] the pipeline workflow's end words carry it" "$(cat "$REPO_ROOT/.github/workflows/zbuild-pipeline.yml")" 'run_end_why "$ZBUILD_STATE_DIR"'
 
 print_test_section "O7: guard — no internal term, raw code or 'who must check' wording"

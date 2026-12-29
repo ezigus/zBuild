@@ -59,12 +59,12 @@ assert_eq "[PF1] ...the quote kept with the close, not as the finding's field" "
 print_test_section "PF2: a change record moved straight to the state build's prompt asks"
 _bp="$(grep -h 'move its change record to not-mine' "$REPO_ROOT/plugins/agent/build/lib/reply.sh")"
 assert_contains "[PF2] build's prompt asks a wrong step's change record moved to not-mine" "$_bp" "move its change record to not-mine"
-for _from in done not-mine wrong; do
+for _from in "done" not-mine wrong; do
     C="$TEST_TEMP_DIR/c-$_from/build-output.json"; mkdir -p "${C%/*}"
     zb_rec_apply "$C" build "[{\"op\":\"new\",\"kind\":\"change\",\"code\":\"BUSTEP\",\"text\":\"did it\",\"fields\":{\"type\":\"step-work\",\"step\":\"DSSTEP-1\",\"quote\":\"src/a.sh | x\"},\"to\":\"$_from\"}]" > /dev/null
-    for _to in done not-mine wrong; do
+    for _to in "done" not-mine wrong; do
         [[ "$_to" == "$_from" ]] && continue
-        _r="BUSTEP-1: $_to — the step changed"; [[ "$_to" == done ]] && _r+=$'\nquote: src/a.sh | x'
+        _r="BUSTEP-1: $_to — the step changed"; [[ "$_to" == "done" ]] && _r+=$'\nquote: src/a.sh | x'
         assert_eq "[PF2] a change record $_from moved to $_to in one reply: taken" "" "$(_read "$C" build "$BST" "BUSTEP-1" "$_r")"
     done
 done
