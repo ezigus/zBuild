@@ -274,7 +274,9 @@ assert_eq "[LR18] ...and, held, it fails the lens as a finding" "fail" "$(_res c
 rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3=$'LCWIPE-1: confirmed — it can happen'; _lens correctness
 assert_eq "[LR18] confirmed with no quote: overturned" "overturned" "$(_recs correctness '.records[0].state')"
 rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3=$'LCWIPE-1: confirmed — it can happen\nquote: core/x.sh | rm -rf'; _lens correctness
-assert_eq "[LR18] confirmed with a quote that is no whole line: overturned" "overturned" "$(_recs correctness '.records[0].state')"
+# Decision: kept unchecked — a confirm whose quote is no whole line is not taken (the one check, ADR-077 §9): it stays open, unchecked, and the lens fails.
+assert_eq "[LR18] confirmed with a quote that is no whole line: not taken, still open and unchecked; the lens fails" "open|yes|fail" \
+    "$(_recs correctness '.records[0] | "\(.state)|\(if (.fields.unchecked // "") != "" then "yes" else "no" end)"')|$(_res correctness .outcome)"
 rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3=$'LCWIPE-1: overturned — the script ends first
 quote: core/x.sh | printf done'; _lens correctness
 assert_eq "[LR18] overturned: overturned" "overturned" "$(_recs correctness '.records[0].state')"

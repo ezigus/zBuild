@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# scripts/lib/check-hold.sh — a stage's check call on its own findings, the
+# rules every such check holds a reply to (ADR-069 §7, ADR-077 §9): a lens's
+# check, and issue-acceptance's check of a finding kept unchecked.
+#
+# Each finding shown is answered once, by a line on its own record: confirmed
+# (it can happen), overturned (it cannot, with quote: the line that shows it)
+# or closed (it no longer happens). A finding kept unchecked (its quote could
+# not be found) stands only when confirmed with a quote, and is dropped only by
+# an overturn with one: a claim with no evidence does not stand. Every quote is
+# checked by the take before this hold (scripts/lib/record-quote-hold.sh).
+#
+# Sourced library: inherits the caller's pipefail/errexit; do not set them here.
+
+[[ -n "${_ZB_CHECK_HOLD_LOADED:-}" ]] && return 0
+_ZB_CHECK_HOLD_LOADED=1
+
+# zb_check_rules_text — what the check is told of a finding kept unchecked.
+zb_check_rules_text() {
+    cat <<'EOF'
+Answer once for each finding, by its id, a line on its record, then a blank line:
+<the finding's id>: confirmed — <why it can happen>
+<the finding's id>: overturned — <why it cannot happen>
+quote: code: <file> | <the whole line of code that shows it cannot happen>
+<the finding's id>: closed — <what in the change now stops it>
+
+An overturn stands only on a quote that is a whole line of the file it names,
+and not the finding's own line. A finding marked unchecked could not be checked
+as it was written (its quote was not found, or it did not say what would be
+accepted): confirm it only with a quote: line
+under the confirmed line, holding the whole line of code that shows it can
+happen; close it, as you overturn it, only with a quote: line under the closed
+line, holding the whole line of code that shows it cannot happen.
+EOF
+}
+
+# zb_check_hold <ops> — the take's hook for a check call. Reads _ZB_CHK_REC
+# (the records file) and _ZB_CHK_OPEN (the findings shown, space-separated);
+# sets _ZB_CHK_KNOCKED to how many it knocks down. A confirmed one confirmed
+# again stays as it is; one judged wrong is overturned, confirmed before or not
+# (audit F30).
+zb_check_hold() {
+    local out
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg open "$_ZB_CHK_OPEN" --slurpfile f "$_ZB_CHK_REC" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+        ($open | split(" ") | map(select(. != ""))) as $shown
+        | ([$f[0].records[]? | {key: .id, value: .}] | from_entries) as $rc
+        | def knock($o; $now): {op: "move", id: $o.id, to: rec_knockedto, at: $now, line: $o.line,
+            note: {text: "confirmed with no line that shows it: a claim with no evidence does not stand"}};
+        def unc($o): ($rc[$o.id].fields.unchecked // "") != "";
+        def noq($o): ($o.note.quote // "") == "";
+        # Its quote goes with the words it confirms (ADR-077 §9): on the move, or said again with them.
+        def conf($o; $now): if noq($o) then .ops += [knock($o; $now)] | .knocked += 1
+            else .ops += (if $now == rec_standsto then [{op: "reword", id: $o.id, at: $now, note: {text: ($rc[$o.id] | rec_words), quote: $o.note.quote}, line: $o.line}]
+                  else [$o | .op = "move" | .to = rec_standsto | .at = $now | .note = {quote: $o.note.quote}] end)
+                + [{op: "field", id: $o.id, field: "unchecked", value: null, line: $o.line}] end;
+        def drops($o): $o.to == rec_knockedto or ($o.to == rec_closeto and unc($o));
+        reduce .[] as $o ({ops: [], hard: [], seen: {}, knocked: 0};
+            if $o.op == "move" and ($shown | index($o.id)) != null and ($o.to | IN(rec_standsto, rec_knockedto, rec_closeto)) then
+              .seen[$o.id] = true
+              | ($rc[$o.id].state // rec_initial) as $now
+              | if $o.to == rec_standsto and unc($o) then conf($o; $now)
+                elif $o.to == rec_standsto and $now == rec_standsto then .
+                elif drops($o) and noq($o) then .hard += ["line \($o.line): \($o.id) is \($o.to) with no quote: quote: code: <file> | <the line that shows it cannot happen>"]
+                elif drops($o) then .knocked += 1 | .ops += [$o | .at = $now | .to = rec_knockedto
+                    | .note = {text: "\(.note.text // "it cannot happen") — shown by: \(.note.quote)", quote: .note.quote}]
+                # Confirmed keeps the words of the finding: the reason of the check is not them (K19).
+                else .ops += [$o | .at = $now | if .to == rec_standsto then .note = {} else . end] end
+            # A confirmed one confirmed again reads as its words said again: it stays as it is.
+            elif $o.op == "reword" and ($shown | index($o.id)) != null and ($rc[$o.id].state // "") == rec_standsto then .seen[$o.id] = true
+              | if unc($o) then conf($o; rec_standsto) else . end
+            else .hard += ["line \($o.line): the check answers each finding it is shown, by its id: \(rec_checkwords)"] end)
+        | . as $s
+        | .hard += [$shown[] | select(($s.seen[.] // false) | not) | "\(.) has no answer: \(rec_checkwords)"]
+        | holdout([(.knocked | tostring)])' <<< "$1" 2>/dev/null)" || return 2
+    _zb_rec_hold_split "$out"
+    _ZB_CHK_KNOCKED="${_ZB_REC_HOLD_X[0]:-0}"
+    return 0
+}

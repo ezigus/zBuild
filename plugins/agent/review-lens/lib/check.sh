@@ -15,6 +15,8 @@
 
 [[ -n "${_ZBUILD_REVIEW_LENS_CHECK_LOADED:-}" ]] && return 0
 _ZBUILD_REVIEW_LENS_CHECK_LOADED=1
+# shellcheck source=../../../../scripts/lib/check-hold.sh
+source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 
 # _rl_check_prompt <change> — the check's own three parts; the findings are
 # under Records, marked answer this (ADR-067 §2): this text names none.
@@ -27,20 +29,7 @@ can happen unless you can show it cannot on a real run — its trigger never
 occurs, or something already stops it. Judge only these findings: add none of
 your own.
 
-Answer once for each finding, by its id, a line on its record, then a blank line:
-<the finding's id>: confirmed — <why it can happen>
-<the finding's id>: overturned — <why it cannot happen>
-quote: <file> | <the whole line of code that shows it cannot happen>
-<the finding's id>: closed — <what in the change now stops it>
-
-An overturn stands only on a quote that is a whole line of the file it names,
-and not the finding's own line: one that is not leaves the finding standing.
-A finding marked unchecked could not be checked as this lens wrote it (its quote
-is not in the change, or it does not say what would be accepted): confirm it
-only with a quote: line under the confirmed line, as for an overturn, holding
-the whole line of code that shows it can happen; close it, as you overturn it,
-only with a quote: line under the closed line, holding the whole line of code
-that shows it cannot happen.
+$(zb_check_rules_text)
 
 ## What you judge against
 THE CHANGE — the commit the branch started from and the files it changed; read

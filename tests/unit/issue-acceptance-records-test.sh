@@ -39,6 +39,10 @@
 #                 one removed), the change is still judged against the issue's
 #                 own words: an unmet finding about the issue fails the stage, and
 #                 nothing raised passes it (decided with the user 2026-12-09)
+#   IAR21 [change] a finding kept unchecked is judged by its check call, as a
+#                 lens's is: confirmed with a quote, it stands and fails the stage
+#   IAR22 [change] ...overturned with a quote, it is dropped and the stage passes
+#   IAR23 [change] with no finding unchecked, no check call is made
 #   IAR18 [change] it sees the change (#2737, ADR-077 amended): shown build's change
 #                 record, asked its status on it, and that status is kept
 #   IAR19 [change] that status is owed: a reply with none, and no finding, is
@@ -75,11 +79,12 @@ set +e
 # The model is faked at the router's own wrapper; the answer for call N is
 # _IAR_ANSWER_N, else _IAR_ANSWER.
 _IAR_PROMPT="$TEST_TEMP_DIR/prompt.txt"; _IAR_CALLS="$TEST_TEMP_DIR/calls"
-_IAR_ANSWER="" _IAR_ANSWER_2=""
+_IAR_ANSWER="" _IAR_ANSWER_2="" _IAR_ANSWER_3=""
 _route_call_claude() {
     printf 'x\n' >> "$_IAR_CALLS"; printf '%s' "${_ROUTE_PROMPT:-$*}" > "$_IAR_PROMPT"
     local n; n="$(grep -c x "$_IAR_CALLS")"
-    if [[ "$n" -ge 2 && -n "$_IAR_ANSWER_2" ]]; then _ROUTE_RESPONSE="$_IAR_ANSWER_2"; else _ROUTE_RESPONSE="$_IAR_ANSWER"; fi
+    if [[ "$n" -ge 3 && -n "$_IAR_ANSWER_3" ]]; then _ROUTE_RESPONSE="$_IAR_ANSWER_3"
+    elif [[ "$n" -ge 2 && -n "$_IAR_ANSWER_2" ]]; then _ROUTE_RESPONSE="$_IAR_ANSWER_2"; else _ROUTE_RESPONSE="$_IAR_ANSWER"; fi
     return 0
 }
 
@@ -308,6 +313,22 @@ _f15b="$(_recs '[.records[] | select(.kind == "finding" and .state == "open")][0
 ZBUILD_STAGE_TRY=3 _run
 assert_eq "[IAR15] raised again after it was overturned: a new open record; the overturned one as it was" "1|overturned" \
     "$(_recs "[.records[] | select(.kind == \"finding\" and .state == \"open\" and .id != \"$_f15b\")] | length")|$(_recs ".records[] | select(.id == \"$_f15b\") | .state")"
+
+print_test_section "IAR21-23: its check call judges a finding kept unchecked"
+_BADQ=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | this line is not in the file at all\n\nRQPATH-1: holds — none'
+_setup s21; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ"
+_IAR_ANSWER_3=$'IAPUSH-1: confirmed — the push is never reported\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'; _run
+assert_eq "[IAR21] confirmed with a quote by its check (the third call): it stands, checked, and the stage fails" "3|fail|confirmed|" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.state)|\(.fields.unchecked // "")"')"
+_setup s22; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ"
+_IAR_ANSWER_3=$'IAPUSH-1: overturned — the push is reported\nquote: p.sh | #!/usr/bin/env bash'; _run
+assert_eq "[IAR22] overturned with a quote by its check: dropped, and the stage passes" "3|pass|overturned" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
+_setup s23; _IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nRQPATH-1: holds — none'
+_IAR_ANSWER_2="" _IAR_ANSWER_3="IAPUSH-1: overturned — it should never be asked"; _run
+assert_eq "[IAR23] no finding unchecked: one call, no check, the finding stands" "1|fail|open" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
+_IAR_ANSWER_2="" _IAR_ANSWER_3=""
 
 print_test_section "IAR18: its status on the change it sees"
 _setup s16; zb_test_change_record "$_S/inputs/artifacts" p.sh > /dev/null
