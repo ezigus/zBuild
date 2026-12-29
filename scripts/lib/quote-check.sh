@@ -30,7 +30,8 @@ ZB_QUOTE_LINE="" ZB_QUOTE_PLACE=""
 declare -gA _ZB_QC_ADDED=() _ZB_QC_RECWORDS=()
 
 # zb_quote_where <name=value>… — where a stage's quotes are looked for: repo,
-# base_dir, base_commit, issue (the ZB_QUOTE_* above), and patch: the change as
+# base_dir, base_commit, issue, records (the files a record quote's words are
+# read from when the take has not handed them on), and patch: the change as
 # a patch, for a stage run with no checkout of it (ADR-067 §7); set before its take.
 zb_quote_where() {
     local _a
@@ -38,7 +39,7 @@ zb_quote_where() {
         case "$_a" in
             repo=*) ZB_QUOTE_REPO="${_a#*=}" ;; base_dir=*) ZB_QUOTE_BASE_DIR="${_a#*=}" ;;
             base_commit=*) ZB_QUOTE_BASE_COMMIT="${_a#*=}" ;; issue=*) ZB_QUOTE_ISSUE="${_a#*=}" ;;
-            patch=*) ZB_QUOTE_PATCH="${_a#*=}" ;;
+            patch=*) ZB_QUOTE_PATCH="${_a#*=}" ;; records=*) ZB_QUOTE_RECORDS="${_a#*=}" ;;
         esac
     done
 }
@@ -161,7 +162,8 @@ _zb_qc_record_words_v() {
     [[ -n "${_ZB_QC_RECWORDS[$2]:-}" ]] && { _zqr="${_ZB_QC_RECWORDS[$2]}"; return 0; }
     read -r -a _fs <<< "${ZB_QUOTE_RECORDS:-}"
     (( ${#_fs[@]} )) || return 1
-    _zqr="$(jq -rn --arg i "$2" 'first(inputs | .records[]? | select(.id == $i) | .text) // empty' "${_fs[@]}" 2>/dev/null)"
+    declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-jq.sh"
+    _zqr="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg i "$2" "$ZB_REC_JQ"'first(inputs | .records[]? | select(.id == $i) | rec_qwords) // empty' "${_fs[@]}" 2>/dev/null)"
     [[ -n "$_zqr" ]]
 }
 

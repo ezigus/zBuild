@@ -63,6 +63,7 @@ field change files array
 field change type string
 field change quote string
 field change digest string
+field change unchecked string
 kind design-part initial=proposed states=proposed,removed closed=removed answers=holds
 move design-part proposed > removed
 move design-part removed > proposed
@@ -151,9 +152,10 @@ _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | j
 # the change's the_change, its records the change the branch commits (ADR-077 §5);
 # design-part's no_status, the types no stage owes a status on (ADR-077 §6);
 # the finding's measured, the fields measured again on every run (ADR-077 §2);
-# a requirement's source marked anew, given anew in rejudge (ADR-077 §8, #2660).
+# a requirement's source marked anew, given anew in rejudge (ADR-077 §8, #2660);
+# a change's every_type, unchecked: a quote not found keeps its record, marked (ADR-077 §9).
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,anew,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,description,every_type,fields,from,gone,holds,initial,measured,moves,repoints,reported,states,to,type,words _doc,answers,closed,fields,from,gone,initial,lines,moves,no_status,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,the_change,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
+    "_doc,anew,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,description,every_type,fields,from,gone,holds,initial,measured,moves,repoints,reported,states,to,type,words _doc,answers,closed,every_type,fields,from,gone,initial,moves,states,the_change,to,type _doc,answers,closed,fields,from,gone,initial,lines,moves,no_status,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
