@@ -254,7 +254,7 @@ w23="$(_w20)"
 assert_contains "[W23] a question about the issue's own words is flagged, though its fix names the change" "$w23" "**LSABOU-1** (open): **needs you: edit the issue**"
 
 mkdir -p "$TEST_TEMP_DIR/glob24"; : > "$TEST_TEMP_DIR/glob24/requirement"
-_a24="$( cd "$TEST_TEMP_DIR/glob24" || exit 1; ZBUILD_RECORDS_MAKERS="requirement:intake @RQ:intake !intake"; _a=""
+_a24="$( zb_records_makers_v ZBUILD_RECORDS_MAKERS "$REPO_ROOT/plugins" intake; cd "$TEST_TEMP_DIR/glob24" || exit 1; _a=""
     zb_records_author_v _a 'req*' ""; printf '%s' "$_a" )"
 assert_eq "[W24] a fix word req*, where a file named requirement is, is not flagged" "0" "$_a24"
 
