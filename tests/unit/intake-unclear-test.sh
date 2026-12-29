@@ -117,7 +117,7 @@ print_test_section "IU1/IU2: raised in the one form, kept in the result"
 WRITE_REPLY="$REQS"$'\n\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'
 _intake fresh
 assert_contains "[IU1] the writing call is told the question's record form" "$(_flat "$TEST_TEMP_DIR/write-1")" \
-    "RQASKQ: open — <the readings you see>; ASSUMED: <the reading you act on> kind: finding quote: <the issue's unclear words, copied as they are>"
+    "RQASKQ: open — <the readings you see>; ASSUMED: <the reading you act on> kind: finding quote: issue: <the issue's words, as they are>"
 assert_contains "[IU1] ...and to act on the reading it picks" "$(_flat "$TEST_TEMP_DIR/write-1")" "Pick one reading and act on it"
 assert_eq "[IU2] intake passes" "pass" "$OUTCOME"
 assert_eq "[IU2] the question is in intake's records, open, under its own id" "$QR" "$(_unclear)"
@@ -164,7 +164,7 @@ CHECK_REPLY='RQASKQ-1: closed — answered: an item not updated for a week'
 _intake
 assert_contains "[IU5] the check is shown the carried question, as a record" "$(_flat "$TEST_TEMP_DIR/check-1")" \
     '- RQASKQ-1: a week since opened, or a week since last updated; ASSUMED: a week since last updated'
-assert_contains "[IU5] ...and how to close it" "$(_flat "$TEST_TEMP_DIR/check-1")" "<its id>: closed — answered: <how the issue answers it> quote: <the issue's words that answer it>"
+assert_contains "[IU5] ...and how to close it" "$(_flat "$TEST_TEMP_DIR/check-1")" "<its id>: closed — answered: <how the issue answers it> quote: issue: <the issue's words, as they are>"
 assert_eq "[IU6] intake passes" "pass" "$OUTCOME"
 assert_eq "[IU6] the answered question is no longer open" "" "$(_unclear)"
 assert_eq "[IU6] closed in intake's records, by its id" "RQASKQ-1" "$(_closed '.[0].id')"

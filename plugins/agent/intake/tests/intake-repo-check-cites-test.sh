@@ -45,7 +45,7 @@ assert_contains "[IC28] ...and a citation that does not match is a question for 
 assert_eq "[IC28] an ADR is read as it stands: it holds no amendments to merge (ADR-066 §1)" "no" \
     "$([[ "$_p" == *amendment* ]] && echo yes || echo no)"
 assert_contains_lines "[IC28] ...in the question's form" "$(cat "$_IC_PROMPT")" \
-    $'RQCODE: open — <what the issue cites>; <what the ADR holds instead>; ASSUMED: <the reading you act on>\ntype: question\nquote: <the issue\'s words that cite it, copied as they are>'
+    $'RQCODE: open — <what the issue cites>; <what the ADR holds instead>; ASSUMED: <the reading you act on>\ntype: question\nquote: issue: <the issue\'s words, as they are>'
 assert_eq "[IC28] the question never stops the run: pass, no finding of the check's types, one call" "pass|0|1" "$(_out)|$(_open)|$(_calls)"
 assert_eq "[IC28] it is intake's question, about the issue text it quotes, for the issue's owner" "1|issue-text|yes" \
     "$(_qs)|$(_qs '.[0].fields.fix')|$([[ "$(_qs '.[0].fields.about')" == HY* ]] && echo yes || echo no)"

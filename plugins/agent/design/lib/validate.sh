@@ -27,10 +27,10 @@ _DVAL_CHECKS="uncovered none not-asked untestable how contradicts duplicate new-
 
 # _dval_prompt_own — what the validator owns, and its reply form.
 _dval_prompt_own() {
-    local _px="${_DCK_ID_PREFIX:-DS}" _rf="" _qr="" _qi="" _qb="" _qc=""; zb_record_form_v _rf
+    local _px="${_DCK_ID_PREFIX:-DS}" _rf="" _DJR_QREC="" _DJR_QISSUE="" _DJR_QBEFORE="" _DJR_QCODE=""; zb_record_form_v _rf
     # Each place's form in the words the check's refusal names (ADR-077 §9).
-    zb_quote_place_says_v _qr record; zb_quote_place_says_v _qi issue
-    zb_quote_place_says_v _qb code-before; zb_quote_place_says_v _qc code
+    zb_quote_place_says_v _DJR_QREC record; zb_quote_place_says_v _DJR_QISSUE issue
+    zb_quote_place_says_v _DJR_QBEFORE code-before; zb_quote_place_says_v _DJR_QCODE code
     cat <<EOF2
 You are checking whether a PLAN, written as its records, covers what an ISSUE
 asked for, part by part. Find EVERY problem, not only the first: only what you
@@ -54,7 +54,7 @@ cover looks like this:
 ${_px}COVR: open — <what no SPEC covers> — ACCEPTED IF: <what the SPECs must demand for it to be covered>
 check: uncovered
 about: <the requirement's id>
-quote: ${_qr}, the requirement's own words that no SPEC covers
+quote: ${_DJR_QREC}, the requirement's own words that no SPEC covers
 When nothing a test could observe would show a requirement met, no SPEC can
 cover it and the issue must be fixed by its owner: check: none, and ACCEPTED IF
 says what the requirement must say for a test to observe it.
@@ -65,7 +65,7 @@ looks like this:
 ${_px}CHCK: open — <the line>: <the problem>: <why> — ACCEPTED IF: <what must be true of it to be accepted>
 check: <the problem>
 about: <its id>
-quote: ${_qr}, words from that line
+quote: ${_DJR_QREC}, words from that line
 
 <the line> is Title (its words), Given, When, Then, And, or the step or the
 decision itself. <the problem> is one of:
@@ -76,8 +76,8 @@ ${_DJR_LINES_B}
   doc: <yes or no>
   before: <yes or no>
   work: <yes or no>
-  — say in its words what shows them, and quote the code: ${_qb}; or
-  ${_qc} — a line of the code from before this change, or of the document,
+  — say in its words what shows them, and quote the code: ${_DJR_QBEFORE}; or
+  ${_DJR_QCODE} — a line of the code from before this change, or of the document,
   that shows the fact the tag gets wrong. The status the facts give is
   worked out from them; facts that give the SPEC's own tag cannot be used.
 For untestable or how, ACCEPTED IF is what a test could observe after the When
@@ -90,12 +90,12 @@ assumption after ASSUMED:): confirm it when the issue still leaves it open —
 — or retire it, when the issue answers it, quoting the issue's words that
 answer it under it —
 <its id>: closed — answered: <how the issue answers it>
-quote: ${_qi}
+quote: ${_DJR_QISSUE}
 — or when it is not needed —
 <its id>: closed — not needed: <why>
 
-A finding's quote is ${_qr} for the requirement or part it is about, or
-${_qi}; for new-owner, ${_qb}; for status, as above.
+A finding's quote is ${_DJR_QREC} for the requirement or part it is about, or
+${_DJR_QISSUE}; for new-owner, ${_DJR_QBEFORE}; for status, as above.
 EOF2
     printf '\n%s\n' "$_rf"
     printf '\n%s\nThe decisions must name each outside assumption the plan makes and how it is handled; one not named, or named without how it is handled, is a finding: check: unhandled.\n' "${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}"

@@ -114,7 +114,7 @@ _fresh() { rm -f "$out" "${out%.json}"-*.json; }
 print_test_section "LU1/LU2: a question"
 _fresh; _reset "$(_q)"; _lens
 _p="$(_flat "$_RQ/prompt-1.txt")"
-assert_contains "[LU1] the lens is told the form" "$_p" "type: question quote: <the issue's unclear words, copied as they are>"
+assert_contains "[LU1] the lens is told the form" "$_p" "type: question quote: issue: <the issue's words, as they are>"
 assert_contains "[LU1] ...and to say the reading it judged by" "$_p" "ASSUMED: <the reading you judged by>"
 assert_contains "[LU1] ...that a question is no finding: an issue that could mean two things is not wrong" "$_p" \
     "An issue whose words could mean either of two things is not wrong: it is a question, not a finding about the issue."

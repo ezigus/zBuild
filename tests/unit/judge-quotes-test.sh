@@ -193,7 +193,7 @@ print_test_section "Q5: a review lens quotes each finding"
     # A quote is a whole line (ADR-077 §9).
     _R1="$(_f '"refuse_missing_config() { [[ -r \"$1\" ]] || return 3; }"')"; _R2=""
     echo "Q5a|$(_lens)|$(cat "$_N")|$(jq -r '[.records[] | select(.kind == "finding")][0] | ((.history // [])[0].quote // .fields.quote) // ""' "$ART/lens-red-team-output.json")"
-    echo "Q5p|$([[ "$(cat "$_P.1")" == *'quote: <file> | <the exact line'* ]] && echo asked)"
+    echo "Q5p|$([[ "$(cat "$_P.1")" == *'quote: code: <file> | <a line of the code as it is now>; or code-before: <file> | <a line of the code from before this change>'* ]] && echo asked)"
     _R1="$(_f '"refuse_missing_config() { [[ -f \"$1\" ]] || return 2; }"')"; _R2=""
     rm -f "$ART/lens-red-team-output.json"; echo "Q5b|$(_lens)"
     _R1='{"score":5,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"scripts/cfg.sh","severity":"high","message":"m","introduced":true}]}'; _R2="$(_f '"refuse_missing_config() { [[ -r \"$1\" ]] || return 3; }"')"
