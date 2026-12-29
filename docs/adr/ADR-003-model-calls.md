@@ -25,7 +25,7 @@ A stage file lists every model call its stage makes, by name, with its tools in 
 - `read-github`: the shell runs only the engine's wrapper `zbuild-gh-get <endpoint> [jq-filter]`, a GET of GitHub's REST API with no field or header; the model's environment holds no GitHub token, and what the wrapper returns is redacted.
 - `subagents`: a subagent runs on its call's model; one asked for a model is refused.
 - `web-search`: see ADR-004 §4.
-- `read-files`: a Read, Grep or Glob reaches only the repository, the old copy of the code from before the change (for a judge, a call with neither `edit-files` nor `run-commands`, and for a call the engine sends to it) and the given test folders, plus the call's own notes file and stage scratch files. A path is resolved (`~`, `..`, links) before it is judged. The shell of `run-commands` is not fenced.
+- `read-files`: a Read, Grep or Glob reaches only the repository, the old copy of the code from before the change (for any call of a run that has one) and the given test folders, plus the call's own notes file and stage scratch files. A path is resolved (`~`, `..`, links) before it is judged. The shell of `run-commands` is not fenced.
 - A refusal says what may run, and is valid JSON whatever the refused command holds.
 
 ### §5 — Limits per call
