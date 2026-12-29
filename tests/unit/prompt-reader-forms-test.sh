@@ -15,6 +15,10 @@
 #     a finding of their own about the question, which their readers refuse
 # PF4 [change] a lens's check is told a finding marked unchecked is closed, as
 #     it is overturned, only with a quote: line, as its reader holds it to
+# PF5 [change] a requirement in rejudge takes anew only what its kind marks
+#     anew (its source, which follows its new words); a limit stays a limit
+#     (red-team review); a quote under the close of a finding that has one is
+#     still refused (design's question keeps the issue's words)
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -85,6 +89,22 @@ _rc4="$(_rl_check_prompt "the change" | tr -s '[:space:]' ' ')"
 # with no quote is refused, "is closed with no quote: quote: <file> | <the line …>".
 assert_contains "[PF4] the check is told an unchecked finding is closed only with a quote: line" "$_rc4" \
     "close it, as you overturn it, only with a quote: line under the closed line"
+
+# ── PF5 ──────────────────────────────────────────────────────────────────────
+print_test_section "PF5: what a rejudged requirement takes anew, and what a close cannot change"
+I="$TEST_TEMP_DIR/i5/intake-output.json"; mkdir -p "${I%/*}"
+zb_rec_apply "$I" intake '[{"op":"new","kind":"requirement","code":"RQCODE","text":"Do not change the exit code","fields":{"source":["HYTEXT-1:2"],"limit":true}}]' > /dev/null
+zb_rec_apply "$I" intake '[{"op":"move","id":"RQCODE-1","to":"rejudge"}]' > /dev/null
+IST='{"by":"intake","prefix":"RQ","creates":["requirement","finding"]}'
+assert_eq "[PF5] in rejudge, its new words and their source: taken" "" \
+    "$(_read "$I" intake "$IST" "RQCODE-1" $'RQCODE-1: open — Do not change the exit code or the output\nsource: HYTEXT-2:2, HYTEXT-2:3')"
+assert_contains "[PF5] ...but not limit: false: a limit stays a limit" \
+    "$(_read "$I" intake "$IST" "RQCODE-1" $'RQCODE-1: open — Do not change the exit code or the output\nlimit: false')" "limit of RQCODE-1 is set already"
+D="$TEST_TEMP_DIR/d5/design-output.json"; mkdir -p "${D%/*}"
+zb_rec_apply "$D" design '[{"op":"new","kind":"finding","code":"DSASKQ","text":"a or b; ASSUMED: a","fields":{"type":"question","about":"HYTEXT-1","fix":"issue-text","quote":"the real words"}}]' > /dev/null
+DST='{"by":"design","prefix":"DS","creates":["design-part","finding"],"edits":true}'
+assert_contains "[PF5] design's question, quoting the issue, closed with another quote: refused, its quote kept" \
+    "$(_read "$D" design "$DST" "DSASKQ-1" $'DSASKQ-1: closed — answered: the issue says so\nquote: words the issue never wrote')" "quote of DSASKQ-1"
 
 cleanup_test_env
 print_test_results

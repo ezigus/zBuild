@@ -165,6 +165,10 @@ assert_eq "[TR4] ...and shows not-mine and its fix: line only under another stag
     "$(awk '/^A finding for a kind you make/ { o = 1 } /^(<its id>: not-mine|fix:)/ && !o { bad = 1 } END { print (o && !bad) ? "yes" : "no" }' <<< "$_af")"
 # Outside Records: its records carry their own fix: field, and each kind's
 # description lists every answer word (ADR-067 §2).
+# (correctness review) the writing call answers its checks' findings fixed or
+# wrong; only its own question is never answered so: never "a finding of yours".
+assert_eq "[TR4] the writing call is never told a finding of its own is never answered fixed or wrong" "0" \
+    "$(grep -c 'A finding of yours is a question' <<< "$(_nth "$WJ" 1)" || true)"
 _w1="$(_nth "$WJ" 1 | sed '/^## Records$/,/^## What you must not do$/d')"
 assert_eq "[TR4] intake's writing call, whose findings are all its own checks', is shown no fix: line and no not-mine" "0|0" \
     "$(grep -c '^ *fix:' <<< "$_w1")|$(grep -c 'not-mine' <<< "$_w1")"

@@ -184,8 +184,8 @@ def fieldval($kn; $key; $val):
             | if $fx == "" or any($fx | splits(" +"); . as $w | fixkinds | index($w) | not) then .probs += ["line \($k): each word of an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"] | .last = null
               else .ops[.cur].note.fix = $fx | .last = null end
           # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it; under its own finding'"'"'s, when you may not set its fields, the move'"'"'s (#2660).
-          elif (notekeys | index($fkey)) != null and ($op.op == "answer" or ($op.op == "move" and isfinding($rules[$mine[$op.id].kind]) and $S.closes != true) or $rules[$mine[$op.id].kind].fields[$fkey] == null
-                  or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) and ((($rules[$mine[$op.id].kind].raiser_owes // []) | index($mine[$op.id].state)) == null)))
+          elif (notekeys | index($fkey)) != null and ($op.op == "answer" or ($op.op == "move" and isfinding($rules[$mine[$op.id].kind]) and $S.closes != true and ($mine[$op.id].set | index($fkey)) == null) or $rules[$mine[$op.id].kind].fields[$fkey] == null
+                  or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) and (((($rules[$mine[$op.id].kind].raiser_owes // []) | index($mine[$op.id].state)) != null and $rules[$mine[$op.id].kind].fields[$fkey].anew == true) | not)))
             then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
           elif $op.op == "answer" then .probs += ["line \($k): under an answer to a record you did not make, only why, accepted if, quote and fix"] | .last = null
           # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
@@ -197,7 +197,7 @@ def fieldval($kn; $key; $val):
           elif (linesfields | index($fkey)) != null and .lf["\(.cur)|\($fkey)"] != null then
             .lf["\(.cur)|\($fkey)"] as $j | .ops[$j].items += [$fc.val] | .last = {at: "item", i: $j}
           else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, items: [$fc.val], line: $k, ptext: ($op.note.text // null)}
-                        + (if ($mine[$op.id].set | index($fkey)) == null then {fresh: true} elif $S.edits != true and ((($rules[$mine[$op.id].kind].raiser_owes // []) | index($mine[$op.id].state)) == null) then {again: true} else {} end)]
+                        + (if ($mine[$op.id].set | index($fkey)) == null then {fresh: true} elif $S.edits != true and (((($rules[$mine[$op.id].kind].raiser_owes // []) | index($mine[$op.id].state)) != null and $rules[$mine[$op.id].kind].fields[$fkey].anew == true) | not) then {again: true} else {} end)]
             | .lf["\(.cur)|\($fkey)"] = (.ops | length - 1)
             | .last = {at: "op", i: (.ops | length - 1)} end end
     elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a \"| \" line carries on the one above; leave out any sentence of your own"]
@@ -237,7 +237,7 @@ def fieldval($kn; $key; $val):
               else .ops[$i].fields[$f.key] = $fv.v end)
           | .ops[$i].kind = $kn | if isfinding($rules[$kn]) and $S.closes == true then .ops[$i].fields.raised = (.ops[$i].fields.check // "check") else . end end
       | .ops[$i] |= ({op, kind, code, text, fields, line} + (if .state != $rules[$kn].initial then {to: .state} else {} end)) end)
-# A field of the stage'"'"'s own record, typed once its wrapped lines are joined; one owed a move (rejudge) takes its fields anew (#2660).
+# A field of the stage'"'"'s own record, typed once its wrapped lines are joined; one owed a move (rejudge) takes anew a field its kind marks anew (#2660).
 | reduce range(0; .ops | length) as $i (.;
     .ops[$i] as $o
     | if $o.op != "field" then . else

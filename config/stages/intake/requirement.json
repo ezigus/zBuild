@@ -44,7 +44,8 @@
       "type": "boolean"
     },
     "source": {
-      "type": "array"
+      "type": "array",
+      "anew": true
     },
     "tag": {
       "type": "string"

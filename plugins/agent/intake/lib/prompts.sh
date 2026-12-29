@@ -29,7 +29,7 @@ EOF
 
 _ireq_write_own() {
     local _q="" _a="" _c=""; zb_question_record_rules_v _q "$_IREQ_PX"; zb_question_close_form_v _c
-    zb_record_answer_form_v _a "requirement" "" own "A finding of yours is a question: it is never answered fixed or wrong. When the issue now answers it, or it is not needed, close it. $_c"
+    zb_record_answer_form_v _a "requirement" "" own "A question of yours is never answered fixed or wrong. When the issue now answers it, or it is not needed, close it. $_c"
     cat <<EOF
 Your job: list every requirement this issue states — each thing the change must
 do or deliver, in the issue's own words. A requirement may be written as a
