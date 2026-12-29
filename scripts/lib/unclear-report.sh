@@ -115,7 +115,7 @@ zb_unclear_records_markdown_v() {
           ([$f[] | select(.fields.type == "question" and .state == rec_closeto and $run != "" and ((.history | last | .run) // "") == $run)][:$max][]
             | (.history | last) as $h | ($h.text // "" | flat) as $w
             | "R\u001f\($st)\u001f\(.id)\t\(if ($w | ascii_downcase | startswith("not needed")) then "not needed" else "answered" end)\t\($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i"))\t\(rec_quote | flat)"),
-          ([$f[] | select(.fields.type == "suspicion" and rec_live)][:$max][] | (rec_quote | flat) as $q
+          ([$f[] | select(.fields.type == "suspicion" and rec_live)][:$max][] | (rec_quote | rec_qplain | flat) as $q
             | "S\u001f\($st)\u001f\($q | split(" | ")[0])\t\(.text | split(" — ACCEPTED IF:")[0] | flat)\t\(.fields.confirm_by // "" | flat)\t\($q | split(" | ")[1:] | join(" | "))")' \
         "${_zrm_fs[@]}" 2>/dev/null)" || {
         # Never "no questions": the reports say they could not be read.

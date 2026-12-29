@@ -45,7 +45,7 @@ _bstep_find() { _BUILD_STEP_FINDINGS+=("$1"); _BUILD_STEP_ABOUT+=("${2:-}"); }
 # its check call could not run (ADR-067 §6: it fails closed); _BUILD_STEP_RC 130
 # when that call was interrupted.
 _build_steps_check() {
-    local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-output.json" n sid cid st txt q cur base="" qf qt _jqs_path _jqs_txt
+    local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-output.json" n sid cid st txt q cur base="" qf w _jqs_path _jqs_txt
     _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_RAN=1 _BUILD_STEP_VAL=0
     _BUILD_TRACE_PRE="" _BUILD_TRACE_PRE_FOR=""
     local count=${#_BUILD_STEP_DESC[@]} _bsc=""
@@ -96,7 +96,8 @@ _build_steps_check() {
         qf=""; _judge_quote_split "${rq[$sid]}" && zb_trace_path_v qf "$_jqs_path"
         [[ -n "$qf" && -z "${qseen[$qf]+x}" ]] && { qseen[$qf]=1; qfs+=("$qf"); }
     done
-    _build_steps_added_load "$repo" "$base" ${qfs[@]+"${qfs[@]}"}
+    zb_quote_where repo="$repo" base_commit="$base"
+    zb_quote_added_load ${qfs[@]+"${qfs[@]}"}
     local -a judge=(); local -A whole=()
     for (( n = 1; n <= count; n++ )); do
         sid="${_BSL[$n]}"; cid="${rid[$sid]:-}"; st="${rst[$sid]:-}"; txt="${rtx[$sid]:-}"; q="${rq[$sid]:-}"; cur="${rcur[$sid]:-}"
@@ -113,21 +114,16 @@ _build_steps_check() {
                _BUILD_STEP_LINES+=("$sid: $st"); continue ;;
         esac
         if [[ -n "$q" ]]; then
-            qf="" qt=""
-            _judge_quote_split "$q" && { zb_trace_path_v qf "$_jqs_path"; qt="$_jqs_txt"; }
+            qf=""
+            _judge_quote_split "$q" && zb_trace_path_v qf "$_jqs_path"
             if [[ -z "$qf" ]]; then _bstep_find "$cid's quote is not <file> | <line>: quote the line this change added that does step $sid" "$cid"; continue
             elif ! _build_steps_in_area "$qf" "${_BUILD_STEP_AREAS[n-1]}"; then
                 _bstep_find "$cid's quote is in $qf, outside step $sid's areas (${_BUILD_STEP_AREAS[n-1]}): quote the line this change added there that does the step" "$cid"; continue
             fi
-            local _ba=0; _build_steps_added "$repo" "$base" "$qf" "$qt" || _ba=$?
-            if (( _ba == 2 )); then
-                _bstep_find "$cid's quote is part of more than one line this branch added in $qf: $qt — quote the whole line that does step $sid" "$cid"; continue
-            elif (( _ba == 3 )); then
-                _bstep_find "$cid's quote is part of a line that was there before this change: $_BSA_LINE — quote the line you added in $qf that does step $sid, or answer not needed and why" "$cid"; continue
-            elif (( _ba )); then
-                _bstep_find "$cid's quote is in no line of $qf: $qt — quote the line you added that does step $sid, copied as it is, or answer not needed and why" "$cid"; continue
-            fi
-            whole[$n]="$qf | $_BSA_LINE"
+            # The one check every quote takes (ADR-077 §9): a whole line this change added.
+            zb_quote_check_v w "$q" code.added || {
+                _bstep_find "$cid's quote $w (step $sid), or answer not needed and why" "$cid"; continue; }
+            whole[$n]="$qf | $ZB_QUOTE_LINE"
             _BUILD_STEP_LINES+=("$sid: done — $q")
         else
             _BUILD_STEP_LINES+=("$sid: ${txt}")
@@ -153,64 +149,6 @@ _build_steps_check() {
 
 # _build_steps_in_area <file> <areas> — rc 0 when a step's areas hold <file>.
 _build_steps_in_area() { zb_trace_covered "$1" "$2"; }
-
-# _build_steps_added <repo> <base> <file> <text> — rc 0 when <text> is a line
-# this branch added to <file> since <base>, or a piece of exactly one (with no
-# base: a line of the file); _BSA_LINE is that whole line (#2582). A quote is
-# tried as written, then with its escapes read. rc 2 when it is a piece of more
-# than one, rc 3 when it is in a line that was there before (_BSA_LINE that
-# line), rc 1 when it is in no line of the file.
-# _build_steps_added_load <repo> <base> <file…> — the lines this branch added
-# to each <file>, by one git call for them all (ADR-065), for _build_steps_added
-# to read; a file whose name git quotes is left to its own call.
-declare -gA _BSA_ADD=() _BSA_HAVE=()
-_build_steps_added_load() {
-    local repo="$1" base="$2" l cur=""; shift 2
-    _BSA_ADD=(); _BSA_HAVE=()
-    [[ -n "$base" && $# -gt 0 ]] || return 0
-    for l in "$@"; do _BSA_HAVE[$l]=1; done
-    while IFS= read -r l; do
-        if [[ "$l" == '+++ '* ]]; then cur="${l#+++ b/}"; [[ "$l" == '+++ b/'* ]] || cur=""; [[ -n "${_BSA_HAVE[$cur]+x}" ]] || cur=""
-        elif [[ "$l" == 'diff --git '* ]]; then cur=""
-        elif [[ -n "$cur" && "$l" == '+'* ]]; then _BSA_ADD[$cur]+="${l:1}"$'\x1e'
-        fi
-    done < <(GIT_LITERAL_PATHSPECS=1 git -C "$repo" diff -U0 --no-color --no-ext-diff "$base" -- "$@" 2>/dev/null)
-    # A name git quotes (a byte outside printable ASCII, a quote mark or a
-    # backslash) is not read here: its own call reads it.
-    local LC_ALL=C
-    for l in "$@"; do [[ "$l" == *[^\ -~]* || "$l" == *[\"\\]* ]] && unset "_BSA_HAVE[$l]"; done
-    return 0
-}
-
-_build_steps_added() {
-    local repo="$1" base="$2" f="$3" t="$4" l u="" q c
-    local -a add=() hit=()
-    _BSA_LINE="$t"
-    if [[ -z "$base" ]]; then judge_quote_check_v l "$f | $t" "" "$repo"; return; fi
-    if [[ -n "${_BSA_HAVE[$f]+x}" ]]; then
-        c="${_BSA_ADD[$f]:-}"
-        while [[ -n "$c" ]]; do add+=("${c%%$'\x1e'*}"); c="${c#*$'\x1e'}"; done
-    else
-        while IFS= read -r l; do
-            [[ "$l" == '+++ '* || "$l" != '+'* ]] || add+=("${l:1}")
-        done < <(GIT_LITERAL_PATHSPECS=1 git -C "$repo" diff -U0 --no-color --no-ext-diff "$base" -- "$f" 2>/dev/null)
-    fi
-    [[ "$t" == *\\* ]] && _judge_unescape_v u "$t"
-    for q in "$t" ${u:+"$u"}; do
-        hit=()
-        for l in ${add[@]+"${add[@]}"}; do
-            _judge_holds "$l" "$q" || continue
-            _judge_holds "$q" "$l" && { _BSA_LINE="$l"; return 0; }   # the whole line
-            hit+=("$l")
-        done
-        (( ${#hit[@]} == 1 )) && { _BSA_LINE="${hit[0]}"; return 0; }
-    done
-    (( ${#hit[@]} > 1 )) && return 2
-    while IFS= read -r l || [[ -n "$l" ]]; do
-        _judge_holds "$l" "$t" && { _BSA_LINE="$l"; return 3; }
-    done < "$repo/$f"
-    return 1
-}
 
 # _build_change_digests <repo> <records> — each change record's digest field
 # (its design step's version too) set to what its step's files hold now: each

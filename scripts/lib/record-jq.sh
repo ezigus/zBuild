@@ -121,6 +121,8 @@ def rec_said: (if (.fields | type) == "object" then .fields.quote // "" else "" 
       elif $h.quote != null then .[-1].quote = ($h.quote | tostring)
       elif $h.field == "quote" then .[-1].quote = $fq else . end);
 def rec_quote: rec_said[-1].quote;
+# A quote without the label of its place (code:, test:, …; ADR-077 §9): <file> | <line> as read.
+def rec_qplain: tostring | sub("^[a-z]+(-[a-z]+)*:\\s+(?=[^|]*[^\\s|]\\s+\\|)"; "");
 # Its fields as they stand: its quote that of its latest words.
 def rec_fields: rec_quote as $q | (.fields | objects) | if $q == "" then del(.quote) else .quote = $q end;
 '

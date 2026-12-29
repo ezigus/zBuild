@@ -83,6 +83,28 @@ _zb_qc_lines() {
     return 1
 }
 
+# zb_quote_added_load <file…> — the lines this change added to each <file>, by
+# one git call for them all (ADR-065), for the check to read; a file whose name
+# git quotes is left to its own call.
+zb_quote_added_load() {
+    local _repo="${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}" _b _l _cur="" _f
+    local -A _want=()
+    _zb_qc_base_commit_v _b
+    [[ -n "$_b" && $# -gt 0 ]] || return 0
+    for _f in "$@"; do
+        [[ -n "${_ZB_QC_ADDED[$_b|$_f]+x}" ]] && continue
+        ( LC_ALL=C; [[ "$_f" == *[^\ -~]* || "$_f" == *[\"\\]* ]] ) && continue
+        _want[$_f]=1; _ZB_QC_ADDED[$_b|$_f]=""
+    done
+    (( ${#_want[@]} )) || return 0
+    while IFS= read -r _l; do
+        if [[ "$_l" == '+++ '* ]]; then _cur="${_l#+++ b/}"; [[ "$_l" == '+++ b/'* && -n "${_want[$_cur]+x}" ]] || _cur=""
+        elif [[ "$_l" == 'diff --git '* ]]; then _cur=""
+        elif [[ -n "$_cur" && "$_l" == '+'* ]]; then _ZB_QC_ADDED[$_b|$_cur]+="${_l:1}"$'\x1e'
+        fi
+    done < <(GIT_LITERAL_PATHSPECS=1 git -C "$_repo" diff -U0 --no-color --no-ext-diff "$_b" -- "${!_want[@]}" 2>/dev/null)
+}
+
 # _zb_qc_added <why_var> <path> <text> — <text> a whole line this change
 # added to <path>; ZB_QUOTE_LINE that line. With no commit before the change,
 # a line of the file.

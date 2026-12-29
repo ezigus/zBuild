@@ -132,8 +132,7 @@ assert_eq "[BR4] a done step whose quote is a line this branch added: judged onc
 _build_steps_check "$R" "$A" T2
 assert_eq "[BR4] ...not judged again until it changes" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
 _take $'BUSTEP-1: done — read it again\nquote: scripts/zbuild | main() { :; }' > /dev/null
-_build_steps_check "$R" "$A" T2
-assert_contains "[BR4] a quote that is no line this branch added is a finding of build's" "${_BUILD_STEP_FINDINGS[*]:-}" "BUSTEP-1's quote is part of a line that was there before this change"
+assert_contains "[BR4] a quote that is no line this branch added is refused, build told why (ADR-077 §9)" "$(cat "$TEST_TEMP_DIR/build-prompt-2" 2>/dev/null)" "BUSTEP-1's quote is a line that was there before this change: main() { :; }"
 _take $'BUSTEP-1: done — read it once more\nquote: scripts/zbuild | flag="$1"' > /dev/null
 _JUDGE=$'BUCHCK: open — the line keeps the flag but the step reads it in the argument loop — ACCEPTED IF: the flag is read in the argument loop\nabout: BUSTEP-1\nfix: change'
 _build_steps_check "$R" "$A" T2

@@ -91,6 +91,8 @@ zb_rec_quote_hold() {
     local -a _f=()
     _ZB_QH_STALE="" _ZB_QH_LEFT_NEW="" _ZB_QH_LEFT_ABOUT=""
     [[ -n "$_all" ]] || return 0
+    # The lines a change added are read anew for each reply: the tree may have moved since.
+    _ZB_QC_ADDED=()
     [[ "${4:-}" == *'"closes":true'* ]] && _ck=1
     while [[ -n "$_all" ]]; do
         _e="${_all%%$'\x1e'*}"; [[ "$_all" == *$'\x1e'* ]] && _all="${_all#*$'\x1e'}" || _all=""

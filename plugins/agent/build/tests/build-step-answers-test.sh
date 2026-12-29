@@ -237,7 +237,7 @@ _lacks "[BS2] the check is not shown the step with no answer" "$(cat "$JPROMPT" 
 print_test_section "BS3: a done whose quote this branch did not add is refused"
 _run bs3 "${DONE1/"$SRC_LINE"/"$BASE_LINE"}"$'\n\n'"$DONE2"
 assert_eq "[BS3] build's try is unusable" "unusable" "$(_outcome)"
-assert_contains "[BS3] the finding says the line was there before this change, giving it" "$(_findings)" "BUAMND-1's quote is part of a line that was there before this change: $BASE_LINE"
+assert_contains "[BS3] build is told the line was there before this change, giving it" "$(cat "$AD/build-prompt.txt" "$AD/build-output.json" 2>/dev/null)" "BUAMND's quote is a line that was there before this change: $BASE_LINE"
 _lacks "[BS3] the check is not shown the refused step" "$(cat "$JPROMPT" 2>/dev/null)" "plugin.sh must not source"
 
 # ── BS4: a quote outside the step's areas ────────────────────────────────────
@@ -375,13 +375,13 @@ assert_contains "[BS11] ...and the summary still shows the steps' answers" "$(ca
 JUDGE_RC=0
 
 # ── BS12 / BS20 / BS22: the quote ────────────────────────────────────────────
-print_test_section "BS12: a done quote is a whole line this branch added, or a piece of one"
+print_test_section "BS12: a done quote is a whole line this branch added, never a piece of one"
 JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs12 $'BUAMND: done — the label\nstep: DSAMND-1\nquote: '"$P/plugin.sh | --add-label zbuild:claimed"$'\n\n'"$DONE2"
-assert_eq "[BS12] a piece of one added line is taken" "pass" "$(_outcome)"
-assert_contains "[BS12] ...and judged as the whole line" "$(cat "$JPROMPT" 2>/dev/null)" "the line: $P/plugin.sh | $_ok_line"
+assert_eq "[BS12] a piece of one added line is refused (a quote is a whole line, ADR-077 §9)" "unusable" "$(_outcome)"
+assert_contains "[BS12] ...saying so" "$(cat "$AD/build-prompt.txt" 2>/dev/null)" "is not a whole line this change added in $P/plugin.sh"
 _run bs12c $'BUAMND: done — the label\nstep: DSAMND-1\nquote: '"$P/plugin.sh | claim"$'\n\n'"$DONE2"
-assert_contains "[BS12] a piece of more than one added line is refused, saying so" "$(_findings)" "part of more than one line this branch added"
+assert_contains "[BS12] a piece of more than one added line is refused, saying so" "$(cat "$AD/build-prompt.txt" 2>/dev/null)" "is not a whole line this change added in $P/plugin.sh: claim"
 _run bs12b "$DONE1_OK"$'\n\nBURELS: done — the helper\nstep: DSRELS-1\nquote: '"$P/release.sh | \`claim_release() {\`"
 assert_eq "[BS12] a whole line in backticks is taken" "pass" "$(_outcome)"
 print_test_section "BS20: a done quote with escaped backticks is the line it quotes"
@@ -444,10 +444,10 @@ _b30="$(git -C "$R9" rev-parse HEAD)"
 printf 'a\nadded_a() { :; }\n' > "$R9/a.sh"; printf 't\nadded_t() { :; }\n' > "$R9/top.sh"
 : > "$TEST_TEMP_DIR/gitn"
 _r30="$( git() { printf x >> "$TEST_TEMP_DIR/gitn"; command git "$@"; }
-    _build_steps_added_load "$R9" "$_b30" a.sh top.sh
-    _build_steps_added "$R9" "$_b30" a.sh 'added_a() { :; }'; printf '%s ' "$?"
-    _build_steps_added "$R9" "$_b30" top.sh 'added_t() { :; }'; printf '%s ' "$?"
-    _build_steps_added "$R9" "$_b30" top.sh 'added_a() { :; }'; printf '%s' "$?" )"
+    zb_quote_where repo="$R9" base_commit="$_b30"; zb_quote_added_load a.sh top.sh
+    zb_quote_check_v _w 'a.sh | added_a() { :; }' code.added; printf '%s ' "$?"
+    zb_quote_check_v _w 'top.sh | added_t() { :; }' code.added; printf '%s ' "$?"
+    zb_quote_check_v _w 'top.sh | added_a() { :; }' code.added; printf '%s' "$?" )"
 _n30="$(cat "$TEST_TEMP_DIR/gitn")"
 assert_eq "[BS30] two quotes in two files: one git call; each found in its own file, never in another" "0 0 1|1" "$_r30|${#_n30}"
 

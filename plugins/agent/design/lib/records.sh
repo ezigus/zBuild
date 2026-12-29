@@ -69,11 +69,11 @@ _design_view_v() {
 # it supersedes its path and tag. A question quotes the issue's words; design
 # fills its type, fix and about (the issue text holding its quote). A part removed keeps its why.
 _design_hold() {
-    local out code q _qi=0 _all=1 _qok=""
+    local out
     # A new part is numbered from design's own file only (audit F5): nothing in
     # the tests sets a number.
-    # One jq (ADR-065): its ops, problems, then its questions (JSON) and each
-    # question's code and quote, a line each.
+    # One jq (ADR-065): its ops, problems, then its questions (JSON). The take
+    # has checked every quote (ADR-077 §9).
     local _rqf=/dev/null; [[ -s "${_DESIGN_TEXTSF:-}" ]] && _rqf="$_DESIGN_TEXTSF"
     declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
     zb_reader_load issue-text || { _ZB_REC_HOLD_WHY="the issue-text reader cannot be loaded"; return 2; }
@@ -116,25 +116,13 @@ _design_hold() {
         # same claim asked again stands while live, else is new; [] or its one change each.
         | [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine
         | [.qs[] | [rec_raise($mine)]] as $qr
-        | holdout([($qr | add // [] | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n")), ($qr | tojson)])' <<< "$1" 2>/dev/null)" || {
+        | holdout([($qr | add // [] | tojson)])' <<< "$1" 2>/dev/null)" || {
         [[ "$_rqf" == /dev/null ]] || { zb_stage_records_bad "$_rqf" && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; }; return 2; }
     _zb_rec_hold_split "$out"
     local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
-    # A question's words are the issue's (#2571): one that quotes others is left out.
-    while IFS=$'\x1f' read -r code q; do
-        [[ -n "$code" ]] || continue
-        if _zb_unclear_words_hold "${_DESIGN_ISSUE:-}" "$q"; then _qok+="${_qok:+,}$_qi"
-        else _all=0; _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; fi
-        _qi=$((_qi + 1))
-    done <<< "${_ZB_REC_HOLD_X[1]:-}"
-    # The questions join the ops: in the shell when every one holds, which is
-    # the usual case; a jq picks those that do only when one does not.
+    # The questions join the ops, in the shell.
     if [[ "$_qs" == "[]" ]]; then :
-    elif (( _all )); then
-        if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$_qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${_qs#[}"; fi
-    else
-        _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "${_ZB_REC_HOLD_X[2]:-[]}" "\$o + (if \"$_qok\" == \"\" then [] else ([\$q[$_qok]] | add // []) end)" 2>/dev/null)"
-    fi
+    elif [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$_qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${_qs#[}"; fi
     return 0
 }
 

@@ -32,16 +32,14 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 # never both; that finding names the kinds that must change (kinds of the
 # run, which the reader holds it to; change when it names none). An unasked finding is about the
 # quoted file's change record and names the change. A question is about the
-# issue text its words are in. Every finding quotes: <file> | <a line of three
-# words or more> in that file, or, for a question, words of the issue. The
-# same claim stands; a closed one is raised anew; one overturned is never raised
+# issue text its words are in. Every finding quotes (the take checks each
+# quote where its type's places say, ADR-077 §9). The same claim stands; a closed one is raised anew; one overturned is never raised
 # again under its id (audit A2). A holds already stated since the requirement's latest change is not
 # stated again.
 _ia_hold() {
-    local out l k t q w qt qp="" tk="" unc=""
-    local -a qw=()
+    local out k q qp="" tk=""
     # One jq (ADR-065): its ops and problems, then what the reply said (JSON)
-    # and each quote, a line each.
+    # and each unasked part's quote, a line each.
     local _src=/dev/null; [[ -s "$_IA_REC" ]] && _src="$_IA_REC"
     # The records files among the inputs, for what an entry is about: listed
     # only when the reply raises a finding, read after it by this one jq.
@@ -87,11 +85,11 @@ _ia_hold() {
                   # file: its change record, else the issue; else its requirement,
                   # or the issue when none was shown.
                   (if $t == "question" then {about: ($am.itr | it_about($q)), fix: "issue-text"}
-                   elif $t == "unasked" then {about: ((($am.files[$q | split(" | ")[0]] // [])[0]) // $it[0]), fix: "change"}
+                   elif $t == "unasked" then {about: ((($am.files[$q | rec_qplain | split(" | ")[0]] // [])[0]) // $it[0]), fix: "change"}
                    else {about: (if $ab == "" then $it[0] else $ab end), fix: (if $fx == "" then "change" else $fx end)} end) as $f
                   | (if $t == "question" then .said.questions += [$q] elif $t == "unasked" then .said.unasked += [$q]
                      elif $ab == "" then .said.issue = true else .about[$ab] = (.about[$ab] // 0) + 1 end)
-                  | .quotes += [{line: $o.line, code: $o.code, type: $t, q: $q}]
+                  | if $t == "unasked" then .quotes += [{line: $o.line, code: $o.code, type: $t, q: $q}] else . end
                   # ADR-069 §3: a part nothing asks for has one outcome, in the engine words.
                   | ($o | .fields += $f | if $t == "unasked" then .text = ((.text | sub("\\s*—\\s*ACCEPTED IF:.*$"; ""; "s")) + " — ACCEPTED IF: the change without it") else . end) as $n
                   # The same claim stands, a closed one is raised anew, one overturned
@@ -107,37 +105,17 @@ _ia_hold() {
         | holdout([({held: (.held | keys), about: (.about | keys), unasked: .said.unasked, questions: .said.questions, issue: (.said.issue // false), claims} | tojson),
             ([.quotes[] | "\(.line)\u001f\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
-    # Every quote is checked; one that is not there costs only its item, a soft
-    # problem (asked again once). A question's that is not the issue's words is
-    # left out with a note (audit E, F14: the one rule); a finding's is kept
-    # marked unchecked (#2598), so it still fails the stage.
-    while IFS=$'\x1f' read -r l k t q; do
+    # #2523: a part nothing asks for in a test file is the tests' to undo.
+    while IFS=$'\x1f' read -r _ k _ q; do
         [[ -n "$k" ]] || continue
-        if [[ "$t" == question && "$q" != *"|"* ]]; then
-            _zb_unclear_words_hold "$_IA_ISSUE" "$q" && continue   # whole words, as the lens checks them
-            w="$k quotes words that are not the issue's: copy them as they are"
-        else
-            qt="${q#*|}"; read -ra qw <<< "$qt"
-            if [[ "$q" != *"|"* || ${#qw[@]} -lt 3 ]]; then w="$k's quote is not <file> | <a line of at least three words>"
-            elif judge_quote_check_v w "$q" "" "$_IA_REPO"; then
-                # #2523: a part nothing asks for in a test file is the tests' to undo.
-                [[ "$t" == unasked ]] && judge_quote_path_v qp "$q" "$_IA_REPO" && [[ -n "$qp" ]] \
-                    && zb_is_test_path "$qp" "$_IA_REPO" && tk+=" $k "
-                continue
-            else w="$k's quote $w"; fi
-        fi
-        if [[ "$t" == question ]]; then zb_rec_hold_leave "$l" "$w — left out"
-        else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$w"; unc+="$k"$'\x1f'"${w#"$k"\'s }"$'\n'; fi
+        judge_quote_path_v qp "$q" "$_IA_REPO" && [[ -n "$qp" ]] && zb_is_test_path "$qp" "$_IA_REPO" && tk+=" $k "
     done <<< "${_ZB_REC_HOLD_X[1]:-}"
-    zb_rec_hold_leave_apply
-    # Only when one names a test file or is unchecked does a jq change the ops (ADR-065).
+    # Only when one names a test file does a jq change the ops (ADR-065).
     # One about a test file is raised again as stored (fix: test), so the
     # next try's is the same claim (audit A2).
-    [[ -z "$tk" && -z "$unc" ]] || _ZB_REC_HOLD_OPS="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --slurpfile f "$_src" --arg tk "$tk" --arg unc "$unc" "$ZB_REC_JQ"'
-        ($unc | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
-        | [($f[0] // {}).records[]? | select(rec_isfinding)] as $mine
+    [[ -z "$tk" ]] || _ZB_REC_HOLD_OPS="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --slurpfile f "$_src" --arg tk "$tk" "$ZB_REC_JQ"'
+        [($f[0] // {}).records[]? | select(rec_isfinding)] as $mine
         | map(if .op != "new" then . else .code as $c
-            | (if $u[$c] then .fields.unchecked = $u[$c] else . end)
             | (if ($tk | contains(" \($c) ")) then .fields.fix = "test" | .line as $l | rec_raise($mine) | . + {line: $l} else . end) end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }

@@ -102,7 +102,10 @@ _judge_bare_path_v() {
 # its file a single word. The text runs to the end, so it holds no escapes.
 _judge_quote_split() {
     _jqs_path="" _jqs_txt=""
-    [[ "$1" =~ ^([^|]*[^[:space:]|])[[:space:]]+\|[[:space:]]+(.*)$ ]] || return 1
+    local _q="$1"
+    # A place's label (code:, test:, …; ADR-077 §9) is not the file's name.
+    [[ "$_q" =~ ^[a-z]+(-[a-z]+)*:[[:space:]]+([^|]*[^[:space:]|][[:space:]]+\|.*)$ ]] && _q="${BASH_REMATCH[2]}"
+    [[ "$_q" =~ ^([^|]*[^[:space:]|])[[:space:]]+\|[[:space:]]+(.*)$ ]] || return 1
     _jqs_path="${BASH_REMATCH[1]}"; _jqs_txt="${BASH_REMATCH[2]}"
     _judge_bare_path_v _jqs_path
     [[ -n "$_jqs_path" && "$_jqs_path" != *[[:space:]]* ]]

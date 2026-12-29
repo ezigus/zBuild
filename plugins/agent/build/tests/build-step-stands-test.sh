@@ -13,8 +13,8 @@
 #          check is not asked again and the summary shows it kept
 # SA6 [R4] build's prompt says an accepted answer stands unless it changes it,
 #          and when it is judged again
-# SQ4 [R5] part of a line that was there before is refused, giving the line
-# SQ5 [R5] a quote in no line of the file is refused, saying so
+# SQ4 [R5] a line that was there before is refused, giving the line
+# SQ5 [R5] a quote that is no whole line the change added is refused, saying so
 # SQ7 [review] a leading elision mark (... or …) is set aside like a trailing one
 # SQ8 [review] a quote is tried as written and with its escapes read before it
 #          is refused as part of more than one line
@@ -117,22 +117,22 @@ assert_contains "[SA6] ...and is judged again when the code in its areas, the st
 
 # ── SQ4 / SQ5 ────────────────────────────────────────────────────────────────
 print_test_section "SQ4 / SQ5: a quote that is not a line this change added says why"
-_run sq4 "$DONE1"$'\n\n'"$(_done2 "picks up issues labelled zbuild-run")"
-assert_contains "[SQ4] part of a line that was already there is refused, giving the line" "$(_findings)" \
-    "is part of a line that was there before this change: $OLD_LINE"
-_run sq5 "$DONE1"$'\n\n'"$(_done2 "the label is named here")"
-assert_contains "[SQ5] a quote in no line of the file is refused, saying so" "$(_findings)" "is in no line of README.md"
+_run sq4 "$DONE1"$'\n\n'"$(_done2 "$OLD_LINE")"
+assert_contains "[SQ4] a line that was already there is refused, giving the line" "$(cat "$AD/build-prompt.txt" 2>/dev/null)" \
+    "is a line that was there before this change: $OLD_LINE"
+_run sq5 "$DONE1"$'\n\n'"$(_done2 "picks up issues labelled zbuild-run")"
+assert_contains "[SQ5] a piece of a line, or no line of the file, is refused, saying so" "$(cat "$AD/build-prompt.txt" 2>/dev/null)" "is not a whole line this change added in README.md"
 
 # ── SQ7 / SQ8 ────────────────────────────────────────────────────────────────
 print_test_section "SQ7: a leading elision mark is not part of the line"
-_run sq7 "$DONE1"$'\n\n'"$(_done2 '...Uses a single shared GitHub issue label (`zbuild:claimed`)')"
-assert_contains "[SQ7] ...the part is found, and judged whole" "$(cat "$JPROMPT" 2>/dev/null)" "the line: README.md | $README_LINE"
-_run sq7b "$DONE1"$'\n\n'"$(_done2 '…Uses a single shared GitHub issue label')"
+_run sq7 "$DONE1"$'\n\n'"$(_done2 "...$README_LINE")"
+assert_contains "[SQ7] ...the line is found, and judged" "$(cat "$JPROMPT" 2>/dev/null)" "the line: README.md | $README_LINE"
+_run sq7b "$DONE1"$'\n\n'"$(_done2 "…$README_LINE")"
 assert_eq "[SQ7] ...with … too" "pass" "$(_outcome)"
 print_test_section "SQ8: a quote whose escaped form is in several lines but read form in one is taken"
 PLAIN_LINE='The coordinator uses `zbuild:held` on every machine.'
 printf '%s\n' '# zbuild' "$OLD_LINE" "$README_LINE" 'one uses \`zbuild:held\` on Monday' 'two uses \`zbuild:held\` on Tuesday' "$PLAIN_LINE" > "$R/README.md"
-_run sq8 "$DONE1"$'\n\n'"$(_done2 'uses \`zbuild:held\` on')"
+_run sq8 "$DONE1"$'\n\n'"$(_done2 'The coordinator uses \`zbuild:held\` on every machine.')"
 _lacks "[SQ8] the quote is not refused as in more than one line" "$(_findings)" "more than one line"
 assert_contains "[SQ8] ...the one line its read form is in is judged" "$(cat "$JPROMPT" 2>/dev/null)" "the line: README.md | $PLAIN_LINE"
 

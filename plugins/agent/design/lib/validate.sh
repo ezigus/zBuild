@@ -203,50 +203,34 @@ _dval_hold() {
         | def one: tostring | gsub("[\n\u001f]"; " ");
         (.ops + .qclose) as $all | ([.raised[] | del(.line)]) as $rn
         | ([$all[] | select(.op == "answer") | .id] + [$rn[] | .about] + ($qs | split(" "))) as $done
-        | holdout([(.qclose | tojson),
-            ([.qclose[] | "\(.id)\u001f\(.note.quote // "" | one)"] | join("\n")),
+        | holdout([
             ([.quotes[] | "\(.code)\u001f\(.c)\u001f\(.about)\u001f\(.line)\u001f\(.q | one)\u001f\(wordsof(.about) | one)"] | join("\n")),
             (.raised | tojson), ($all | tojson), ($rn | tojson),
             ([($reqs + " " + $parts) | split(" ")[] | select(. != "") | select(. as $i | $done | index($i) | not)] | join(" "))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
-    local _qc="${_ZB_REC_HOLD_X[0]:-[]}" _rw="${_ZB_REC_HOLD_X[3]:-[]}" _qall=1
-    # #2571 (ADR-069 §3): the check retires a question; its quote, when it
-    # gives one, is checked against the issue, whatever its words say (ADR-077 §9).
-    local _qok="" _qi=0 _qt
-    while IFS=$'\x1f' read -r k _qt; do
-        [[ -n "$k" ]] || { _qi=$((_qi + 1)); continue; }
-        if [[ -z "$_qt" ]] || _zb_unclear_words_hold "${_DVAL_ISSUE:-}" "$_qt"; then _qok+="${_qok:+,}$_qi"
-        else _qall=0; _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k is retired quoting words that are not in the issue: \"${_qt:0:100}\" — copy the issue's own words"; fi
-        _qi=$((_qi + 1))
-    done <<< "${_ZB_REC_HOLD_X[1]:-}"
-    if (( _qall )); then _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_X[4]:-[]}"
-    else _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "$_qc" "\$o + (if \"$_qok\" == \"\" then [] else [\$q[$_qok]] end)" 2>/dev/null)"; fi
-    # Every quote is checked; a finding whose quote is not there is left out
-    # (ADR-067 §6: it costs only its own item).
+    local _rw="${_ZB_REC_HOLD_X[1]:-[]}" _pl
+    _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_X[2]:-[]}"
+    # The take has checked every quote in its type's places (ADR-077 §9). A
+    # check narrows them, with the same check: a new owner is shown in the code
+    # from before this change (#2555 F7c), a status in the code now or before,
+    # any other in the words of what it is about — a requirement's may be the
+    # issue's (#2527). A part's quote is at least three of its words (#2567).
     local _badl=""
     while IFS=$'\x1f' read -r k t a ln q wds; do
         [[ -n "$k" ]] || continue
-        if [[ "$t" == new-owner ]]; then
-            judge_quote_check_v ok "$q" "" "${_DVAL_BASE:-$_DVAL_REPO}" "${_DVAL_BASE:-$_DVAL_REPO}" && continue
-            _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $ok in the code from before this change"; _badl+=" $ln"
-        elif [[ "$t" == status ]]; then
-            judge_quote_check_v ok "$q" "" "$_DVAL_REPO" "$_DVAL_BASE" && continue
-            _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $ok"; _badl+=" $ln"
-        else
-            # A part's quote is at least three of its words (#2567), so it names that part.
-            read -ra _qw <<< "$q"
-            if [[ "$a" == "${_DCK_ID_PREFIX:-DS}"* && ${#_qw[@]} -lt 3 ]]; then
-                _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes \"${q:0:40}\": quote at least three words of $a"; _badl+=" $ln"; continue
-            fi
-            _judge_holds "$wds" "$q" && continue
-            # #2527 (ADR-069 §2): a requirement's quote may be the issue's own words.
-            [[ "$a" != "${_DCK_ID_PREFIX:-DS}"* && -n "${_DVAL_ISSUE:-}" ]] && _judge_holds "$_DVAL_ISSUE" "$q" && continue
-            _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes words that are not in $a: \"${q:0:100}\" — copy them from it"; _badl+=" $ln"
+        case "$t" in new-owner) _pl=code-before ;; status) _pl="code code-before" ;; *) _pl=record ;; esac
+        [[ "$_pl" == record && "$a" != "${_DCK_ID_PREFIX:-DS}"* ]] && _pl="record issue"
+        read -ra _qw <<< "$q"
+        if [[ "$a" == "${_DCK_ID_PREFIX:-DS}"* && "$_pl" == record && ${#_qw[@]} -lt 3 ]]; then
+            _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes \"${q:0:40}\": quote at least three words of $a"; _badl+=" $ln"; continue
         fi
-    done <<< "${_ZB_REC_HOLD_X[2]:-}"
-    if [[ -z "$_badl" && "$_qall" == 1 ]]; then
+        _ZB_QC_RECWORDS=(["$a"]="$wds")
+        zb_quote_check_v ok "$q" "$_pl" "$a" && continue
+        _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $ok"; _badl+=" $ln"
+    done <<< "${_ZB_REC_HOLD_X[0]:-}"
+    if [[ -z "$_badl" ]]; then
         # Every question and quote holds: the one jq's answer stands.
-        _ZB_REC_HOLD_RAISED="${_ZB_REC_HOLD_X[5]:-[]}" _ZB_REC_HOLD_UNSAID="${_ZB_REC_HOLD_X[6]:-}"
+        _ZB_REC_HOLD_RAISED="${_ZB_REC_HOLD_X[3]:-[]}" _ZB_REC_HOLD_UNSAID="${_ZB_REC_HOLD_X[4]:-}"
         return 0
     fi
     [[ -z "$_badl" ]] || _ZB_REC_HOLD_OPS="$(jq -c --arg b " $_badl " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_ZB_REC_HOLD_OPS")"

@@ -17,7 +17,7 @@ declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../..
 # (its work on a design step keeps the file it changed in its quote).
 # shellcheck disable=SC2034  # read by other stages, after zb_reader_load
 ZB_CHANGE_JQ="$ZB_REC_SAID_JQ"'def ch: .kind == "change";
-def ch_files: (.fields.files // []) + [rec_quote | split(" | ")[0] | strings | select(. != "")];
+def ch_files: (.fields.files // []) + [rec_quote | rec_qplain | split(" | ")[0] | strings | select(. != "")];
 '
 
 # shellcheck source=../../../../scripts/lib/earlier-output.sh
