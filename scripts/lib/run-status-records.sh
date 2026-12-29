@@ -90,10 +90,12 @@ rsc_records_v() {
             && { zb_rec_done_v _RSC_DONE _RSC_WAITS _RSC_NOBODY "$seen" "$mk" "${_rsf[@]}" 2>/dev/null || { _RSC_DONE=" "; _RSC_WAITS=""; _RSC_NOBODY=""; }; }
         _RSC_DONE_SD="$sd"
     fi
-    local id w mk="${ZBUILD_RECORDS_MAKERS:-}"
+    local id w mk="${ZBUILD_RECORDS_MAKERS:-}" hi=-1 isq=0 fx="" ab=""
+    local -a outl=()
     while IFS= read -r l; do
         [[ -n "$l" ]] || continue
         if _rsc_record_head "$l"; then
+            _rsc_flag_author; isq=0; fx=""; ab=""
             id="${_RSC_REF//$'\u200b'/}"; keep=1
             [[ "$closed" == *" $_RSC_STATE "* || "$_RSC_DONE" == *" $id "* ]] && keep=0
             w=$'\n'"$_RSC_WAITS"
@@ -108,9 +110,26 @@ rsc_records_v() {
                 l+=" (no stage in this run creates ${w//,/ or })"
             fi
         fi
-        (( keep )) && _rrv+="${_rrv:+$'\n'}$l"
+        if (( keep )); then
+            [[ "$l" == "- **"* ]] && hi=${#outl[@]}
+            [[ "$l" == "  - type: question" ]] && isq=1
+            [[ "$l" == "  - fix: "* ]] && fx="${l#  - fix: }"
+            [[ "$l" == "  - about: "* ]] && { ab="${l#  - about: }"; ab="${ab//$'\u200b'/}"; }
+            outl+=("$l")
+        fi
     done <<< "$out"
+    _rsc_flag_author
+    local IFS=$'\n'; _rrv="${outl[*]}"
     return 0
+}
+
+# _rsc_flag_author — the record just read (head at outl[hi]), when it is an open
+# question only the issue's author can settle, is flagged so it stands out.
+_rsc_flag_author() {
+    local au=0
+    (( hi >= 0 && isq )) && zb_records_author_v au "$fx" "$ab"
+    (( au )) || { hi=-1; return 0; }
+    outl[hi]="${outl[hi]/): /): **needs you: edit the issue** — }"; hi=-1
 }
 
 # rsc_records_items_v <var> <stages-var> <state_dir> — every open record of

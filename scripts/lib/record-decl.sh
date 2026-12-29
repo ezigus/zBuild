@@ -14,10 +14,10 @@ source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 declare -gA _ZB_REC_DECLS=()
 
 # _zb_rec_decl_v <var> <by> <plugins_root> — <var> gets the declaration as
-# JSON, {prefix, creates, types: {<kind>: {<type>: {req, opt}}}}; rc 1, <var>
+# JSON, {prefix, creates, types: {<kind>: {<type>: {req, opt, new}}}}; rc 1, <var>
 # the reason, when no stage file declares <by> (ADR-054: <stages root>/<by>.yaml).
 _zb_rec_decl_v() {
-    local -n _zrd="$1"; local _by="$2" _root="$3" _m="" _l _px="" _cr _k _t _f _req _opt _tj _kj _w
+    local -n _zrd="$1"; local _by="$2" _root="$3" _m="" _l _px="" _cr _k _t _f _req _opt _new _tj _kj _w
     local -a _ws=()
     _zrd="${_ZB_REC_DECLS[$_root|$_by]:-}"
     [[ -n "$_zrd" ]] && return 0
@@ -36,12 +36,15 @@ _zb_rec_decl_v() {
         _tj=""
         for _f in "${!_d[@]}"; do
             [[ "$_f" =~ ^type\.${_k}\.([a-z0-9-]+)\.fields$ ]] || continue
-            _t="${BASH_REMATCH[1]}"; _req=""; _opt=""
+            _t="${BASH_REMATCH[1]}"; _req=""; _opt=""; _new=""
             read -r -a _ws <<< "${_d[$_f]}"
             for _w in ${_ws[@]+"${_ws[@]}"}; do
-                if [[ "$_w" == *\? ]]; then _opt+="${_opt:+,}\"${_w%\?}\""; else _req+="${_req:+,}\"$_w\""; fi
+                # field! is required of each record made new; one written before still holds.
+                if [[ "$_w" == *\? ]]; then _opt+="${_opt:+,}\"${_w%\?}\""
+                elif [[ "$_w" == *! ]]; then _new+="${_new:+,}\"${_w%!}\""
+                else _req+="${_req:+,}\"$_w\""; fi
             done
-            _tj+="${_tj:+,}\"$_t\":{\"req\":[$_req],\"opt\":[$_opt]}"
+            _tj+="${_tj:+,}\"$_t\":{\"req\":[$_req],\"opt\":[$_opt],\"new\":[$_new]}"
         done
         _kj+="${_kj:+,}\"$_k\":{$_tj}"
     done

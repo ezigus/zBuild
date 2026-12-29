@@ -135,7 +135,7 @@ zb_rec_move "$A/test-output.json" test "$_fi9" closed
 # ── LW12 ─────────────────────────────────────────────────────────────────────
 _lr12="$A/lens-correctness-output.json"; _fi12=""
 zb_rec_new_v _fi12 "$_lr12" lens-correctness finding LCWIPE "an empty name wipes the folder" \
-    "$(jq -cn --arg i "$_ch9" '{type: "finding", severity: "high", category: "logic", introduced: true, trigger: "an empty name", about: $i, fix: "change", quote: "core/other.sh | x"}')" > /dev/null
+    "$(jq -cn --arg i "$_ch9" '{type: "finding", severity: "high", category: "logic", introduced: true, trigger: "an empty name", about: $i, fix: "change", outcome: "no case of it happens", quote: "core/other.sh | x"}')" > /dev/null
 # The shipped template's map group names each lens's records file.
 _w12="$( unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
     source "$REPO_ROOT/core/pipeline/template.sh"; load_template "$REPO_ROOT/config/templates/simple.yaml" > /dev/null 2>&1

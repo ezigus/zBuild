@@ -44,7 +44,7 @@ zb_rec_new_v _c "$BU" build finding BUSTEP "the change traces to no design step"
 DS="$T/design-output.json" _q=""
 zb_rec_new_v _q "$DS" design finding DSASKQ "the issue reads two ways" '{"type": "question", "about": "HYTEXT-1", "fix": "design-part", "quote": "the issue | one path"}' > /dev/null
 LC="$T/lens-correctness-output.json" _n=""
-zb_rec_new_v _n "$LC" lens-correctness finding LCNOTE "the loop was slow before" '{"type": "note", "severity": "low", "introduced": false, "about": "BUCHG-1", "fix": "change", "reason": "already there"}' > /dev/null
+zb_rec_new_v _n "$LC" lens-correctness finding LCNOTE "the loop was slow before" '{"type": "note", "severity": "low", "introduced": false, "about": "BUCHG-1", "fix": "change", "outcome": "no case of it happens", "reason": "already there"}' > /dev/null
 assert_eq "[RS1] code's findings name their raiser: the stage, the check it names, the check for a question or a note" \
     "build|change-check|check|check" "$(_raised "$_h" "$BU")|$(_raised "$_c" "$BU")|$(_raised "$_q" "$DS")|$(_raised "$_n" "$LC")"
 
@@ -80,7 +80,7 @@ _oq=""; zb_rec_new_v _oq "$DS" design finding DSOLDQ "the issue reads two ways h
 jq --arg i "$_oq" '(.records[] | select(.id == $i) | .fields.raised) = "reply"' "$DS" > "$T/ds.old" && mv "$T/ds.old" "$DS"
 zb_rec_reply_ops_v _ops _probs "$DS" "$(zb_rec_message engine design "$_oq" "" "$DS")" '{"by": "design", "prefix": "DS", "creates": ["design-part", "finding"]}' "$_oq: closed — not needed"
 assert_eq "[RS3] ...and a question it marked raised: reply its writing call may close too (one rule, #2863)" "|closed" "$_probs|$(jq -r '.[0].to' <<< "$_ops")"
-_ln=""; zb_rec_new_v _ln "$LC" lens-correctness finding LCSLOW "the loop is slow" '{"type": "finding", "severity": "low", "introduced": true, "about": "BUCHG-1", "fix": "change"}' > /dev/null
+_ln=""; zb_rec_new_v _ln "$LC" lens-correctness finding LCSLOW "the loop is slow" '{"type": "finding", "severity": "low", "introduced": true, "about": "BUCHG-1", "fix": "change", "outcome": "no case of it happens"}' > /dev/null
 zb_rec_field "$LC" lens-correctness "$_ln" type '"note"' > /dev/null
 zb_rec_reply_ops_v _ops _probs "$LC" "$(zb_rec_message engine lens-correctness "$_ln" "" "$LC")" '{"by": "lens-correctness", "prefix": "LC", "creates": ["finding"]}' "$_ln: closed — fine"
 assert_eq "[RS1] ...and a finding made a note later: its writing call may close it (one rule, #2863)" "|closed" "$_probs|$(jq -r '.[0].to' <<< "$_ops")"

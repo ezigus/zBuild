@@ -72,7 +72,7 @@ _test_records_write test "$ART" "$ART/test-output.json"
 _update_stage_status "$STATE/pipeline-state.json" test complete
 # A lens's finding, and build's own two: one its reply raised, one its check.
 _lf=""; zb_rec_new_v _lf "$ART/lens-security-output.json" lens-security finding LYPATH "a path from the issue reaches rm unchecked" \
-    '{"type":"finding","severity":"high","introduced":true,"category":"path","trigger":"any run","quote":"core/guard.sh | rm -rf \"$dir\"","about":"BUSTEP-4","fix":"change"}' > /dev/null
+    '{"type":"finding","severity":"high","introduced":true,"category":"path","trigger":"any run","quote":"core/guard.sh | rm -rf \"$dir\"","about":"BUSTEP-4","fix":"change", "outcome": "no case of it happens"}' > /dev/null
 BU="$ART/build-output.json"; _ops="" _probs="" _cf=""
 zb_rec_reply_ops_v _ops _probs "$BU" "$(zb_rec_message engine build "" "" "$BU")" '{"by": "build", "prefix": "BU", "creates": ["change", "finding"]}' "BUFIND: open — the step needs a flag no design part names
 kind: finding

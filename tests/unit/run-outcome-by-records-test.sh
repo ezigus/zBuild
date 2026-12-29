@@ -81,7 +81,7 @@ _q=""; zb_rec_new_v _q "$A/design-output.json" design finding DSASKS "the flag: 
     "$(jq -cn --arg i "$_ch" '{type: "question", about: $i, fix: "issue-text", quote: "print the flag"}')" > /dev/null
 assert_eq "[RO6] a question waits on no one: nothing open" "0|" "$(_open)"
 _n=""; zb_rec_new_v _n "$A/lens-correctness-output.json" lens-correctness finding LCNOTE "the file already lacked a check" \
-    "$(jq -cn --arg i "$_ch" '{type: "note", severity: "low", introduced: false, about: $i, fix: "change", quote: "core/flag.sh | x"}')" > /dev/null
+    "$(jq -cn --arg i "$_ch" '{type: "note", severity: "low", introduced: false, about: $i, fix: "change", outcome: "no case of it happens", quote: "core/flag.sh | x"}')" > /dev/null
 assert_eq "[RO6] ...nor does a note" "0|" "$(_open)"
 assert_eq "[RO6] ...both were written" "yes" "$([[ -n "$_q" && -n "$_n" ]] && echo yes || echo no)"
 assert_eq "[RO6] the finding kind's rules name the types for a person" '["note","question"]' \
@@ -101,7 +101,7 @@ zb_rec_move "$A/design-output.json" design "$_f7" closed
 # maker of the issue's texts, which cannot change them: only the issue's author can.
 _o8="$( _TPL_STAGES=(hydrate intake design test-author build test lens-correctness); unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
     _f8=""; zb_rec_new_v _f8 "$A/lens-correctness-output.json" lens-correctness finding LCISSU "the issue asks for a flag the ADR forbids" \
-        "$(jq -cn --arg i "$_ch" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "issue-text", quote: "core/flag.sh | x"}')"
+        "$(jq -cn --arg i "$_ch" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "issue-text", outcome: "no case of it happens", quote: "core/flag.sh | x"}')"
     _o=""; zb_run_open_v _o "$ZBUILD_PLUGINS_ROOT" "$SD"; _r=""; _runner_end_open_reason_v _r "$(grep "^$_f8 " <<< "$_o")"
     printf '%s|%s' "$(grep "^$_f8 " <<< "$_o")" "$_r"; mv "$A/lens-correctness-output.json" "$T/ro8-output.json" )"
 assert_eq "[RO8] a lens finding that the issue is wrong: only the issue's author can fix it" \
@@ -110,7 +110,7 @@ assert_eq "[RO8] a lens finding that the issue is wrong: only the issue's author
 # waits on its lens, whose check judges it.
 _o9="$( _TPL_STAGES=(intake design test-author build test lens-correctness); unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
     _f9=""; zb_rec_new_v _f9 "$A/lens-correctness-output.json" lens-correctness finding LCUNCH "the flag is read before it is set" \
-        "$(jq -cn --arg i "$_ch" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "change", quote: "core/flag.sh | y", unchecked: "its quote is not in core/flag.sh"}')"
+        "$(jq -cn --arg i "$_ch" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "change", outcome: "no case of it happens", quote: "core/flag.sh | y", unchecked: "its quote is not in core/flag.sh"}')"
     _o=""; zb_run_open_v _o "$ZBUILD_PLUGINS_ROOT" "$SD"; grep "^$_f9 " <<< "$_o"; mv "$A/lens-correctness-output.json" "$T/ro9-output.json" )"
 assert_eq "[RO9] an unchecked lens finding waits on its lens, not on build" "LCUNCH-1 waits on lens-correctness" "$_o9"
 

@@ -113,6 +113,8 @@ _rl_hold() {
                 elif $t != "question" and ($o.fields.introduced | type) != "boolean" then .hard += ["line \($o.line): \($o.code) does not say whether the change introduced it: introduced: true or false"]
                 elif $t == "suspicion" and ($o.fields.confirm_by | filler) then .soft += ["\($o.code) is a suspicion that says nothing would confirm it, so it was left out: confirm_by: <what would confirm or rule it out>"]
                 elif $t != "question" and $fx == "" then .hard += ["line \($o.line): \($o.code) has no fix: name the kind that must change (the reader holds it to the run'"'"'s kinds)"]
+                elif $t != "question" and ($o.fields.outcome | filler) then .hard += ["line \($o.line): \($o.code) has no outcome: outcome: <what this problem threatens, stated so that every case of it is covered>"]
+                elif ($o.fields.same_as // "") != "" and ([$mine[].id] | index($o.fields.same_as)) == null then .hard += ["line \($o.line): \($o.code) names \($o.fields.same_as) on same_as: and it is no finding of yours"]
                 else
                   (if $t != "question" and ($o.fields.trigger | filler) then .soft += ["\($o.code) has no trigger: say what makes it happen on a real run"] else . end)
                   # #2598: one that does not say what would be accepted costs only itself: kept, unchecked.

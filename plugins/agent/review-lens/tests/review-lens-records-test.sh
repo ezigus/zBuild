@@ -55,6 +55,14 @@
 #                on a quoted line is its own record; one the check overturned,
 #                raised again, is a new record, checked again
 #   LR16 [change] a lens is shown the change it sees and states its status on it
+#   LR19 [change] a finding names the outcome it threatens, so that every case
+#                is covered (outcome:): the prompt asks for it, and one with no
+#                outcome is refused in the prompt's own words and asked again
+#   LR20 [change] the stage that fixes it is shown its outcome, and told that a
+#                finding with an outcome is fixed only when every case is
+#   LR21 [change] a finding of the same kind as an earlier one of the lens's
+#                names it (same_as:); the fixer is shown both, told the first
+#                fix covered the case, not the outcome
 #   LR17 [change] that status is owed: none, and no finding, is asked again;
 #                a low finding whose quote is unchecked is no note (D-3, audit
 #                D7): a finding, it keeps the round going, so it is not asked
@@ -112,7 +120,8 @@ _lens() {   # _lens <lens> [try] — one lens round
 _dbg() { cat "$A/lens-$1-output.json"; ls "$A"; }
 _res() { jq -r "$2" "$A/lens-$1-output.json" 2>/dev/null || echo MISSING; }
 _recs() { jq -r "$2" "$A/lens-$1-output.json" 2>/dev/null || echo MISSING; }
-F_HIGH=$'LCWIPE: open — an empty name wipes the whole folder — ACCEPTED IF: the name is checked before the rm\ntype: finding\nseverity: high\ncategory: logic\nintroduced: true\ntrigger: a caller passes an empty name on a normal run\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"'
+F_HIGH=$'LCWIPE: open — an empty name wipes the whole folder — ACCEPTED IF: the name is checked before the rm\ntype: finding\nseverity: high\ncategory: logic\nintroduced: true\ntrigger: a caller passes an empty name on a normal run\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"\noutcome: no name a caller passes can remove anything outside the folder'
+F_NOOUT="${F_HIGH%$'\n'outcome:*}"
 CHECK_OK=$'LCWIPE-1: confirmed — the name is not checked anywhere'
 
 print_test_section "LR1: its stage files"
@@ -134,6 +143,11 @@ for _l in correctness performance red-team rules scope security sre tests; do
     assert_contains "[LR1] its records file is an output" "$_rows" "lens-$_l-output.json"$'\x1f'"stage-output.json@1"
     assert_contains "[LR1] its result is a v2 result" "$_rows" "stage-output.json@1"
     assert_eq "[LR1] no routed-findings or reply file" "0" "$(grep -cE 'review-lens-routed|review-lens-reply' "$M" || true)"
+    declare -A _ld=(); zb_manifest_records_decl_v _ld "$M"
+    for _t in finding suspicion note; do
+        assert_contains "[LR1] the $_l lens's $_t requires an outcome of each new one (outcome!)" " ${_ld[type.finding.$_t.fields]:-} " " outcome! "
+    done
+    unset _ld
 done
 _vals="$(sort <<< "${_px%$'\n'}")"
 assert_eq "[LR1] ...each prefix distinct" "$(sort -u <<< "$_vals" | wc -l | tr -d ' ')" "$(wc -l <<< "$_vals" | tr -d ' ')"
@@ -177,7 +191,7 @@ assert_eq "[LR3d] ...and loses its reason" "" "$(_recs correctness '.records[0].
 
 print_test_section "LR4: a suspicion"
 rm -rf "$A"
-SUS=$'LCNAME: open — the name may come from the issue text — ACCEPTED IF: it is read from the index only\ntype: suspicion\nseverity: medium\ncategory: input\nintroduced: true\ntrigger: an issue body holding a slash\nfix: test\nconfirm_by: a test that passes a name with a slash\nquote: core/x.sh | rm -rf "$dir/$name"'
+SUS=$'LCNAME: open — the name may come from the issue text — ACCEPTED IF: it is read from the index only\ntype: suspicion\nseverity: medium\ncategory: input\nintroduced: true\ntrigger: an issue body holding a slash\nfix: test\nconfirm_by: a test that passes a name with a slash\nquote: core/x.sh | rm -rf "$dir/$name"\noutcome: no input can make the change act outside what it is asked'
 _A1="$SUS"; _A2=$'LCNAME-1: confirmed — it is not proven either way'; _lens correctness 1
 assert_eq "[LR4] a record, proven false, saying what would confirm it" "suspicion|false|a test that passes a name with a slash" \
     "$(_recs correctness '.records[] | select(.kind == "finding") | "\(.fields.type)|\(.fields.proven)|\(.fields.confirm_by)"')"
@@ -214,7 +228,7 @@ _A1="$F_HIGH"; _A2=$'LCWIPE-1: closed — the change now checks the name'; _lens
 assert_eq "[LR7] a finding the check closes fails nothing" "closed|pass" "$(_recs correctness '.records[] | select(.id == "LCWIPE-1") | .state')|$(_res correctness .outcome)"
 
 print_test_section "LR8: a quote not in the change"
-F_BAD=$'LCLOW: open — a low thing — ACCEPTED IF: it is gone\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: any run\nfix: change\nquote: core/x.sh | this line is nowhere at all'
+F_BAD=$'LCLOW: open — a low thing — ACCEPTED IF: it is gone\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: any run\nfix: change\nquote: core/x.sh | this line is nowhere at all\noutcome: no input can make the change act outside what it is asked'
 # The check answers every finding it is shown, the unchecked one too (audit D7).
 CHECK_BAD=$'LCLOW-1: confirmed — it can happen'
 rm -rf "$A"; _A1="$F_HIGH"$'\n\n'"$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"$'\n\n'"$CHECK_BAD"; _lens correctness
@@ -271,8 +285,8 @@ rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness 1; _lens correctn
 assert_eq "[LR9] one finding, one id" "1|LCWIPE-1" "$(_recs correctness '[.records[] | select(.kind == "finding")] | length')|$(_recs correctness '[.records[] | select(.kind == "finding")][0].id')"
 
 print_test_section "LR10: the same line, another claim"
-F_LOW=$'LCNAME: open — the name is not trimmed — ACCEPTED IF: the name is trimmed\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: a name with spaces\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"'
-F_SEC=$'LCPATH: open — a name with ../ deletes outside the folder — ACCEPTED IF: the name cannot leave the folder\ntype: finding\nseverity: critical\ncategory: security\nintroduced: true\ntrigger: a caller passes ../x\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"'
+F_LOW=$'LCNAME: open — the name is not trimmed — ACCEPTED IF: the name is trimmed\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: a name with spaces\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"\noutcome: no input can make the change act outside what it is asked'
+F_SEC=$'LCPATH: open — a name with ../ deletes outside the folder — ACCEPTED IF: the name cannot leave the folder\ntype: finding\nseverity: critical\ncategory: security\nintroduced: true\ntrigger: a caller passes ../x\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"\noutcome: no input can make the change act outside what it is asked'
 rm -rf "$A"; _A1="$F_LOW"; _A2=$'LCNAME-1: confirmed — it can happen'; _lens correctness 1
 _A1="$F_SEC"; _A2=$'LCPATH-1: confirmed — it can happen'; _lens correctness 2
 assert_eq "[LR10] the same line, record and kind to fix is the same claim, whatever its words or severity (audit A2): one record" "1|LCNAME-1" \
@@ -377,6 +391,55 @@ _RL_REC=""; _RL_FILES=()
 _rl_hold '[]' > /dev/null 2>&1; _rcb=$?
 assert_eq "[RLB1] a message past the size of one argument is held to the rules" "0|" "$_rcb|${_ZB_REC_HOLD_WHY:-}"
 unset _RL_MSG _pad
+
+print_test_section "LR19: a finding names the outcome it threatens"
+_OUT=$'\noutcome: no name a caller passes can remove anything outside the folder'
+_TOLD="outcome: <what this problem threatens, stated so that every case of it is covered>"
+rm -rf "$A"; _A1="$F_NOOUT"; _A2="$F_HIGH"; _A3="$CHECK_OK"; _lens correctness
+assert_contains "[LR19] the prompt asks for it" "$(cat "$_P.1")" "$_TOLD"
+assert_eq "[LR19] ...and its field list never says it is optional (what the reader requires, the call is told)" "0" "$(grep -c 'outcome (optional)' "$_P.1" || true)"
+assert_contains "[LR19] one with no outcome is asked again, in the prompt's words" "$(cat "$_P.2" 2>/dev/null)" "LCWIPE has no outcome: $_TOLD"
+assert_eq "[LR19] ...and the outcome given then is kept" "no name a caller passes can remove anything outside the folder" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.outcome // "none"')"
+assert_eq "[LR19] no finding is kept without one" "0" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding" and (.fields.type | IN("finding", "suspicion", "note")) and ((.fields.outcome // "") == ""))] | length')"
+
+print_test_section "LR20: the fixer is shown the outcome"
+# What build is shown: the change's maker, so a finding about the change waits on it.
+_build_shown() {
+    local _kd="" _o="" _mk=""
+    zb_manifest_kinds_v _kd "$REPO_ROOT/config/stages/build.yaml" || return 1
+    # The makers, worked out by the engine's own code from the stages' files.
+    declare -F zb_records_makers_v >/dev/null 2>&1 || source "$REPO_ROOT/scripts/lib/records-seen.sh"
+    zb_records_makers_v _mk "$REPO_ROOT/plugins" build lens-correctness
+    zb_rec_render_sections_v _o build "$_kd" "$_mk" "change:build" "" build \
+        "$A/build-output.json" "$A/lens-correctness-output.json" || return 1
+    printf '%s' "$_o"
+}
+_shown="$(_build_shown 2>/dev/null)"
+assert_contains "[LR20] build is shown the finding's outcome" "$_shown" "outcome: no name a caller passes can remove anything outside the folder"
+_af=""; zb_record_answer_form_v _af "change"
+assert_contains "[LR20] ...and told it is fixed only when every case is" "$_af" "A finding that names an outcome is fixed only when every case of it is: not only the one it quotes."
+
+print_test_section "LR21: the same kind as an earlier finding"
+_SAME=$'LCDOTS: open — a name of .. leaves the folder — ACCEPTED IF: the name is checked before the rm\ntype: finding\nseverity: high\ncategory: logic\nintroduced: true\ntrigger: a caller passes .. on a normal run\nfix: change\nsame_as: LCWIPE-1\nquote: core/x.sh | printf done'"$_OUT"
+_A1="$_SAME"; _A2=$'LCDOTS-1: confirmed — the name is not checked\nLCWIPE-1: closed — the empty name is now refused'; _A3=""; _lens correctness 2
+assert_eq "[LR21] the finding names the earlier one" "LCWIPE-1" \
+    "$(_recs correctness '[.records[] | select(.fields.same_as? != null)][0].fields.same_as // "none"')"
+_shown="$(_build_shown 2>/dev/null)"
+assert_contains "[LR21] build is told the first fix covered the case, not the outcome" "$_shown" \
+    "same kind as LCWIPE-1: its fix covered the case, not the outcome"
+assert_eq "[LR21] ...the earlier one closed" "closed" "$(_recs correctness '.records[] | select(.id == "LCWIPE-1") | .state')"
+assert_contains "[LR21] ...and shown in full too" "$_shown" "- LCWIPE-1 (closed"
+_BADSAME="${_SAME//LCDOTS/LCELSE}"; _BADSAME="${_BADSAME//same_as: LCWIPE-1/same_as: LSWORK-1}"
+# A real finding LSWORK-1, lens-scope's: the refusal can come only from its being no finding of this lens's.
+rm -rf "$A"; mkdir -p "$A"; _ch21="$(zb_test_change_record "$A" core/x.sh)"; _lsw=""
+zb_rec_new_v _lsw "$A/lens-scope-output.json" lens-scope finding LSWORK "the change edits a file nothing asked for" \
+    "$(jq -cn --arg i "$_ch21" '{type: "finding", severity: "medium", introduced: true, about: $i, fix: "change", quote: "core/x.sh | x", outcome: "nothing outside the issue is changed"}')" > /dev/null
+assert_eq "[LR21] (fixture) LSWORK-1 is a real finding, lens-scope's" "LSWORK-1" "$_lsw"
+_A1="$_BADSAME"; _A2="${_BADSAME//same_as: LSWORK-1/same_as: }"; _A3=""; _lens correctness
+assert_contains "[LR21] same_as naming no finding of the lens's own is asked again, saying so" "$(cat "$_P.2" 2>/dev/null)" \
+    "LCELSE names LSWORK-1 on same_as: and it is no finding of yours"
 
 cleanup_test_env
 print_test_results

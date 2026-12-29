@@ -27,6 +27,9 @@
 #             change does, so a reply's take asks the model again
 # D13 [change] an optional field is read as written, never as a file pattern:
 #              run where a file matches quote? (quotes), it stays quote
+# D15 [change] a field marked field! is required of every record made new, and
+#              a record written before it was asked for still holds; the type's
+#              field list a prompt shows names it required, never optional
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -135,6 +138,26 @@ print_test_section "D13: field names are never file patterns"
 mkdir -p "$TEST_TEMP_DIR/globdir"; : > "$TEST_TEMP_DIR/globdir/quotes"
 _r13="$(cd "$TEST_TEMP_DIR/globdir" && _ZB_REC_DECLS=() && _new_to _r "$A/maker-output.json" maker finding MKGLOB "{\"type\":\"checked\",$K,\"check\":\"c\",\"quote\":\"a | b\"}" && printf '%s' "$_r")"
 assert_eq "[D13] quote? stays the field quote where a file named quotes is" "0|MKGLOB-1|" "$_r13"
+
+print_test_section "D15: field! is required of new records, and old ones hold"
+mkdir -p "$P/agent/keeper"
+_keeper() {   # <check field as declared> — keeper's stage file, declarations read again
+    printf 'id: keeper\nkind: agent\nid_prefix: KP\nrecords:\n  creates: [finding]\n  types:\n    finding:\n      marked:\n        description: "a finding of keeper'"'"'s"\n        raise_when: "never"\n        fields: [about, fix, %s]\n' "$1" > "$P/agent/keeper/manifest.yaml"
+    zb_test_stage_of "$P/agent/keeper/manifest.yaml"; _ZB_REC_DECLS=()
+}
+_keeper 'check?'
+_new_to _r "$A/keeper-output.json" keeper finding KPOLDS "{\"type\":\"marked\",$K}"
+assert_eq "[D15] written before the field was asked for: no check" "0|KPOLDS-1|" "$_r"
+_keeper 'check!'
+_new_to _r "$A/keeper-output.json" keeper finding KPNEWS "{\"type\":\"marked\",$K}"
+assert_eq "[D15] a record made new without a field marked ! is refused" "1" "${_r%%|*}"
+assert_contains "[D15] ...naming the field" "$_r" "needs check"
+_new_to _r "$A/keeper-output.json" keeper finding KPNEWS "{\"type\":\"marked\",$K,\"check\":\"c\"}"
+assert_eq "[D15] ...with it, written, the old record beside it still holding" "0|KPNEWS-1|" "$_r"
+declare -F _zb_records_types_v >/dev/null 2>&1 || source "$REPO_ROOT/scripts/lib/records-seen.sh"
+declare -A _d15=(); zb_manifest_records_decl_v _d15 "$ZBUILD_STAGES_ROOT/keeper.yaml"
+_t15=""; _zb_records_types_v _t15 _d15 finding any
+assert_contains "[D15] the field list a prompt shows names it required" "$_t15" "Fields: about, fix, check."
 
 cleanup_test_env
 print_test_results

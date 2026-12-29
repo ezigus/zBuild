@@ -52,15 +52,15 @@ records:
       finding:
         description: "a problem in the change, graded on your scale (severity), with its category, whether the change introduced it, what makes it happen (trigger) and what must change (fix)"
         raise_when: "never"
-        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?]
+        fields: [severity, introduced, about, fix, outcome!, same_as?, category?, trigger?, quote?, unchecked?]
       suspicion:
         description: "a problem you suspect and could not confirm (proven false), with what would confirm it or rule it out (confirm_by)"
         raise_when: "never"
-        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?, proven?, confirm_by?]
+        fields: [severity, introduced, about, fix, outcome!, same_as?, category?, trigger?, quote?, unchecked?, proven?, confirm_by?]
       note:
         description: "a problem you do not hold against the change: the code before the change already did it, or it is below the severity this run fails on; it waits on nothing, and a person reads it"
         raise_when: "never"
-        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?, reason?]
+        fields: [severity, introduced, about, fix, outcome!, same_as?, category?, trigger?, quote?, unchecked?, reason?]
       question:
         description: "words of the issue that could be read two ways, with the reading you assumed"
         raise_when: "never"

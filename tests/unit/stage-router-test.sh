@@ -193,7 +193,7 @@ assert_eq "[SR7] all 31 of build's own changes are in its message" "31" \
 # ── SR8 ──────────────────────────────────────────────────────────────────────
 LZ="$ART/lens-correctness-output.json"; _l8=""
 zb_rec_new_v _l8 "$LZ" lens-correctness finding LCWIPE "an empty name wipes the folder" \
-    "$(jq -cn --arg c "$_c" '{type: "finding", severity: "high", introduced: true, about: $c, fix: "change"}')" > /dev/null
+    "$(jq -cn --arg c "$_c" '{type: "finding", severity: "high", introduced: true, about: $c, fix: "change", outcome: "no case of it happens"}')" > /dev/null
 _update_stage_status "$STATE/pipeline-state.json" lens-correctness complete >/dev/null 2>&1
 _lidx="$(_inputs_resolve_stage lens-correctness "$PROOT" "$STATE")"
 _lpw="$(_stage_block_previous_work lens-correctness "$STATE" "$PROOT" "$_lidx" "")"

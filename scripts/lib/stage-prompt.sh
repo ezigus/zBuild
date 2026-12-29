@@ -460,7 +460,7 @@ not-mine — it holds, and the change it needs is of another kind than yours: na
 $_fd"
     _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
 <its id>: wrong — <why it does not hold>
-What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's.
+What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's. A finding that names an outcome is fixed only when every case of it is: not only the one it quotes.
 Answer fixed for what you changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. A finding whose change is of your kind is yours, even when it needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.${other}
 ${_own}
 An answer to a finding of yours has no fix: line. While you still find it, leave it as it is."

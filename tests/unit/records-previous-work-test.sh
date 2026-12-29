@@ -292,7 +292,7 @@ _no "[W11] ...and names none itself: a renamed word cannot go stale there" "$_rl
 
 # ── W15 ──────────────────────────────────────────────────────────────────────
 _l15=""; zb_rec_new_v _l15 "$ART/lens-security-output.json" lens-security finding LYPATH "a path from the issue reaches rm unchecked" \
-    '{"type":"finding","severity":"high","introduced":true,"category":"path","trigger":"any run","quote":"core/guard.sh | rm -rf \"$dir\"","about":"BUSTEP-4","fix":"change"}' > /dev/null
+    '{"type":"finding","severity":"high","introduced":true,"category":"path","trigger":"any run","quote":"core/guard.sh | rm -rf \"$dir\"","about":"BUSTEP-4","fix":"change", "outcome": "no case of it happens"}' > /dev/null
 assert_contains "[W15] build is shown a lens's finding for the code" "$(_pw build)" "- $_l15 (answer this): a path from the issue reaches rm unchecked"
 assert_contains "[W15] ...under the description of its kind (#2860: each kind described once)" "$(_pw build)" "### finding: a problem with one record"
 

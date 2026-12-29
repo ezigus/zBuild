@@ -69,9 +69,9 @@ source "$REPO_ROOT/scripts/lib/record-file.sh"
 B4A="$TEST_TEMP_DIR/b4/artifacts"; mkdir -p "$B4A"
 L1="$B4A/lens-correctness-output.json"; L2="$B4A/lens-sre-output.json"
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L1" lens-correctness finding LCNAME 'a <i>misleading</i> name — ACCEPTED IF: the name says what it holds' \
-    '{"type": "finding", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "about": "DSSTEP-1", "fix": "change", "quote": "core/x.sh | x=1"}' >/dev/null 2>&1
+    '{"type": "finding", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "about": "DSSTEP-1", "fix": "change", "outcome": "no case of it happens", "quote": "core/x.sh | x=1"}' >/dev/null 2>&1
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L2" lens-sre finding LEEVNT 'no event on failure — ACCEPTED IF: a failure is logged' \
-    '{"type": "finding", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
+    '{"type": "finding", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "outcome": "no case of it happens", "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
 # The lens's own code makes them notes, each with its reason (rl_notes, audit D6).
 source "$REPO_ROOT/plugins/agent/review-lens/lib/records.sh"
 for _lf in "$L1:lens-correctness" "$L2:lens-sre"; do
@@ -98,7 +98,7 @@ assert_not_contains "[B4] escaped" "$_body4" "<i>"
 # an @, a # or GH- before a digit, and :// are stopped as md-text.sh stops them.
 L3="$TEST_TEMP_DIR/lens-security-output.json"
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L3" lens-security finding LYMENT 'cc @octocat about octo/repo#12, GH-7 and https://evil.example/a — ACCEPTED IF: x' \
-    '{"type": "note", "severity": "low", "category": "ops", "introduced": false, "trigger": "a run", "about": "DSSTEP-1", "fix": "change", "quote": "core/z.sh | z=3"}' >/dev/null 2>&1
+    '{"type": "note", "severity": "low", "category": "ops", "introduced": false, "trigger": "a run", "about": "DSSTEP-1", "fix": "change", "outcome": "no case of it happens", "quote": "core/z.sh | z=3"}' >/dev/null 2>&1
 _l4m="$(_pr_open_review_findings "$L3")"
 for _raw in "@octocat" "#12" "GH-7" "https://"; do assert_not_contains "[B4] a lens's $_raw links or mentions nothing" "$_l4m" "$_raw"; done
 assert_contains "[B4] ...the words still there" "$_l4m" "octocat"

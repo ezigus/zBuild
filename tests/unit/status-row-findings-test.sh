@@ -24,6 +24,18 @@
 #             whose verdict is pass lists what it raised and is still open
 # W19 [change] (D-3) a lens's row (a map member, given its result) lists the
 #             lens's open records
+# W20 [change] an open question only the issue's author can settle (its fix is
+#             the issue's text) is flagged on its row, so it stands out: needs
+#             you: edit the issue; a finding about the change is not
+# W21 [change] a question closed is not flagged
+# W22 [change] the questions section flags it the same way, in markdown and on
+#             a terminal
+# W23 [change] a question about a record of the issue's own words is flagged,
+#             whatever its fix names
+# W24 [change] a fix word is read as written, never as a file pattern: req*,
+#             where a file named requirement is, is not flagged
+# W25 [change] with no makers handed to it, the questions section works them
+#             out from the run's template, and still flags
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -196,11 +208,55 @@ assert_contains "[W18] a try that passed lists what it raised and is still open"
 S19="$TEST_TEMP_DIR/state19"; A19="$S19/artifacts"; mkdir -p "$A19"
 _ch19="$(ZBUILD_RUN_ID=r19 ZBUILD_STAGE_TRY=1 zb_test_change_record "$A19" core/x.sh)"
 ZBUILD_RUN_ID=r19 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$A19/lens-correctness-output.json" lens-correctness finding LCROWS "LENS-ROW-OPEN" \
-    "$(jq -cn --arg i "$_ch19" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "change", quote: "core/x.sh | x"}')" > /dev/null
+    "$(jq -cn --arg i "$_ch19" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "change", quote: "core/x.sh | x", outcome: "no input breaks x"}')" > /dev/null
 stage_result_write "$A19/lens-correctness-output.json" fail "one finding"
 w19="$( export ZBUILD_INPUTS_FLOW="build lens-correctness"
     rsc_render_row "$S19" "$(_row 4.2.1 lens-correctness fail "$(jq -cn --arg r "$A19/lens-correctness-output.json" '{member: true, result_path: $r}')")" )"
 assert_contains "[W19] a lens's row lists the lens's open records" "$w19" "LENS-ROW-OPEN"
+
+# ── W20 / W21 ────────────────────────────────────────────────────────────────
+S20="$TEST_TEMP_DIR/state20"; A20="$S20/artifacts"; mkdir -p "$A20"
+_ch20="$(ZBUILD_RUN_ID=r20 ZBUILD_STAGE_TRY=1 zb_test_change_record "$A20" core/x.sh)"
+_q20=""; _f20=""
+ZBUILD_RUN_ID=r20 ZBUILD_STAGE_TRY=1 zb_rec_new_v _q20 "$A20/lens-scope-output.json" lens-scope finding LSDRYR "a failed dry run may or may not be reported; ASSUMED: it is" \
+    "$(jq -cn --arg i "$_ch20" '{type: "question", about: $i, fix: "issue-text", quote: "When any job of the release workflow fails"}')" > /dev/null
+ZBUILD_RUN_ID=r20 ZBUILD_STAGE_TRY=1 zb_rec_new_v _f20 "$A20/lens-scope-output.json" lens-scope finding LSWORK "SCOPE-CHANGE-OPEN" \
+    "$(jq -cn --arg i "$_ch20" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "change", quote: "core/x.sh | x", outcome: "nothing outside the issue is changed"}')" > /dev/null
+stage_result_write "$A20/lens-scope-output.json" pass "one question"
+mkdir -p "$S20/saved"; cp "$A20/lens-scope-output.json" "$S20/saved/"   # saved, so its id shows
+# The run's makers, worked out by the engine's own code from its stages' files.
+_mk20() { export ZBUILD_INPUTS_FLOW="hydrate build lens-scope"
+    zb_records_makers_v ZBUILD_RECORDS_MAKERS "$REPO_ROOT/plugins" hydrate build lens-scope; export ZBUILD_RECORDS_MAKERS; }
+_w20() { ( _mk20
+    rsc_render_row "$S20" "$(_row 4.2.6 lens-scope pass "$(jq -cn --arg r "$A20/lens-scope-output.json" '{member: true, result_path: $r}')")" ); }
+w20="$(_w20)"
+assert_contains "[W20] an open question about the issue's words is flagged: needs you" "$w20" "needs you: edit the issue"
+assert_eq "[W20] ...once, for the question alone, not the finding about the change" "1" "$(grep -o 'needs you: edit the issue' <<< "$w20" | wc -l | tr -d ' ')"
+assert_contains "[W20] ...beside its id" "$w20" "**LSDRYR-1** (open): **needs you: edit the issue**"
+q22="$( _mk20; _o=""; open_items_questions_v _o "$S20"; printf '%s' "$_o" )"
+assert_contains "[W22] the questions section flags it beside its id" "$q22" 'LSDRYR\-1: **needs you: edit the issue**'
+assert_contains "[W22] ...and on a terminal" "$( _mk20; open_items_questions_text "$S20" )" "LSDRYR-1: needs you: edit the issue"
+q25="$( unset ZBUILD_RECORDS_MAKERS _TPL_STAGES; export ZBUILD_INPUTS_FLOW="hydrate build lens-scope"; _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/simple.yaml"
+    _o=""; open_items_questions_v _o "$S20"; printf '%s' "$_o" )"
+assert_contains "[W25] with no makers handed to it, the questions section works them out and still flags" "$q25" 'LSDRYR\-1: **needs you: edit the issue**'
+ZBUILD_RUN_ID=r20 ZBUILD_STAGE_TRY=2 zb_rec_move "$A20/lens-scope-output.json" lens-scope "$_q20" closed '{"text": "the issue now says dry runs are not reported"}' > /dev/null
+cp "$A20/lens-scope-output.json" "$S20/saved/"
+w21="$(_w20)"
+assert_eq "[W21] a question closed is not flagged" "0" "$(grep -c 'needs you: edit the issue' <<< "$w21" || true)"
+assert_contains "[W21] ...while the finding about the change still shows" "$w21" "SCOPE-CHANGE-OPEN"
+_ht23=""; _q23=""
+ZBUILD_RUN_ID=r20 ZBUILD_STAGE_TRY=1 zb_rec_new_v _ht23 "$A20/hydrate-output.json" hydrate issue-text HYTEXT "the issue's title and body" \
+    '{"type": "body", "form": "title and body", "parts": ["When any job fails, the run fails"]}' > /dev/null
+ZBUILD_RUN_ID=r20 ZBUILD_STAGE_TRY=3 zb_rec_new_v _q23 "$A20/lens-scope-output.json" lens-scope finding LSABOU "which job counts is not said; ASSUMED: every job" \
+    "$(jq -cn --arg i "$_ht23" '{type: "question", about: $i, fix: "change", quote: "When any job fails"}')" > /dev/null
+cp "$A20/lens-scope-output.json" "$A20/hydrate-output.json" "$S20/saved/"
+w23="$(_w20)"
+assert_contains "[W23] a question about the issue's own words is flagged, though its fix names the change" "$w23" "**LSABOU-1** (open): **needs you: edit the issue**"
+
+mkdir -p "$TEST_TEMP_DIR/glob24"; : > "$TEST_TEMP_DIR/glob24/requirement"
+_a24="$( zb_records_makers_v ZBUILD_RECORDS_MAKERS "$REPO_ROOT/plugins" intake; cd "$TEST_TEMP_DIR/glob24" || exit 1; _a=""
+    zb_records_author_v _a 'req*' ""; printf '%s' "$_a" )"
+assert_eq "[W24] a fix word req*, where a file named requirement is, is not flagged" "0" "$_a24"
 
 print_test_results
 exit $((FAIL > 0))

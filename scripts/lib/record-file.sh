@@ -143,8 +143,10 @@ def declerr($d):
          | if $t == null then null
            elif $T[$t] == null then "\($r.id): \($t) is no \($r.kind) type this file holds"
            else ($r.fields | keys - ["type"]) as $have
-             | [$T[$t].req[] | . as $f | select(($have | index($f)) == null)] as $miss
-             | [$have[] | . as $f | select((($T[$t].req + $T[$t].opt + (kind($r.kind).every_type // [])) | index($f)) == null)] as $extra
+             # A field! is required of a record this write makes new (born under its stamp).
+             | ($T[$t].req + (if ($r.born // "") | startswith($stamp + ".") then $T[$t].new // [] else [] end)) as $rq
+             | [$rq[] | . as $f | select(($have | index($f)) == null)] as $miss
+             | [$have[] | . as $f | select((($T[$t].req + $T[$t].opt + ($T[$t].new // []) + (kind($r.kind).every_type // [])) | index($f)) == null)] as $extra
              | if ($miss | length) > 0 then "\($r.id): a \($t) needs \($miss | join(", "))"
                elif ($extra | length) > 0 then "\($r.id): a \($t) has no field \($extra | join(", "))"
                else null end end end)

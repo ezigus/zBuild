@@ -99,10 +99,18 @@ severity: <low, medium, high or critical>
 category: <a short category, e.g. logic, injection, coverage>
 introduced: <true if this change introduced or worsened it, or did not do what the issue or plan asked of it; false if the code before the change already did this and nothing asked this change to change it>
 trigger: <what makes it happen on a real run>
+outcome: <what this problem threatens, stated so that every case of it is covered>
 ${_fl}
 quote: <file> | <the exact line that shows it, copied from the file as it is now, or a line the change removed>
 - fix: names the kind that must change; the record it is about is filled
   in from the quote.
+- outcome: names what the problem threatens, never only this case. Not this:
+  outcome: an @ in a title mentions someone
+  but this:
+  outcome: no text from outside the repository can notify or impersonate anyone
+  The fix is made for it, every case at once.
+- A finding of the same kind as one of yours raised before (that fix covered its
+  case, not the outcome) names it: same_as: <that finding's id>.
 - The quote is checked against its file and the change: a finding whose quote is
   not there is asked about again. Copy it exactly, on one line; nothing in your
   answer is escaped.

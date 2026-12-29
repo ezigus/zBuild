@@ -98,6 +98,8 @@ field finding work string
 field finding judged string
 field finding answered string
 field finding category string
+field finding outcome string
+field finding same_as string holds=id
 field finding introduced boolean
 field finding trigger string
 field finding unchecked string
