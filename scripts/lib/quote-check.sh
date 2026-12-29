@@ -5,8 +5,8 @@
 # config/quote-places.txt); the type's stage file lists the places it may
 # name. The check refuses a place the type does not list, naming those it
 # does in the words the prompt shows, and looks in that place with its one
-# strictness: a line place, within one line of the file; a words place, whole
-# words. A quote with no label is read as its type's places, in order.
+# strictness: a line place, a whole line of the file (spacing aside); a words
+# place, whole words. A quote with no label is read as its type's places, in order.
 #
 # Where it looks, as the stage hands it on (else found here, once):
 #   ZB_QUOTE_REPO         the code now (ZBUILD_REPO_ROOT, else the folder)
@@ -42,7 +42,10 @@ _zb_qc_base_commit_v() {
     _zqb="$ZB_QUOTE_BASE_COMMIT"
 }
 
-# _zb_qc_lines <why_var> <where> <path> <text> — <text> within one line of
+# _zb_qc_whole <line> <text> — rc 0 when <text> is <line>, spacing and marks aside.
+_zb_qc_whole() { _judge_holds "$1" "$2" && _judge_holds "$2" "$1"; }
+
+# _zb_qc_lines <why_var> <where> <path> <text> — <text> a whole line of
 # <path> now, or before the change; ZB_QUOTE_LINE the line.
 _zb_qc_lines() {
     local -n _zql="$1"; local _w="$2" _p="$3" _t="$4" _repo="${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}" _b _body _l
@@ -60,21 +63,19 @@ _zb_qc_lines() {
         [[ -f "$_repo/$_p" ]] || { _zql="names $_p, which is not a file of the repository"; return 1; }
         _body="$(<"$_repo/$_p")"
     fi
-    # One line at a time, so a match never spans two.
     while IFS= read -r _l || [[ -n "$_l" ]]; do
-        _judge_holds "$_l" "$_t" && { ZB_QUOTE_LINE="$_l"; return 0; }
+        _zb_qc_whole "$_l" "$_t" && { ZB_QUOTE_LINE="$_l"; return 0; }
     done <<< "$_body"
-    _zql="is not in $_p${_w/#before/ as it was before this change}, on one line: $_t"
-    [[ "$_w" == before ]] || _zql="is not in $_p, on one line: $_t"
+    _zql="is not a whole line of $_p: $_t — copy one line of it, whole"
+    [[ "$_w" == before ]] && _zql="is not a whole line of $_p as it was before this change: $_t — copy one line of it, whole"
     return 1
 }
 
-# _zb_qc_added <why_var> <path> <text> — <text> a line this change added to
-# <path>, or a piece of exactly one; ZB_QUOTE_LINE that whole line. With no
-# commit before the change, a line of the file.
+# _zb_qc_added <why_var> <path> <text> — <text> a whole line this change
+# added to <path>; ZB_QUOTE_LINE that line. With no commit before the change,
+# a line of the file.
 _zb_qc_added() {
     local -n _zqa="$1"; local _p="$2" _t="$3" _repo="${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}" _b _l _c _q _u=""
-    local -a _add=() _hit=()
     _zb_qc_base_commit_v _b
     [[ -n "$_b" ]] || { _zb_qc_lines _zqa now "$_p" "$_t"; return; }
     if [[ -z "${_ZB_QC_ADDED[$_b|$_p]+x}" ]]; then
@@ -84,25 +85,20 @@ _zb_qc_added() {
         done < <(GIT_LITERAL_PATHSPECS=1 git -C "$_repo" diff -U0 --no-color --no-ext-diff "$_b" -- "$_p" 2>/dev/null)
         _ZB_QC_ADDED[$_b|$_p]="$_c"
     fi
-    _c="${_ZB_QC_ADDED[$_b|$_p]}"
-    while [[ -n "$_c" ]]; do _add+=("${_c%%$'\x1e'*}"); _c="${_c#*$'\x1e'}"; done
     [[ "$_t" == *\\* ]] && _judge_unescape_v _u "$_t"
     for _q in "$_t" ${_u:+"$_u"}; do
-        _hit=()
-        for _l in ${_add[@]+"${_add[@]}"}; do
-            _judge_holds "$_l" "$_q" || continue
-            _judge_holds "$_q" "$_l" && { ZB_QUOTE_LINE="$_l"; return 0; }   # the whole line
-            _hit+=("$_l")
+        _c="${_ZB_QC_ADDED[$_b|$_p]}"
+        while [[ -n "$_c" ]]; do
+            _l="${_c%%$'\x1e'*}"; _c="${_c#*$'\x1e'}"
+            _zb_qc_whole "$_l" "$_q" && { ZB_QUOTE_LINE="$_l"; return 0; }
         done
-        (( ${#_hit[@]} == 1 )) && { ZB_QUOTE_LINE="${_hit[0]}"; return 0; }
     done
-    (( ${#_hit[@]} > 1 )) && { _zqa="is part of more than one line this change added in $_p: $_t — quote the whole line"; return 1; }
     if [[ -f "$_repo/$_p" ]]; then
         while IFS= read -r _l || [[ -n "$_l" ]]; do
-            _judge_holds "$_l" "$_t" && { ZB_QUOTE_LINE="$_l"; _zqa="is in a line that was there before this change: $_l"; return 1; }
+            _zb_qc_whole "$_l" "$_t" && { ZB_QUOTE_LINE="$_l"; _zqa="is a line that was there before this change: $_l — quote a line this change added"; return 1; }
         done < "$_repo/$_p"
     fi
-    _zqa="is in no line this change added in $_p: $_t"
+    _zqa="is not a whole line this change added in $_p: $_t — copy one line you added, whole"
     return 1
 }
 
@@ -123,11 +119,16 @@ _zb_qc_in() {
     case "${_ZB_QP_MATCH[$_p]:-}" in
         line)
             _judge_quote_split "$_b" || { _zqi="is not $_says"; return 1; }
+            local -a _ws=(); read -r -a _ws <<< "$_jqs_txt"
+            (( ${#_ws[@]} >= 3 )) || { _zqi="is not a line of at least three words: $_jqs_txt"; return 1; }
+            # shellcheck disable=SC2053  # a narrowing's pattern is meant to match
+            [[ "$_e" != *.* || "${_ZB_QP_HOW[$_e]}" == + || "$_jqs_path" == ${_ZB_QP_HOW[$_e]} ]] \
+                || { _zqi="names $_jqs_path: quote $_says"; return 1; }
             if [[ "${_ZB_QP_FILES[$_p]:-}" == tests ]]; then
                 declare -F zb_is_test_path >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/test-paths.sh"
                 zb_is_test_path "$_jqs_path" "${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-}}" || { _zqi="names $_jqs_path, which is no test file"; return 1; }
             fi
-            if [[ "$_e" == *.added ]]; then _zb_qc_added _zqi "$_jqs_path" "$_jqs_txt"
+            if [[ "${_ZB_QP_HOW[$_e]:-}" == + ]]; then _zb_qc_added _zqi "$_jqs_path" "$_jqs_txt"
             else _zb_qc_lines _zqi "${_ZB_QP_IN[$_p]}" "$_jqs_path" "$_jqs_txt"; fi ;;
         words)
             if [[ "${_ZB_QP_IN[$_p]}" == record ]]; then

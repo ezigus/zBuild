@@ -10,10 +10,13 @@
 # QC1 [change] each label is looked up in its own place, and found there
 # QC2 [change] a place the type does not list is refused, naming the forms it may use
 # QC3 [change] each place looks only there: a line of another place, or words
-#              that are not there, are refused
+#              that are not there, are refused; a line place takes a whole line
+#              (spacing aside), never a piece of one
 # QC4 [change] code narrowed to the lines this change added takes only such a
-#              line: a line that was there before, or a piece of more than one
-#              added line, is refused
+#              line, whole: a line that was there before, or a piece of an added
+#              line, is refused
+# QC7 [change] a line place takes a line of at least three words; code
+#              narrowed to a pattern of files takes only a line of those files
 # QC5 [change] a quote with no label is read as its type's places, in the order
 #              listed (how records saved before labels read)
 # QC6 [change] words are matched whole
@@ -33,10 +36,11 @@ export ZBUILD_RUN_ID="quote-check" ZBUILD_STAGE_TRY=1
 R="$(setup_git_temp_repo quote-check)"
 (
     cd "$R" || exit 1
-    printf 'kept_line=1\nold_line=2\n' > a.sh
+    printf 'kept_line = 1\nold_line = 2\nfi\n' > a.sh
     git add -A; git commit -q -m base
     git checkout -q -b feature
-    printf 'kept_line=1\nnew_line=3\nnew_line_two=4\n' > a.sh
+    printf 'kept_line = 1\nnew_line = 3\nnew_line_two = 4\nlong_line = the words of a long line\nfi\n' > a.sh
+    mkdir -p docs/adr; printf 'A run stops at its time limit.\n' > docs/adr/ADR-001-x.md
     mkdir -p tests; printf 'assert_eq "x" "$y"\n' > tests/t-test.sh
     git add -A; git commit -q -m feature
 )
@@ -50,8 +54,8 @@ _c() { local w=""; zb_quote_check_v w "$1" "$2" "${3:-}" && printf 'ok' || print
 
 # ── QC1 ──────────────────────────────────────────────────────────────────────
 print_test_section "QC1: each label, in its place"
-assert_eq "[QC1] code: a line of the code now" "ok" "$(_c 'code: a.sh | new_line=3' 'code')"
-assert_eq "[QC1] code-before: a line of the code before the change" "ok" "$(_c 'code-before: a.sh | old_line=2' 'code-before')"
+assert_eq "[QC1] code: a line of the code now" "ok" "$(_c 'code: a.sh | new_line = 3' 'code')"
+assert_eq "[QC1] code-before: a line of the code before the change" "ok" "$(_c 'code-before: a.sh | old_line = 2' 'code-before')"
 assert_eq "[QC1] test: a line of a test file" "ok" "$(_c 'test: tests/t-test.sh | assert_eq "x" "$y"' 'test')"
 assert_eq "[QC1] issue: the issue's words" "ok" "$(_c 'issue: stops at 345 minutes' 'issue')"
 assert_eq "[QC1] record: words of the record it names" "ok" "$(_c 'record: DSSTEP-1 | adds the flag' 'record')"
@@ -65,32 +69,40 @@ assert_contains "[QC2] a narrowed place names its narrowing" "$(_c 'issue: stops
 
 # ── QC3 ──────────────────────────────────────────────────────────────────────
 print_test_section "QC3: each place looks only there"
-assert_contains "[QC3] a line the change removed is not in the code now" "$(_c 'code: a.sh | old_line=2' 'code')" "no: is not in a.sh, on one line"
-assert_contains "[QC3] a line the change added is not in the code before it" "$(_c 'code-before: a.sh | new_line=3' 'code-before')" "no: is not in a.sh as it was before this change, on one line"
-assert_contains "[QC3] a file that is no test file is not a test" "$(_c 'test: a.sh | new_line=3' 'test')" "no: names a.sh, which is no test file"
+assert_contains "[QC3] a line the change removed is not in the code now" "$(_c 'code: a.sh | old_line = 2' 'code')" "no: is not a whole line of a.sh"
+assert_contains "[QC3] a line the change added is not in the code before it" "$(_c 'code-before: a.sh | new_line = 3' 'code-before')" "no: is not a whole line of a.sh as it was before this change"
+assert_contains "[QC3] a file that is no test file is not a test" "$(_c 'test: a.sh | new_line = 3' 'test')" "no: names a.sh, which is no test file"
+assert_contains "[QC3] a piece of a line is no line" "$(_c 'code: a.sh | long_line = the words' 'code')" "no: is not a whole line of a.sh: long_line = the words"
+assert_eq "[QC3] a whole line, spaced otherwise, is one" "ok" "$(_c 'code: a.sh |   new_line = 3 ' 'code')"
 assert_contains "[QC3] words that are not the issue's" "$(_c 'issue: the run never stops' 'issue')" "no: is not in the issue's words"
 assert_contains "[QC3] words that are not the record's" "$(_c 'record: DSSTEP-1 | removes the flag' 'record')" "no: is not in DSSTEP-1's words"
 assert_contains "[QC3] a record that is not there" "$(_c 'record: DSNONE-9 | adds' 'record')" "no: names DSNONE-9, which is no record"
 
 # ── QC4 ──────────────────────────────────────────────────────────────────────
 print_test_section "QC4: the lines this change added"
-assert_eq "[QC4] a line this change added" "ok" "$(_c 'code: a.sh | new_line=3' 'code.added')"
-assert_contains "[QC4] a line that was there before is refused" "$(_c 'code: a.sh | kept_line=1' 'code.added')" "no: is in a line that was there before this change: kept_line=1"
-assert_contains "[QC4] a piece of more than one added line is refused" "$(_c 'code: a.sh | new_line' 'code.added')" "no: is part of more than one line this change added in a.sh"
-_w=""; zb_quote_check_v _w 'code: a.sh | new_line_t' 'code.added'
-assert_eq "[QC4] a piece of exactly one: its whole line is kept" "new_line_two=4" "$ZB_QUOTE_LINE"
+assert_eq "[QC4] a line this change added" "ok" "$(_c 'code: a.sh | new_line = 3' 'code.added')"
+assert_contains "[QC4] a line that was there before is refused" "$(_c 'code: a.sh | kept_line = 1' 'code.added')" "no: is a line that was there before this change: kept_line = 1"
+assert_contains "[QC4] a piece of an added line is refused" "$(_c 'code: a.sh | long_line = the words' 'code.added')" "no: is not a whole line this change added in a.sh: long_line = the words"
+_w=""; zb_quote_check_v _w 'code: a.sh | new_line_two = 4' 'code.added'
+assert_eq "[QC4] the line found is kept" "new_line_two = 4" "$ZB_QUOTE_LINE"
 
 # ── QC5 ──────────────────────────────────────────────────────────────────────
 print_test_section "QC5: no label"
-assert_eq "[QC5] <file> | <line>: the type's line places, in order" "ok" "$(_c 'a.sh | old_line=2' 'code code-before')"
+assert_eq "[QC5] <file> | <line>: the type's line places, in order" "ok" "$(_c 'a.sh | old_line = 2' 'code code-before')"
 assert_eq "[QC5] words: the type's word places" "ok" "$(_c 'stops at 345 minutes' 'code issue')"
 assert_eq "[QC5] record words with no label: the record it is about" "ok" "$(_c 'adds the flag' 'record' DSSTEP-1)"
-assert_contains "[QC5] <file> | <line> for a type of word places only is refused" "$(_c 'a.sh | new_line=3' 'issue')" \
+assert_contains "[QC5] <file> | <line> for a type of word places only is refused" "$(_c 'a.sh | new_line = 3' 'issue')" \
     "no: is not issue: <the issue's words, as they are>"
 
 # ── QC6 ──────────────────────────────────────────────────────────────────────
 print_test_section "QC6: whole words"
 assert_contains "[QC6] a piece of a word is no word" "$(_c 'issue: run sto' 'issue')" "no: is not in the issue's words"
+
+# ── QC7 ──────────────────────────────────────────────────────────────────────
+print_test_section "QC7: three words; a pattern of files"
+assert_contains "[QC7] a whole line of fewer than three words is no quote" "$(_c 'code: a.sh | fi' 'code')" "no: is not a line of at least three words: fi"
+assert_eq "[QC7] an ADR's line, for code narrowed to ADRs" "ok" "$(_c 'code: docs/adr/ADR-001-x.md | A run stops at its time limit.' 'code.adr')"
+assert_contains "[QC7] another file's line is refused" "$(_c 'code: a.sh | new_line_two = 4 and more' 'code.adr')" "no: names a.sh: quote code: <file> | <a line of an ADR, from docs/adr/>"
 
 cleanup_test_env
 print_test_results

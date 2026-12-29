@@ -8,12 +8,13 @@
 [[ -n "${_ZB_QUOTE_PLACES_LOADED:-}" ]] && return 0
 _ZB_QUOTE_PLACES_LOADED=1
 
-declare -gA _ZB_QP_IN=() _ZB_QP_MATCH=() _ZB_QP_FILES=() _ZB_QP_SAYS=() _ZB_QP_NARROW=()
+declare -gA _ZB_QP_IN=() _ZB_QP_MATCH=() _ZB_QP_FILES=() _ZB_QP_SAYS=() _ZB_QP_NARROW=() _ZB_QP_HOW=()
 _ZB_QP_ALL=""
 
 # zb_quote_places_load — the list into _ZB_QP_*: where each place looks, how it
 # matches, the files it holds, what the prompt shows after its label, and each
-# narrowing's words under <place>.<narrowing>. rc 1 when the list is unreadable.
+# narrowing's words and how it narrows (+, or the files it keeps) under
+# <place>.<narrowing>. rc 1 when the list is unreadable.
 zb_quote_places_load() {
     [[ -n "$_ZB_QP_ALL" ]] && return 0
     local _f="${ZB_QUOTE_PLACES_FILE:-${BASH_SOURCE[0]%/*}/../../config/quote-places.txt}" _p _in _m _fl _nw _says _n
@@ -24,8 +25,9 @@ zb_quote_places_load() {
         _ZB_QP_ALL+="${_ZB_QP_ALL:+ }$_p"
         [[ "$_nw" == - ]] && continue
         while [[ -n "$_nw" ]]; do
-            _n="${_nw%%,*}"; _ZB_QP_NARROW[$_p.${_n%%=*}]="${_n#*=}"
-            [[ "$_nw" == *,* ]] && _nw="${_nw#*,}" || _nw=""
+            _n="${_nw%%;*}"; _ZB_QP_NARROW[$_p.${_n%%:*}]="${_n#*:*:}"
+            _n="${_n#*:}"; _ZB_QP_HOW[$_p.${_nw%%:*}]="${_n%%:*}"
+            [[ "$_nw" == *\;* ]] && _nw="${_nw#*;}" || _nw=""
         done
     done < "$_f"
     [[ -n "$_ZB_QP_ALL" ]]
