@@ -141,8 +141,9 @@ _o="$TEST_TEMP_DIR/unkept-lines"
 acceptance_spec_run "$REPO" "$_o" /dev/null 60 tests/one-test.sh > /dev/null 2>&1
 _k="$TEST_TEMP_DIR/kept-lines"; _kl="$TEST_TEMP_DIR/kept-run.log"
 acceptance_spec_run "$REPO" "$_k" "$_kl" 60 tests/one-test.sh > /dev/null 2>&1
+_files() { local f; for f in "$1".*; do [[ -e "$f" && "$f" != *.rc ]] && { echo yes; return; }; done; echo no; }   # a file of its output, its rc file aside
 assert_eq "[KO7] a run whose log is /dev/null leaves no file of its output; a kept run's log holds it, and no copy" "no|yes|no" \
-    "$(ls "$_o".* 2>/dev/null | grep -v '\.rc$' | grep -c . | sed 's/^0$/no/;s/^[1-9].*/yes/')|$(grep -q 'DSSPEC-1' "$_kl" && echo yes || echo no)|$(ls "$_k".* 2>/dev/null | grep -v '\.rc$' | grep -c . | sed 's/^0$/no/;s/^[1-9].*/yes/')"
+    "$(_files "$_o")|$(grep -q 'DSSPEC-1' "$_kl" && echo yes || echo no)|$(_files "$_k")"
 
 _x() { local _s; printf -v _s '%*s' "$2" ''; printf '%s' "${_s// /$1}"; }
 
