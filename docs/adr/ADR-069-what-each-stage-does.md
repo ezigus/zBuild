@@ -66,7 +66,7 @@ First in every run, with no model call. It puts the issue's earlier outputs back
 
 ### §7 — issue-acceptance: the change against the issue itself
 
-Judges the finished change against every requirement and limit in the issue's own words, not the SPECs: `unmet`, `broken-limit`, `unasked` (a part of the change no requirement asks for), and `question`. A question never stands in for a verdict on a requirement. A finding of its kept unchecked (ADR-077 §9) is judged by a second call, its check, by the rules every check holds (ADR-068 §4): confirmed with a quote it stands and the stage fails on it; overturned with one it is dropped. The check runs only when a finding is unchecked.
+Judges the finished change against every requirement and limit in the issue's own words, not the SPECs: `unmet`, `broken-limit`, `unasked` (a part of the change no requirement asks for), and `question`. A question never stands in for a verdict on a requirement. A finding of its kept unchecked (ADR-077 §9) is judged by a second call, its check, by the rules every check holds (ADR-068 §6): confirmed with a quote it stands and the stage fails on it; overturned with one it is dropped. The check runs only when a finding is unchecked.
 
 ### §8 — the review lenses
 

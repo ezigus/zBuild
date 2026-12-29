@@ -323,7 +323,7 @@ issue_acceptance_run() {
     fi
     # A finding kept unchecked is judged by the check call (ADR-069 §7).
     _ia_check "$rec" "$tier" "$change"
-    # A check call that did not land ends the stage as every stage's does (ADR-068 §4).
+    # A check call that did not land ends the stage as every stage's does (ADR-068 §6).
     if [[ -n "$_IA_CHECK_DISP" ]]; then
         _ia_write "$art" "$_IA_CHECK_DISP" "the check of its unchecked findings could not be used (${_ZB_REC_TAKE_WHY:-$_IA_CHECK_DISP}) — the change was not judged"
         [[ "$_IA_CHECK_DISP" == unusable ]]; return

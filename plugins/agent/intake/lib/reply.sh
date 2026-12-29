@@ -136,7 +136,7 @@ _ireq_take() {
             _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="not judged: a finding kept unchecked did not stand, so its requirement is judged again"
             return 1
             ;;
-        # One mapping for every stage's check call (ADR-068 §4).
+        # One mapping for every stage's check call (ADR-068 §6).
         4|2) zb_check_call_fail_v _INTAKE_REQ_OUTCOME "$rc"; _INTAKE_REQ_WHY="$_ZB_REC_TAKE_WHY" ;;
         *)  zb_check_call_fail_v _INTAKE_REQ_OUTCOME "$rc"; _ireq_broken "$_ZB_REC_LIB_RC" "$file" "$_ZB_REC_TAKE_WHY" ;;
     esac

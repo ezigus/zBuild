@@ -38,7 +38,7 @@ holding the whole line that shows it cannot happen."
 }
 
 # zb_check_call_fail_v <var> <rc> — how a check call's take that did not land
-# ends its stage, one mapping for every stage (ADR-068 §4): a failed model call
+# ends its stage, one mapping for every stage (ADR-068 §6): a failed model call
 # is the router's disposition (a signal: interrupted), a reply that cannot be
 # used is unusable, a records write that failed is broken; an event says so.
 # <var> is empty for rc 0.

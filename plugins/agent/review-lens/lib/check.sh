@@ -61,7 +61,7 @@ _rl_check_v() {
     open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and (.fields.type != "question" or (.fields.unchecked // "") != "")) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
     local -a fs=("${_RL_FILES[@]:-$rec}")
-    # The quote: line its rules show and hold, its types' (ADR-077 §9); a question kept unchecked is judged too (ADR-068 §4).
+    # The quote: line its rules show and hold, its types' (ADR-077 §9); a question kept unchecked is judged too (ADR-068 §6).
     local _qf="" _qq=""; zb_quote_form_v _qf "$by" finding.finding; zb_quote_form_v _qq "$by" finding.question
     _ZB_CHK_FORM="$_qf; or ${_qq#quote: }"
     msg="$(zb_rec_message engine "$by" "$open" "" "${fs[@]}" 2>/dev/null)" || msg=""

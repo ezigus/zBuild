@@ -274,7 +274,7 @@ _intake_repo_check() {
             zb_check_split_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
         case "$rc" in
             0) ;;
-            # One mapping for every stage's check call (ADR-068 §4); its reason in intake's words.
+            # One mapping for every stage's check call (ADR-068 §6); its reason in intake's words.
             *)  zb_check_call_fail_v _INTAKE_REPO_OUTCOME "$rc"
                 case "$rc" in
                     4) _INTAKE_REPO_REASON="the model call failed (rc=$_ZB_REC_TAKE_ASK_RC)" ;;

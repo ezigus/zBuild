@@ -293,7 +293,7 @@ _design_validate() {
            [[ -z "$_left" ]] || { _DESIGN_VAL_OUTCOME=unusable; _DESIGN_VAL_WHY="not judged: $_left${_ZB_REC_TAKE_NOTES:+ ($_ZB_REC_TAKE_NOTES)}"; return 1; }
            # F14: what was left out is said in design's result.
            _DESIGN_VAL_NOTES="${_ZB_REC_TAKE_NOTES:-}" ;;
-        # One mapping for every stage's check call (ADR-068 §4).
+        # One mapping for every stage's check call (ADR-068 §6).
         *) zb_check_call_fail_v _DESIGN_VAL_OUTCOME "$rc"; _DESIGN_VAL_WHY="$_ZB_REC_TAKE_WHY"; return 1 ;;
     esac
     return 0

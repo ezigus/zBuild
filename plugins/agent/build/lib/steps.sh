@@ -289,7 +289,7 @@ _build_steps_judge() {
            [[ -z "${_BSJ_LEFT:-}" || -n "$_BUILD_STEP_DISP" ]] || { _BUILD_STEP_DISP=unusable; _BUILD_STEP_NOTE="not judged: $_BSJ_LEFT"; } ;;
         4) (( _ZB_REC_TAKE_ASK_RC == 130 )) && { _BUILD_STEP_RC=130; return 0; }
            zb_check_call_fail_v _BUILD_STEP_DISP "$rc" ;;
-        # One mapping for every stage's check call (ADR-068 §4).
+        # One mapping for every stage's check call (ADR-068 §6).
         *) zb_check_call_fail_v _BUILD_STEP_DISP "$rc"; _BUILD_STEP_NOTE="${_ZB_REC_TAKE_WHY#unusable: }" ;;
     esac
     # Its open findings keep the try from passing (_BUILD_STEP_VAL): they are

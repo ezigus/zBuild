@@ -193,7 +193,7 @@ _ta_check() {
            # Its good verdicts are kept; a test record still unjudged makes the
            # check unusable, and the next check asks for it (ADR-067 §6).
            [[ -z "${_TCK_LEFT:-}" || -n "$_TA_CHECK_OUTCOME" ]] || _TA_CHECK_OUTCOME=unusable ;;
-        # One mapping for every stage's check call (ADR-068 §4).
+        # One mapping for every stage's check call (ADR-068 §6).
         *) zb_check_call_fail_v _TA_CHECK_OUTCOME "$rc" ;;
     esac
     _ta_check_count "$rec"
