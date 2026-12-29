@@ -1,5 +1,5 @@
 # design notes #2535
 Reply complete in scratch/design/design-reply.txt. Nothing left.
-It adds: decision answering LRORPH-1 (extra issue from a pre-prepare failure is intended); SPEC DSTWIC + steps answering LURELK-1 (second lookup under the issue lock needs a test). DSASKQ-1/2 still stand, left as is.
-Choices: own issue = exact title + assigned to maintainer (repo owner); lookup by assignee, full list (1000) = failed; separate release-issue lock ref; no report in dry run; D excludes own release issues.
+It answers LRCAP-1 / LULIM-1: own-issue count (release-notes.sh) and release-issue lookup (release-issue.sh) list without --search to the end, no 1000 guard; new decision, SPECs DSUNCP + DSMANY; supersedes the full-list cases tagged DSRSRF-1 / DSSRFR-1. The fake gh and tests are test-author work.
+DSASKQ-1/2 still stand, left as is.
 Plan is relative to base-code; worktree holds an implementation.
