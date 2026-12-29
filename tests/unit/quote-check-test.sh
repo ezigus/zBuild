@@ -14,7 +14,8 @@
 #              (spacing aside), never a piece of one
 # QC4 [change] code narrowed to the lines this change added takes only such a
 #              line, whole: a line that was there before, or a piece of an added
-#              line, is refused
+#              line, is refused; a file this change makes and has not yet
+#              committed is all added lines
 # QC7 [change] code narrowed to a pattern of files takes only a line of those
 #              files
 # QC5 [change] a quote with no label is read as its type's places, in the order
@@ -85,6 +86,13 @@ assert_contains "[QC4] a line that was there before is refused" "$(_c 'code: a.s
 assert_contains "[QC4] a piece of an added line is refused" "$(_c 'code: a.sh | long_line = the words' 'code.added')" "no: is not a whole line this change added in a.sh: long_line = the words"
 _w=""; zb_quote_check_v _w 'code: a.sh | new_line_two = 4' 'code.added'
 assert_eq "[QC4] the line found is kept" "new_line_two = 4" "$ZB_QUOTE_LINE"
+printf 'made_now = 5\n' > "$R/new-file.sh"
+assert_eq "[QC4] a line of a file the change made and has not committed is a line it added" "ok" "$(_c 'code: new-file.sh | made_now = 5' 'code.added')"
+_w=""; zb_quote_check_v _w 'code: new-file.sh | made_now = 5' 'code.added'
+git -C "$R" add new-file.sh
+zb_quote_where repo="$R"
+assert_eq "[QC4] ...and once git tracks it, read anew where the quotes are set" "ok" "$(_c 'code: new-file.sh | made_now = 5' 'code.added')"
+git -C "$R" rm -q --cached new-file.sh; mv "$R/new-file.sh" "$TEST_TEMP_DIR/"
 
 # ── QC5 ──────────────────────────────────────────────────────────────────────
 print_test_section "QC5: no label"
