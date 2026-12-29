@@ -76,7 +76,7 @@ _design_stage_run_inner() {
 
     # 1. The writing call, through the one take.
     local rc=0
-    _DESIGN_ISSUE="$_issue" _DESIGN_RECF="$rec"
+    _DESIGN_ISSUE="$_issue" _DESIGN_RECF="$rec"; zb_quote_where issue="$_issue"
     printf '0' > "$reply_copy.rc" 2>/dev/null || true
     # The issue's texts as they stand (hydrate's records, audit D2/D3): what a
     # question of design's is about (audit D5/F22). Read in its hook's own jq (ADR-065).

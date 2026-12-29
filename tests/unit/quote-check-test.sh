@@ -15,8 +15,8 @@
 # QC4 [change] code narrowed to the lines this change added takes only such a
 #              line, whole: a line that was there before, or a piece of an added
 #              line, is refused
-# QC7 [change] a line place takes a line of at least three words; code
-#              narrowed to a pattern of files takes only a line of those files
+# QC7 [change] code narrowed to a pattern of files takes only a line of those
+#              files
 # QC5 [change] a quote with no label is read as its type's places, in the order
 #              listed (how records saved before labels read)
 # QC6 [change] words are matched whole
@@ -99,8 +99,7 @@ print_test_section "QC6: whole words"
 assert_contains "[QC6] a piece of a word is no word" "$(_c 'issue: run sto' 'issue')" "no: is not in the issue's words"
 
 # ── QC7 ──────────────────────────────────────────────────────────────────────
-print_test_section "QC7: three words; a pattern of files"
-assert_contains "[QC7] a whole line of fewer than three words is no quote" "$(_c 'code: a.sh | fi' 'code')" "no: is not a line of at least three words: fi"
+print_test_section "QC7: a pattern of files"
 assert_eq "[QC7] an ADR's line, for code narrowed to ADRs" "ok" "$(_c 'code: docs/adr/ADR-001-x.md | A run stops at its time limit.' 'code.adr')"
 assert_contains "[QC7] another file's line is refused" "$(_c 'code: a.sh | new_line_two = 4 and more' 'code.adr')" "no: names a.sh: quote code: <file> | <a line of an ADR, from docs/adr/>"
 

@@ -319,6 +319,7 @@ _design_validate() {
     reqv="$_allr"; desv="$ids"
     local _DESIGN_RECF="$rec"
     _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_GONE="$gone" _DVAL_QS="$qs" _DVAL_SHOWN="$shown" _DVAL_ISSUE="$issue" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_BASE="${_DESIGN_BASE_DIR:-}" _DVAL_TIER="$tier"
+    zb_quote_where issue="$issue" repo="$_DVAL_REPO" base_dir="$_DVAL_BASE"
     local framed
     # What it answers: the parts, questions and requirements it judges now.
     framed="$(stage_prompt_compose_text --check --answers "$pids $rids" "$(_dval_prompt_own)" \

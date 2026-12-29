@@ -97,7 +97,7 @@ _ireq_take() {
     prompt="$(stage_prompt_compose_text --fresh ${cf:+"$cf"} --answers "$owes" "$own" \
         "THE ISSUE and the requirements taken from it: their records under Records${view:+, yours among them}." "$(_ireq_limits)")" \
         || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }
-    _IREQ_CALL="$call" _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""
+    _IREQ_CALL="$call" _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""; zb_quote_where issue="$issue"
     _ireq_issue_labels_v _IREQ_LABELS "$issue"
     local -x ZBUILD_ROUTE_CALL=main
     [[ "$call" == check ]] && ZBUILD_ROUTE_CALL=check

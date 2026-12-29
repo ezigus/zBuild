@@ -321,7 +321,8 @@ EOF
     # #2678: its records, from its reply file, through the one take.
     _TA_TAKE_FAIL="" _TA_TAKE_NOTES=""
     if [[ "$_end" == "done_sentinel" ]]; then
-        local -x _TA_REPLY_FILE="$_ta_reply_file" _TA_BASE="$_ta_base" _TA_SPEC_IDS=" ${_ta_need} " _TA_CODE_IDS=" ${_ta_code} "
+        local -x _TA_REPLY_FILE="$_ta_reply_file" _TA_SPEC_IDS=" ${_ta_need} " _TA_CODE_IDS=" ${_ta_code} "
+        zb_quote_where base_dir="$_ta_base"
         _ta_take "$repo" "$art" "$prompt_file" "$tier" || true
     fi
     unset ZBUILD_ROUTE_BASE_CODE

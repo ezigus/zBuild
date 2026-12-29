@@ -139,7 +139,7 @@ assert_eq "[D2] its own check is not run" "" "${JUDGED:-}"
 print_test_section "D3: a quote not in the old code is a finding back to test-author"
 REPLY_LINES="$REPORT_NEW" _run
 assert_contains "[D3] the report is left out, with a note saying why" "$(jq -r '.reason // ""' "$RES" 2>/dev/null)" \
-    "TADONE's quote is not in scripts/x.sh"
+    "TADONE's quote is not a whole line of scripts/x.sh as it was before this change"
 assert_eq "[D3] ...and no report record is kept" "" "$FINDINGS"
 assert_eq "[D3] ...and does not end the round" "false" "$ENDS"
 assert_eq "[D3] ...and keeps no finding for the design" "" "$FIXES"

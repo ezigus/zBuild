@@ -262,7 +262,7 @@ _intake_repo_check() {
         # ADR-069: a quote is checked in the commit the branch began from, the
         # repository judged, not in the branch's own earlier work.
         local bdir=""; [[ -n "$base" ]] && { judge_base_dir_v bdir "$root" 2>/dev/null || bdir=""; }
-        _IRC_REC="$file" _IRC_SHOWN="$owed" _IRC_REPO="${bdir:-$root}" _IRC_TEXTS="$texts"; _ZB_REC_HOLD_X=()
+        _IRC_REC="$file" _IRC_SHOWN="$owed" _IRC_REPO="${bdir:-$root}" _IRC_TEXTS="$texts"; _ZB_REC_HOLD_X=(); zb_quote_where repo="${bdir:-$root}"
         zb_rec_call_take "$file" "$msg" "{\"by\":\"intake\",\"prefix\":\"${_IREQ_PX:-RQ}\",\"creates\":[\"finding\"],\"closes\":true}" \
             _irc_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
         case "$rc" in

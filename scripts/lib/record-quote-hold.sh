@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# scripts/lib/record-quote-hold.sh — every quote a reply gives is checked when
+# it is given, by one rule, the same in every stage (ADR-077 §9): on a new
+# record, a reword, a move or an answer. The places a quote may name are its
+# record type's, from the stage file (quotes: [...]); an answer's, the stage's
+# answer_quotes: [...]. A quote not there, or naming a place not listed, costs
+# only its own line: left out, with a note naming why. An answer that confirms
+# or disputes a record, and a check's move of a finding to stands or knocked,
+# quotes something other than that record's own quote.
+#
+# Sourced library: no set -euo pipefail.
+
+[[ -n "${_ZB_REC_QUOTE_HOLD_LOADED:-}" ]] && return 0
+_ZB_REC_QUOTE_HOLD_LOADED=1
+# shellcheck source=quote-check.sh
+source "${BASH_SOURCE[0]%/*}/quote-check.sh"
+
+# The reader's list of the quotes a reply gives (in the jq it runs already, so
+# no process of its own; ADR-065): one entry each, separated by \x1e, its
+# fields by \x1f — its line, its id (or code), its op, its kind.type ("" for an
+# answer), the quote, the quote it may not repeat, what it is about, then each
+# record it may quote with that record's words.
+# shellcheck disable=SC2016  # jq source, expanded by jq
+_ZB_REC_QUOTES_JQ='def zb_rec_qflat: tostring | gsub("[\n\r\u001e\u001f]"; " ");
+def zb_rec_quotes($mine; $m):
+  [.[] | (if .op == "new" then .fields.quote else .note.quote end // "" | tostring) as $q
+   | select($q != "" and (.op | IN("new", "move", "reword", "answer")))
+   | (if .op == "new" then {t: "\(.kind).\(.fields.type // "")", ab: (.fields.about // ""), own: ""}
+      elif .op == "answer" then {t: "", ab: .id, own: ($m.said[.id].q // "")}
+      else $mine[.id] as $r | {t: "\($r.kind).\($r.fields.type // "")", ab: ($r.fields.about // ""),
+        own: (if .op == "move" and (.to == rec_standsto or .to == rec_knockedto) then ($r.fields.quote // "") else "" end)} end) as $x
+   | ($x.ab | tostring | split(" ") | map(select(. != ""))[0] // "") as $ab
+   | ([($q | capture("^record:\\s*(?<i>[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+)").i)?, $ab] | map(select(. != "")) | unique) as $ids
+   | [(.line | tostring), (.id // .code), .op, $x.t, $q, $x.own, $ab] + [$ids[] | ., ($mine[.].words // $m.said[.].w // "")]
+   | map(zb_rec_qflat) | join("\u001f")] | join("\u001e");'
+
+declare -gA _ZB_QH_PLACES=()
+_ZB_QH_STALE=""
+
+# _zb_rec_qh_places_v <var> <by> <kind.type> [check] — the places a quote of
+# that type (an answer's: "") may name, from the stage file of <by>; read once
+# a shell. A new record that names no type (<kind>.) is the type its stage's
+# hold gives it: a check's own-check, else any other type of its kind.
+_zb_rec_qh_places_v() {
+    local -n _zqhp="$1"; local _by="$2" _t="$3" _m="" _f _p
+    if [[ -z "${_ZB_QH_PLACES[$_by|]+x}" ]]; then
+        local -A _d=()
+        declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
+            || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
+        declare -F zb_manifest_records_decl_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
+        _inputs_stage_manifest_v _m "$_by" 2>/dev/null && zb_manifest_records_decl_v _d "$_m"
+        _ZB_QH_PLACES[$_by|]="${_d[answer_quotes]:-}"
+        for _f in "${!_d[@]}"; do
+            [[ "$_f" =~ ^type\.([a-z0-9-]+)\.([a-z0-9-]+)\.quotes$ ]] && _ZB_QH_PLACES["$_by|${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"]="${_d[$_f]}"
+        done
+    fi
+    _zqhp="${_ZB_QH_PLACES[$_by|$_t]:-}"
+    [[ "$_t" == ?*. ]] || return 0
+    if [[ -n "${4:-}" ]]; then _zqhp="${_ZB_QH_PLACES[$_by|${_t}own-check]:-}"; return 0; fi
+    for _f in "${!_ZB_QH_PLACES[@]}"; do
+        [[ "$_f" == "$_by|$_t"* && "$_f" != *.own-check ]] || continue
+        for _p in ${_ZB_QH_PLACES[$_f]}; do [[ " $_zqhp " == *" $_p "* ]] || _zqhp+="${_zqhp:+ }$_p"; done
+    done
+}
+
+# _zb_rec_qh_body_v <var> <quote> — the quote without its label, spaced as one.
+_zb_rec_qh_body_v() {
+    local -n _zqhb="$1"; local _q="$2"; local -a _zqhb_w=()
+    zb_quote_places_load
+    [[ "$_q" =~ ^([a-z]+(-[a-z]+)*):[[:space:]]*(.*)$ && -n "${_ZB_QP_IN[${BASH_REMATCH[1]}]+x}" ]] && _q="${BASH_REMATCH[3]}"
+    read -r -a _zqhb_w <<< "$_q"; _zqhb="${_zqhb_w[*]}"
+}
+
+# zb_rec_quote_hold <ops-var> <soft-var> <by> <stage-json> — each quote the reply gives
+# (_ZB_REC_REPLY_QUOTES, from the reader) checked; an op whose quote fails is
+# taken out of <ops-var> and why is added to <soft-var>, a line each.
+# _ZB_QH_STALE is set when one is: what is owed is judged again.
+zb_rec_quote_hold() {
+    local -n _zqh_ops="$1" _zqh_soft="$2"; local _by="$3" _ck="" _all="${_ZB_REC_REPLY_QUOTES:-}" _e _pl _w _qb _ob _left=""
+    local -a _f=()
+    _ZB_QH_STALE=""
+    [[ -n "$_all" ]] || return 0
+    [[ "${4:-}" == *'"closes":true'* ]] && _ck=1
+    while [[ -n "$_all" ]]; do
+        _e="${_all%%$'\x1e'*}"; [[ "$_all" == *$'\x1e'* ]] && _all="${_all#*$'\x1e'}" || _all=""
+        IFS=$'\x1f' read -r -d '' -a _f <<< "$_e"; _f[${#_f[@]}-1]="${_f[${#_f[@]}-1]%$'\n'}"
+        local _i
+        _ZB_QC_RECWORDS=()
+        for (( _i = 7; _i + 1 < ${#_f[@]}; _i += 2 )); do _ZB_QC_RECWORDS[${_f[_i]}]="${_f[_i+1]}"; done
+        _zb_rec_qh_places_v _pl "$_by" "${_f[3]}" "$_ck"
+        _w=""
+        if [[ -z "$_pl" ]]; then
+            _w="${_f[1]}'s quote cannot be given here: ${_f[3]:+a ${_f[3]#*.} }${_f[3]:-an answer of yours} quotes nothing"
+        elif [[ -n "${_f[5]}" ]] && { _zb_rec_qh_body_v _qb "${_f[4]}"; _zb_rec_qh_body_v _ob "${_f[5]}"; [[ "$_qb" == "$_ob" ]]; }; then
+            _w="${_f[1]}'s quote is its own record's: an answer quotes what shows it, never the line it answers"
+        elif ! zb_quote_check_v _w "${_f[4]}" "$_pl" "${_f[6]}"; then
+            _w="${_f[1]}'s quote $_w"
+        else _w=""; fi
+        [[ -n "$_w" ]] || continue
+        _left+=" ${_f[0]}"; _zqh_soft+="${_zqh_soft:+$'\n'}$_w — left out"
+    done
+    [[ -n "$_left" ]] || return 0
+    _ZB_QH_STALE=1
+    _zqh_ops="$(jq -c --arg b "$_left " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_zqh_ops")"
+}

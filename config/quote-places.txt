@@ -5,7 +5,7 @@
 #   tests, -)  its narrowings, or -: name:how:what the prompt shows, separated
 #   by ; — how is + (the lines this change added) or the files it keeps (a
 #   pattern)  what the prompt shows after the label. A line place takes a
-#   whole line of at least three words.
+#   whole line.
 code	now	line	all	added:+:a line this change added;adr:docs/adr/*:a line of an ADR, from docs/adr/	<file> | <a line of the code as it is now>
 code-before	before	line	all	-	<file> | <a line of the code from before this change>
 test	now	line	tests	-	<file> | <a line of a test file>

@@ -27,7 +27,19 @@ declare -F judge_quote_check_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/j
 # The line and the place the last quote was found in, for the caller.
 # shellcheck disable=SC2034
 ZB_QUOTE_LINE="" ZB_QUOTE_PLACE=""
-declare -gA _ZB_QC_ADDED=()
+declare -gA _ZB_QC_ADDED=() _ZB_QC_RECWORDS=()
+
+# zb_quote_where <name=value>… — where a stage's quotes are looked for: repo,
+# base_dir, base_commit, issue (the ZB_QUOTE_* above); set before its take.
+zb_quote_where() {
+    local _a
+    for _a in "$@"; do
+        case "$_a" in
+            repo=*) ZB_QUOTE_REPO="${_a#*=}" ;; base_dir=*) ZB_QUOTE_BASE_DIR="${_a#*=}" ;;
+            base_commit=*) ZB_QUOTE_BASE_COMMIT="${_a#*=}" ;; issue=*) ZB_QUOTE_ISSUE="${_a#*=}" ;;
+        esac
+    done
+}
 
 # _zb_qc_base_commit_v <var> — the commit before the change, found once.
 _zb_qc_base_commit_v() {
@@ -106,6 +118,8 @@ _zb_qc_added() {
 # ZB_QUOTE_RECORDS; rc 1 when no file holds it.
 _zb_qc_record_words_v() {
     local -n _zqr="$1"; local -a _fs=()
+    # The words the take hands on for this quote's records (record-quote-hold.sh), else the files.
+    [[ -n "${_ZB_QC_RECWORDS[$2]:-}" ]] && { _zqr="${_ZB_QC_RECWORDS[$2]}"; return 0; }
     read -r -a _fs <<< "${ZB_QUOTE_RECORDS:-}"
     (( ${#_fs[@]} )) || return 1
     _zqr="$(jq -rn --arg i "$2" 'first(inputs | .records[]? | select(.id == $i) | .text) // empty' "${_fs[@]}" 2>/dev/null)"
@@ -119,8 +133,6 @@ _zb_qc_in() {
     case "${_ZB_QP_MATCH[$_p]:-}" in
         line)
             _judge_quote_split "$_b" || { _zqi="is not $_says"; return 1; }
-            local -a _ws=(); read -r -a _ws <<< "$_jqs_txt"
-            (( ${#_ws[@]} >= 3 )) || { _zqi="is not a line of at least three words: $_jqs_txt"; return 1; }
             # shellcheck disable=SC2053  # a narrowing's pattern is meant to match
             [[ "$_e" != *.* || "${_ZB_QP_HOW[$_e]}" == + || "$_jqs_path" == ${_ZB_QP_HOW[$_e]} ]] \
                 || { _zqi="names $_jqs_path: quote $_says"; return 1; }

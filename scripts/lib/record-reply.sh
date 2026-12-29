@@ -271,7 +271,7 @@ def fieldval($kn; $key; $val):
 | (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
 | (.probs | map(if length > 200 then .[:199] + "…" else . end)) as $p
 | ($p | length) as $np
-| (.ops | tojson), "BY \($S.by)", ("LINES " + (.ops | map(.line | tostring) | join(" "))), ("ITEMS " + (.items | tojson)), ("DUE " + (if .defer then "* " else "" end) + ((.due // []) | join(" "))), (if $np > 20 then $p[:20] + ["… and \($np - 20) more"] else $p end)[]
+| (.ops | tojson), "BY \($S.by)", ("LINES " + (.ops | map(.line | tostring) | join(" "))), ("ITEMS " + (.items | tojson)), ("QUOTES " + (.ops | zb_rec_quotes($mine; $m))), ("DUE " + (if .defer then "* " else "" end) + ((.due // []) | join(" "))), (if $np > 20 then $p[:20] + ["… and \($np - 20) more"] else $p end)[]
     end
   end'
 
@@ -282,12 +282,12 @@ def fieldval($kn; $key; $val):
 # _ZB_REC_LIB_RC then says which (2 a file that cannot be used, 3 the setup or jq,
 # 0 the caller's stage or message). Writes nothing. _ZB_REC_REPLY_LINES holds
 # each change's line, in order, and _ZB_REC_REPLY_BY the stage writing.
-_ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""; _ZB_REC_REPLY_ITEMS="[]"
+_ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""; _ZB_REC_REPLY_ITEMS="[]"; _ZB_REC_REPLY_QUOTES=""
 
 zb_rec_reply_ops_v() {
     local -n _zro_ops="$1" _zro_probs="$2"
     local _file="$3" _raw=/dev/null _absent=true _res _rest
-    _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_ITEMS="[]"; _ZB_REC_REPLY_DUE=""; _ZB_REC_REPLY_DEFER=""; _ZB_REC_REPLY_BY=""; _ZB_REC_LIB_RC=2
+    _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_ITEMS="[]"; _ZB_REC_REPLY_QUOTES=""; _ZB_REC_REPLY_DUE=""; _ZB_REC_REPLY_DEFER=""; _ZB_REC_REPLY_BY=""; _ZB_REC_LIB_RC=2
     [[ -d "$_file" ]] && { _zro_probs="$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; }
     [[ -L "$_file" ]] && { _zro_probs="$_file is not a records file (it is a link: a records file is a plain file): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
     [[ -e "$_file" && ! -f "$_file" ]] && { _zro_probs="$_file is not a plain file: move it aside, then $_ZB_REC_FIX"; return 2; }
@@ -300,7 +300,7 @@ zb_rec_reply_ops_v() {
     [[ -f "${_rf[0]:-}" ]] || { _zro_probs="no record rules in $_ZB_REC_RULES"; _ZB_REC_LIB_RC=3; return 2; }
     _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -r -c --rawfile zbraw "$_raw" --argjson absent "$_absent" --rawfile mraw /dev/fd/4 --arg st "$5" --arg fixk "$_fk" \
         --arg by "" --arg run "" --argjson try 0 --arg stamp "" --rawfile zbreply /dev/fd/3 \
-        "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_OWED_JQ $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
+        "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_OWED_JQ $_ZB_REC_QUOTES_JQ $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
         || { _zro_probs="jq: ${_res//$'\n'/ }"; _ZB_REC_LIB_RC=3; return 2; }
     case "$_res" in
         STAGE) _zro_probs="the maker given is not {by, prefix, creates}: a name, its two-letter id_prefix and the kinds it creates"; _ZB_REC_LIB_RC=0; return 2 ;;
@@ -314,18 +314,11 @@ zb_rec_reply_ops_v() {
     _ZB_REC_LIB_RC=0
     IFS= read -r _zro_ops <<< "$_res"
     _rest="${_res:${#_zro_ops}+1}"
-    IFS= read -r _ZB_REC_REPLY_BY <<< "$_rest"
-    _rest="${_rest:${#_ZB_REC_REPLY_BY}+1}"
-    _ZB_REC_REPLY_BY="${_ZB_REC_REPLY_BY#BY }"
-    IFS= read -r _ZB_REC_REPLY_LINES <<< "$_rest"
-    _rest="${_rest:${#_ZB_REC_REPLY_LINES}+1}"
-    _ZB_REC_REPLY_LINES="${_ZB_REC_REPLY_LINES#LINES }"
-    IFS= read -r _ZB_REC_REPLY_ITEMS <<< "$_rest"
-    _rest="${_rest:${#_ZB_REC_REPLY_ITEMS}+1}"
-    _ZB_REC_REPLY_ITEMS="${_ZB_REC_REPLY_ITEMS#ITEMS }"
-    IFS= read -r _ZB_REC_REPLY_DUE <<< "$_rest"
-    _zro_probs="${_rest:${#_ZB_REC_REPLY_DUE}+1}"
-    _ZB_REC_REPLY_DUE="${_ZB_REC_REPLY_DUE#DUE }"; _ZB_REC_REPLY_DEFER=""
+    local _k _v
+    for _k in BY LINES ITEMS QUOTES DUE; do
+        IFS= read -r _v <<< "$_rest"; _rest="${_rest:${#_v}+1}"; printf -v "_ZB_REC_REPLY_$_k" '%s' "${_v#"$_k "}"
+    done
+    _zro_probs="$_rest"; _ZB_REC_REPLY_DEFER=""
     [[ "$_ZB_REC_REPLY_DUE" == "* "* ]] && { _ZB_REC_REPLY_DEFER=1; _ZB_REC_REPLY_DUE="${_ZB_REC_REPLY_DUE#\* }"; }
     [[ -z "$_zro_probs" ]]
 }
@@ -363,6 +356,8 @@ _ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY
 _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
 # shellcheck source=record-leave-out.sh
 source "${BASH_SOURCE[0]%/*}/record-leave-out.sh"
+# shellcheck source=record-quote-hold.sh
+source "${BASH_SOURCE[0]%/*}/record-quote-hold.sh"
 _ZB_REC_HOLD_X=()
 # A hook's one jq ends with holdout([<its own fields>]): its ops (JSON), its hard
 # problems and its soft ones (a line each), then its own fields, joined by a
@@ -429,6 +424,7 @@ zb_rec_reply_take() {
                 _zb_rec_take_blank_step; case $? in 0) continue ;; 2) return 3 ;; esac
             fi
             _soft="$_left_new"; _held=""; [[ -z "$_hold" ]] && _held=1   # a left-out line: a note, but a new record is asked about (#2887)
+            zb_rec_quote_hold _ops _soft "$_by" "$_st"   # every quote, checked when given (ADR-077 §9)
             # Held with the reader's problems too: the ask again names all (#2660).
             if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ "$_ops" != "[]" ]]; }; then
                 _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
@@ -442,7 +438,7 @@ zb_rec_reply_take() {
             # the ops it kept: a hold that changed its ops after its holdout says
             # so (_ZB_REC_HOLD_STALE); with no hold, when the reader left them.
             if (( _n == 0 )) && [[ -n "$_ZB_REC_REPLY_DUE" ]] \
-                && { [[ -n "$_hold" && -n "${_ZB_REC_HOLD_STALE:-}" ]] || [[ -z "$_hold" && -n "$_ZB_REC_REPLY_DEFER" ]]; }; then
+                && { [[ -n "$_hold" && -n "${_ZB_REC_HOLD_STALE:-}" ]] || [[ -z "$_hold" && -n "$_ZB_REC_REPLY_DEFER$_ZB_QH_STALE" ]]; }; then
                 _probs="$(jq -r --arg due "$_ZB_REC_REPLY_DUE" "$_ZB_REC_OWED_JQ"'zb_owed_left($due)[]' <<< "$_ops")" \
                     || { _zb_rec_take_fail "the owed statuses could not be read off the reply"; return 3; }
                 [[ -n "$_probs" ]] && _n=1
