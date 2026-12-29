@@ -26,7 +26,7 @@ Each redaction emits `redaction.applied` with `size_before` and `size_after` (by
 
 ### §6 — Kept program output is masked when it is written
 
-Program output the run keeps in its artifacts — the test stage's output log, the negative-control and reachability logs of the tests run against the code, and the stderr of a model call that failed (`stage-io/*.raw-claude-stderr.txt`) — is written by one writer, `zb_keep_output` (`scripts/lib/secret-patterns.sh`), which masks text that looks like a secret with the same patterns before it is written: byte by byte, so a byte that is no text in the locale hides nothing after it; in one pass, so its cost grows with the text; a NUL byte left out, never what follows it. Output with a cap is masked before it is cut to the cap, at a line's start, so the cut never splits a secret. Output nothing keeps is not written. The scan before a push stays as the backstop (ADR-021 §7).
+Program output the run keeps in its artifacts — the test stage's output log, the negative-control and reachability logs of the tests run against the code, and the stderr of a model call that failed (`stage-io/*.raw-claude-stderr.txt`) — is written by one writer, `zb_keep_output` (`scripts/lib/secret-patterns.sh`), which masks text that looks like a secret with the same patterns before it is written: byte by byte, so a byte that is no text in the locale hides nothing after it; a private key from its first line through its last, or to the end when it has none; the rest in one pass, a window at a time, each window ending only at a newline, which no pattern crosses; a NUL byte left out, never what follows it. The whole output is masked before any cut; output with a cap is then cut to it at a line's start, so the cut never splits a secret. Output nothing keeps is not written. The scan before a push stays as the backstop (ADR-021 §7).
 
 ## Why
 
@@ -39,4 +39,4 @@ A secret sent to a model is published. Making redaction part of the call means n
 - §3 → `tests/unit/private-paths-test.sh` P4; `tests/unit/router-permissions-deny-test.sh`
 - §4 → `tests/unit/call-hook-test.sh` G1, G4
 - §5 → `tests/unit/core-redaction-test.sh`
-- §6 → `tests/unit/kept-output-masked-test.sh` KO1, KO2, KO3, KO4, KO5, KO6, KO7; `tests/integration/router-sync-preserves-error-artifacts-test.sh` T10b; `tests/integration/router-loop-preserves-error-artifacts-test.sh` T9b
+- §6 → `tests/unit/kept-output-masked-test.sh` KO1, KO2, KO3, KO4, KO5, KO6, KO7, KO8, KO9, KO10, KO11; `tests/integration/router-sync-preserves-error-artifacts-test.sh` T10b; `tests/integration/router-loop-preserves-error-artifacts-test.sh` T9b

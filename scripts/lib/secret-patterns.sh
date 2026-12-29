@@ -45,23 +45,35 @@ _ZB_SECRET_CRED_RE=$'(api[_-]?key|secret|token|password|passwd)[\'"]?[[:space:]]
 # shell: for words that leave the machine (a run's stop reason) and program
 # output the run keeps. The patterns are the scan's, matched case-insensitively
 # as the credential one is, byte by byte (a byte that is no text in the locale
-# hides nothing after it). One pass left to right, a window at a time: no text
-# is read again, so the cost grows with the text, not with text times matches.
+# hides nothing after it). A private key is masked from its first line through
+# its last (to the text's end when it has none). The rest is read in one pass,
+# left to right, a window at a time, each window ending only at a newline: no
+# pattern crosses one, so no match is split, and no text is read again.
 _ZB_SECRET_ANY_RE="($_ZB_SECRET_GH_RE|$_ZB_SECRET_AWS_RE|$_ZB_SECRET_PEM_RE|$_ZB_SECRET_CRED_RE)"
+_ZB_SECRET_PEM_END_RE="-----""END [A-Z0-9 ]*PRIVATE"" KEY-----"
 zbuild_mask_secrets_v() {
     local LC_ALL=C
     local -n _zms="$1"; local _zms_t="$2" _zms_nc=0 _zms_o="" _zms_w _zms_e _zms_m _zms_p _zms_at=0 _zms_n
     shopt -q nocasematch && _zms_nc=1
     shopt -s nocasematch
+    # Private keys first, whole: they are rare, and span lines.
+    while [[ "$_zms_t" =~ $_ZB_SECRET_PEM_RE ]]; do
+        _zms_m="${BASH_REMATCH[0]}"; _zms_p="${_zms_t%%"$_zms_m"*}"; _zms_t="${_zms_t:${#_zms_p}+${#_zms_m}}"
+        if [[ "$_zms_t" =~ $_ZB_SECRET_PEM_END_RE ]]; then _zms_e="${_zms_t%%"${BASH_REMATCH[0]}"*}"; _zms_t="${_zms_t:${#_zms_e}+${#BASH_REMATCH[0]}}"
+        else _zms_t=""; fi
+        _zms_o+="$_zms_p<secret>"
+    done
+    _zms_t="$_zms_o$_zms_t"; _zms_o=""
     if [[ "$_zms_t" =~ $_ZB_SECRET_ANY_RE ]]; then
         _zms_n=${#_zms_t}
         while (( _zms_at < _zms_n )); do
-            # A window ends at a line's end (else at a space) within 4 KiB of
-            # 16 KiB, so no secret is split between two.
-            _zms_w="${_zms_t:_zms_at:16384}"; _zms_e="${_zms_t:_zms_at+16384:4096}"
-            if [[ "$_zms_e" == *$'\n'* ]]; then _zms_e="${_zms_e%%$'\n'*}"$'\n'
-            elif [[ "$_zms_e" == *[[:space:]]* ]]; then _zms_e="${_zms_e%%[[:space:]]*}"; fi
-            _zms_w+="$_zms_e"; _zms_at=$(( _zms_at + ${#_zms_w} ))
+            # 16 KiB, then on 4 KiB at a time to a newline, however far.
+            _zms_w="${_zms_t:_zms_at:16384}"; _zms_at=$(( _zms_at + ${#_zms_w} ))
+            while [[ "$_zms_w" != *$'\n' ]] && (( _zms_at < _zms_n )); do
+                _zms_e="${_zms_t:_zms_at:4096}"
+                [[ "$_zms_e" == *$'\n'* ]] && _zms_e="${_zms_e%%$'\n'*}"$'\n'
+                _zms_w+="$_zms_e"; _zms_at=$(( _zms_at + ${#_zms_e} ))
+            done
             while [[ "$_zms_w" =~ $_ZB_SECRET_ANY_RE ]]; do
                 _zms_m="${BASH_REMATCH[0]}"; _zms_p="${_zms_w%%"$_zms_m"*}"
                 _zms_o+="$_zms_p<secret>"; _zms_w="${_zms_w:${#_zms_p}+${#_zms_m}}"
@@ -138,8 +150,8 @@ zbuild_secret_matching_lines() {
 # ─── zb_keep_output <dest> <write|append> <cap> <src>... ─────────────────────
 # The one writer of program output the run keeps (ADR-004 §6): the sources'
 # text, masked with the patterns above, written or appended to <dest>, and
-# with <cap> over 0 cut to its last <cap> bytes at a line's start, masked
-# before it is cut, so no secret is split by the cut. A NUL byte is left out,
+# with <cap> over 0 cut to its last <cap> bytes at a line's start, the whole
+# of it masked before it is cut, so no secret is split by the cut. A NUL byte is left out,
 # never what follows it. Output nothing keeps (<dest> empty or /dev/null) is
 # not read. rc 1 when <dest> cannot be written.
 zb_keep_output() {
@@ -166,11 +178,7 @@ zb_keep_output_text() {
         IFS= read -r -d '' _kt_old < "$_kt_d" || true
     fi
     _kt_n=$(( ${#_kt_old} + ${#_kt} ))
-    # Only the tail and a margin longer than any secret is masked; its first,
-    # partial line is left out, so the cut never splits a secret.
-    if (( _kt_cap > 0 && ${#_kt} > _kt_cap + 4096 )); then
-        _kt="${_kt: -$(( _kt_cap + 4096 ))}"; [[ "$_kt" == *$'\n'* ]] && _kt="${_kt#*$'\n'}"
-    fi
+    # Every byte is masked before any cut: a secret is never split by one.
     zbuild_mask_secrets_v _kt "$_kt"
     _kt="$_kt_old$_kt"
     if (( _kt_cap > 0 && ${#_kt} > _kt_cap )); then

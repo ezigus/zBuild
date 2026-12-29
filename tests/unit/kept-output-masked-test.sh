@@ -17,6 +17,14 @@
 # KO6 [change] a NUL byte loses nothing after it
 # KO7 [change] output nothing keeps is not written: a run whose log is
 #              /dev/null leaves no file of its output
+# KO8 [change] a long line with no newline is masked whole: a token in it is
+#              never split
+# KO9 [change] a credential written with spaces (`token = value`) is never
+#              split at a space
+# KO10 [change] the whole output is masked before the cut: a token longer
+#              than any margin, at the cut, leaves no piece
+# KO11 [change] a private key is masked from its first line through its last:
+#              no line of its body survives
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -135,6 +143,44 @@ _k="$TEST_TEMP_DIR/kept-lines"; _kl="$TEST_TEMP_DIR/kept-run.log"
 acceptance_spec_run "$REPO" "$_k" "$_kl" 60 tests/one-test.sh > /dev/null 2>&1
 assert_eq "[KO7] a run whose log is /dev/null leaves no file of its output; a kept run's log holds it, and no copy" "no|yes|no" \
     "$(ls "$_o".* 2>/dev/null | grep -v '\.rc$' | grep -c . | sed 's/^0$/no/;s/^[1-9].*/yes/')|$(grep -q 'DSSPEC-1' "$_kl" && echo yes || echo no)|$(ls "$_k".* 2>/dev/null | grep -v '\.rc$' | grep -c . | sed 's/^0$/no/;s/^[1-9].*/yes/')"
+
+_x() { local _s; printf -v _s '%*s' "$2" ''; printf '%s' "${_s// /$1}"; }
+
+# ── KO8 ──────────────────────────────────────────────────────────────────────
+print_test_section "KO8: a long line with no newline"
+# 15000 bytes of lines, then one line of about 6 KiB, its token near 20 KiB.
+{ _x a 99; printf '\n'; for i in $(seq 1 149); do _x a 99; printf '\n'; done
+  _x x 5470; printf '%s' "$TOKEN"; _x - 600; printf '\n'; } > "$SRC"
+zb_keep_output "$OUTF" write 0 "$SRC"
+assert_eq "[KO8] the token in the long line is masked, its line kept" "no|yes" \
+    "$(_has_token "$OUTF")|$(grep -q 'x<secret>-' "$OUTF" && echo yes || echo no)"
+
+# ── KO9 ──────────────────────────────────────────────────────────────────────
+print_test_section "KO9: a credential with spaces"
+{ for i in $(seq 1 150); do _x a 99; printf '\n'; done
+  _x x 1480; printf 'xtoken = s3cretvalue123456 '; _x y 6000; printf '\n'; } > "$SRC"
+zb_keep_output "$OUTF" write 0 "$SRC"
+assert_eq "[KO9] token = <value> is masked whole" "no|yes" \
+    "$(grep -q 's3cretvalue' "$OUTF" && echo yes || echo no)|$(grep -q 'x<secret> y' "$OUTF" && echo yes || echo no)"
+
+# ── KO10 ─────────────────────────────────────────────────────────────────────
+print_test_section "KO10: a long token at the cut"
+{ _x z 100; printf 'ghp_'; _x Q 5000; printf ' end'; } > "$SRC"
+zb_keep_output "$OUTF" write 200 "$SRC"
+assert_eq "[KO10] no piece of the token survives the cut; the end is kept" "no|yes" \
+    "$(grep -q 'QQQQQQQQQQ' "$OUTF" && echo yes || echo no)|$(grep -q '<secret> end' "$OUTF" && echo yes || echo no)"
+
+# ── KO11 ─────────────────────────────────────────────────────────────────────
+print_test_section "KO11: a private key"
+_B="-----""BEGIN RSA PRIVATE"" KEY-----"; _E="-----""END RSA PRIVATE"" KEY-----"
+printf 'before\n%s\nMIIEbodylineONE\nMIIEbodylineTWO\n%s\nafter\n' "$_B" "$_E" > "$SRC"
+zb_keep_output "$OUTF" write 0 "$SRC"
+assert_eq "[KO11] no body line survives; what follows its last line is kept" "no|yes|yes" \
+    "$(grep -q 'MIIEbody' "$OUTF" && echo yes || echo no)|$(grep -q '^after$' "$OUTF" && echo yes || echo no)|$(grep -q '^before$' "$OUTF" && echo yes || echo no)"
+printf 'before\n%s\nMIIEbodylineONE\nMIIEbodylineTWO\n' "$_B" > "$SRC"
+zb_keep_output "$OUTF" write 0 "$SRC"
+assert_eq "[KO11] a key with no last line is masked to the end" "no|yes" \
+    "$(grep -q 'MIIEbody' "$OUTF" && echo yes || echo no)|$(grep -q '^before$' "$OUTF" && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results
