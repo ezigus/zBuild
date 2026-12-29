@@ -208,7 +208,7 @@ _ireq_hold() {
             elif $call == "write" and $o.op == "reword" and $r != null and $r.kind == "requirement" then .ops += [$o]
             # Either call closes a finding of its own (ADR-077 §5: one rule), in the one form.
             elif $o.op == "move" and $r != null and ($r | rec_isfinding) and $o.to == rec_closeto then
-              # Its quote, when it gives one, is checked, whatever its words say (ADR-077 §3).
+              # Its quote, when it gives one, is checked, whatever its words say (ADR-077 §9).
               ($o.note.quote // "") as $q
               | if (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i") | not) then
                   .hard += ["line \($o.line): \($o.id) is closed saying answered: <how the issue answers it>, or not needed: <why>"]

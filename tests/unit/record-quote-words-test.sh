@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/record-quote-words-test.sh — a quote belongs to the words it was
-# given with (ADR-077 §3).
+# given with (ADR-077 §9).
 #
 # Why: a record's words changed (a reword, a move with new words) and its quote
 # stayed, so every reader judged the new words by the old quote: build's step

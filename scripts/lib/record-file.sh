@@ -197,13 +197,13 @@ def reword($id; $at; $note):
     elif $i == null then {error: "no record \($id)"}
     elif ($note.text // "") == "" then {error: "a rewording needs its text"}
     elif $at != .records[$i].state then {error: "\($id) is \(.records[$i].state) now, not \($at | tostring)"}
-    # The same words change nothing, unless they come with another quote (ADR-077 §3).
+    # The same words change nothing, unless they come with another quote (ADR-077 §9).
     elif $note.text == (.records[$i] | rec_words) and (($note.quote // null) == null or $note.quote == (.records[$i] | rec_quote)) then {out: $id, store: .}
     else {out: $id, store: (.records[$i].history += [hist(.records[$i].state; "\($stamp).\($i).\(.records[$i].history | length)") + $note])} end;
 def field($id; $f; $v):
   at($id) as $i
   | if $i == null then {error: "no record \($id)"}
-    # A quote is given with words, never alone (ADR-077 §3).
+    # A quote is given with words, never alone (ADR-077 §9).
     elif $f == "quote" then {error: "a quote goes with the words it is given with: write it under the record'"'"'s words, never as a field change"}
     # null removes the field (a note held again drops its reason, audit D6).
     else .records[$i] as $r | (if $v == null then null else fielderr(kind($r.kind); $r.kind; $f; $v) end) as $e

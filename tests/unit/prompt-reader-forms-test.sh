@@ -130,7 +130,7 @@ assert_contains "[PF5] ...but not limit: false: a limit stays a limit" \
 D="$TEST_TEMP_DIR/d5/design-output.json"; mkdir -p "${D%/*}"
 zb_rec_apply "$D" design '[{"op":"new","kind":"finding","code":"DSASKQ","text":"a or b; ASSUMED: a","fields":{"type":"question","about":"HYTEXT-1","fix":"issue-text","quote":"the real words"}}]' > /dev/null
 DST='{"by":"design","prefix":"DS","creates":["design-part","finding"],"edits":true}'
-# A quote belongs to the words it was given with (ADR-077 §3): the close's goes
+# A quote belongs to the words it was given with (ADR-077 §9): the close's goes
 # with the close's words; the question keeps its own with its own words.
 zb_rec_apply "$D" design "$(_ops "$D" design "$DST" "DSASKQ-1" $'DSASKQ-1: closed — answered: the issue says so\nquote: other words of the issue')" > /dev/null
 assert_eq "[PF5] design's question, quoting the issue, closed with another quote: the question keeps its own" \

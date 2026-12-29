@@ -115,3 +115,26 @@ zbuild_secret_matching_lines() {
     done <<< "${1-}"
     return 0
 }
+
+# ─── zb_keep_output <dest> <write|append> <src>... ───────────────────────────
+# The one writer of program output the run keeps (ADR-004 §6): the sources'
+# text, masked with the patterns above, written or appended to <dest>. A
+# source that cannot be read is skipped; rc 1 when <dest> cannot be written.
+zb_keep_output() {
+    local _ko_dest="$1" _ko_mode="$2" _ko_f _ko_t _ko_all=""
+    shift 2
+    for _ko_f in "$@"; do
+        [[ -r "$_ko_f" ]] || continue
+        _ko_t=""; IFS= read -r -d '' _ko_t < "$_ko_f" || true
+        _ko_all+="$_ko_t"
+    done
+    zb_keep_output_text "$_ko_dest" "$_ko_mode" "$_ko_all"
+}
+
+# zb_keep_output_text <dest> <write|append> <text> — the same, from text.
+zb_keep_output_text() {
+    local _kt=""
+    zbuild_mask_secrets_v _kt "$3"
+    if [[ "$2" == append ]]; then printf '%s' "$_kt" >> "$1" 2>/dev/null
+    else printf '%s' "$_kt" > "$1" 2>/dev/null; fi
+}

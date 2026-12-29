@@ -214,7 +214,7 @@ _rl_check_hold() {
         | def rl_knock($o; $now): {op: "move", id: $o.id, to: rec_knockedto, at: $now, line: $o.line,
             note: {text: "confirmed with no line that shows it: a claim with no evidence does not stand"}};
         def rl_conf($o; $now): if ($o.note.quote // "") == "" then .ops += [rl_knock($o; $now)]
-            # Its quote goes with the words it confirms (ADR-077 §3): on the move, or said again with them.
+            # Its quote goes with the words it confirms (ADR-077 §9): on the move, or said again with them.
             else .over += [{m: ((if $now == rec_standsto then [{op: "reword", id: $o.id, at: $now, note: {text: ($rc[$o.id] | rec_words), quote: $o.note.quote}}]
                   else [$o | .op = "move" | .to = rec_standsto | .at = $now | .note = {quote: $o.note.quote}] end)
                 + [{op: "field", id: $o.id, field: "unchecked", value: null}] | map(tojson) | join(",")),

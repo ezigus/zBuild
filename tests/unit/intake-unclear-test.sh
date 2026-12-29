@@ -27,7 +27,7 @@
 # IU9 [change] an answer whose quote is not the issue's words is asked again;
 #              still not, that close is left out with a note and the question
 #              stays open, the rest kept (audit E, F14: the one rule)
-# IU13 [change] (ADR-077 §3) no hold reads a close's words to decide about its
+# IU13 [change] (ADR-077 §9) no hold reads a close's words to decide about its
 #              quote: words that are not the issue's, quoting the issue, close
 #              it; not needed, quoting words not in the issue, is asked again
 # IU10 [change] an unchanged issue asks no model, and keeps the questions
@@ -169,7 +169,7 @@ assert_eq "[IU6] the answered question is no longer open" "" "$(_unclear)"
 assert_eq "[IU6] closed in intake's records, by its id" "RQASKQ-1" "$(_closed '.[0].id')"
 assert_eq "[IU6] ...with how it was retired" "answered" "$(_closed '.[0].verdict')"
 assert_eq "[IU6] ...the issue's words that answer it" "an item not updated for a week" "$(_closed '.[0].why')"
-# A quote belongs to the words it was given with (ADR-077 §3): the question's
+# A quote belongs to the words it was given with (ADR-077 §9): the question's
 # with the question; the answer gave none.
 assert_contains "[IU6] ...the question's own words, with the question" "$(_closed '.[0].question')" '"Old items are dropped after a week"'
 assert_eq "[IU6] ...the answer quoted nothing" "" "$(_closed '.[0].quote')"

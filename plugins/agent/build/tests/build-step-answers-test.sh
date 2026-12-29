@@ -255,7 +255,7 @@ assert_eq "[BS5] reasons the check accepts: build passes, with no finding, after
 assert_contains "[BS5] the check is shown the reason" "$(cat "$JPROMPT" 2>/dev/null)" "release.sh already removes the label"
 assert_contains "[BS5] build's summary carries the answer" "$(cat "$AD/build-summary.md" 2>/dev/null)" \
     "DSAMND-1: not needed: claim_coordinator_claim already adds zbuild:claimed"
-# No hold reads its words to decide about its quote (ADR-077 §3): the answer
+# No hold reads its words to decide about its quote (ADR-077 §9): the answer
 # with no reason goes to the check with the rest, and the check refuses it.
 JUDGE_REPLY="$(_chk x BUAMND-1 "it gives no reason the step is not needed")"$'\n\n'"$OK2"
 _run bs5b $'BUAMND: done — not needed\nstep: DSAMND-1\n\n'"$DONE2"

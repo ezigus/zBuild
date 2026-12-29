@@ -24,6 +24,10 @@ A call's tool hook refuses a web search query or fetched address that holds text
 
 Each redaction emits `redaction.applied` with `size_before` and `size_after` (bytes), `redactions` (the private paths taken out) and `cycle`. Running it twice gives the same output; an empty input leaves an empty output.
 
+### §6 — Kept program output is masked when it is written
+
+Program output the run keeps in its artifacts — the test stage's output log, and the negative-control and reachability logs of the tests run against the code — is written by one writer, `zb_keep_output` (`scripts/lib/secret-patterns.sh`), which masks text that looks like a secret with the same patterns before it is written. The scan before a push stays as the backstop (ADR-021 §7).
+
 ## Why
 
 A secret sent to a model is published. Making redaction part of the call means no stage can forget it.
@@ -35,3 +39,4 @@ A secret sent to a model is published. Making redaction part of the call means n
 - §3 → `tests/unit/private-paths-test.sh` P4; `tests/unit/router-permissions-deny-test.sh`
 - §4 → `tests/unit/call-hook-test.sh` G1, G4
 - §5 → `tests/unit/core-redaction-test.sh`
+- §6 → `tests/unit/kept-output-masked-test.sh` KO1, KO2, KO3

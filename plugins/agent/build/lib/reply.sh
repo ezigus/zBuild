@@ -90,7 +90,7 @@ _build_msg_v() {
 
 # _build_hold <ops> — build's rules on its reply (the take's hook). A change
 # record names a design step (step:), one record a step; its quote, when it
-# has one, the step check checks, whatever its words say (ADR-077 §3). A
+# has one, the step check checks, whatever its words say (ADR-077 §9). A
 # finding of build's is about a design step, for design. Reads _BUILD_RECF and _BUILD_STEP_IDS (" <ids> ").
 _build_hold() {
     local out _rf="$_BUILD_RECF" l w

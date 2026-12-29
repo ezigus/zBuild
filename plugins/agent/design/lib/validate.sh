@@ -211,7 +211,7 @@ _dval_hold() {
     _zb_rec_hold_split "$out"
     local _qc="${_ZB_REC_HOLD_X[0]:-[]}" _rw="${_ZB_REC_HOLD_X[3]:-[]}" _qall=1
     # #2571 (ADR-069 §3): the check retires a question; its quote, when it
-    # gives one, is checked against the issue, whatever its words say (ADR-077 §3).
+    # gives one, is checked against the issue, whatever its words say (ADR-077 §9).
     local _qok="" _qi=0 _qt
     while IFS=$'\x1f' read -r k _qt; do
         [[ -n "$k" ]] || { _qi=$((_qi + 1)); continue; }

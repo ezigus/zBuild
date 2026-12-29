@@ -16,7 +16,7 @@
 # DR4 [change] only design's check retires a question: design cannot close one
 #              (a finding is closed by its stage's validator, ADR-077); the check
 #              closes it, quoting the issue's words that answer it
-# DR6 [change] (ADR-077 §3) no hold reads a retirement's words to decide about
+# DR6 [change] (ADR-077 §9) no hold reads a retirement's words to decide about
 #              its quote: one said not needed quoting words not in the issue is
 #              left out as any other; one whose words are not the issue's, its
 #              quote under it the issue's, retires it

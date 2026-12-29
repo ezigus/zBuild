@@ -164,7 +164,7 @@ zb_rec_render_prompt() {
               | select($owed[$r.id] or (($rules[$r.kind].closed // []) | index($st) | not))
               | "\($r.id): \($st | word | cleanc) — \($r.text | onprompt)"
                 # A list its kind marks lines: one field line an item (#2678).
-                # A quote that is its text is not drawn again (§4); the quote shown is that of its latest words (ADR-077 §3).
+                # A quote that is its text is not drawn again (§4); the quote shown is that of its latest words (ADR-077 §9).
                 + ([$r | rec_fields | del(.raised) | to_entries[] | . as $f
                     | select($f.key != "quote" or (($f.value | word) != ($r.text | word)))
                     | if ($rules[$r.kind].fields[$f.key].lines == true) and ($f.value | type) == "array"

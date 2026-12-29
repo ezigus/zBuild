@@ -15,7 +15,7 @@
 # BR3 [change] build's rules: a change record names a design step, one a step;
 #              asked again once (the call run again), then unusable; a done one
 #              with no quote is taken whatever its words say: no hold reads a
-#              claim's words to decide about its quote (ADR-077 §3)
+#              claim's words to decide about its quote (ADR-077 §9)
 # BR4 [change] the step check reads the change records, and its check call is
 #              shown each one it judges (a done one too): a step with none is a
 #              finding of build's; a quote that is no line this branch added in
@@ -45,7 +45,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 #             stops its take, naming that file, not build's own
 # BR11 [change] a prompt larger than a program's environment may hold does not
 #             stop build's take
-# BR12 [change] (ADR-077 §3) a done step said not needed after its quoted line
+# BR12 [change] (ADR-077 §9) a done step said not needed after its quoted line
 #              was taken out passes the step check: the old quote went with
 #              the old words
 # BR9 [change] build's reply is its reply file: a file it left empty is no
@@ -107,7 +107,7 @@ assert_eq "[BR3] a second record for a step, then one naming no step: unusable" 
 mv "$REC" "$REC.kept"
 _NQ=$'BUNOQT: done — read the flag\nstep: DSSTEP-1\n\nTAFAIL-1: fixed — the flag is kept now\nquote: scripts/zbuild | flag="$1"\n\nTAOWED-1: fixed — it reads scripts/zbuild now\nquote: scripts/zbuild | flag="$1"'
 _take "$_NQ" "$_NQ" > "$TEST_TEMP_DIR/br3"
-# No hold reads a claim's words to decide about its quote (ADR-077 §3): a
+# No hold reads a claim's words to decide about its quote (ADR-077 §9): a
 # done change with no quote is taken whatever its words say; the step check
 # judges it.
 assert_eq "[BR3] a done change with no quote, its words saying nothing of why: taken, not asked again" "0||0|1|fixed" \
@@ -233,7 +233,7 @@ assert_eq "[BR11] a prompt over the environment limit: build's reply is taken" "
 
 # ── BR12 ─────────────────────────────────────────────────────────────────────
 # Done with a line, then the line taken out and the step said not needed: the
-# old quote went with the old words (ADR-077 §3), so nothing checks it.
+# old quote went with the old words (ADR-077 §9), so nothing checks it.
 _build_steps_load "$D"
 printf 'main() { :; }\nflag="$1"\nkeep_flag=1\n' > "$R/scripts/zbuild"
 _take $'BUSTEP-1: done — keeps the flag\nquote: scripts/zbuild | keep_flag=1' > /dev/null

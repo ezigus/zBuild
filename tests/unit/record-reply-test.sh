@@ -40,7 +40,7 @@
 #             refused one by one; a carried-on line under a one-word field
 #             (type:, kind:) or under nothing says where a record's words go
 # P7 [change] a reply's field fills only an empty one; a quote goes with the
-#             words it is under, never into a field (ADR-077 §3); a take is at most
+#             words it is under, never into a field (ADR-077 §9); a take is at most
 #             four programs and the ids alone reach stdout
 set -uo pipefail
 

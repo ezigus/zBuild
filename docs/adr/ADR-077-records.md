@@ -58,6 +58,10 @@ A record is done when every stage in the run that answers its kind has stated it
 - A stage's records file takes no lock: only its own stage writes it.
 - The library's calls return 0 when done, 1 when the rules refuse the change, 2 when the file cannot be used (a folder, a link, unreadable, empty, not JSON) and 3 when the write itself is refused (the disk or the setup); callers read these codes.
 
+### §9 — A quote belongs to the words it was given with
+
+A record's quote is the evidence for its words, and goes with them. A quote travels on the note that gives a record its words: its making, a move with new words, a rewording or an answer. A record's quote is the quote of its latest words, read through one definition in the records library (`rec_quote`, with `rec_said` and `rec_fields`); every reader of a quote uses it. New words given with no quote leave the record with no quote; a quote given with no new words quotes the words it is under. No field change carries a quote: the library refuses one, and a reply's `quote:` line under a move or a rewording goes on that note. A records file saved before this rule keeps a quote in its field: that is the quote of the words it was saved with. No hold or check reads a record's words to decide whether its quote is needed or checked: a quote that is given is checked; one that is not given is not.
+
 ## Why
 
 One shape for every statement lets the engine route, count and show work without knowing any stage, and lets a later run carry on exactly where an earlier one stopped.
@@ -72,3 +76,4 @@ One shape for every statement lets the engine route, count and show work without
 - §6 → `plugins/tool/test/tests/records-about-test.sh` RA1, RA2, RA3, RA4; `tests/unit/owed-status-test.sh`; `tests/unit/records-seen-test.sh`; `tests/unit/record-reply-fix-named-test.sh` F3; `tests/unit/intake-records-test.sh` IR12; `tests/unit/prompt-contract-every-stage-test.sh` E14, E16, E17; `tests/unit/manifest-records-test.sh` M6; `tests/unit/intake-told-rules-test.sh` TR1; `tests/unit/stage-sees-test.sh` SE3; `plugins/agent/build/tests/build-step-stands-test.sh` SA1; `tests/unit/stage-router-test.sh` SR10; `tests/unit/stage-router-test.sh` SR11, SR12; `tests/unit/loop-waits-test.sh` LW16; `tests/unit/loop-waits-test.sh` LW17, LW18; `tests/unit/loop-waits-test.sh` LW20
 - §7 → `tests/unit/run-open-items-test.sh`; `tests/unit/records-seen-test.sh` RS7; `tests/integration/loop-ends-by-records-test.sh`
 - §8 → `tests/unit/kinds-by-stage-test.sh` KS4; `tests/unit/record-file-test.sh`; `tests/unit/records-saved-copy-test.sh`; `tests/integration/records-saved-copy-test.sh`; `tests/unit/restore-outdated-records-test.sh`; `tests/unit/record-reply-test.sh` P7, P11; `tests/unit/intake-texts-test.sh` IT8; `tests/unit/prompt-reader-forms-test.sh` PF5; `tests/unit/record-rules-test.sh` RL4
+- §9 → `tests/unit/record-quote-words-test.sh` QW1, QW2, QW3, QW4; `plugins/agent/build/tests/build-reply-form-test.sh` BR3, BR12; `plugins/agent/build/tests/build-step-answers-test.sh` BS5; `tests/unit/design-unclear-review-test.sh` DR6; `tests/unit/intake-unclear-test.sh` IU9, IU13; `tests/unit/prompt-reader-forms-test.sh` PF5

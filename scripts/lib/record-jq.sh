@@ -111,7 +111,7 @@ def rec_current($lm): (.after | tostring) as $a | ($a | index("@")) as $i
   | if $i == null then $a == $lm
     else $a[:$i] == $lm and (($ENV.ZBUILD_BRANCH_COMMIT // "") as $c | $c == "" or $a[$i + 1:] == $c) end;'
 # shellcheck disable=SC2016,SC2034  # jq, not shell; also read alone, with no kinds given
-ZB_REC_SAID_JQ='# A quote belongs to the words it was given with (ADR-077 §3): each note that
+ZB_REC_SAID_JQ='# A quote belongs to the words it was given with (ADR-077 §9): each note that
 # gives a record words gives their quote, or none; a note with a quote and no
 # words quotes the words it is under. A file saved before keeps the quote in
 # the field: the quote of the words it was saved with.

@@ -183,7 +183,7 @@ def fieldval($kn; $key; $val):
             ($fc.val | ws) as $fx
             | if $fx == "" or any($fx | splits(" +"); . as $w | fixkinds | index($w) | not) then .probs += ["line \($k): each word of an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"] | .last = null
               else .ops[.cur].note.fix = $fx | .last = null end
-          # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it; under its own finding'"'"'s, when you may not set its fields, the move'"'"'s (#2660); a quote always goes with the words it is under (ADR-077 §3).
+          # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it; under its own finding'"'"'s, when you may not set its fields, the move'"'"'s (#2660); a quote always goes with the words it is under (ADR-077 §9).
           elif (notekeys | index($fkey)) != null and ($fkey == "quote" or $op.op == "answer" or ($op.op == "move" and isfinding($rules[$mine[$op.id].kind]) and $S.closes != true and ($mine[$op.id].set | index($fkey)) == null) or $rules[$mine[$op.id].kind].fields[$fkey] == null
                   or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) and ($mine[$op.id] | rec_anew($rules[$mine[$op.id].kind]; $fkey) | not)))
             then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}

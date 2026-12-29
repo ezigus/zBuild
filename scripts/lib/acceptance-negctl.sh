@@ -40,6 +40,9 @@ source "$_ACCEPTANCE_NEGCTL_DIR/acceptance-block.sh" || _ZBUILD_CONTRACT_LOAD_ER
 source "$_ACCEPTANCE_NEGCTL_DIR/acceptance-coverage.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-coverage.sh"
 # shellcheck source=./merge-base.sh
 source "$_ACCEPTANCE_NEGCTL_DIR/merge-base.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" merge-base.sh"
+# The one writer of kept output, masked (zb_keep_output, ADR-004 §6).
+# shellcheck source=./secret-patterns.sh
+declare -F zb_keep_output >/dev/null 2>&1 || source "$_ACCEPTANCE_NEGCTL_DIR/secret-patterns.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" secret-patterns.sh"
 # #1644: the sandbox below scrubs runner state via the SAME contract the test
 # stage uses, instead of a second, partial hand-list that keeps falling behind.
 # shellcheck source=env-scrub.sh
@@ -215,7 +218,7 @@ acceptance_negctl_check() {
         acceptance_spec_run "$wt_dir" "$lx/base" "$logb" "$tsec" "${testfiles[@]}" || rb=$?; pb="$ACC_RUN_PROBLEM"
         acceptance_spec_run "$repo_root" "$lx/head" "$logh" "$tsec" "${testfiles[@]}" || rh=$?; ph="$ACC_RUN_PROBLEM"
         if [[ -n "$logb" ]]; then
-            cat "$lx/base" >> "$logb" 2>/dev/null; cat "$lx/head" >> "$logh" 2>/dev/null
+            zb_keep_output "$logb" append "$lx/base"; zb_keep_output "$logh" append "$lx/head"
             _negctl_bound_log "$logb"; _negctl_bound_log "$logh"
         fi
         if [[ "$rb" -eq 1 || "$rh" -eq 1 ]]; then
