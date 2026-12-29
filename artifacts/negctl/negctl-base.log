@@ -1,15 +1,15 @@
 unit: FAIL tests/integration/release-issue-test.sh
-tests/integration/release-issue-test.sh: line 15: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.hpimf5/tests/lib/release-gh-fake.sh: No such file or directory
+tests/integration/release-issue-test.sh: line 15: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.m2PJjV/tests/lib/release-gh-fake.sh: No such file or directory
 unit: FAIL tests/integration/release-report-failure-test.sh
-tests/integration/release-report-failure-test.sh: line 28: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.hpimf5/tests/lib/release-gh-fake.sh: No such file or directory
+tests/integration/release-report-failure-test.sh: line 28: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.m2PJjV/tests/lib/release-gh-fake.sh: No such file or directory
 unit: FAIL tests/integration/release-report-workflow-test.sh
-tests/integration/release-report-workflow-test.sh: line 23: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.hpimf5/tests/lib/release-gh-fake.sh: No such file or directory
+tests/integration/release-report-workflow-test.sh: line 23: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.m2PJjV/tests/lib/release-gh-fake.sh: No such file or directory
 unit: FAIL tests/integration/release-sh-ship-test.sh
 
 [38;2;0;212;255m[1m  release.sh --ship: one-shot orchestration engine (SHIP-1)[0m
 [2m  ══════════════════════════════════════════[0m
 
-tests/integration/release-sh-ship-test.sh: line 126: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.hpimf5/tests/lib/release-gh-fake.sh: No such file or directory
+tests/integration/release-sh-ship-test.sh: line 126: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.m2PJjV/tests/lib/release-gh-fake.sh: No such file or directory
 unit: FAIL tests/integration/release-version-count-test.sh
 
 [38;2;0;212;255m[1m  a release's last number counts the issues closed since A.B.0.0 (#2838)[0m
@@ -21,13 +21,14 @@ unit: FAIL tests/integration/release-version-count-test.sh
   [38;2;74;222;128m✓[0m [#2838/DSCFAIL-1] a failed count plans no version
   [38;2;74;222;128m✓[0m [#2838/DSCFAIL-1] and shows GitHub's reason
   [38;2;74;222;128m✓[0m [#2838/DSCFAIL-1] an incomplete count plans no version
-tests/integration/release-version-count-test.sh: line 123: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.hpimf5/tests/lib/release-gh-fake.sh: No such file or directory
+tests/integration/release-version-count-test.sh: line 123: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.m2PJjV/tests/lib/release-gh-fake.sh: No such file or directory
 unit: 0/5 passed
 passed	scripts/run-tests.sh	run
-failed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh	exited 1: tests/integration/release-issue-test.sh: line 15: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.hpimf5/tests/lib/release-gh-fake.sh: No such file or directory
+failed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh	exited 1: tests/integration/release-issue-test.sh: line 15: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.m2PJjV/tests/lib/release-gh-fake.sh: No such file or directory
 not-built	tests/integration/release-issue-test.sh	[#2535/DSRISU-1]	the file exited 1 before this ran
 not-built	tests/integration/release-issue-test.sh	[#2535/DSNTFY-1]	the file exited 1 before this ran
 not-built	tests/integration/release-issue-test.sh	[#2535/DSRLST-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSPING-1]	the file exited 1 before this ran
 not-built	tests/integration/release-issue-test.sh	[#2535/DSLONG-1]	the file exited 1 before this ran
 not-built	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1]	the file exited 1 before this ran
 not-built	tests/integration/release-issue-test.sh	[#2535/DSLAGR-1]	the file exited 1 before this ran
@@ -43,7 +44,7 @@ not-built	tests/integration/release-issue-test.sh	[#2535/DSCLSF-1]	the file exit
 not-built	tests/integration/release-issue-test.sh	[#2535/DSCLSS-1]	the file exited 1 before this ran
 not-built	tests/integration/release-issue-test.sh	[#2535/DSPOSC-1]	the file exited 1 before this ran
 not-built	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1]	the file exited 1 before this ran
-failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 1: tests/integration/release-report-failure-test.sh: line 28: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.hpimf5/tests/lib/release-gh-fake.sh: No such file or directory
+failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 1: tests/integration/release-report-failure-test.sh: line 28: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.m2PJjV/tests/lib/release-gh-fake.sh: No such file or directory
 not-built	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1]	the file exited 1 before this ran
 not-built	tests/integration/release-report-failure-test.sh	[#2535/DSRFRO-1]	the file exited 1 before this ran
 not-built	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1]	the file exited 1 before this ran
@@ -53,14 +54,14 @@ not-built	tests/integration/release-report-failure-test.sh	[#2535/DSNTFR-1]	the 
 not-built	tests/integration/release-report-failure-test.sh	[#2535/DSPOSF-1]	the file exited 1 before this ran
 not-built	tests/integration/release-report-failure-test.sh	[#2535/DSHELD-1]	the file exited 1 before this ran
 not-built	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1]	the file exited 1 before this ran
-failed	tests/integration/release-report-workflow-test.sh	tests/integration/release-report-workflow-test.sh	exited 1: tests/integration/release-report-workflow-test.sh: line 23: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.hpimf5/tests/lib/release-gh-fake.sh: No such file or directory
+failed	tests/integration/release-report-workflow-test.sh	tests/integration/release-report-workflow-test.sh	exited 1: tests/integration/release-report-workflow-test.sh: line 23: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.m2PJjV/tests/lib/release-gh-fake.sh: No such file or directory
 not-built	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1]	the file exited 1 before this ran
 not-built	tests/integration/release-report-workflow-test.sh	[#2535/DSRYMP-1]	the file exited 1 before this ran
 not-built	tests/integration/release-report-workflow-test.sh	[#2535/DSSCHP-1]	the file exited 1 before this ran
 not-built	tests/integration/release-report-workflow-test.sh	[#2535/DSCADN-1]	the file exited 1 before this ran
 not-built	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYR-1]	the file exited 1 before this ran
 not-built	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1]	the file exited 1 before this ran
-failed	tests/integration/release-sh-ship-test.sh	tests/integration/release-sh-ship-test.sh	exited 1:   release.sh --ship: one-shot orchestration engine (SHIP-1) ⏎   ══════════════════════════════════════════ ⏎ tests/integration/release-sh-ship-test.sh: line 126: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.hpimf5/tests/lib/release-gh-fake.sh: No such file or directory
+failed	tests/integration/release-sh-ship-test.sh	tests/integration/release-sh-ship-test.sh	exited 1:   release.sh --ship: one-shot orchestration engine (SHIP-1) ⏎   ══════════════════════════════════════════ ⏎ tests/integration/release-sh-ship-test.sh: line 126: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.m2PJjV/tests/lib/release-gh-fake.sh: No such file or directory
 not-built	tests/integration/release-sh-ship-test.sh	[#2535/DSRCLS-1]	the file exited 1 before this ran
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500
 passed	tests/integration/release-version-count-test.sh	[#2838/DSNOLESS-1] the last number never gets smaller within 1.2
@@ -68,5 +69,5 @@ passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-2] with no
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] a failed count plans no version
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] and shows GitHub's reason
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] an incomplete count plans no version
-failed	tests/integration/release-version-count-test.sh	tests/integration/release-version-count-test.sh	exited 1:   ✓ [#2838/DSNOLESS-1] the last number never gets smaller within 1.2 ⏎   ✓ [#2838/DSCOUNT-2] with no release yet, every closed issue counts ⏎   ✓ [#2838/DSCFAIL-1] a failed count plans no version ⏎   ✓ [#2838/DSCFAIL-1] and shows GitHub's reason ⏎   ✓ [#2838/DSCFAIL-1] an incomplete count plans no version ⏎ tests/integration/release-version-count-test.sh: line 123: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.hpimf5/tests/lib/release-gh-fake.sh: No such file or directory
+failed	tests/integration/release-version-count-test.sh	tests/integration/release-version-count-test.sh	exited 1:   ✓ [#2838/DSNOLESS-1] the last number never gets smaller within 1.2 ⏎   ✓ [#2838/DSCOUNT-2] with no release yet, every closed issue counts ⏎   ✓ [#2838/DSCFAIL-1] a failed count plans no version ⏎   ✓ [#2838/DSCFAIL-1] and shows GitHub's reason ⏎   ✓ [#2838/DSCFAIL-1] an incomplete count plans no version ⏎ tests/integration/release-version-count-test.sh: line 123: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261228164609-41658/scratch/test/zb-negctl.m2PJjV/tests/lib/release-gh-fake.sh: No such file or directory
 not-built	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1]	the file exited 1 before this ran

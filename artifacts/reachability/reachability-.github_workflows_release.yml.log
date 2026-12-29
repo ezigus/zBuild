@@ -116,6 +116,10 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #91's title
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name #92 (closed before, or open)
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #92's title
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #101 @octocat asked for a dry-run flag'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #102 thank @octocat for the fix'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #103 credit the reporter (@octocat)'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the titles alone pass GitHub's limit
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] prepare exits 0 and the issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the body names every closed issue by number
@@ -302,6 +306,10 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #91's title
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name #92 (closed before, or open)
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #92's title
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #101 @octocat asked for a dry-run flag'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #102 thank @octocat for the fix'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #103 credit the reporter (@octocat)'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the titles alone pass GitHub's limit
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] prepare exits 0 and the issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the body names every closed issue by number

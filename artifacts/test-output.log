@@ -9,4 +9,4 @@ mutation: 20/20 passed
 lint: 1/1 passed
 
 total: 1025/1025 passed (13 skipped)
-run-all: removed 15 test temp folder(s) left by earlier runs
+run-all: removed 8 test temp folder(s) left by earlier runs

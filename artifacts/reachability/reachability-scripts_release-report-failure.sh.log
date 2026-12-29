@@ -17,6 +17,10 @@ unit: FAIL tests/integration/release-issue-test.sh
   [38;2;74;222;128m✓[0m [#2535/DSRLST-1] nor hold #91's title
   [38;2;74;222;128m✓[0m [#2535/DSRLST-1] it does not name #92 (closed before, or open)
   [38;2;74;222;128m✓[0m [#2535/DSRLST-1] nor hold #92's title
+  [38;2;74;222;128m✓[0m [#2535/DSPING-1] the issue lists '- #101 @octocat asked for a dry-run flag'
+  [38;2;74;222;128m✓[0m [#2535/DSPING-1] the issue lists '- #102 thank @octocat for the fix'
+  [38;2;74;222;128m✓[0m [#2535/DSPING-1] the issue lists '- #103 credit the reporter (@octocat)'
+  [38;2;74;222;128m✓[0m [#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user
   [38;2;74;222;128m✓[0m [#2535/DSLONG-1] the titles alone pass GitHub's limit
   [38;2;74;222;128m✓[0m [#2535/DSLONG-1] prepare exits 0 and the issue is opened
   [38;2;74;222;128m✓[0m [#2535/DSLONG-1] the body names every closed issue by number
@@ -79,7 +83,7 @@ unit: FAIL tests/integration/release-issue-test.sh
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m2 of 71 tests failed[0m
+  [38;2;248;113;113m[1m2 of 75 tests failed[0m
 
   [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] prepare and the report exit 0
   [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] the comment is on the issue prepare opened
@@ -272,6 +276,10 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #91's title
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name #92 (closed before, or open)
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #92's title
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #101 @octocat asked for a dry-run flag'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #102 thank @octocat for the fix'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #103 credit the reporter (@octocat)'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the titles alone pass GitHub's limit
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] prepare exits 0 and the issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the body names every closed issue by number
@@ -329,7 +337,7 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSPOSC-1] that issue is st
 failed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] prepare and the report exit 0	expected: 0:0, got: 0:127
 failed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] the comment is on the issue prepare opened	output missing: https://github.example/ezigus/zBuild/actions/runs/4242
 passed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] no second issue is opened
-failed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh	exited 2:     output missing: https://github.example/ezigus/zBuild/actions/runs/4242 ⏎   ✓ [#2535/DSRFAK-1] no second issue is opened ⏎   ────────────────────────────────────────── ⏎   2 of 71 tests failed ⏎   ✗ [#2535/DSRFAK-1] prepare and the report exit 0 ⏎   ✗ [#2535/DSRFAK-1] the comment is on the issue prepare opened
+failed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh	exited 2:     output missing: https://github.example/ezigus/zBuild/actions/runs/4242 ⏎   ✓ [#2535/DSRFAK-1] no second issue is opened ⏎   ────────────────────────────────────────── ⏎   2 of 75 tests failed ⏎   ✗ [#2535/DSRFAK-1] prepare and the report exit 0 ⏎   ✗ [#2535/DSRFAK-1] the comment is on the issue prepare opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the release was prepared, opening its issue
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the report exits 0	expected: 0, got: 127
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the issue holds a comment with the job's name	output missing: publish
@@ -458,6 +466,10 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #91's title
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] it does not name #92 (closed before, or open)
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #92's title
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #101 @octocat asked for a dry-run flag'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #102 thank @octocat for the fix'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #103 credit the reporter (@octocat)'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the titles alone pass GitHub's limit
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] prepare exits 0 and the issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the body names every closed issue by number
