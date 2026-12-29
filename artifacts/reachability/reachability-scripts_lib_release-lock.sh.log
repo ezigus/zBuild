@@ -43,10 +43,13 @@ unit: FAIL tests/integration/release-report-failure-test.sh
   [38;2;74;222;128m✓[0m [#2535/DSRACR-1] the report ends successfully
   [38;2;74;222;128m✓[0m [#2535/DSRACR-1] with a warning
   [38;2;74;222;128m✓[0m [#2535/DSRACR-1] the release ends with one issue
+  [38;2;74;222;128m✓[0m [#2535/DSTWIC-1] the other run opened the issue and gave the lock back in between
+  [38;2;74;222;128m✓[0m [#2535/DSTWIC-1] this run's comment naming its job is on that issue
+  [38;2;74;222;128m✓[0m [#2535/DSTWIC-1] exactly one issue has the release's title
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m3 of 37 tests failed[0m
+  [38;2;248;113;113m[1m3 of 40 tests failed[0m
 
   [38;2;248;113;113m✗[0m [#2535/DSHELD-1] the release's issue is opened
   [38;2;248;113;113m✗[0m [#2535/DSHELD-1] it has a comment naming the failed job
@@ -72,6 +75,11 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists 
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #102 thank @octocat for the fix'
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #103 credit the reporter (@octocat)'
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #101 is listed, written 'thank &#64;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #102 is listed, written 'thank &#064;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #103 is listed, written 'thank &#x40;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #104 is listed, written 'thank &commat;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] no entity in the opened issue renders as a mention of the user
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the titles alone pass GitHub's limit
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] prepare exits 0 and the issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the body names every closed issue by number
@@ -116,6 +124,10 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] prepare and publ
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the release was created
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue is closed
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] it holds a comment linking the release
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the issue is closed before publishing
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] publishing an already-closed release issue succeeds
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue ends closed
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the already-closed issue holds the release link
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] publish fails when gh release create fails
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] the issue is still open
 passed	tests/integration/release-issue-test.sh	[#2535/DSCLSF-1] prepare left the release's issue open
@@ -167,7 +179,10 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the rep
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the report ends successfully
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] with a warning
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the release ends with one issue
-failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 3:   ✓ [#2535/DSRACR-1] the release ends with one issue ⏎   ────────────────────────────────────────── ⏎   3 of 37 tests failed ⏎   ✗ [#2535/DSHELD-1] the release's issue is opened ⏎   ✗ [#2535/DSHELD-1] it has a comment naming the failed job ⏎   ✗ [#2535/DSHELD-1] and linking to its run
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] the other run opened the issue and gave the lock back in between
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] this run's comment naming its job is on that issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] exactly one issue has the release's title
+failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 3:   ✓ [#2535/DSTWIC-1] exactly one issue has the release's title ⏎   ────────────────────────────────────────── ⏎   3 of 40 tests failed ⏎   ✗ [#2535/DSHELD-1] the release's issue is opened ⏎   ✗ [#2535/DSHELD-1] it has a comment naming the failed job ⏎   ✗ [#2535/DSHELD-1] and linking to its run
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] release.yml parses to at least one job
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare, which opens the release's issue, exits 0
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare opens the release's issue
@@ -262,6 +277,11 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists 
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #102 thank @octocat for the fix'
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #103 credit the reporter (@octocat)'
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #101 is listed, written 'thank &#64;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #102 is listed, written 'thank &#064;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #103 is listed, written 'thank &#x40;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #104 is listed, written 'thank &commat;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] no entity in the opened issue renders as a mention of the user
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the titles alone pass GitHub's limit
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] prepare exits 0 and the issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the body names every closed issue by number
@@ -306,6 +326,10 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] prepare and publ
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the release was created
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue is closed
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] it holds a comment linking the release
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the issue is closed before publishing
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] publishing an already-closed release issue succeeds
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue ends closed
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the already-closed issue holds the release link
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] publish fails when gh release create fails
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] the issue is still open
 passed	tests/integration/release-issue-test.sh	[#2535/DSCLSF-1] prepare left the release's issue open
@@ -357,6 +381,9 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the rep
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the report ends successfully
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] with a warning
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the release ends with one issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] the other run opened the issue and gave the lock back in between
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] this run's comment naming its job is on that issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] exactly one issue has the release's title
 passed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] release.yml parses to at least one job
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare, which opens the release's issue, exits 0

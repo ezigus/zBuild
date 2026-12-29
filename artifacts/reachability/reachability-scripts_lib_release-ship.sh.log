@@ -21,6 +21,11 @@ unit: FAIL tests/integration/release-issue-test.sh
   [38;2;74;222;128m✓[0m [#2535/DSPING-1] the issue lists '- #102 thank @octocat for the fix'
   [38;2;74;222;128m✓[0m [#2535/DSPING-1] the issue lists '- #103 credit the reporter (@octocat)'
   [38;2;74;222;128m✓[0m [#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user
+  [38;2;74;222;128m✓[0m [#2535/DSPING-1] #101 is listed, written 'thank &#64;octocat'
+  [38;2;74;222;128m✓[0m [#2535/DSPING-1] #102 is listed, written 'thank &#064;octocat'
+  [38;2;74;222;128m✓[0m [#2535/DSPING-1] #103 is listed, written 'thank &#x40;octocat'
+  [38;2;74;222;128m✓[0m [#2535/DSPING-1] #104 is listed, written 'thank &commat;octocat'
+  [38;2;74;222;128m✓[0m [#2535/DSPING-1] no entity in the opened issue renders as a mention of the user
   [38;2;74;222;128m✓[0m [#2535/DSLONG-1] the titles alone pass GitHub's limit
   [38;2;74;222;128m✓[0m [#2535/DSLONG-1] prepare exits 0 and the issue is opened
   [38;2;74;222;128m✓[0m [#2535/DSLONG-1] the body names every closed issue by number
@@ -67,6 +72,11 @@ unit: FAIL tests/integration/release-issue-test.sh
     [2mexpected: 1:CLOSED, got: 1:OPEN[0m
   [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] it holds a comment linking the release
     [2moutput missing: https://github.com/ezigus/zBuild/releases/tag/v1.0.1.5[0m
+  [38;2;74;222;128m✓[0m [#2535/DSRCLS-1] the issue is closed before publishing
+  [38;2;74;222;128m✓[0m [#2535/DSRCLS-1] publishing an already-closed release issue succeeds
+  [38;2;74;222;128m✓[0m [#2535/DSRCLS-1] the one issue ends closed
+  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] the already-closed issue holds the release link
+    [2moutput missing: https://github.com/ezigus/zBuild/releases/tag/v1.0.1.5[0m
   [38;2;74;222;128m✓[0m [#2535/DSRCLF-1] publish fails when gh release create fails
   [38;2;74;222;128m✓[0m [#2535/DSRCLF-1] the issue is still open
   [38;2;74;222;128m✓[0m [#2535/DSCLSF-1] prepare left the release's issue open
@@ -85,10 +95,11 @@ unit: FAIL tests/integration/release-issue-test.sh
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m4 of 75 tests failed[0m
+  [38;2;248;113;113m[1m5 of 84 tests failed[0m
 
   [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] the one issue is closed
   [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] it holds a comment linking the release
+  [38;2;248;113;113m✗[0m [#2535/DSRCLS-1] the already-closed issue holds the release link
   [38;2;248;113;113m✗[0m [#2535/DSCLSF-1] the run warns that the release issue could not be closed
   [38;2;248;113;113m✗[0m [#2535/DSCLSS-1] the run says the issue search failed
 
@@ -149,6 +160,11 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists 
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #102 thank @octocat for the fix'
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #103 credit the reporter (@octocat)'
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #101 is listed, written 'thank &#64;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #102 is listed, written 'thank &#064;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #103 is listed, written 'thank &#x40;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #104 is listed, written 'thank &commat;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] no entity in the opened issue renders as a mention of the user
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the titles alone pass GitHub's limit
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] prepare exits 0 and the issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the body names every closed issue by number
@@ -193,6 +209,10 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] prepare and publ
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the release was created
 failed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue is closed	expected: 1:CLOSED, got: 1:OPEN
 failed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] it holds a comment linking the release	output missing: https://github.com/ezigus/zBuild/releases/tag/v1.0.1.5
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the issue is closed before publishing
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] publishing an already-closed release issue succeeds
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue ends closed
+failed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the already-closed issue holds the release link	output missing: https://github.com/ezigus/zBuild/releases/tag/v1.0.1.5
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] publish fails when gh release create fails
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] the issue is still open
 passed	tests/integration/release-issue-test.sh	[#2535/DSCLSF-1] prepare left the release's issue open
@@ -206,7 +226,7 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSPOSC-1] that issue is st
 passed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] prepare and the report exit 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] the comment is on the issue prepare opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] no second issue is opened
-failed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh	exited 4:   ────────────────────────────────────────── ⏎   4 of 75 tests failed ⏎   ✗ [#2535/DSRCLS-1] the one issue is closed ⏎   ✗ [#2535/DSRCLS-1] it holds a comment linking the release ⏎   ✗ [#2535/DSCLSF-1] the run warns that the release issue could not be closed ⏎   ✗ [#2535/DSCLSS-1] the run says the issue search failed
+failed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh	exited 5:   5 of 84 tests failed ⏎   ✗ [#2535/DSRCLS-1] the one issue is closed ⏎   ✗ [#2535/DSRCLS-1] it holds a comment linking the release ⏎   ✗ [#2535/DSRCLS-1] the already-closed issue holds the release link ⏎   ✗ [#2535/DSCLSF-1] the run warns that the release issue could not be closed ⏎   ✗ [#2535/DSCLSS-1] the run says the issue search failed
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the release was prepared, opening its issue
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the report exits 0
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the issue holds a comment with the job's name
@@ -244,6 +264,9 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the rep
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the report ends successfully
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] with a warning
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the release ends with one issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] the other run opened the issue and gave the lock back in between
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] this run's comment naming its job is on that issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] exactly one issue has the release's title
 passed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] release.yml parses to at least one job
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare, which opens the release's issue, exits 0
@@ -339,6 +362,11 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists 
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #102 thank @octocat for the fix'
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the issue lists '- #103 credit the reporter (@octocat)'
 passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #101 is listed, written 'thank &#64;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #102 is listed, written 'thank &#064;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #103 is listed, written 'thank &#x40;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] #104 is listed, written 'thank &commat;octocat'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPING-1] no entity in the opened issue renders as a mention of the user
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the titles alone pass GitHub's limit
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] prepare exits 0 and the issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSLONG-1] the body names every closed issue by number
@@ -383,6 +411,10 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] prepare and publ
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the release was created
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue is closed
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] it holds a comment linking the release
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the issue is closed before publishing
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] publishing an already-closed release issue succeeds
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue ends closed
+passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the already-closed issue holds the release link
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] publish fails when gh release create fails
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] the issue is still open
 passed	tests/integration/release-issue-test.sh	[#2535/DSCLSF-1] prepare left the release's issue open
@@ -434,6 +466,9 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the rep
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the report ends successfully
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] with a warning
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the release ends with one issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] the other run opened the issue and gave the lock back in between
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] this run's comment naming its job is on that issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] exactly one issue has the release's title
 passed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] release.yml parses to at least one job
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare, which opens the release's issue, exits 0
