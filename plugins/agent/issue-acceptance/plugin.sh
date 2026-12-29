@@ -43,6 +43,8 @@ source "$_IA_ROOT/scripts/lib/judge.sh"
 source "$_IA_ROOT/scripts/lib/outside-assumptions.sh"
 # shellcheck source=./lib/records.sh
 source "${BASH_SOURCE[0]%/*}/lib/records.sh"
+# shellcheck source=./lib/check.sh
+source "${BASH_SOURCE[0]%/*}/lib/check.sh"
 # shellcheck source=../../../scripts/lib/merge-base.sh
 declare -F zbuild_change_files_v >/dev/null 2>&1 || source "$_IA_ROOT/scripts/lib/merge-base.sh"
 # shellcheck source=../../../scripts/lib/router-rc-classify.sh
@@ -212,6 +214,7 @@ _ia_finish() {
     local dir="$1" o n=0 names="" body="" q="" nt=""
     # What the take left out or kept unchecked, said with the verdict (F14).
     [[ -z "${_ZB_REC_TAKE_NOTES:-}" ]] || nt="; notes: ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
+    [[ -z "${_IA_CHECK_NOTE:-}" ]] || nt+="; $_IA_CHECK_NOTE"
     o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'
         [.records[]? | select(rec_isfinding and rec_live)] as $open
         | [$open[] | select(.fields.type != "question")] as $p
@@ -319,6 +322,8 @@ issue_acceptance_run() {
         _ia_write "$art" broken "the records could not be written: ${_rm:-the records write failed}"
         return 1
     fi
+    # A finding kept unchecked is judged by the check call (ADR-069 §7).
+    _ia_check "$rec" "$tier" "$change"
     _ia_finish "$art"
 }
 
