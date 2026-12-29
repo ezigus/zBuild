@@ -102,6 +102,28 @@ for n in 90 91 92; do
     assert_eq "[#2535/DSRLST-1] nor hold #${n}'s title" "0" "$(grep -cF -- "${other:?no seeded issue}" <<< "$lst_body" || true)"
 done
 
+# ─── [#2535/DSPING-1] a listed title mentions no one ──────────────────────────
+# Given: issues closed since the last release whose titles hold @ before a user's name
+rgf_install "$TEST_TEMP_DIR/rgf-ping"
+ping_titles=("@octocat asked for a dry-run flag" "thank @octocat for the fix" "credit the reporter (@octocat)")
+for i in 0 1 2; do
+    rgf_seed "$(( 101 + i ))" "${ping_titles[$i]}" CLOSED "2026-07-05T10:00:00Z"
+done
+# When
+_prepare || true
+# Then
+ping_body="$(rgf_field "$REL_TITLE" '.body // ""')"
+# what a reader sees: invisible separators and code-span marks taken away
+ping_seen="$(jq -Rrs 'gsub("<!--.*?-->|</?[a-z]+[^>]*>|&#8203;|&#x200[Bb];|&ZeroWidthSpace;|&#8288;|[\u200b\u200c\u200d\u2060`]"; "")' <<< "$ping_body")"
+for i in 0 1 2; do
+    want="- #$(( 101 + i )) ${ping_titles[$i]}"
+    assert_eq "[#2535/DSPING-1] the issue lists '${want}'" "1" "$(grep -cxF -- "$want" <<< "$ping_seen" || true)"
+done
+# GitHub mentions where a name follows @ directly, outside a code span
+ping_outside="$(jq -Rrs 'gsub("`[^`\n]*`"; "")' <<< "$ping_body")"
+assert_eq "[#2535/DSPING-1] the opened issue holds nothing GitHub reads as a mention of the user" "1:0" \
+    "$(rgf_count "$REL_TITLE"):$(grep -cE '(^|[^A-Za-z0-9_])@octocat' <<< "$ping_outside" || true)"
+
 # ─── [#2535/DSLONG-1] a list too long for GitHub still names every issue ──────
 # Given: 300 issues closed since the last release, numbers and titles past 65536 characters
 rgf_install "$TEST_TEMP_DIR/rgf-long"
