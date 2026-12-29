@@ -63,6 +63,12 @@ unit: FAIL tests/integration/release-issue-test.sh
   [38;2;74;222;128m✓[0m [#2535/DSRCLS-1] it holds a comment linking the release
   [38;2;74;222;128m✓[0m [#2535/DSRCLF-1] publish fails when gh release create fails
   [38;2;74;222;128m✓[0m [#2535/DSRCLF-1] the issue is still open
+  [38;2;74;222;128m✓[0m [#2535/DSCLSF-1] prepare left the release's issue open
+  [38;2;74;222;128m✓[0m [#2535/DSCLSF-1] publishing succeeds
+  [38;2;74;222;128m✓[0m [#2535/DSCLSF-1] the run warns that the release issue could not be closed
+  [38;2;74;222;128m✓[0m [#2535/DSCLSS-1] publishing succeeds
+  [38;2;74;222;128m✓[0m [#2535/DSCLSS-1] the run says the issue search failed
+  [38;2;74;222;128m✓[0m [#2535/DSCLSS-1] no issue is opened
   [38;2;74;222;128m✓[0m [#2535/DSPOSC-1] publish exits 0
   [38;2;74;222;128m✓[0m [#2535/DSPOSC-1] that issue is still open
   [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] prepare and the report exit 0
@@ -73,7 +79,7 @@ unit: FAIL tests/integration/release-issue-test.sh
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m2 of 65 tests failed[0m
+  [38;2;248;113;113m[1m2 of 71 tests failed[0m
 
   [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] prepare and the report exit 0
   [38;2;248;113;113m✗[0m [#2535/DSRFAK-1] the comment is on the issue prepare opened
@@ -250,7 +256,7 @@ unit: FAIL tests/integration/release-report-workflow-test.sh
   [38;2;248;113;113m✗[0m [#2535/DSMRGF-1] publish: the merged version's issue gets a comment naming the job
   [38;2;248;113;113m✗[0m [#2535/DSMRGF-1] publish: the comment links the run
 
-unit: 1/4 passed
+unit: 2/5 passed
 passed	scripts/run-tests.sh	run
 passed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] prepare exits 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] it computed the version the setup gives
@@ -312,12 +318,18 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue is
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] it holds a comment linking the release
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] publish fails when gh release create fails
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] the issue is still open
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSF-1] prepare left the release's issue open
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSF-1] publishing succeeds
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSF-1] the run warns that the release issue could not be closed
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSS-1] publishing succeeds
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSS-1] the run says the issue search failed
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSS-1] no issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSPOSC-1] publish exits 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSPOSC-1] that issue is still open
 failed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] prepare and the report exit 0	expected: 0:0, got: 0:127
 failed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] the comment is on the issue prepare opened	output missing: https://github.example/ezigus/zBuild/actions/runs/4242
 passed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] no second issue is opened
-failed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh	exited 2:     output missing: https://github.example/ezigus/zBuild/actions/runs/4242 ⏎   ✓ [#2535/DSRFAK-1] no second issue is opened ⏎   ────────────────────────────────────────── ⏎   2 of 65 tests failed ⏎   ✗ [#2535/DSRFAK-1] prepare and the report exit 0 ⏎   ✗ [#2535/DSRFAK-1] the comment is on the issue prepare opened
+failed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh	exited 2:     output missing: https://github.example/ezigus/zBuild/actions/runs/4242 ⏎   ✓ [#2535/DSRFAK-1] no second issue is opened ⏎   ────────────────────────────────────────── ⏎   2 of 71 tests failed ⏎   ✗ [#2535/DSRFAK-1] prepare and the report exit 0 ⏎   ✗ [#2535/DSRFAK-1] the comment is on the issue prepare opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the release was prepared, opening its issue
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the report exits 0	expected: 0, got: 127
 failed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRP-1] the issue holds a comment with the job's name	output missing: publish
@@ -400,6 +412,29 @@ failed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publis
 failed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: the comment links the run	output missing: https://github.example/acme/widgets/actions/runs/987654
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: no issue for another version is opened
 failed	tests/integration/release-report-workflow-test.sh	tests/integration/release-report-workflow-test.sh	exited 13:   ✗ [#2535/DSMRGF-1] open-release-pr: its failure step exits 0 ⏎   ✗ [#2535/DSMRGF-1] open-release-pr: the merged version's issue gets a comment naming the job ⏎   ✗ [#2535/DSMRGF-1] open-release-pr: the comment links the run ⏎   ✗ [#2535/DSMRGF-1] publish: its failure step exits 0 ⏎   ✗ [#2535/DSMRGF-1] publish: the merged version's issue gets a comment naming the job ⏎   ✗ [#2535/DSMRGF-1] publish: the comment links the run
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-1] --ship flag recognized (exits 0, no 'Unknown release flag')
+passed	tests/integration/release-sh-ship-test.sh	[#2535/DSRCLS-1] publish closes the one issue its own preparation opened
+passed	tests/integration/release-sh-ship-test.sh	[#2535/DSRCLS-1] it holds a comment linking the published release
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-2] ship creates release/1.0.1.5 branch via _release_prepare
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-2] _release_prepare commits the bump on the release branch
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-3] ship pushes release branch after creating it (checkout-b before branch-push)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-4] ship opens PR after pushing branch (branch-push before pr-create)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-5] ship waits for checks after opening PR (pr-create before pr-checks)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-6] ship merges after checks pass (pr-checks before pr-merge)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-7] ship publishes after merge (pr-merge before tag-a)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-8] doc+coverage gate runs in ship mode (lint-doc-style called)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-9] version pinned: prepare branch version (1.0.1.5) equals publish tag version (1.0.1.5)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-14] checks-register probe passes --required
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-14] checks-wait --watch call passes --required
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-10] failing checks causes non-zero exit (rc=1)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-10] no tag-a in ORDER_LOG when checks fail (publish aborted)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-10] no release-create in ORDER_LOG when checks fail
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-11] --ship --minor produces minor version bump (branch release/1.1.0.0)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-12] --ship --major with milestone mock produces major version bump (branch release/2.0.0.0)
+passed	tests/integration/release-sh-ship-test.sh	[ship-preflight-order] clean-tree preflight runs before the VERSION stamp (ship not falsely aborted as dirty)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-13] ship tolerates GH not-yet-registered checks (2 no-checks probes) and still completes
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-13] ship reaches merge after the checks-register grace period clears
+passed	tests/integration/release-sh-ship-test.sh	tests/integration/release-sh-ship-test.sh
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500
 passed	tests/integration/release-version-count-test.sh	[#2838/DSNOLESS-1] the last number never gets smaller within 1.2
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-2] with no release yet, every closed issue counts
@@ -469,6 +504,12 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue is
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] it holds a comment linking the release
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] publish fails when gh release create fails
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLF-1] the issue is still open
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSF-1] prepare left the release's issue open
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSF-1] publishing succeeds
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSF-1] the run warns that the release issue could not be closed
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSS-1] publishing succeeds
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSS-1] the run says the issue search failed
+passed	tests/integration/release-issue-test.sh	[#2535/DSCLSS-1] no issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSPOSC-1] publish exits 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSPOSC-1] that issue is still open
 passed	tests/integration/release-issue-test.sh	[#2535/DSRFAK-1] prepare and the report exit 0
@@ -557,6 +598,29 @@ passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publis
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: the comment links the run
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSMRGF-1] publish: no issue for another version is opened
 passed	tests/integration/release-report-workflow-test.sh	tests/integration/release-report-workflow-test.sh
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-1] --ship flag recognized (exits 0, no 'Unknown release flag')
+passed	tests/integration/release-sh-ship-test.sh	[#2535/DSRCLS-1] publish closes the one issue its own preparation opened
+passed	tests/integration/release-sh-ship-test.sh	[#2535/DSRCLS-1] it holds a comment linking the published release
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-2] ship creates release/1.0.1.5 branch via _release_prepare
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-2] _release_prepare commits the bump on the release branch
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-3] ship pushes release branch after creating it (checkout-b before branch-push)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-4] ship opens PR after pushing branch (branch-push before pr-create)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-5] ship waits for checks after opening PR (pr-create before pr-checks)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-6] ship merges after checks pass (pr-checks before pr-merge)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-7] ship publishes after merge (pr-merge before tag-a)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-8] doc+coverage gate runs in ship mode (lint-doc-style called)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-9] version pinned: prepare branch version (1.0.1.5) equals publish tag version (1.0.1.5)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-14] checks-register probe passes --required
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-14] checks-wait --watch call passes --required
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-10] failing checks causes non-zero exit (rc=1)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-10] no tag-a in ORDER_LOG when checks fail (publish aborted)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-10] no release-create in ORDER_LOG when checks fail
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-11] --ship --minor produces minor version bump (branch release/1.1.0.0)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-12] --ship --major with milestone mock produces major version bump (branch release/2.0.0.0)
+passed	tests/integration/release-sh-ship-test.sh	[ship-preflight-order] clean-tree preflight runs before the VERSION stamp (ship not falsely aborted as dirty)
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-13] ship tolerates GH not-yet-registered checks (2 no-checks probes) and still completes
+passed	tests/integration/release-sh-ship-test.sh	[SPEC-13] ship reaches merge after the checks-register grace period clears
+passed	tests/integration/release-sh-ship-test.sh	tests/integration/release-sh-ship-test.sh
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500
 passed	tests/integration/release-version-count-test.sh	[#2838/DSNOLESS-1] the last number never gets smaller within 1.2
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-2] with no release yet, every closed issue counts
