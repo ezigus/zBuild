@@ -127,6 +127,8 @@ assert_contains "[SQ4] a line that was already there is refused, giving the line
     "is a line that was there before this change: $OLD_LINE"
 _run sq5 "$DONE1"$'\n\n'"$(_done2 "picks up issues labelled zbuild-run")"
 assert_contains "[SQ5] a piece of a line, or no line of the file, is refused, saying so" "$(cat "$AD/build-prompt.txt" 2>/dev/null)" "is not a whole line this change added in README.md"
+_run sq5b "$DONE1"$'\n\n'"$(_done2 "Default cross-machine claim coordinator …")"
+assert_contains "[SQ5] ...a piece cut short with … too (ADR-077 §9: a quote is a whole line)" "$(cat "$AD/build-prompt.txt" 2>/dev/null)" "is not a whole line this change added in README.md"
 
 # ── SQ7 / SQ8 ────────────────────────────────────────────────────────────────
 print_test_section "SQ7: a leading elision mark is not part of the line"

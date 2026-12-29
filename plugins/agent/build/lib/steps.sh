@@ -29,6 +29,8 @@ source "${BASH_SOURCE[0]%/*}/reply.sh"
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 # shellcheck source=../../../../scripts/lib/judge.sh
 declare -F judge_quote_check_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge.sh"
+# shellcheck source=../../../../scripts/lib/check-hold.sh
+source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 # shellcheck source=../../../../scripts/lib/json-text.sh
 declare -F zb_json_str_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/json-text.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
@@ -141,7 +143,12 @@ _build_steps_check() {
         [[ -z "${_BSI[$sid]+x}" && -n "${refused[${rid[$sid]}]+x}" && -z "${rcur[$sid]:-}" ]] && gone+=" $sid"
     done
     local _bsw=""; for n in "${!whole[@]}"; do _bsw+="$n"$'\x1f'"${whole[$n]}"$'\n'; done   # no subshell (ADR-065)
-    (( ${#judge[@]} )) || [[ -n "$gone" ]] || return 0
+    # A finding of its kept unchecked is judged though no step is (ADR-077 §9);
+    # the file is read only when nothing else is to be judged (no jq, ADR-065).
+    if (( ! ${#judge[@]} )) && [[ -z "$gone" ]]; then
+        [[ -n "$_bsc" || ! -s "$rec" ]] || { IFS= read -r -d '' _bsc < "$rec" || true; }
+        [[ "$_bsc" == *'"unchecked"'* ]] || return 0
+    fi
     _BSJ_WHOLE="${_bsw%$'\n'}" _BSJ_GONE="$gone" \
         _build_steps_judge "$repo" "$ad" "$tier" ${judge[@]+"${judge[@]}"}
     return 0
@@ -237,11 +244,13 @@ _build_steps_judge() {
     local repo="$1" ad="${2%/}" tier="$3" rec="${2%/}/build-output.json" n sid ids="" list="" msg framed rc=0 w l
     shift 3
     # One jq (ADR-065): each step's change record, then build's open findings of this check.
-    local -A _bsj_cid=(); local vids="" _k _v
+    # Its findings kept unchecked go to the rules every check holds (scripts/lib/check-hold.sh).
+    local -A _bsj_cid=(); local vids="" unc="" _k _v
     while IFS=$'\x1f' read -r _k _v; do
-        if [[ "$_k" == $'\x1e' ]]; then vids="$_v"; else [[ -n "${_bsj_cid[$_k]+x}" ]] || _bsj_cid[$_k]="$_v"; fi
+        if [[ "$_k" == $'\x1e' ]]; then vids="$_v"; elif [[ "$_k" == $'\x1d' ]]; then unc="$_v"; else [[ -n "${_bsj_cid[$_k]+x}" ]] || _bsj_cid[$_k]="$_v"; fi
     done < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'(.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.fields.step)\u001f\(.id)"),
-        "\u001e\u001f\([.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step") | .id] | join(" "))"' "$rec" 2>/dev/null)
+        "\u001e\u001f\([.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step" and (.fields.unchecked // "") == "") | .id] | join(" "))",
+        "\u001d\u001f\([.records[]? | select(rec_isfinding and rec_live and (.fields.unchecked // "") != "") | .id] | join(" "))"' "$rec" 2>/dev/null)
     for n in "$@"; do
         sid="${_BSL[$n]}"
         ids+=" ${_bsj_cid[$sid]:-}"
@@ -251,7 +260,8 @@ _build_steps_judge() {
         [[ -n "$w" ]] && list+="- the answer quotes the line: $w"$'\n'
     done
     for sid in ${_BSJ_GONE:-}; do ids+=" ${_bsj_cid[$sid]:-}"; done
-    ids="${ids# }"
+    ids="${ids# }"; [[ -n "${ids// }" || -n "$unc" ]] || return 0
+    vids+="${unc:+ $unc}"; vids="${vids# }"
     msg="$(zb_rec_message engine build "$ids${vids:+ $vids}" "" "$rec" 2>/dev/null)" || { _BUILD_STEP_DISP=broken; return 0; }
     # It answers each change record it judges, a done one too, and its own open
     # findings (each with the answer to it, ADR-067 §7): Records draws and marks
@@ -259,16 +269,18 @@ _build_steps_judge() {
     local _own; _own="THE ANSWERS — the change records marked answer this, under Records: each answers the step its step: field names."
     [[ -n "$list" ]] && _own+=$'\n\n'"THE WHOLE LINES — an answer that quotes part of a line is judged as the whole line:"$'\n'"$list"
     [[ -n "${_BSJ_GONE// }" ]] && _own+=$'\n'"$ZB_CHECK_GONE_RULE"
+    [[ -n "$unc" ]] && _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$(zb_check_rules_text)"
     framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}" "$(_build_steps_judge_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }
     _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]" _BSJ_LEFT="" _BSJ_REC="$rec"
+    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD=_bsj_hold
     local -x ZBUILD_ROUTE_CALL=check
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
-        _bsj_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
+        zb_check_split_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     # What the kept reply raised and left unanswered (#2775).
     _BSJ_RAISED="$_ZB_REC_HOLD_RAISED" _BSJ_LEFT="$_ZB_REC_HOLD_UNSAID"
     case "$rc" in
-        0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" "${_BSJ_LEFT:-}" \
+        0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" "${_BSJ_LEFT:-}" "$unc" \
                 && zb_stage_validator_judged "$rec" build "validator:step" "$_BSJ_RAISED"; } || _BUILD_STEP_DISP=broken
            # Its good verdicts are kept; an answer still unjudged makes the check
            # unusable, and the next check asks for it (ADR-067 §6).

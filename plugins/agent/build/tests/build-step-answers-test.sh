@@ -395,9 +395,6 @@ for _q in "$P/plugin.sh | \`$_ok_line\`" "$P/plugin.sh | **$_ok_line**" "\`$P/pl
     _run bs22 $'BUAMND: done — the label\nstep: DSAMND-1\nquote: '"$_q"$'\n\n'"$DONE2"
     _lacks "[BS22] read: $_q" "$(_findings)" "BUAMND-1's quote"
 done
-# A piece cut short with … is no whole line (ADR-077 §9: a quote is a whole line).
-_run bs22 $'BUAMND: done — the label\nstep: DSAMND-1\nquote: '"$P/plugin.sh | gh issue edit \"\$1\" --add-label …"$'\n\n'"$DONE2"
-assert_contains "[BS22] a piece cut short with … is refused: a quote is a whole line" "$(cat "$AD/build-prompt.txt" 2>/dev/null)" "is not a whole line this change added"
 
 # ── BS14: an area with a glob character ──────────────────────────────────────
 print_test_section "BS14: an area is read as written"
