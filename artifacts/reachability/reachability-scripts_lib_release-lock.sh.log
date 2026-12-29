@@ -15,12 +15,13 @@ unit: FAIL tests/integration/release-report-failure-test.sh
   [38;2;74;222;128m✓[0m [#2535/DSRFRX-1] it warns that the failure could not be reported
   [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] no issue is opened
   [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] no issue create call was made
-  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] the run names the release's issue it could not look up
+  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] one line says the lookup of the release's issue failed
   [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] and says why, with GitHub's reason
-  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 999 results, under the limit: the issue is opened
-  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 1000 results: no issue is opened
-  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 1000 results: no issue create call was made
-  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 1000 results: the run says why, the list being full
+  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 999 results: the release's issue is opened
+  [38;2;74;222;128m✓[0m [#2535/DSSRFR-1] 1000 results: the release's issue is opened
+  [38;2;74;222;128m✓[0m [#2535/DSMANY-1] the release was prepared and the report exits 0
+  [38;2;74;222;128m✓[0m [#2535/DSMANY-1] the existing issue gets the failure comment
+  [38;2;74;222;128m✓[0m [#2535/DSMANY-1] no second issue is opened
   [38;2;74;222;128m✓[0m [#2535/DSROLD-1] the release's issue was opened, then closed
   [38;2;74;222;128m✓[0m [#2535/DSROLD-1] the report exits 0
   [38;2;74;222;128m✓[0m [#2535/DSROLD-1] the old closed issue gets the failure comment
@@ -46,10 +47,11 @@ unit: FAIL tests/integration/release-report-failure-test.sh
   [38;2;74;222;128m✓[0m [#2535/DSTWIC-1] the other run opened the issue and gave the lock back in between
   [38;2;74;222;128m✓[0m [#2535/DSTWIC-1] this run's comment naming its job is on that issue
   [38;2;74;222;128m✓[0m [#2535/DSTWIC-1] exactly one issue has the release's title
+  [38;2;74;222;128m✓[0m [#2535/DSNTFR-1] with no owner preset, the issue is assigned to the repository's owner
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m3 of 40 tests failed[0m
+  [38;2;248;113;113m[1m3 of 42 tests failed[0m
 
   [38;2;248;113;113m✗[0m [#2535/DSHELD-1] the release's issue is opened
   [38;2;248;113;113m✗[0m [#2535/DSHELD-1] it has a comment naming the failed job
@@ -99,10 +101,6 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.
 passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the run exits 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the release is skipped
 passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: no VERSION is written
-passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1': the last release has its own issue
-passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the run exits 0
-passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the release is skipped
-passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: no VERSION is written
 passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] a title that only starts like a release's is work: not skipped
 passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the previous release has its own issue and prepare exits 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the new issue lists the real issue
@@ -112,14 +110,12 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] nor do the notes
 passed	tests/integration/release-issue-test.sh	[#2535/DSPOSN-1] prepare exits 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSPOSN-1] the release notes name it
 passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] prepare exits non-zero
-passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] stderr names the release's issue it could not look up
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] one line says the lookup of the release's issue failed
 passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] and says why, with GitHub's reason
 passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] no issue has the title
 passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] no issue create call was made
 passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 999 results: prepare exits 0 and opens the issue
-passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: prepare exits non-zero
-passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: stderr says the list is full
-passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: no issue is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: prepare exits 0 and opens the issue
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] prepare and publish exit 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the release was created
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue is closed
@@ -154,12 +150,13 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1] the rep
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1] it warns that the failure could not be reported
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue is opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue create call was made
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] the run names the release's issue it could not look up
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] one line says the lookup of the release's issue failed
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] and says why, with GitHub's reason
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 999 results, under the limit: the issue is opened
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue is opened
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue create call was made
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: the run says why, the list being full
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 999 results: the release's issue is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: the release's issue is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMANY-1] the release was prepared and the report exits 0
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMANY-1] the existing issue gets the failure comment
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMANY-1] no second issue is opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the release's issue was opened, then closed
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the report exits 0
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the old closed issue gets the failure comment
@@ -182,7 +179,8 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the rel
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] the other run opened the issue and gave the lock back in between
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] this run's comment naming its job is on that issue
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] exactly one issue has the release's title
-failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 3:   ✓ [#2535/DSTWIC-1] exactly one issue has the release's title ⏎   ────────────────────────────────────────── ⏎   3 of 40 tests failed ⏎   ✗ [#2535/DSHELD-1] the release's issue is opened ⏎   ✗ [#2535/DSHELD-1] it has a comment naming the failed job ⏎   ✗ [#2535/DSHELD-1] and linking to its run
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNTFR-1] with no owner preset, the issue is assigned to the repository's owner
+failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 3:   ✓ [#2535/DSNTFR-1] with no owner preset, the issue is assigned to the repository's owner ⏎   ────────────────────────────────────────── ⏎   3 of 42 tests failed ⏎   ✗ [#2535/DSHELD-1] the release's issue is opened ⏎   ✗ [#2535/DSHELD-1] it has a comment naming the failed job ⏎   ✗ [#2535/DSHELD-1] and linking to its run
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] release.yml parses to at least one job
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare, which opens the release's issue, exits 0
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare opens the release's issue
@@ -257,6 +255,10 @@ passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] a faile
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] and shows GitHub's reason
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] an incomplete count plans no version
 passed	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1] with the earlier release's own issue closed, the last number counts the other 4 only
+passed	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1] the release issue closed before the window exists
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] no version is planned when the releases' own issues cannot be listed
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] and GitHub's reason for the failed list is shown
+passed	tests/integration/release-version-count-test.sh	[#2535/DSUNCP-1] a version is planned counting the 1000 others and not the release's own
 passed	tests/integration/release-version-count-test.sh	tests/integration/release-version-count-test.sh
 passed	scripts/run-tests.sh	run
 passed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] prepare exits 0
@@ -301,10 +303,6 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.
 passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the run exits 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: the release is skipped
 passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1.4' alone: no VERSION is written
-passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1': the last release has its own issue
-passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the run exits 0
-passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: the release is skipped
-passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] 'Release v1.0.1' alone: no VERSION is written
 passed	tests/integration/release-issue-test.sh	[#2535/DSNOWN-1] a title that only starts like a release's is work: not skipped
 passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the previous release has its own issue and prepare exits 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] the new issue lists the real issue
@@ -314,14 +312,12 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSNLIS-1] nor do the notes
 passed	tests/integration/release-issue-test.sh	[#2535/DSPOSN-1] prepare exits 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSPOSN-1] the release notes name it
 passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] prepare exits non-zero
-passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] stderr names the release's issue it could not look up
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] one line says the lookup of the release's issue failed
 passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] and says why, with GitHub's reason
 passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] no issue has the title
 passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] no issue create call was made
 passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 999 results: prepare exits 0 and opens the issue
-passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: prepare exits non-zero
-passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: stderr says the list is full
-passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: no issue is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSRSRF-1] 1000 results: prepare exits 0 and opens the issue
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] prepare and publish exit 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the release was created
 passed	tests/integration/release-issue-test.sh	[#2535/DSRCLS-1] the one issue is closed
@@ -356,12 +352,13 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1] the rep
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRX-1] it warns that the failure could not be reported
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue is opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] no issue create call was made
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] the run names the release's issue it could not look up
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] one line says the lookup of the release's issue failed
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] and says why, with GitHub's reason
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 999 results, under the limit: the issue is opened
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue is opened
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: no issue create call was made
-passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: the run says why, the list being full
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 999 results: the release's issue is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSSRFR-1] 1000 results: the release's issue is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMANY-1] the release was prepared and the report exits 0
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMANY-1] the existing issue gets the failure comment
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMANY-1] no second issue is opened
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the release's issue was opened, then closed
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the report exits 0
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSROLD-1] the old closed issue gets the failure comment
@@ -384,6 +381,7 @@ passed	tests/integration/release-report-failure-test.sh	[#2535/DSRACR-1] the rel
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] the other run opened the issue and gave the lock back in between
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] this run's comment naming its job is on that issue
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSTWIC-1] exactly one issue has the release's title
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNTFR-1] with no owner preset, the issue is assigned to the repository's owner
 passed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] release.yml parses to at least one job
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRYML-1] prepare, which opens the release's issue, exits 0
@@ -459,4 +457,8 @@ passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] a faile
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] and shows GitHub's reason
 passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] an incomplete count plans no version
 passed	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1] with the earlier release's own issue closed, the last number counts the other 4 only
+passed	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1] the release issue closed before the window exists
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] no version is planned when the releases' own issues cannot be listed
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] and GitHub's reason for the failed list is shown
+passed	tests/integration/release-version-count-test.sh	[#2535/DSUNCP-1] a version is planned counting the 1000 others and not the release's own
 passed	tests/integration/release-version-count-test.sh	tests/integration/release-version-count-test.sh
