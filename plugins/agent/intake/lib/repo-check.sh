@@ -19,8 +19,6 @@
 
 [[ -n "${_ZBUILD_INTAKE_REPO_LOADED:-}" ]] && return 0
 _ZBUILD_INTAKE_REPO_LOADED=1
-# shellcheck source=../../../../scripts/lib/judge-quotes.sh
-declare -F judge_quote_check_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge-quotes.sh"
 # shellcheck source=../../../../scripts/lib/merge-base.sh
 declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/merge-base.sh"
 # Its finding types (_IRC_TYPES) and intake's shared views are reply.sh's.
@@ -115,14 +113,13 @@ EOF
 # quoted (its text, not the labelled view), an ASSUMED:; else asked again
 # (soft), then left out. Its words start "the repository: ", as its holds do:
 # only its own questions are the same claim, or closed when not raised again. Each shown is answered holds or is the one record a finding is
-# about, never both; a finding is of its types, about one shown, quoting a line
-# that is in its file (an ADR's for contradicts-adr), else left out with a note
-# and its requirement not judged (F14; [2] names them). [0]: what it said.
+# about, never both; a finding is of its types, about one shown, with a quote
+# (the take checks it is there, ADR-077 §9), else left out with a note and its
+# requirement not judged (F14; [2] names them). [0]: what it said.
 _irc_hold() {
-    local out l k id ab q w qf qt left=""
-    local -a qw=()
+    local out l k ab q left=""
     local src=/dev/null; [[ -s "$_IRC_REC" ]] && src="$_IRC_REC"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg reqs "$_IRC_SHOWN" --slurpfile f "$src" --slurpfile tf "${_IRC_TEXTS:-/dev/null}" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg reqs "$_IRC_SHOWN" --arg qleft " ${_ZB_QH_LEFT_ABOUT:-} " --slurpfile f "$src" --slurpfile tf "${_IRC_TEXTS:-/dev/null}" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'
         ($reqs | split(" ") | map(select(. != ""))) as $shown
         | '"$_IRC_SAY"' as $say
         | ([$f[0].records[]? | select(rec_isfinding and ((.fields.type // "") | IN('"$_IRC_TYPES"')))]) as $mine
@@ -151,34 +148,24 @@ _irc_hold() {
             else .hard += ["line \($o.line): the repository check judges each requirement it is shown, and asks a question about an ADR the issue cites that does not match; nothing else"] end)
         | . as $st
         | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: one that does not hold gets no line of its own: a finding of yours about it is its answer"]
-        | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: it gets your status by its id when it holds"]
+        # One whose finding the take left out for its quote is not judged ([2]), never unanswered.
+        | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0) and (. as $i | $qleft | contains(" \($i) ") | not)) | "\(.) has no answer: it gets your status by its id when it holds"]
         | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it: never two findings about one requirement"]
         | .soft = .qsoft
         | holdout([({held: (.held | keys), claims, qclaims, qbad: ((.qsoft | length) > 0)} | tojson),
             ([.quotes[] | "\(.line)\u001f\(.code)\u001f\(.type)\u001f\(.about)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")),
-            (.qs | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n")),
-            ([$tx[] | .fields.parts[]? | tostring] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+            (.qs | tojson)])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
-    local said="${_ZB_REC_HOLD_X[0]:-}" qs="${_ZB_REC_HOLD_X[2]:-[]}" qok="" qi=0
-    # A question's words are the issue's (#2571, #2780): one that quotes others is asked again, then left out.
-    while IFS=$'\x1f' read -r k q; do
-        [[ -n "$k" ]] || continue
-        if _zb_unclear_words_hold "${_ZB_REC_HOLD_X[4]:-}" "$q"; then qok+="${qok:+,}$qi"
-        else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; fi
-        qi=$((qi + 1))
-    done <<< "${_ZB_REC_HOLD_X[3]:-}"
-    [[ -n "$qok" ]] && _ZB_REC_HOLD_OPS="$(jq -c --argjson q "$qs" ". + [\$q[$qok]]" <<< "$_ZB_REC_HOLD_OPS")"
-    while IFS=$'\x1f' read -r l k id ab q; do
-        [[ -n "$k" ]] || continue
-        qf="${q%%|*}"; qf="${qf//[[:space:]]/}"; qt="${q#*|}"; read -ra qw <<< "$qt"
-        if [[ -z "$q" ]]; then w="$k has no quote: quote: <file> | <the line that shows it>"
-        elif [[ "$q" != *"|"* || ${#qw[@]} -lt 3 ]]; then w="$k's quote is not one: a QUOTE is <file> | <one line from it, at least three words>"
-        elif [[ "$id" == contradicts-adr && "$qf" != docs/adr/* ]]; then w="$k is contradicts-adr and quotes $qf: a contradicts-adr quote is an ADR's line, from docs/adr/"
-        elif judge_quote_check_v w "$q" "" "$_IRC_REPO"; then continue
-        else w="$k's quote $w"; fi
-        zb_rec_hold_leave "$l" "line $l: $w — left out: $ab is not judged"
+    local said="${_ZB_REC_HOLD_X[0]:-}" qs="${_ZB_REC_HOLD_X[2]:-[]}"
+    # The questions join the ops, in the shell. The take has checked every quote (ADR-077 §9).
+    if [[ "$qs" == "[]" ]]; then :
+    elif [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${qs#[}"; fi
+    while IFS=$'\x1f' read -r l k _ ab q; do
+        [[ -n "$k" && -z "$q" ]] || continue
+        zb_rec_hold_leave "$l" "line $l: $k has no quote: quote: <file> | <the line that shows it> — left out: $ab is not judged"
         left+="${left:+ }$ab"
     done <<< "${_ZB_REC_HOLD_X[1]:-}"
+    left+="${_ZB_QH_LEFT_ABOUT:+${left:+ }$_ZB_QH_LEFT_ABOUT}"
     zb_rec_hold_leave_apply
     # A claim left out is not said: the close keeps an earlier one about it.
     [[ -z "$left" ]] || said="$(jq -c --arg l " $left " '.claims |= map(select(. as $c | $l | contains(" \($c[1]) ") | not))' <<< "$said")"

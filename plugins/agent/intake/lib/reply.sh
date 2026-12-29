@@ -108,16 +108,18 @@ _ireq_take() {
     # form is left out.
     while IFS= read -r _n; do
         [[ -n "$_n" ]] || continue
-        if [[ "$_n" == *" quotes words that are not in the issue"* || "$_n" == *" is a question"* || "$_n" == *" has no quote:"* ]]; then _INTAKE_REQ_NOTES+="${_n%% — copy*} — left out"$'\n'
+        if [[ "$_n" == *" — left out" ]]; then _INTAKE_REQ_NOTES+="$_n"$'\n'
+        elif [[ "$_n" == *" is a question"* || "$_n" == *" has no quote:"* ]]; then _INTAKE_REQ_NOTES+="${_n%% — copy*} — left out"$'\n'
         # A line the reader could not use: its record is left out (#2887).
         elif [[ "$_n" =~ ^line\ [0-9]+:\  ]]; then _INTAKE_REQ_NOTES+="$_n — left out"$'\n'
-        elif [[ "$_n" == *" is answered quoting words that are not in the issue"* ]]; then _INTAKE_REQ_NOTES+="${_n%% — quote*} — the close is left out; the question stays open"$'\n'
         else _INTAKE_REQ_NOTES+="${_n%% — copy*} — kept as the model wrote it"$'\n'; fi
     done <<< "$_ZB_REC_TAKE_NOTES"
     case "$rc" in
         0)  [[ "$call" == check ]] || return 0
-            if [[ -n "${_ZB_REC_HOLD_X[7]:-}" ]]; then
-                _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="not judged: ${_ZB_REC_HOLD_X[7]} — ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
+            # A finding of the check's left out, for its form or its quote, is not judged (F14, F15).
+            local _nj="${_ZB_REC_HOLD_X[5]:-}${_ZB_QH_LEFT_NEW:+ $_ZB_QH_LEFT_NEW}"
+            if [[ -n "${_nj# }" ]]; then
+                _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="not judged: ${_nj# } — ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
                 return 1
             fi
             _ireq_check_close "$file" && return 0
@@ -138,10 +140,10 @@ _ireq_take() {
 # records), _IREQ_ISSUE and _IREQ_LABELS. rc 2 when
 # intake's own records cannot be read.
 _ireq_hold() {
-    local out code text q l _qi=0 _all=1 _qok=""
+    local out code text q l
     # One jq (ADR-065): its ops and problems, then its questions (JSON) and, a
-    # line each, each question's quote, each limit's words, each answer's quote
-    # and each requirement's words.
+    # line each, each limit's words, each requirement's words and each check
+    # finding's quote. The take has checked every quote (ADR-077 §9).
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "$_IREQ_FILE" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
         [$f[0].records[]? | objects] as $recs
         | ($recs | map({key: .id, value: .}) | from_entries) as $by
@@ -155,7 +157,7 @@ _ireq_hold() {
           def answerable: ctype or ((.fields.type // "") | IN('"$_IRC_TYPES"'));
         ([$recs[] | select(rec_isfinding and ctype)]) as $mine
         | "the check never changes the list: say what is wrong as a finding of type missing, misread or not-asked" as $never
-        | reduce .[] as $o ({ops: [], hard: [], words: [], qs: [], qsoft: [], answers: [], cq: [], claims: []};
+        | reduce .[] as $o ({ops: [], hard: [], words: [], qs: [], qsoft: [], cq: [], claims: []};
           ($by[$o.id // ""] // null) as $r
           # F15: the writing call answers its check'"'"'s findings; the check may
           # state holds on a requirement. Each is the take'"'"'s answer op.
@@ -208,11 +210,9 @@ _ireq_hold() {
             elif $call == "write" and $o.op == "reword" and $r != null and $r.kind == "requirement" then .ops += [$o]
             # Either call closes a finding of its own (ADR-077 §5: one rule), in the one form.
             elif $o.op == "move" and $r != null and ($r | rec_isfinding) and $o.to == rec_closeto then
-              # Its quote, when it gives one, is checked, whatever its words say (ADR-077 §9).
-              ($o.note.quote // "") as $q
-              | if (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i") | not) then
+              if (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i") | not) then
                   .hard += ["line \($o.line): \($o.id) is closed saying answered: <how the issue answers it>, or not needed: <why>"]
-                else .ops += [$o] | if $q != "" then .answers += [{id: $o.id, q: $q, line: $o.line}] else . end end
+                else .ops += [$o] end
             # An edit is held as a creation is (#2678): a requirement an edit
             # makes a limit is held to the limit'"'"'s rule.
             elif $o.op == "field" and $r != null and $o.after.kind == "requirement" and $o.after.fields.limit == true
@@ -224,64 +224,40 @@ _ireq_hold() {
         | def one: tostring | gsub("[\n\u001f]"; " ");
         .soft = .qsoft
         | holdout([(.qs | tojson),
-            ([.qs[] | "\(.code)\u001f\(.fields.quote | one)"] | join("\n")),
             ([(.limits // [])[] | "\(.id)\u001f\(.text | one)"] | join("\n")),
-            ([.answers[] | "\(.id)\u001f\(.q | one)\u001f\(.line)"] | join("\n")),
             ([.words[] | "\(.code)\u001f\(.text | one)"] | join("\n")),
             ([.cq[] | "\(.line)\u001f\(.code)\u001f\(.t)\u001f\(.q | one)"] | join("\n")),
             ({claims, open: ([$mine[] | select(rec_live)] | length)} | tojson)])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
-    # A question's words are the issue's (#2571): one that quotes others is left out.
-    while IFS=$'\x1f' read -r code q; do
-        [[ -n "$code" ]] || continue
-        if _zb_unclear_words_hold "$_IREQ_ISSUE" "$q"; then _qok+="${_qok:+,}$_qi"
-        else _all=0; _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; fi
-        _qi=$((_qi + 1))
-    done <<< "${_ZB_REC_HOLD_X[1]:-}"
-    # The questions join the ops: in the shell when every one holds; a jq picks
-    # those that do only when one does not.
+    # The questions join the ops, in the shell.
     if [[ "$_qs" == "[]" ]]; then :
-    elif (( _all )); then
-        if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$_qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${_qs#[}"; fi
-    else
-        _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "$_qs" "\$o + (if \"$_qok\" == \"\" then [] else [\$q[$_qok]] end)" 2>/dev/null)"
-    fi
+    elif [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$_qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${_qs#[}"; fi
     # A limit is removed only once the issue no longer states its words (#1608).
     while IFS=$'\x1f' read -r code text; do
         [[ -n "$code" ]] || continue
         [[ -n "$_IREQ_NI" ]] || _ireq_issue_norm_v _IREQ_NI "$_IREQ_ISSUE"
         _ireq_in_norm "$text" "$_IREQ_NI" \
             && _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$code is a limit, and the issue still states it (\"${text:0:80}\"): a limit is removed only once the issue no longer states it"
-    done <<< "${_ZB_REC_HOLD_X[2]:-}"
-    # A close's quote is the issue's words (#2571); a close quoting others is
-    # left out with a note, the question still open (F14).
-    while IFS=$'\x1f' read -r code q l; do
-        [[ -n "$code" ]] || continue
-        _zb_unclear_words_hold "$_IREQ_ISSUE" "$q" \
-            || zb_rec_hold_leave "$l" "$code is answered quoting words that are not in the issue: \"${q:0:100}\" — quote the issue's own words that answer it"
-    done <<< "${_ZB_REC_HOLD_X[3]:-}"
+    done <<< "${_ZB_REC_HOLD_X[1]:-}"
     # A requirement is the issue's own words: asked again once, then kept (#2569).
     while IFS=$'\x1f' read -r code text; do
         [[ -n "$code" ]] || continue
         [[ -n "$_IREQ_NI" ]] || _ireq_issue_norm_v _IREQ_NI "$_IREQ_ISSUE"
         _ireq_in_norm "$text" "$_IREQ_NI" \
             || _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code is not in the issue's words: \"${text:0:100}\" — copy the requirement from the issue as it is written, whole sentences, never a paraphrase or a part of a sentence"
-    done <<< "${_ZB_REC_HOLD_X[4]:-}"
-    # The check's findings quote the issue's words (F14: one that does not is
-    # left out, with a note; not-asked needs no quote).
+    done <<< "${_ZB_REC_HOLD_X[2]:-}"
+    # The check's findings quote the issue's words (F14: one with none is left
+    # out, with a note; not-asked needs no quote).
     local left=""
     while IFS=$'\x1f' read -r l code text q; do
-        [[ -n "$code" ]] || continue
-        if [[ -z "$q" && "$text" != not-asked ]]; then zb_rec_hold_leave "$l" "$code has no quote: quote: <the issue's words it is about, copied as they are>"; left+="${left:+ }$code"
-        elif [[ -n "$q" ]] && ! _zb_unclear_words_hold "$_IREQ_ISSUE" "$q"; then
-            zb_rec_hold_leave "$l" "$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; left+="${left:+ }$code"
-        fi
-    done <<< "${_ZB_REC_HOLD_X[5]:-}"
+        [[ -n "$code" && -z "$q" && "$text" != not-asked ]] || continue
+        zb_rec_hold_leave "$l" "$code has no quote: quote: <the issue's words it is about, copied as they are>"; left+="${left:+ }$code"
+    done <<< "${_ZB_REC_HOLD_X[3]:-}"
     zb_rec_hold_leave_apply
     # F14, F15: a finding of the check's left out is not judged: the try
-    # cannot pass, and closes nothing (kept with the reply, [7]).
-    _ZB_REC_HOLD_X[7]="$left"
+    # cannot pass, and closes nothing (kept with the reply, [5]).
+    _ZB_REC_HOLD_X[5]="$left"
     return 0
 }
 
@@ -304,7 +280,7 @@ _ireq_issue_labels_v() {
 # finds it — and _IREQ_OPEN holds the ids of those it raised, still open. No
 # jq when it raised none and none was open (ADR-065).
 _ireq_check_close() {
-    local said="${_ZB_REC_HOLD_X[6]:-}" ops
+    local said="${_ZB_REC_HOLD_X[4]:-}" ops
     _IREQ_OPEN=""
     [[ -n "$said" && "$said" != '{"claims":[],"open":0}' ]] || return 0
     ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --argjson said "$said" "$ZB_REC_JQ"'

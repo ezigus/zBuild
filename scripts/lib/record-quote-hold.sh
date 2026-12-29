@@ -35,14 +35,15 @@ def zb_rec_quotes($mine; $m):
    | map(zb_rec_qflat) | join("\u001f")] | join("\u001e");'
 
 declare -gA _ZB_QH_PLACES=()
-_ZB_QH_STALE=""
+_ZB_QH_STALE="" _ZB_QH_LEFT_NEW="" _ZB_QH_LEFT_ABOUT=""
 
 # _zb_rec_qh_places_v <var> <by> <kind.type> [check] — the places a quote of
 # that type (an answer's: "") may name, from the stage file of <by>; read once
 # a shell. A new record that names no type (<kind>.) is the type its stage's
-# hold gives it: a check's own-check, else any other type of its kind.
+# hold gives it: a check's own-check, else any other type of its kind. rc 1
+# when the stage declares no such type: its hold and the writer refuse it.
 _zb_rec_qh_places_v() {
-    local -n _zqhp="$1"; local _by="$2" _t="$3" _m="" _f _p
+    local -n _zqhp="$1"; local _by="$2" _t="$3" _m="" _f _p _k=""
     if [[ -z "${_ZB_QH_PLACES[$_by|]+x}" ]]; then
         local -A _d=()
         declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
@@ -51,16 +52,24 @@ _zb_rec_qh_places_v() {
         _inputs_stage_manifest_v _m "$_by" 2>/dev/null && zb_manifest_records_decl_v _d "$_m"
         _ZB_QH_PLACES[$_by|]="${_d[answer_quotes]:-}"
         for _f in "${!_d[@]}"; do
-            [[ "$_f" =~ ^type\.([a-z0-9-]+)\.([a-z0-9-]+)\.quotes$ ]] && _ZB_QH_PLACES["$_by|${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"]="${_d[$_f]}"
+            [[ "$_f" =~ ^type\.([a-z0-9-]+)\.([a-z0-9-]+)\.fields$ ]] || continue
+            _k="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+            _ZB_QH_PLACES["$_by|$_k"]="${_d[type.$_k.quotes]:-}"
         done
     fi
-    _zqhp="${_ZB_QH_PLACES[$_by|$_t]:-}"
-    [[ "$_t" == ?*. ]] || return 0
-    if [[ -n "${4:-}" ]]; then _zqhp="${_ZB_QH_PLACES[$_by|${_t}own-check]:-}"; return 0; fi
+    _zqhp=""
+    [[ -z "$_t" || "$_t" != ?*. ]] && { [[ -n "${_ZB_QH_PLACES[$_by|$_t]+x}" ]] || return 1; _zqhp="${_ZB_QH_PLACES[$_by|$_t]}"; return 0; }
+    if [[ -n "${4:-}" ]]; then
+        [[ -n "${_ZB_QH_PLACES[$_by|${_t}own-check]+x}" ]] || return 1
+        _zqhp="${_ZB_QH_PLACES[$_by|${_t}own-check]}"; return 0
+    fi
+    _k=""
     for _f in "${!_ZB_QH_PLACES[@]}"; do
         [[ "$_f" == "$_by|$_t"* && "$_f" != *.own-check ]] || continue
+        _k=1
         for _p in ${_ZB_QH_PLACES[$_f]}; do [[ " $_zqhp " == *" $_p "* ]] || _zqhp+="${_zqhp:+ }$_p"; done
     done
+    [[ -n "$_k" ]]
 }
 
 # _zb_rec_qh_body_v <var> <quote> — the quote without its label, spaced as one.
@@ -74,11 +83,13 @@ _zb_rec_qh_body_v() {
 # zb_rec_quote_hold <ops-var> <soft-var> <by> <stage-json> — each quote the reply gives
 # (_ZB_REC_REPLY_QUOTES, from the reader) checked; an op whose quote fails is
 # taken out of <ops-var> and why is added to <soft-var>, a line each.
-# _ZB_QH_STALE is set when one is: what is owed is judged again.
+# _ZB_QH_STALE is set when one is: what is owed is judged again;
+# _ZB_QH_LEFT_NEW holds the codes of the new records left out, and
+# _ZB_QH_LEFT_ABOUT what they were about: for a hold, never judged.
 zb_rec_quote_hold() {
-    local -n _zqh_ops="$1" _zqh_soft="$2"; local _by="$3" _ck="" _all="${_ZB_REC_REPLY_QUOTES:-}" _e _pl _w _qb _ob _left=""
+    local -n _zqh_ops="$1" _zqh_soft="$2"; local _by="$3" _ck="" _all="${_ZB_REC_REPLY_QUOTES:-}" _e _pl _w _qb _ob _tn _left=""
     local -a _f=()
-    _ZB_QH_STALE=""
+    _ZB_QH_STALE="" _ZB_QH_LEFT_NEW="" _ZB_QH_LEFT_ABOUT=""
     [[ -n "$_all" ]] || return 0
     [[ "${4:-}" == *'"closes":true'* ]] && _ck=1
     while [[ -n "$_all" ]]; do
@@ -87,16 +98,17 @@ zb_rec_quote_hold() {
         local _i
         _ZB_QC_RECWORDS=()
         for (( _i = 7; _i + 1 < ${#_f[@]}; _i += 2 )); do _ZB_QC_RECWORDS[${_f[_i]}]="${_f[_i+1]}"; done
-        _zb_rec_qh_places_v _pl "$_by" "${_f[3]}" "$_ck"
+        _zb_rec_qh_places_v _pl "$_by" "${_f[3]}" "$_ck" || continue
         _w=""
         if [[ -z "$_pl" ]]; then
-            _w="${_f[1]}'s quote cannot be given here: ${_f[3]:+a ${_f[3]#*.} }${_f[3]:-an answer of yours} quotes nothing"
+            _tn="${_f[3]#*.}"; _w="${_f[1]}'s quote cannot be given: ${_f[3]:+a ${_tn:-${_f[3]%.}} has no field quote}${_f[3]:-an answer of yours has no quote}"
         elif [[ -n "${_f[5]}" ]] && { _zb_rec_qh_body_v _qb "${_f[4]}"; _zb_rec_qh_body_v _ob "${_f[5]}"; [[ "$_qb" == "$_ob" ]]; }; then
             _w="${_f[1]}'s quote is its own record's: an answer quotes what shows it, never the line it answers"
         elif ! zb_quote_check_v _w "${_f[4]}" "$_pl" "${_f[6]}"; then
             _w="${_f[1]}'s quote $_w"
         else _w=""; fi
         [[ -n "$_w" ]] || continue
+        [[ "${_f[2]}" == new ]] && { _ZB_QH_LEFT_NEW+="${_ZB_QH_LEFT_NEW:+ }${_f[1]}"; _ZB_QH_LEFT_ABOUT+="${_ZB_QH_LEFT_ABOUT:+ }${_f[6]}"; }
         _left+=" ${_f[0]}"; _zqh_soft+="${_zqh_soft:+$'\n'}$_w — left out"
     done
     [[ -n "$_left" ]] || return 0
