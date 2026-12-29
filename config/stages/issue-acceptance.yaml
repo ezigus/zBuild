@@ -40,18 +40,22 @@ records:
         description: "a requirement of the issue the change does not meet in full, judged against the issue's own words"
         raise_when: "never"
         fields: [about, fix, quote, unchecked?]
+        quotes: [code, issue]
       broken-limit:
         description: "a limit of the issue (something the change must not do) that code the change adds or changes breaks"
         raise_when: "never"
         fields: [about, fix, quote, unchecked?]
+        quotes: [code, issue]
       unasked:
         description: "a part of the change no requirement asks for"
         raise_when: "never"
         fields: [about, fix, quote, unchecked?]
+        quotes: [code, issue]
       question:
         description: "words of the issue that could be read two ways, with the reading you assumed"
         raise_when: "never"
         fields: [about, fix, quote, unchecked?]
+        quotes: [issue]
 
 outputs:
   # #2754 (ADR-054 §5, ADR-077, ADR-054): the stage's one output file —

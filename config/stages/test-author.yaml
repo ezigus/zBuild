@@ -34,10 +34,12 @@ records:
         description: "one of your own checks found one of your tests wrong, or a SPEC no test can prove"
         raise_when: "never"
         fields: [about?, fix, check?, files?, quote?]
+        quotes: [code, test]
       already-done:
         description: "a SPEC the code from before this change already meets, quoting that code; close it once you no longer find it so"
         raise_when: "never"
         fields: [about, fix, quote]
+        quotes: [code-before]
     test:
       test-file:
         description: "one test file, the requirements it proves, and the digest of its content (it moves when the file changes)"

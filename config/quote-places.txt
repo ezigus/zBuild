@@ -1,0 +1,11 @@
+# The places a quote may name: the engine's closed list (ADR-077 §9). Only the
+# engine can look in them. One place a line, its columns separated by tabs:
+#   place  where it looks (now, before, issue, record)  how it matches (line:
+#   within one line of a file; words: whole words)  the files it holds (all,
+#   tests, -)  its narrowings, name=what it holds, comma-separated, or -  what
+#   the prompt shows after the label
+code	now	line	all	added=a line this change added	<file> | <a line of the code as it is now>
+code-before	before	line	all	-	<file> | <a line of the code from before this change>
+test	now	line	tests	-	<file> | <a line of a test file>
+issue	issue	words	-	-	<the issue's words, as they are>
+record	record	words	-	-	<its id> | <words of that record, as they are>
