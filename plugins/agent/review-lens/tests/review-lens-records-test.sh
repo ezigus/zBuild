@@ -143,6 +143,11 @@ for _l in correctness performance red-team rules scope security sre tests; do
     assert_contains "[LR1] its records file is an output" "$_rows" "lens-$_l-output.json"$'\x1f'"stage-output.json@1"
     assert_contains "[LR1] its result is a v2 result" "$_rows" "stage-output.json@1"
     assert_eq "[LR1] no routed-findings or reply file" "0" "$(grep -cE 'review-lens-routed|review-lens-reply' "$M" || true)"
+    declare -A _ld=(); zb_manifest_records_decl_v _ld "$M"
+    for _t in finding suspicion note; do
+        assert_contains "[LR1] the $_l lens's $_t requires an outcome of each new one (outcome!)" " ${_ld[type.finding.$_t.fields]:-} " " outcome! "
+    done
+    unset _ld
 done
 _vals="$(sort <<< "${_px%$'\n'}")"
 assert_eq "[LR1] ...each prefix distinct" "$(sort -u <<< "$_vals" | wc -l | tr -d ' ')" "$(wc -l <<< "$_vals" | tr -d ' ')"
@@ -424,7 +429,12 @@ assert_contains "[LR21] build is told the first fix covered the case, not the ou
 assert_eq "[LR21] ...the earlier one closed" "closed" "$(_recs correctness '.records[] | select(.id == "LCWIPE-1") | .state')"
 assert_contains "[LR21] ...and shown in full too" "$_shown" "- LCWIPE-1 (closed"
 _BADSAME="${_SAME//LCDOTS/LCELSE}"; _BADSAME="${_BADSAME//same_as: LCWIPE-1/same_as: LSWORK-1}"
-rm -rf "$A"; _A1="$_BADSAME"; _A2="${_BADSAME//same_as: LSWORK-1/same_as: }"; _A3=""; _lens correctness
+# A real finding LSWORK-1, lens-scope's: the refusal can come only from its being no finding of this lens's.
+rm -rf "$A"; mkdir -p "$A"; _ch21="$(zb_test_change_record "$A" core/x.sh)"; _lsw=""
+zb_rec_new_v _lsw "$A/lens-scope-output.json" lens-scope finding LSWORK "the change edits a file nothing asked for" \
+    "$(jq -cn --arg i "$_ch21" '{type: "finding", severity: "medium", introduced: true, about: $i, fix: "change", quote: "core/x.sh | x", outcome: "nothing outside the issue is changed"}')" > /dev/null
+assert_eq "[LR21] (fixture) LSWORK-1 is a real finding, lens-scope's" "LSWORK-1" "$_lsw"
+_A1="$_BADSAME"; _A2="${_BADSAME//same_as: LSWORK-1/same_as: }"; _A3=""; _lens correctness
 assert_contains "[LR21] same_as naming no finding of the lens's own is asked again, saying so" "$(cat "$_P.2" 2>/dev/null)" \
     "LCELSE names LSWORK-1 on same_as: and it is no finding of yours"
 

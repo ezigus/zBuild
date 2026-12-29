@@ -71,18 +71,21 @@ zb_records_makers_v() { _zb_records_map_v "$1" creates 1 "${@:2}"; }
 # zb_records_author_v <var> <fix words> <about id> — <var> 1 when only the
 # issue's author can settle a record (ADR-064 §3): its fix names a kind, or its
 # about a record under the prefix, of a stage marked stops_run ("!<stage>" in
-# ZBUILD_RECORDS_MAKERS); else 0. In this shell.
+# the run's makers, zb_records_makers_run_v); else 0. In this shell.
 zb_records_author_v() {
-    local -n _zra="$1"; local _mk=" ${ZBUILD_RECORDS_MAKERS:-} " _t _s _w _hit
+    local -n _zra="$1"; local _mk="" _t _s _w _hit; local -a _ws=()
     _zra=0
+    zb_records_makers_run_v _mk || return 0
+    _mk=" $_mk "
     [[ "$_mk" == *" !"* ]] || return 0
+    read -r -a _ws <<< "$2"   # read as written: never a file pattern
     for _t in $_mk; do
         [[ "$_t" == *:* ]] || continue
         _hit=0; _s="${_t#*:}"
         for _s in ${_s//,/ }; do [[ "$_mk" == *" !$_s "* ]] && _hit=1; done
         (( _hit )) || continue
         if [[ "$_t" == @* ]]; then [[ -n "$3" && "${3:0:2}" == "${_t:1:2}" ]] && _zra=1
-        else for _w in $2; do [[ "$_w" == "${_t%%:*}" ]] && _zra=1; done; fi
+        else for _w in ${_ws[@]+"${_ws[@]}"}; do [[ "$_w" == "${_t%%:*}" ]] && _zra=1; done; fi
     done
     return 0
 }

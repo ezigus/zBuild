@@ -41,6 +41,6 @@ A person reads what the records say, drawn one way everywhere, so what is shown 
 
 - §1 → `tests/unit/record-render-test.sh`; `tests/unit/record-render-secrets-test.sh`; `tests/unit/records-saved-copy-test.sh`
 - §2 → `tests/unit/run-status-comment-gh-test.sh` SPEC-4; `tests/unit/run-status-comment-pages-test.sh` P4, P5; `tests/unit/run-status-comment-heartbeat-test.sh`; `tests/integration/run-status-comment-runner-test.sh` SPEC-3; `tests/unit/runner-status-comment-hook-test.sh` SPEC-4
-- §3 → `tests/unit/run-status-comment-render-test.sh` SPEC-9; `tests/unit/status-row-findings-test.sh` (W20–W23: the needs-you flag, on the row and in the questions section); `tests/unit/status-row-records-words-test.sh`; `tests/unit/run-status-retry-row-test.sh`; `tests/integration/map-members-reported-test.sh`
+- §3 → `tests/unit/run-status-comment-render-test.sh` SPEC-9; `tests/unit/status-row-findings-test.sh` (W20–W25: the needs-you flag, on the row and in the questions section); `tests/unit/status-row-records-words-test.sh`; `tests/unit/run-status-retry-row-test.sh`; `tests/integration/map-members-reported-test.sh`
 - §4 → `tests/unit/run-open-items-test.sh` R5; `tests/unit/claim-held-for-delivery-test.sh` HD5, HD7, HD8; `tests/unit/run-stop-names-blocker-test.sh`; `tests/integration/stage-stop-names-cause-test.sh`; `tests/unit/ci-stop-before-github-test.sh`
 - §5 → `plugins/tool/pr-delivery/tests/pr-open-body-test.sh`; `plugins/tool/pr-delivery/tests/pr-open-unsettled-test.sh`

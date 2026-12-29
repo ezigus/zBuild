@@ -32,6 +32,10 @@
 #             a terminal
 # W23 [change] a question about a record of the issue's own words is flagged,
 #             whatever its fix names
+# W24 [change] a fix word is read as written, never as a file pattern: req*,
+#             where a file named requirement is, is not flagged
+# W25 [change] with no makers handed to it, the questions section works them
+#             out from the run's template, and still flags
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -232,6 +236,9 @@ assert_contains "[W20] ...beside its id" "$w20" "**LSDRYR-1** (open): **needs yo
 q22="$( _mk20; _o=""; open_items_questions_v _o "$S20"; printf '%s' "$_o" )"
 assert_contains "[W22] the questions section flags it beside its id" "$q22" 'LSDRYR\-1: **needs you: edit the issue**'
 assert_contains "[W22] ...and on a terminal" "$( _mk20; open_items_questions_text "$S20" )" "LSDRYR-1: needs you: edit the issue"
+q25="$( unset ZBUILD_RECORDS_MAKERS _TPL_STAGES; export ZBUILD_INPUTS_FLOW="hydrate build lens-scope"; _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/simple.yaml"
+    _o=""; open_items_questions_v _o "$S20"; printf '%s' "$_o" )"
+assert_contains "[W25] with no makers handed to it, the questions section works them out and still flags" "$q25" 'LSDRYR\-1: **needs you: edit the issue**'
 ZBUILD_RUN_ID=r20 ZBUILD_STAGE_TRY=2 zb_rec_move "$A20/lens-scope-output.json" lens-scope "$_q20" closed '{"text": "the issue now says dry runs are not reported"}' > /dev/null
 cp "$A20/lens-scope-output.json" "$S20/saved/"
 w21="$(_w20)"
@@ -245,6 +252,11 @@ ZBUILD_RUN_ID=r20 ZBUILD_STAGE_TRY=3 zb_rec_new_v _q23 "$A20/lens-scope-output.j
 cp "$A20/lens-scope-output.json" "$A20/hydrate-output.json" "$S20/saved/"
 w23="$(_w20)"
 assert_contains "[W23] a question about the issue's own words is flagged, though its fix names the change" "$w23" "**LSABOU-1** (open): **needs you: edit the issue**"
+
+mkdir -p "$TEST_TEMP_DIR/glob24"; : > "$TEST_TEMP_DIR/glob24/requirement"
+_a24="$( cd "$TEST_TEMP_DIR/glob24" || exit 1; ZBUILD_RECORDS_MAKERS="requirement:intake @RQ:intake !intake"; _a=""
+    zb_records_author_v _a 'req*' ""; printf '%s' "$_a" )"
+assert_eq "[W24] a fix word req*, where a file named requirement is, is not flagged" "0" "$_a24"
 
 print_test_results
 exit $((FAIL > 0))
