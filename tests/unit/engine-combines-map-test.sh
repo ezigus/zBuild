@@ -98,6 +98,12 @@ assert_eq "[#1753/M3] every member passed → nothing to name" "" "${_ZB_MAP_UNF
 assert_eq "[#1753/M4] a member that did not finish → the group reads incomplete, even when one failed" "incomplete" \
     "$(_ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: a (timed_out)" _ZB_MAP_FAILED="a" _map_group_verdict)"
 
+# A group's word is its own: an earlier group's members never colour it, even
+# when this group ends before it sums its members up (an empty map).
+_ZB_MAP_FAILED="old" _ZB_MAP_UNFINISHED="1 of 1 stages did not finish: old (timed_out)"
+_strategy_run_map "pool-m" "review_lenses" "" "$STATE_FILE" "$PLUGINS_ROOT" 4 continue >/dev/null 2>&1
+assert_eq "[#1753/M4] an empty group after a failed one reads pass, not the earlier group's word" "pass" "$(_map_group_verdict)"
+
 print_test_section "#1753/SPEC-1: any non-pass outcome names the element"
 # Requirement: _strategy_run_map names an element in _ZB_MAP_UNFINISHED when ANY member
 # has an outcome that is not a finish (audit C2: was _ZB_MAP_NOT_PASSED, any non-pass). The old code only checked `outcome == fail`;

@@ -216,7 +216,7 @@ _gv() { jq -r 'select(.type == "map.group.complete") | .data.verdict' "$TEST_TEM
 assert_eq "[MR10] a member something waits on → the group reads failed" "failed" "$(_gv waits)"
 _g9="$(_row waits '**1 lenses**')"
 assert_contains "[MR10] ...and its row shows it failed" "$_g9" "· **failed**"
-assert_eq "[MR10] ...never pass on its row" "0" "$(grep -c '· \*\*pass\*\*' <<< "$_g9" || true)"
+assert_eq "[MR10] ...never finished on its row" "0" "$(grep -c '· \*\*finished\*\*' <<< "$_g9" || true)"
 assert_eq "[MR10] all finished, nothing waits (beta's own fail not read) → pass" "pass" "$(_gv complete)"
 assert_eq "[MR10] a member did not finish → incomplete" "incomplete" "$(_gv incomplete)"
 

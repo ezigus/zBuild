@@ -118,8 +118,8 @@ _map_write_summary() {
 
 # _map_group_verdict — the group's word on its complete event, after
 # _map_write_summary: incomplete when a member did not finish, failed when one
-# failed by the one rule its log line uses (ADR-077: something open waits on
-# it), else pass. A member's own pass or fail is never read (audit C2).
+# failed by the one rule its log line uses (ADR-021 §3: something open waits
+# on it), else pass. A member's own pass or fail is never read (audit C2).
 _map_group_verdict() {
     if [[ -n "${_ZB_MAP_UNFINISHED:-}" ]]; then printf 'incomplete'
     elif [[ -n "${_ZB_MAP_FAILED:-}" ]]; then printf 'failed'
