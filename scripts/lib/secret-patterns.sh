@@ -53,7 +53,7 @@ _ZB_SECRET_ANY_RE="($_ZB_SECRET_GH_RE|$_ZB_SECRET_AWS_RE|$_ZB_SECRET_PEM_RE|$_ZB
 _ZB_SECRET_PEM_END_RE="-----""END [A-Z0-9 ]*PRIVATE"" KEY-----"
 zbuild_mask_secrets_v() {
     local LC_ALL=C
-    local -n _zms="$1"; local _zms_t="$2" _zms_nc=0 _zms_o="" _zms_w _zms_e _zms_m _zms_p _zms_at=0 _zms_n
+    local -n _zms="$1"; local _zms_t="$2" _zms_nc=0 _zms_o="" _zms_w _zms_e _zms_m _zms_p
     shopt -q nocasematch && _zms_nc=1
     shopt -s nocasematch
     # Private keys first, whole: they are rare, and span lines.
@@ -65,22 +65,21 @@ zbuild_mask_secrets_v() {
     done
     _zms_t="$_zms_o$_zms_t"; _zms_o=""
     if [[ "$_zms_t" =~ $_ZB_SECRET_ANY_RE ]]; then
-        _zms_n=${#_zms_t}
-        while (( _zms_at < _zms_n )); do
-            # 16 KiB, then on 4 KiB at a time to a newline, however far.
-            _zms_w="${_zms_t:_zms_at:16384}"; _zms_at=$(( _zms_at + ${#_zms_w} ))
-            while [[ "$_zms_w" != *$'\n' ]] && (( _zms_at < _zms_n )); do
-                _zms_e="${_zms_t:_zms_at:4096}"
-                [[ "$_zms_e" == *$'\n'* ]] && _zms_e="${_zms_e%%$'\n'*}"$'\n'
-                _zms_w+="$_zms_e"; _zms_at=$(( _zms_at + ${#_zms_e} ))
-            done
+        # Read one window after another, never at an offset: a substring at a
+        # growing offset costs as much as the text before it, so the whole
+        # costs the square of its size. The here-string adds one newline, taken off at the end.
+        while IFS= read -r -d '' -N 16384 _zms_w || [[ -n "$_zms_w" ]]; do
+            # 16 KiB, then on to a newline, however far.
+            if [[ "$_zms_w" != *$'\n' ]]; then
+                if IFS= read -r _zms_e; then _zms_w+="$_zms_e"$'\n'; else _zms_w+="$_zms_e"; fi
+            fi
             while [[ "$_zms_w" =~ $_ZB_SECRET_ANY_RE ]]; do
                 _zms_m="${BASH_REMATCH[0]}"; _zms_p="${_zms_w%%"$_zms_m"*}"
                 _zms_o+="$_zms_p<secret>"; _zms_w="${_zms_w:${#_zms_p}+${#_zms_m}}"
             done
-            _zms_o+="$_zms_w"
-        done
-        _zms_t="$_zms_o"
+            _zms_o+="$_zms_w"; _zms_w=""
+        done <<< "$_zms_t"
+        _zms_t="${_zms_o%$'\n'}"
     fi
     (( _zms_nc )) || shopt -u nocasematch
     _zms="$_zms_t"
