@@ -35,7 +35,7 @@ def zb_rec_quotes($mine; $m):
    | map(zb_rec_qflat) | join("\u001f")] | join("\u001e");'
 
 declare -gA _ZB_QH_PLACES=()
-_ZB_QH_STALE="" _ZB_QH_LEFT_NEW="" _ZB_QH_LEFT_ABOUT=""
+_ZB_QH_STALE=""
 
 # _zb_rec_qh_places_v <var> <by> <kind.type> [check] — the places a quote of
 # that type (an answer's: "") may name, from the stage file of <by>; read once
@@ -81,15 +81,14 @@ _zb_rec_qh_body_v() {
 }
 
 # zb_rec_quote_hold <ops-var> <soft-var> <by> <stage-json> — each quote the reply gives
-# (_ZB_REC_REPLY_QUOTES, from the reader) checked; an op whose quote fails is
-# taken out of <ops-var> and why is added to <soft-var>, a line each.
-# _ZB_QH_STALE is set when one is: what is owed is judged again;
-# _ZB_QH_LEFT_NEW holds the codes of the new records left out, and
-# _ZB_QH_LEFT_ABOUT what they were about: for a hold, never judged.
+# (_ZB_REC_REPLY_QUOTES, from the reader) checked; why one fails is added to
+# <soft-var>, a line each (asked about once). A new record whose quote fails is
+# kept, marked unchecked, for its stage's check to judge; any other op is taken
+# out of <ops-var>. _ZB_QH_STALE is set when the ops change: what is owed is judged again.
 zb_rec_quote_hold() {
-    local -n _zqh_ops="$1" _zqh_soft="$2"; local _by="$3" _ck="" _all="${_ZB_REC_REPLY_QUOTES:-}" _e _pl _w _qb _ob _tn _left=""
+    local -n _zqh_ops="$1" _zqh_soft="$2"; local _by="$3" _ck="" _all="${_ZB_REC_REPLY_QUOTES:-}" _e _pl _w _qb _ob _tn _left="" _unc=""
     local -a _f=()
-    _ZB_QH_STALE="" _ZB_QH_LEFT_NEW="" _ZB_QH_LEFT_ABOUT=""
+    _ZB_QH_STALE=""
     [[ -n "$_all" ]] || return 0
     # The lines a change added are read anew for each reply: the tree may have moved since.
     _ZB_QC_ADDED=()
@@ -110,10 +109,15 @@ zb_rec_quote_hold() {
             _w="${_f[1]}'s quote $_w"
         else _w=""; fi
         [[ -n "$_w" ]] || continue
-        [[ "${_f[2]}" == new ]] && { _ZB_QH_LEFT_NEW+="${_ZB_QH_LEFT_NEW:+ }${_f[1]}"; _ZB_QH_LEFT_ABOUT+="${_ZB_QH_LEFT_ABOUT:+ }${_f[6]}"; }
-        _left+=" ${_f[0]}"; _zqh_soft+="${_zqh_soft:+$'\n'}$_w — left out"
+        # A claim is never lost to its quote: a new record is kept, marked
+        # unchecked, for its stage's check to judge; any other op is left out.
+        if [[ "${_f[2]}" == new ]]; then
+            _unc+="${_f[0]}"$'\x1f'"its quote ${_w#*"'s quote "}"$'\n'; _zqh_soft+="${_zqh_soft:+$'\n'}$_w — kept, marked unchecked"
+        else _left+=" ${_f[0]}"; _zqh_soft+="${_zqh_soft:+$'\n'}$_w — left out"; fi
     done
-    [[ -n "$_left" ]] || return 0
+    [[ -n "$_left$_unc" ]] || return 0
     _ZB_QH_STALE=1
-    _zqh_ops="$(jq -c --arg b "$_left " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_zqh_ops")"
+    _zqh_ops="$(jq -c --arg b "$_left " --arg u "$_unc" '($u | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
+        | [.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)
+           | if .op == "new" and $u[.line | tostring] then .fields.unchecked = $u[.line | tostring] else . end]' <<< "$_zqh_ops")"
 }

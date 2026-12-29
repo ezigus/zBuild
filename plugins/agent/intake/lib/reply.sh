@@ -116,8 +116,8 @@ _ireq_take() {
     done <<< "$_ZB_REC_TAKE_NOTES"
     case "$rc" in
         0)  [[ "$call" == check ]] || return 0
-            # A finding of the check's left out, for its form or its quote, is not judged (F14, F15).
-            local _nj="${_ZB_REC_HOLD_X[5]:-}${_ZB_QH_LEFT_NEW:+ $_ZB_QH_LEFT_NEW}"
+            # A finding of the check's left out for its form is not judged (F14, F15).
+            local _nj="${_ZB_REC_HOLD_X[5]:-}"
             if [[ -n "${_nj# }" ]]; then
                 _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="not judged: ${_nj# } — ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
                 return 1

@@ -119,7 +119,7 @@ EOF
 _irc_hold() {
     local out l k ab q left=""
     local src=/dev/null; [[ -s "$_IRC_REC" ]] && src="$_IRC_REC"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg reqs "$_IRC_SHOWN" --arg qleft " ${_ZB_QH_LEFT_ABOUT:-} " --slurpfile f "$src" --slurpfile tf "${_IRC_TEXTS:-/dev/null}" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg reqs "$_IRC_SHOWN" --slurpfile f "$src" --slurpfile tf "${_IRC_TEXTS:-/dev/null}" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'
         ($reqs | split(" ") | map(select(. != ""))) as $shown
         | '"$_IRC_SAY"' as $say
         | ([$f[0].records[]? | select(rec_isfinding and ((.fields.type // "") | IN('"$_IRC_TYPES"')))]) as $mine
@@ -148,8 +148,7 @@ _irc_hold() {
             else .hard += ["line \($o.line): the repository check judges each requirement it is shown, and asks a question about an ADR the issue cites that does not match; nothing else"] end)
         | . as $st
         | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: one that does not hold gets no line of its own: a finding of yours about it is its answer"]
-        # One whose finding the take left out for its quote is not judged ([2]), never unanswered.
-        | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0) and (. as $i | $qleft | contains(" \($i) ") | not)) | "\(.) has no answer: it gets your status by its id when it holds"]
+        | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: it gets your status by its id when it holds"]
         | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it: never two findings about one requirement"]
         | .soft = .qsoft
         | holdout([({held: (.held | keys), claims, qclaims, qbad: ((.qsoft | length) > 0)} | tojson),
@@ -165,7 +164,6 @@ _irc_hold() {
         zb_rec_hold_leave "$l" "line $l: $k has no quote: quote: <file> | <the line that shows it> — left out: $ab is not judged"
         left+="${left:+ }$ab"
     done <<< "${_ZB_REC_HOLD_X[1]:-}"
-    left+="${_ZB_QH_LEFT_ABOUT:+${left:+ }$_ZB_QH_LEFT_ABOUT}"
     zb_rec_hold_leave_apply
     # A claim left out is not said: the close keeps an earlier one about it.
     [[ -z "$left" ]] || said="$(jq -c --arg l " $left " '.claims |= map(select(. as $c | $l | contains(" \($c[1]) ") | not))' <<< "$said")"

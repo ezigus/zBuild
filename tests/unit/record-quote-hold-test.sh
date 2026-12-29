@@ -138,9 +138,11 @@ fix: design-part
 type: already-done
 quote: code-before: a.sh | the run is stopped here"; REPLY2=""
 _take "$TA" "$STA" test-author "$_d" "" "$TA"
-assert_eq "[QH5] a new record whose quote is not there is left out" "0" \
-    "$(jq '[.records[] | select(.id | startswith("TADON2"))] | length' "$TA")"
-assert_contains "[QH5] ...named" "$_ZB_REC_TAKE_NOTES" "TADON2's quote is not a whole line of a.sh as it was before this change"
+# Decision: kept unchecked — a claim is never lost to its quote; its stage's check judges it.
+assert_eq "[QH5] a new record whose quote is not there, asked again, is kept, marked unchecked, saying why" \
+    "1|its quote is not a whole line of a.sh as it was before this change: the run is stopped here — copy one line of it, whole" \
+    "$(jq -r '[.records[] | select(.id | startswith("TADON2"))] | "\(length)|\(.[0].fields.unchecked // "")"' "$TA")"
+assert_contains "[QH5] ...asked about once, named" "$(cat "$PROMPTS")" "TADON2's quote is not a whole line of a.sh as it was before this change"
 
 cleanup_test_env
 print_test_results
