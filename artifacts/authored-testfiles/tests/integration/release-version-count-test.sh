@@ -140,14 +140,55 @@ own_title="Release v$(cat "$TEST_TEMP_DIR/own-VERSION" 2>/dev/null || true)"
 rgf_close "$own_title" "2026-07-05T00:00:00Z" || true
 for n in 301 302 303; do rgf_seed "$n" "work $n" CLOSED "2026-07-10T00:00:00Z"; done
 rgf_seed 304 "Release v9.9.9.9" CLOSED "2026-07-10T00:00:00Z"
-# a release issue closed before the window: in neither count, so never subtracted
-rgf_seed 305 "Release v1.1.0.0" CLOSED "2026-06-01T00:00:00Z" ezigus
+# a release issue closed before the window (release.sh opens it): in neither count
+# _own_prepare <name> [VAR=value…] — release.sh prepare in $OWN, writing that release's issue
+_own_prepare() {
+    local name="$1"; shift
+    ( cd "$OWN" && export ZBUILD_REPO_ROOT="$OWN" ZBUILD_RELEASE_LOCK_HELD=1 ZBUILD_GH_CMD="$TEST_TEMP_DIR/bin/gh" \
+        ZBUILD_GIT_CMD="$TEST_TEMP_DIR/bin/stub-ok" ZBUILD_DOC_PUBLISH_CMD="$TEST_TEMP_DIR/bin/stub-ok" \
+        ZBUILD_RELEASE_VERSION_FILE="$TEST_TEMP_DIR/$name-VERSION" ZBUILD_RELEASE_CHANGELOG="$TEST_TEMP_DIR/$name-CHANGELOG.md" \
+        && printf '# Changelog\n' > "$ZBUILD_RELEASE_CHANGELOG" && env "$@" bash "$REPO_ROOT/scripts/release.sh" ) \
+        >"$TEST_TEMP_DIR/$name.log" 2>&1
+}
+_own_prepare before ZBUILD_VERSION_ANCHOR=1.1 ZBUILD_VERSION_RELEASE_COUNT=0 ZBUILD_VERSION_ISSUES_SINCE=0 || true
+before_title="Release v$(cat "$TEST_TEMP_DIR/before-VERSION" 2>/dev/null || true)"
+rgf_close "$before_title" "2026-06-01T00:00:00Z" || true
 # When
 out="$(ZBUILD_GH_CMD="$TEST_TEMP_DIR/bin/gh" planned "$OWN")"
 # Then
 planned_n="$(sed -nE 's/.*planned version: [0-9]+\.[0-9]+\.[0-9]+\.([0-9]+).*/\1/p' <<< "$out")"
 assert_eq "[#2535/DSDCNT-1] with the earlier release's own issue closed, the last number counts the other 4 only" \
     "1:CLOSED:4" "$(rgf_count "$own_title"):$(rgf_field "$own_title" .state):${planned_n}"
+assert_eq "[#2535/DSDCNT-1] the release issue closed before the window exists" "1:CLOSED" \
+    "$(rgf_count "$before_title"):$(rgf_field "$before_title" .state)"
+
+# ── DSCFAIL-1 ──
+# The releases' own issues are part of the count (DSSTEP-9): a list of them that fails
+# is a count that cannot be read.
+# Given: the same repository; listing the maintainer's closed issues fails
+# When
+out="$(RGF_FAIL_OWN_LIST=1 ZBUILD_GH_CMD="$TEST_TEMP_DIR/bin/gh" planned "$OWN")"
+# Then
+assert_eq "[#2838/DSCFAIL-1] no version is planned when the releases' own issues cannot be listed" "0" \
+    "$(grep -c 'planned version:' <<< "$out" || true)"
+assert_contains "[#2838/DSCFAIL-1] and GitHub's reason for the failed list is shown" "$out" "HTTP 502"
+
+# ── [#2535/DSUNCP-1] 1000 other closed issues are all counted, the release's own not ──
+# Given: since the initiative release, the earlier release's own issue and 1000 others were
+# closed; a later patch tag keeps them out of this release's notes
+UNC="$TEST_TEMP_DIR/uncapped"
+cp -R "$OWN" "$UNC"
+( cd "$UNC" && printf 'c\n' >c && git add c \
+    && GIT_COMMITTER_DATE=2026-07-20T12:00:00+00:00 git commit -qm patch && git tag v1.2.0.1 ) >/dev/null
+jq -c --arg t "$own_title" '[.[] | select(.title == $t)] + [range(2000; 3000) | {number: ., title: ("work " + tostring),
+    body: "", state: "CLOSED", closedAt: "2026-07-10T00:00:00Z", labels: [], comments: [], assignees: [{login: "ezigus"}]}]' \
+    "$RGF_STATE/issues.json" > "$RGF_STATE/issues.next" && mv "$RGF_STATE/issues.next" "$RGF_STATE/issues.json"
+# When
+out="$(ZBUILD_GH_CMD="$TEST_TEMP_DIR/bin/gh" planned "$UNC")"
+# Then
+planned_n="$(sed -nE 's/.*planned version: [0-9]+\.[0-9]+\.[0-9]+\.([0-9]+).*/\1/p' <<< "$out")"
+assert_eq "[#2535/DSUNCP-1] a version is planned counting the 1000 others and not the release's own" \
+    "1:1000" "$(rgf_count "$own_title"):${planned_n}"
 
 cleanup_test_env
 print_test_results

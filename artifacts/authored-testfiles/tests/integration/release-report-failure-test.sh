@@ -13,6 +13,7 @@
 # DSRACR-1: no second issue while another run is opening it
 # DSROLD-1: an old closed issue with the exact title is the one reported on
 # DSSRFR-1: a failed issue search opens nothing and says why
+# DSMANY-1: its own issue is found however many others the maintainer has
 # The release.yml cases are in release-report-workflow-test.sh.
 # shellcheck disable=SC2016  # jq and sed programs, quoted on purpose
 set -euo pipefail
@@ -68,6 +69,15 @@ _invoke_failure_script() { _in_ci bash scripts/release-report-failure.sh "$@"; }
 
 mock_binary "stub-ok" 'exit 0'
 
+# _lookup_failed_lines <text> — how many lines say the lookup of the release's issue failed: one line that
+# names the release's issue, a lookup and its failure.
+_lookup_failed_lines() {
+    local hit
+    hit="$(grep -E "(release issue|release's issue|release v[0-9])" <<< "$1" || true)"
+    hit="$(grep -E "(search|look(ed|ing)?[ -]?up|list|find)" <<< "$hit" || true)"
+    grep -cE "(fail|could not|couldn't|cannot|can't|unable)" <<< "$hit" || true
+}
+
 # ─── [#2535/DSRFRP-1] the report comments the job name and the run link ───────
 # Given
 rgf_install "$TEST_TEMP_DIR/rgf-frp"
@@ -114,10 +124,11 @@ RGF_FAIL_SEARCH=1 _invoke_failure_script publish || true
 assert_eq "[#2535/DSSRFR-1] no issue is opened" "1" "$(jq 'length' "$RGF_STATE/issues.json")"
 assert_eq "[#2535/DSSRFR-1] no issue create call was made" "0" "$(grep -c '^issue create' <<< "$(rgf_calls)" || true)"
 srfr_said="$(cat "$OUT" "$ERR" | tr '[:upper:]' '[:lower:]')"
-assert_contains_regex "[#2535/DSSRFR-1] the run names the release's issue it could not look up" "$srfr_said" "(release issue|release v[0-9])"
+assert_eq "[#2535/DSSRFR-1] one line says the lookup of the release's issue failed" "1" \
+    "$(( $(_lookup_failed_lines "$srfr_said") > 0 ))"
 assert_contains "[#2535/DSSRFR-1] and says why, with GitHub's reason" "$srfr_said" "502"
 
-# ─── [#2535/DSSRFR-1] a list at the 1000 limit is a failed search ────────────
+# ─── [#2535/DSSRFR-1] a long list of the maintainer's issues is not a failed search ─
 for near in 999 1000; do
     # Given: the maintainer's list holds $near issues, none with the exact title
     rgf_install "$TEST_TEMP_DIR/rgf-srfr-$near"
@@ -125,15 +136,20 @@ for near in 999 1000; do
     # When
     _invoke_failure_script publish || true
     # Then
-    if (( near < 1000 )); then
-        assert_eq "[#2535/DSSRFR-1] $near results, under the limit: the issue is opened" "1" "$(rgf_count "$REL_TITLE")"
-    else
-        assert_eq "[#2535/DSSRFR-1] $near results: no issue is opened" "0" "$(rgf_count "$REL_TITLE")"
-        assert_eq "[#2535/DSSRFR-1] $near results: no issue create call was made" "0" "$(grep -c '^issue create' <<< "$(rgf_calls)" || true)"
-        assert_contains_regex "[#2535/DSSRFR-1] $near results: the run says why, the list being full" \
-            "$(cat "$OUT" "$ERR" | tr '[:upper:]' '[:lower:]')" "(full|1000|incomplete)"
-    fi
+    assert_eq "[#2535/DSSRFR-1] $near results: the release's issue is opened" "1" "$(rgf_count "$REL_TITLE")"
 done
+
+# ─── [#2535/DSMANY-1] its own issue is found among 1000 others ────────────────
+# Given: the release's own issue (opened by release.sh) and 1000 newer issues of the maintainer's
+rgf_install "$TEST_TEMP_DIR/rgf-many"
+rc_many_prep=0; rgf_prepare || rc_many_prep=$?
+rgf_seed_near 1000 "$REL_TITLE"
+# When
+rc_many=0; _invoke_failure_script publish || rc_many=$?
+# Then
+assert_eq "[#2535/DSMANY-1] the release was prepared and the report exits 0" "0:0" "$rc_many_prep:$rc_many"
+assert_contains "[#2535/DSMANY-1] the existing issue gets the failure comment" "$(rgf_comments "$REL_TITLE")" "$RUN_LINK"
+assert_eq "[#2535/DSMANY-1] no second issue is opened" "1:1001" "$(rgf_count "$REL_TITLE"):$(jq 'length' "$RGF_STATE/issues.json")"
 
 # ─── [#2535/DSROLD-1] an old closed issue with the exact title gets the comment ─
 # Given: the release's own issue closed long ago, 150 newer issues, and a near title
@@ -240,6 +256,39 @@ assert_eq "[#2535/DSTWIC-1] the other run opened the issue and gave the lock bac
     "$(cat "$TWIC/rc" 2>/dev/null || echo never-ran):$(cat "$TWIC/issues" 2>/dev/null || true):$(cat "$TWIC/refs" 2>/dev/null || true)"
 assert_contains "[#2535/DSTWIC-1] this run's comment naming its job is on that issue" "$(rgf_comments "$REL_TITLE")" "publish"
 assert_eq "[#2535/DSTWIC-1] exactly one issue has the release's title" "1" "$(rgf_count "$REL_TITLE")"
+
+# ─── the report given only what the workflow gives it: no preset owner or cutoff ─
+# _tagged_fix <dir> — a fixture checkout whose last release, v1.0.0, was tagged on July 4
+_tagged_fix() {
+    mkdir -p "$1"
+    git init -q "$1"
+    GIT_COMMITTER_DATE=2026-07-04T00:00:00+00:00 git -C "$1" -c user.email=t@t -c user.name=t commit -q --allow-empty -m last
+    git -C "$1" tag v1.0.0
+    local d; for d in scripts core config plugins; do ln -s "$REPO_ROOT/$d" "$1/$d"; done
+    printf '%s\n' "$REL_VER" > "$1/VERSION"
+}
+# _report_bare <dir> — a failed publish job reported from that checkout
+_report_bare() (
+    FIX="$1"; RUN_URL_REPO="octo-org/widgets"
+    unset ZBUILD_RELEASE_REPO ZBUILD_RELEASE_SINCE ZBUILD_RELEASE_LAST_TAG
+    export RGF_SLUG="$RUN_URL_REPO"
+    _invoke_failure_script publish
+)
+_seed_around_tag() {
+    rgf_seed 101 "closed before the last release" CLOSED "2026-07-01T00:00:00Z"
+    rgf_seed 102 "closed since the last release" CLOSED "2026-07-10T00:00:00Z"
+}
+
+# ─── [#2535/DSNTFR-1] the maintainer is the owner of the repository gh names ───
+# Given: no owner preset, and no issue for the release
+rgf_install "$TEST_TEMP_DIR/rgf-bare"
+_seed_around_tag
+_tagged_fix "$TEST_TEMP_DIR/bare-fix"
+# When
+_report_bare "$TEST_TEMP_DIR/bare-fix" || true
+# Then
+assert_eq "[#2535/DSNTFR-1] with no owner preset, the issue is assigned to the repository's owner" "octo-org" \
+    "$(rgf_field "$REL_TITLE" '[.assignees[]?.login] | join(",")')"
 
 # Cleanup — everything lives under $TEST_TEMP_DIR; nothing outside it changed.
 cleanup_test_env

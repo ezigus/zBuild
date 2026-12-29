@@ -48,10 +48,18 @@ _rel_run() {
     ) > "$RUN_OUT" 2> "$RUN_ERR"
 }
 # _prepare — a prepare from an empty changelog
-_prepare() { printf '# Changelog\n' > "$P_CL"; _rel_run "$REPO_ROOT" "$@"; }
+_prepare() { printf '# Changelog\n' > "$P_CL"; _rel_run "$REPO_ROOT"; }
 _creates() { grep -c '^issue create' <<< "$(rgf_calls)" || true; }
 _assignees() { rgf_field "$1" '[.assignees[]?.login] | join(",")'; }
 _lower_err() { tr '[:upper:]' '[:lower:]' < "$RUN_ERR"; }
+# _lookup_failed_lines <text> — how many lines say the lookup of the release's issue failed: one line that
+# names the release's issue, a lookup and its failure.
+_lookup_failed_lines() {
+    local hit
+    hit="$(grep -E "(release issue|release's issue|release v[0-9])" <<< "$1" || true)"
+    hit="$(grep -E "(search|look(ed|ing)?[ -]?up|list|find)" <<< "$hit" || true)"
+    grep -cE "(fail|could not|couldn't|cannot|can't|unable)" <<< "$hit" || true
+}
 
 # Issues closed around the last release (ZBUILD_RELEASE_SINCE).
 _seed_closed_window() {
@@ -229,25 +237,18 @@ _skip_run() {
     rm -f "$NOWN_VER"
     RUN_VERSION_FILE="$NOWN_VER" RUN_CHANGELOG="$NOWN_CL" _rel_run "$REPO_ROOT" --patch --skip-if-no-issues
 }
-for own in 4 three; do
-    rgf_install "$TEST_TEMP_DIR/rgf-nown-$own"
-    if [[ "$own" == three ]]; then
-        # a three-part version: this scheme's code never writes one
-        title="Release v1.0.1"
-        rgf_seed 80 "$title" CLOSED "2026-07-05T10:00:00Z" "$MAINT"
-    else
-        title="Release v1.0.1.${own}"
-        ZBUILD_VERSION_ISSUES_SINCE="$own" _prepare || true
-        rgf_close "$title" "2026-07-05T10:00:00Z" || true
-    fi
-    # When
-    rc_nown=0; _skip_run || rc_nown=$?
-    # Then
-    assert_eq "[#2535/DSNOWN-1] '${title}': the last release has its own issue" "1" "$(rgf_count "$title")"
-    assert_eq "[#2535/DSNOWN-1] '${title}' alone: the run exits 0" "0" "$rc_nown"
-    assert_contains "[#2535/DSNOWN-1] '${title}' alone: the release is skipped" "$(cat "$RUN_OUT" "$RUN_ERR")" "no issues closed since last release"
-    assert_eq "[#2535/DSNOWN-1] '${title}' alone: no VERSION is written" "absent" "$([[ -e "$NOWN_VER" ]] && echo written || echo absent)"
-done
+# Given: the last release's own issue, opened by release.sh and closed
+rgf_install "$TEST_TEMP_DIR/rgf-nown"
+title="Release v1.0.1.4"
+ZBUILD_VERSION_ISSUES_SINCE=4 _prepare || true
+rgf_close "$title" "2026-07-05T10:00:00Z" || true
+# When
+rc_nown=0; _skip_run || rc_nown=$?
+# Then
+assert_eq "[#2535/DSNOWN-1] '${title}': the last release has its own issue" "1" "$(rgf_count "$title")"
+assert_eq "[#2535/DSNOWN-1] '${title}' alone: the run exits 0" "0" "$rc_nown"
+assert_contains "[#2535/DSNOWN-1] '${title}' alone: the release is skipped" "$(cat "$RUN_OUT" "$RUN_ERR")" "no issues closed since last release"
+assert_eq "[#2535/DSNOWN-1] '${title}' alone: no VERSION is written" "absent" "$([[ -e "$NOWN_VER" ]] && echo written || echo absent)"
 # Given: the only closed issue merely starts like a release title
 rgf_install "$TEST_TEMP_DIR/rgf-nown-near"
 rgf_seed 81 "Release v1.0.1.4 notes are wrong" CLOSED "2026-07-05T10:00:00Z" "$MAINT"
@@ -295,12 +296,13 @@ _seed_closed_window
 rc_srf=0; RGF_FAIL_SEARCH=1 _prepare || rc_srf=$?
 # Then
 assert_eq "[#2535/DSRSRF-1] prepare exits non-zero" "1" "$(( rc_srf != 0 ))"
-assert_contains_regex "[#2535/DSRSRF-1] stderr names the release's issue it could not look up" "$(_lower_err)" "(release issue|release v[0-9])"
+assert_eq "[#2535/DSRSRF-1] one line says the lookup of the release's issue failed" "1" \
+    "$(( $(_lookup_failed_lines "$(_lower_err)") > 0 ))"
 assert_contains "[#2535/DSRSRF-1] and says why, with GitHub's reason" "$(_lower_err)" "502"
 assert_eq "[#2535/DSRSRF-1] no issue has the title" "0" "$(rgf_count "$REL_TITLE")"
 assert_eq "[#2535/DSRSRF-1] no issue create call was made" "0" "$(_creates)"
 
-# ─── [#2535/DSRSRF-1] a list at the 1000 limit is a failed lookup ─────────────
+# ─── [#2535/DSRSRF-1] a long list of the maintainer's issues is not a failed lookup ─
 for near in 999 1000; do
     # Given: the maintainer's list holds $near issues, none with the exact title
     rgf_install "$TEST_TEMP_DIR/rgf-srf-$near"
@@ -308,13 +310,7 @@ for near in 999 1000; do
     # When
     rc_lim=0; _prepare || rc_lim=$?
     # Then
-    if (( near < 1000 )); then
-        assert_eq "[#2535/DSRSRF-1] $near results: prepare exits 0 and opens the issue" "0:1" "$rc_lim:$(rgf_count "$REL_TITLE")"
-    else
-        assert_eq "[#2535/DSRSRF-1] $near results: prepare exits non-zero" "1" "$(( rc_lim != 0 ))"
-        assert_contains_regex "[#2535/DSRSRF-1] $near results: stderr says the list is full" "$(_lower_err)" "(full|1000|incomplete)"
-        assert_eq "[#2535/DSRSRF-1] $near results: no issue is opened" "0:0" "$(rgf_count "$REL_TITLE"):$(_creates)"
-    fi
+    assert_eq "[#2535/DSRSRF-1] $near results: prepare exits 0 and opens the issue" "0:1" "$rc_lim:$(rgf_count "$REL_TITLE")"
 done
 
 # ─── publish: --force --merged on a fixture repo, VERSION as the merged PR set it ─

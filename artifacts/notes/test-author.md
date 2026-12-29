@@ -1,5 +1,5 @@
 # test-author hand-off (#2535)
-Every code SPEC has tagged tests (DSTWIC-1 in release-report-failure-test.sh); DSADRM-1 and DSADEN-1 are doc.
-Red on current code, on purpose (needs the change, not the test): release-issue-test.sh
-DSRCLS-1 already-closed case and DSPING-1 entity case. The other four release test files pass.
-Reply file written. Nothing left to do.
+Every code SPEC has tagged tests. TACHCK-13..16 fixed; all open findings answered in scratch/test-author/test-author-reply.txt
+(LRTAG-1, LRSHA-1: not-mine, design-part).
+Red on the current change, on purpose (needs the change): DSRSRF-1 and DSSRFR-1 at 1000, DSMANY-1, DSCFAIL-1 failed own-issue listing, DSUNCP-1.
+Nothing left to do.

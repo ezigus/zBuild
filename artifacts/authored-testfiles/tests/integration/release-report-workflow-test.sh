@@ -30,7 +30,6 @@ unset GITHUB_ENV ZBUILD_RELEASE_ISSUE ZBUILD_VERSION_CADENCE ZBUILD_RELEASE_MAIN
 REL_VER="1.0.1.5"
 REL_TITLE="Release v${REL_VER}"
 export ZBUILD_RELEASE_REPO="acme/widgets"   # the maintainer is its owner
-MAINT="acme"
 export ZBUILD_VERSION_ANCHOR="1.0" ZBUILD_VERSION_RELEASE_COUNT="1" ZBUILD_VERSION_ISSUES_SINCE="5"
 export ZBUILD_RELEASE_SINCE="2026-07-04T00:00:00Z" ZBUILD_RELEASE_LAST_TAG="v1.0.0"
 RUN_URL_SERVER="https://github.example"
@@ -59,7 +58,6 @@ _in_ci() {
         "$@"
     ) > "$OUT" 2> "$ERR"
 }
-_invoke_failure_script() { _in_ci bash scripts/release-report-failure.sh "$@"; }
 
 mock_binary "stub-ok" 'exit 0'
 
@@ -80,6 +78,8 @@ assert_eq "[#2535/DSRYML-1] release.yml parses to at least one job" "yes" "$([[ 
 # ─── [#2535/DSRYML-1] a failed job reports itself; a job that did not fail does not ─
 # _step_runs <if-text> <failure|success> [dry_run] [checkout outcome] — GitHub's rule for a step's
 # `if`: && terms; a condition with no status function also needs success().
+# A step outcome may be read only of the job's first checkout, $CO_ID.
+_checkout_id() { jq -r --arg j "$1" '[.jobs[$j].steps[] | select((.uses // "") | startswith("actions/checkout"))][0].id // ""' "$WF_JSON"; }
 _step_runs() {
     local cond="$1" status="$2" dry="${3:-false}" co="${4:-success}" term ok=1 has_status=""
     cond="${cond//'${{'/}"; cond="${cond//'}}'/}"
@@ -92,8 +92,10 @@ _step_runs() {
             "always()") has_status=1 ;;
             "inputs.dry_run != true"|"!inputs.dry_run"|"inputs.dry_run == false") [[ "$dry" == false ]] || ok=0 ;;
             "inputs.dry_run == true"|"inputs.dry_run") [[ "$dry" == true ]] || ok=0 ;;
-            steps.*.outcome*"== 'failure'") [[ "$co" == failure ]] || ok=0 ;;
-            steps.*.outcome*"!= 'failure'"|steps.*.outcome*"== 'success'") [[ "$co" == success ]] || ok=0 ;;
+            "steps.${CO_ID:-?}.outcome"*"== 'failure'") [[ "$co" == failure ]] || ok=0 ;;
+            "steps.${CO_ID:-?}.outcome"*"!= 'failure'"|"steps.${CO_ID:-?}.outcome"*"== 'success'") [[ "$co" == success ]] || ok=0 ;;
+            "") ;;
+            *) ok=0 ;;   # any other term can be false on a real failed run
         esac
     done <<< "${cond//&&/$'\n'}"
     [[ -n "$has_status" || "$status" == success ]] || ok=0
@@ -112,6 +114,7 @@ for job in "${WF_JOBS[@]}"; do
     # Given: the job's last step, and the release's issue as prepare left it
     rgf_install "$TEST_TEMP_DIR/rgf-yml-$job"
     cp "$yml_issues" "$RGF_STATE/issues.json"
+    CO_ID="$(_checkout_id "$job")"
     step_if="$(jq -r --arg j "$job" '.jobs[$j].steps[-1].if // "" | tostring | gsub("^\\s+|\\s+$"; "")' "$WF_JSON")"
     step_run="$(jq -r --arg j "$job" '.jobs[$j].steps[-1].run // ""' "$WF_JSON")"
     # When: the job fails, so its failure step runs (its run text, with ${{ }} expressions left to GitHub)
@@ -156,7 +159,7 @@ assert_eq "[#2535/DSRYML-1] no report step can run for a job that has not failed
 # ─── [#2535/DSRYML-1] a job whose checkout failed can still report it ─────────
 for job in "${WF_JOBS[@]}"; do
     # Given: the job's first checkout step fails, so the runner holds none of the scripts
-    first_id="$(jq -r --arg j "$job" '[.jobs[$j].steps[] | select((.uses // "") | startswith("actions/checkout"))][0].id // ""' "$WF_JSON")"
+    first_id="$(_checkout_id "$job")"; CO_ID="$first_id"
     # When: the later steps' conditions are read for that failure
     restored=no
     while IFS=$'\t' read -r uses cond; do
@@ -257,6 +260,7 @@ for pair in "minor:Release v1.1.0.0" "patch:${REL_TITLE}"; do
 done
 
 # ─── [#2535/DSDRYR-1] a failed job of a dry run writes on no issue ────────────
+CO_ID="$(_checkout_id "$prep_job")"
 dry_if="$(jq -r --arg j "$prep_job" '.jobs[$j].steps[-1].if // "" | tostring' "$WF_JSON")"
 dry_run_text="$(jq -r --arg j "$prep_job" '.jobs[$j].steps[-1].run // ""' "$WF_JSON")"
 # _fail_dry <cadence> — the preparing job of a dry run fails; a report step whose condition holds then is run
