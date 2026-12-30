@@ -1,0 +1,5 @@
+## lens-performance — fail
+
+- found a low or medium or high or critical problem the change introduced, or raised a suspicion
+
+- LPLIST-1 finding, low: Computing a patch version now also lists every issue the repository has ever closed (no search, limit 1000000, about one request per 100 issues), then keeps only those closed since the last initiative. The cost grows with the repository's whole history instead of with the window being counted, and a release pays it on each recount (the validate dry run, preparing, and a failure report that has to recount). The other whole-history listing in the change, the by-title lookup of the release's own issue, is not part of this finding, since the issue asks for it to be found however old it is. Bounding the count's listing to issues updated since the cutoff, without GitHub's capped search, would give the same count. — ACCEPTED IF: leaving release issues out of a release's size costs work that grows with the issues closed or changed since the last initiative, not with every issue ever closed, and still has no upper limit on the count.
