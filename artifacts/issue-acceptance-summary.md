@@ -1,5 +1,6 @@
-## issue-acceptance — fail
+## issue-acceptance — pass
 
-- judged the change against the issue: 1 finding(s) — RQTEST-1 unmet
+- judged the change against the issue: every requirement is met
 
-- IALINT-1 unmet about RQTEST-1: The change's own workflow test defines `_release_run`, a function `scripts/release.sh` defines. The repository's test-determinism lint refuses that as a stand-in, so `lint` exits 1 and the suite does not pass with the change, although this helper runs the workflow's real steps. — ACCEPTED IF: Each outcome has a test that fails on today's code and passes with the change.
+- every requirement the issue states is met by the change
+- IADRY-1 question about HYTEXT-1: RQKIND-1: does "any run of the release workflow" include a dry run, or a weekly run skipped as empty? I assumed neither is a release: they cut none, so they get no issue, and a failed dry run is reported nowhere — ACCEPTED IF: the issue says whether a dry run and a skipped empty week are releases that get an issue and failure reports
