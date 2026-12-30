@@ -1,0 +1,102 @@
+unit: FAIL tests/unit/read-fence-test.sh
+tests/unit/read-fence-test.sh: line 16: /home/runner/work/_temp/zbuild-state/scratch/test/zb-negctl.8M3lFb/tests/lib/read-fence-fixture.sh: No such file or directory
+
+[38;2;0;212;255m[1m  a stage's file reads stay inside its places (#2660)[0m
+[2m  ══════════════════════════════════════════[0m
+
+tests/unit/read-fence-test.sh: line 19: zb_rf_setup: command not found
+tests/unit/read-fence-test.sh: line 44: RF_OUT: unbound variable
+unit: FAIL tests/unit/read-redact-test.sh
+tests/unit/read-redact-test.sh: line 17: /home/runner/work/_temp/zbuild-state/scratch/test/zb-negctl.8M3lFb/tests/lib/read-fence-fixture.sh: No such file or directory
+
+[38;2;0;212;255m[1m  a read's result is held to the secret check (#2660)[0m
+[2m  ══════════════════════════════════════════[0m
+
+tests/unit/read-redact-test.sh: line 20: zb_rf_setup: command not found
+tests/unit/read-redact-test.sh: line 29: zb_rf_plugin: command not found
+tests/unit/read-redact-test.sh: line 32: RF_R: unbound variable
+tests/unit/read-redact-test.sh: line 37: RF_R: unbound variable
+tests/unit/read-redact-test.sh: line 32: RF_R: unbound variable
+  [38;2;74;222;128m✓[0m [#2660/DSMASK-1] each value is <secret>; the rest and the shape are unchanged
+  [38;2;74;222;128m✓[0m [#2660/DSMASK-1] the value is gone: ghp_aaaa
+  [38;2;74;222;128m✓[0m [#2660/DSMASK-1] the value is gone: MIIEowIB
+  [38;2;74;222;128m✓[0m [#2660/DSMASK-1] the value is gone: c2Vjb25k
+tests/unit/read-redact-test.sh: line 32: RF_R: unbound variable
+tests/unit/read-redact-test.sh: line 37: RF_R: unbound variable
+tests/unit/read-redact-test.sh: line 32: RF_R: unbound variable
+  [38;2;74;222;128m✓[0m [#2660/DSMASK-1] a key with no END line is masked to the end
+tests/unit/read-redact-test.sh: line 32: RF_R: unbound variable
+tests/unit/read-redact-test.sh: line 37: RF_R: unbound variable
+tests/unit/read-redact-test.sh: line 32: RF_R: unbound variable
+  [38;2;74;222;128m✓[0m [#2660/DSMASK-1] every value in one string
+tests/unit/read-redact-test.sh: line 32: RF_R: unbound variable
+tests/unit/read-redact-test.sh: line 37: RF_R: unbound variable
+  [38;2;248;113;113m✗[0m [#2660/DSMASK-1] a credential is masked
+    [2moutput missing: <secret>[0m
+  [38;2;74;222;128m✓[0m [#2660/DSMASK-1] no part of a credential is left: s3cretvalue
+  [38;2;74;222;128m✓[0m [#2660/DSMASK-1] no part of a credential is left: tail words
+  [38;2;74;222;128m✓[0m [#2660/DSMASK-1] no part of a credential is left: Zx9Qw8Er7Ty6
+tests/unit/read-redact-test.sh: line 32: RF_R: unbound variable
+tests/unit/read-redact-test.sh: line 37: RF_R: unbound variable
+  [38;2;74;222;128m✓[0m [#2660/DSMASK-1] a result with no secret value is unchanged
+tests/unit/read-redact-test.sh: line 37: RF_R: unbound variable
+  [38;2;248;113;113m✗[0m [#2660/DSGRPM-1] the search result is masked
+    [2mexpected: {"content":"scripts/a.sh:3:id <secret> end
+scripts/a.sh:4:plain","filenames":[],"mode":"content","numFiles":0,"numLines":2}, got: [0m
+tests/unit/read-redact-test.sh: line 37: RF_R: unbound variable
+  [38;2;248;113;113m✗[0m [#2660/DSGLBM-1] the listing is masked
+    [2mexpected: {"durationMs":3,"filenames":["notes.txt","dir/<secret>.txt"],"numFiles":2,"truncated":false}, got: [0m
+tests/unit/read-redact-test.sh: line 102: RF_MOCK: unbound variable
+unit: 0/2 passed
+passed	scripts/run-tests.sh	run
+failed	tests/unit/read-fence-test.sh	tests/unit/read-fence-test.sh	exited 1: tests/unit/read-fence-test.sh: line 16: /home/runner/work/_temp/zbuild-state/scratch/test/zb-negctl.8M3lFb/tests/lib/read-fence-fixture.sh: No such file or directory ⏎   a stage's file reads stay inside its places (#2660) ⏎   ══════════════════════════════════════════ ⏎ tests/unit/read-fence-test.sh: line 19: zb_rf_setup: command not found ⏎ tests/unit/read-fence-test.sh: line 44: RF_OUT: unbound variable
+not-built	tests/unit/read-fence-test.sh	[#2660/DSABSL-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSTILD-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSLINK-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGREP-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGRTI-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGRLK-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGBTI-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGBLK-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSEVRY-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSINSD-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGLIN-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSOWNF-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSNTGR-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGRCP-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGLCP-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSTEST-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGRTF-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSGLTF-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSCLOS-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSTOKN-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSTKSR-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSWEBS-1]	the file exited 1 before this ran
+not-built	tests/unit/read-fence-test.sh	[#2660/DSWEBF-1]	the file exited 1 before this ran
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] each value is <secret>; the rest and the shape are unchanged
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: ghp_aaaa
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: MIIEowIB
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: c2Vjb25k
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] a key with no END line is masked to the end
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] every value in one string
+failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] a credential is masked	output missing: <secret>
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] no part of a credential is left: s3cretvalue
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] no part of a credential is left: tail words
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] no part of a credential is left: Zx9Qw8Er7Ty6
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] a result with no secret value is unchanged
+failed	tests/unit/read-redact-test.sh	[#2660/DSGRPM-1] the search result is masked	expected: {"content":"scripts/a.sh:3:id <secret> end\nscripts/a.sh:4:plain","filenames":[],"mode":"content","numFiles":0,"numLines":2}, got: 
+failed	tests/unit/read-redact-test.sh	[#2660/DSGLBM-1] the listing is masked	expected: {"durationMs":3,"filenames":["notes.txt","dir/<secret>.txt"],"numFiles":2,"truncated":false}, got: 
+failed	tests/unit/read-redact-test.sh	tests/unit/read-redact-test.sh	exited 1:     expected: {"content":"scripts/a.sh:3:id <secret> end ⏎ scripts/a.sh:4:plain","filenames":[],"mode":"content","numFiles":0,"numLines":2}, got:  ⏎ tests/unit/read-redact-test.sh: line 37: RF_R: unbound variable ⏎   ✗ [#2660/DSGLBM-1] the listing is masked ⏎     expected: {"durationMs":3,"filenames":["notes.txt","dir/<secret>.txt"],"numFiles":2,"truncated":false}, got:  ⏎ tests/unit/read-redact-test.sh: line 102: RF_MOCK: unbound variable
+not-built	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1]	the file exited 1 before this ran
+not-built	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1]	the file exited 1 before this ran
+not-built	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1]	the file exited 1 before this ran
+not-built	tests/unit/read-redact-test.sh	[#2660/DSWHLD-1]	the file exited 1 before this ran

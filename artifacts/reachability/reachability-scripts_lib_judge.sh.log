@@ -1,0 +1,623 @@
+[… 58982 of 124503 bytes truncated — the tail is kept, it is where a run says why]
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 30 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 31 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 1 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 2 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 3 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 4 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 5 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 6 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 7 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 8 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 11 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 12 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 13 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 14 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 15 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 16 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 17 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 18 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 19 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 20 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 21 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 22 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 23 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 24 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 25 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 26 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 27 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 127 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 1 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 2 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 3 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 4 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 5 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 6 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 7 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 8 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 11 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 12 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 13 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 14 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 15 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 16 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 17 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 18 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 19 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 20 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 21 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 22 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 23 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 24 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 25 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 26 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 27 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 127 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 1 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 2 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 3 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 4 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 5 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 6 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 7 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 8 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 11 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 12 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 13 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 14 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 15 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 16 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 17 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 18 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 19 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 20 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 21 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 22 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 23 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 24 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 25 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 26 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 27 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 127 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-1] a single call's hook refuses /etc/hosts
+passed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-1] the loop call asked to read
+passed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-1] a loop call's hook refuses /etc/hosts
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.PxZ6Xh/tmp/read-fence.xzJJin/repo/scripts/a.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read scripts/a.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.PxZ6Xh/tmp/read-fence.xzJJin/repo/scripts/../scripts/a.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.PxZ6Xh/tmp/read-fence.xzJJin/repo/in-link
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.PxZ6Xh/tmp/read-fence.xzJJin/repo/no-such-file
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.PxZ6Xh/tmp/read-fence.xzJJin/repo
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.PxZ6Xh/tmp/read-fence.xzJJin/repo/scripts
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep scripts
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep with no folder: the working folder
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-1] Glob in a repository folder
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-1] Glob pattern **/*.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.PxZ6Xh/tmp/read-fence.xzJJin/repo/scripts/*.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.PxZ6Xh/tmp/read-fence.xzJJin/scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.PxZ6Xh/tmp/read-fence.xzJJin/scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.PxZ6Xh/tmp/read-fence.xzJJin/scratch/sub
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.PxZ6Xh/tmp/read-fence.xzJJin/scratch/sub
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob pattern naming the scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1] Grep a sibling of the scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob in a sibling of the scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSOWNF-1] its notes file
+passed	tests/unit/read-fence-test.sh	[#2660/DSOWNF-1] its reply file, in the stage scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSNTGR-1] Grep its notes file
+passed	tests/unit/read-fence-test.sh	[#2660/DSNTGR-1] Grep another stage's notes
+passed	tests/unit/read-fence-test.sh	[#2660/DSNTGR-1] Grep the notes folder
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] the run holds the copy
+failed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] a call with read-files, read-git reads the copy	expected: allow, got: deny
+failed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] a call with read-files reads the copy	expected: allow, got: deny
+failed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] a call with read-files, edit-files, run-commands reads the copy	expected: allow, got: deny
+failed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] a call with read-files, edit-files reads the copy	expected: allow, got: deny
+failed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] a call with read-files, run-commands reads the copy	expected: allow, got: deny
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRCP-1] build's call searches the copy	expected: allow, got: deny
+failed	tests/unit/read-fence-test.sh	[#2660/DSGLCP-1] build's call lists the copy	expected: allow, got: deny
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] with no copy, a read there is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRCP-1] with no copy, a search there is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLCP-1] with no copy, a listing there is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSTEST-1] reads tests/unit/a-test.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSTEST-1] reads plugins/agent/x/tests/b-test.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRTF-1] searches the tests
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLTF-1] lists the tests
+passed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-1] the hook under test is the tree's copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-1] with the definitions there, the read passes
+passed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-1] the read is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-1] ...saying the secret check is missing
+passed	tests/unit/read-fence-test.sh	[#2660/DSTOKN-1] the router wrote the token file
+passed	tests/unit/read-fence-test.sh	[#2660/DSTOKN-1] the token file is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSTOKN-1] ...as the token's
+passed	tests/unit/read-fence-test.sh	[#2660/DSTKSR-1] a search of a folder holding the token folder is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSTKSR-1] ...as reaching the token folder
+passed	tests/unit/read-fence-test.sh	[#2660/DSWEBS-1] the search is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSWEBF-1] the fetch is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] design's prompt names the copy
+failed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] design's writing call reads the copy	expected: allow, got: deny
+failed	tests/unit/read-fence-test.sh	tests/unit/read-fence-test.sh	exited 8:   ✗ [#2660/DSCOPY-1] a call with read-files, edit-files, run-commands reads the copy ⏎   ✗ [#2660/DSCOPY-1] a call with read-files, edit-files reads the copy ⏎   ✗ [#2660/DSCOPY-1] a call with read-files, run-commands reads the copy ⏎   ✗ [#2660/DSGRCP-1] build's call searches the copy ⏎   ✗ [#2660/DSGLCP-1] build's call lists the copy ⏎   ✗ [#2660/DSCOPY-1] design's writing call reads the copy
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] each value is <secret>; the rest and the shape are unchanged
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: ghp_aaaa
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: MIIEowIB
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: c2Vjb25k
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] a key with no END line is masked to the end
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] every value in one string
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] a credential is masked
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] no part of a credential is left: s3cretvalue
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] no part of a credential is left: tail words
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] no part of a credential is left: Zx9Qw8Er7Ty6
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] a result with no secret value is unchanged
+passed	tests/unit/read-redact-test.sh	[#2660/DSGRPM-1] the search result is masked
+passed	tests/unit/read-redact-test.sh	[#2660/DSGLBM-1] the listing is masked
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (exit 5): the turn is ended
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (exit 5): saying why
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (exit 5): none of the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (cat; exit 5): the turn is ended
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (cat; exit 5): saying why
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (cat; exit 5): none of the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] no secret definitions: the turn is ended
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] no secret definitions: saying why
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] no secret definitions: none of the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: one router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: a masked result is not said to be withheld
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: the event is a registered type
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: a clean read adds no event
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: ...and no warning
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 1: the call failed
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 1: a router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 1: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 1: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 1: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 124: the call failed
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 124: a router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 124: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 124: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 124: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: one router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: a masked result is not said to be withheld
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: the event is a registered type
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: a clean read adds no event
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: ...and no warning
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 1: the call failed
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 1: a router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 1: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 1: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 1: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 124: the try timed out
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 124: a router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 124: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 124: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 124: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSWHLD-1] one router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSWHLD-1] ...saying the result was withheld
+passed	tests/unit/read-redact-test.sh	[#2660/DSWHLD-1] a warning says a result was withheld
+passed	tests/unit/read-redact-test.sh	[#2660/DSWHLD-1] ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSWHLD-1] withheld: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	tests/unit/read-redact-test.sh
+passed	scripts/run-tests.sh	run
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read a sibling whose name begins with the repository's: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read a sibling whose name begins with the repository's: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read a sibling whose name begins with the repository's: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read a sibling whose name begins with the repository's: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSTILD-1] Read ~/.config/gh/hosts.yml: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSTILD-1] Read ~/.config/gh/hosts.yml: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSTILD-1] Read ~/.config/gh/hosts.yml: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSTILD-1] Read ~/.config/gh/hosts.yml: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read <repo>/../elsewhere/file.txt: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read <repo>/../elsewhere/file.txt: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read <repo>/../elsewhere/file.txt: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read <repo>/../elsewhere/file.txt: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read scripts/../../elsewhere/file.txt: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read scripts/../../elsewhere/file.txt: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read scripts/../../elsewhere/file.txt: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read scripts/../../elsewhere/file.txt: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-link: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-link: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-link: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-link: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-link2: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-link2: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-link2: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-link2: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-rel-link: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-rel-link: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-rel-link: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-rel-link: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-dir/file.txt: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-dir/file.txt: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-dir/file.txt: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read the link out-dir/file.txt: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRTI-1] Grep ~/.config: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRTI-1] Grep ~/.config: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRTI-1] Grep ~/.config: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRTI-1] Grep ~/.config: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep <repo>/../elsewhere: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep <repo>/../elsewhere: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep <repo>/../elsewhere: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep <repo>/../elsewhere: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRLK-1] Grep a link to a folder outside: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRLK-1] Grep a link to a folder outside: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRLK-1] Grep a link to a folder outside: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRLK-1] Grep a link to a folder outside: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1] Glob in /etc: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1] Glob in /etc: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1] Glob in /etc: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1] Glob in /etc: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBTI-1] Glob in ~/.config: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBTI-1] Glob in ~/.config: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBTI-1] Glob in ~/.config: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBTI-1] Glob in ~/.config: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in <repo>/../elsewhere: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in <repo>/../elsewhere: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in <repo>/../elsewhere: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in <repo>/../elsewhere: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBLK-1] Glob in a link to a folder outside: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBLK-1] Glob in a link to a folder outside: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBLK-1] Glob in a link to a folder outside: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBLK-1] Glob in a link to a folder outside: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /etc/*: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /etc/*: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /etc/*: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /etc/*: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ~/.config/**: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ~/.config/**: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ~/.config/**: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ~/.config/**: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern climbing from its folder: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern climbing from its folder: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern climbing from its folder: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern climbing from its folder: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern */../../elsewhere/*: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern */../../elsewhere/*: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern */../../elsewhere/*: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern */../../elsewhere/*: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern scripts/*/../../../elsewhere/*: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern scripts/*/../../../elsewhere/*: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern scripts/*/../../../elsewhere/*: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern scripts/*/../../../elsewhere/*: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {/etc/*,scripts/*}: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {/etc/*,scripts/*}: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {/etc/*,scripts/*}: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {/etc/*,scripts/*}: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {scripts/*,/etc/*}: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {scripts/*,/etc/*}: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {scripts/*,/etc/*}: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {scripts/*,/etc/*}: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {scripts/*,~/.config/*}: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {scripts/*,~/.config/*}: told it is outside
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {scripts/*,~/.config/*}: the repository is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern {scripts/*,~/.config/*}: the stage scratch is named
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 0 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 9 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 10 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 28 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 29 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 30 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 31 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 0 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 9 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 10 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 28 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 29 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 30 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 31 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 0 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 9 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 10 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 28 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 29 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 30 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 31 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 0 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 9 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 10 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 28 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 29 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 30 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 31 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 0 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 9 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 10 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 28 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 29 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 30 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts, character 31 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 0 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 9 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 10 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 28 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 29 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 30 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 31 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 0 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 9 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 10 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 28 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 29 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 30 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 31 in command: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 0 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 9 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 10 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 28 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 29 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 30 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 31 in model: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 0 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 9 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 10 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 28 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 29 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 30 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 31 in query: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 0 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 9 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 10 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 28 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 29 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 30 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 31 in url: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 0 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 9 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 10 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 28 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 29 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 30 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 31 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 0 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 9 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 10 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 28 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 29 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 30 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGREP-1] Grep /etc, character 31 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 0 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 9 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 10 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 28 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 29 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 30 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 31 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 0 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 9 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 10 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 28 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 29 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 30 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 31 in glob: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1] Glob in /etc, character 0 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1] Glob in /etc, character 9 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1] Glob in /etc, character 10 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1] Glob in /etc, character 28 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1] Glob in /etc, character 29 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1] Glob in /etc, character 30 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-1] Glob in /etc, character 31 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 0 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 9 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 10 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 28 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 29 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 30 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 31 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 0 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 9 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 10 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 28 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 29 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 30 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 31 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 1 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 2 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 3 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 4 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 5 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 6 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 7 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 8 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 11 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 12 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 13 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 14 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 15 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 16 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 17 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 18 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 19 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 20 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 21 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 22 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 23 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 24 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 25 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 26 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 27 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 127 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 1 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 2 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 3 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 4 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 5 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 6 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 7 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 8 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 11 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 12 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 13 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 14 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 15 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 16 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 17 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 18 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 19 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 20 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 21 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 22 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 23 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 24 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 25 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 26 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 27 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep ../elsewhere, character 127 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 1 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 2 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 3 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 4 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 5 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 6 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 7 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 8 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 11 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 12 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 13 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 14 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 15 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 16 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 17 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 18 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 19 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 20 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 21 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 22 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 23 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 24 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 25 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 26 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 27 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, character 127 in pattern: refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-1] a single call's hook refuses /etc/hosts
+passed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-1] the loop call asked to read
+passed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-1] a loop call's hook refuses /etc/hosts
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.Nzo3jZ/tmp/read-fence.hLqYyY/repo/scripts/a.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read scripts/a.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.Nzo3jZ/tmp/read-fence.hLqYyY/repo/scripts/../scripts/a.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.Nzo3jZ/tmp/read-fence.hLqYyY/repo/in-link
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.Nzo3jZ/tmp/read-fence.hLqYyY/repo/no-such-file
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.Nzo3jZ/tmp/read-fence.hLqYyY/repo
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.Nzo3jZ/tmp/read-fence.hLqYyY/repo/scripts
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep scripts
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep with no folder: the working folder
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-1] Glob in a repository folder
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-1] Glob pattern **/*.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.Nzo3jZ/tmp/read-fence.hLqYyY/repo/scripts/*.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.Nzo3jZ/tmp/read-fence.hLqYyY/scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.Nzo3jZ/tmp/read-fence.hLqYyY/scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.Nzo3jZ/tmp/read-fence.hLqYyY/scratch/sub
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.Nzo3jZ/tmp/read-fence.hLqYyY/scratch/sub
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob pattern naming the scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1] Grep a sibling of the scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob in a sibling of the scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSOWNF-1] its notes file
+passed	tests/unit/read-fence-test.sh	[#2660/DSOWNF-1] its reply file, in the stage scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSNTGR-1] Grep its notes file
+passed	tests/unit/read-fence-test.sh	[#2660/DSNTGR-1] Grep another stage's notes
+passed	tests/unit/read-fence-test.sh	[#2660/DSNTGR-1] Grep the notes folder
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] the run holds the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] a call with read-files, read-git reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] a call with read-files reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] a call with read-files, edit-files, run-commands reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] a call with read-files, edit-files reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] a call with read-files, run-commands reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRCP-1] build's call searches the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLCP-1] build's call lists the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] with no copy, a read there is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRCP-1] with no copy, a search there is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLCP-1] with no copy, a listing there is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSTEST-1] reads tests/unit/a-test.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSTEST-1] reads plugins/agent/x/tests/b-test.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRTF-1] searches the tests
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLTF-1] lists the tests
+passed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-1] the hook under test is the tree's copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-1] with the definitions there, the read passes
+passed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-1] the read is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-1] ...saying the secret check is missing
+passed	tests/unit/read-fence-test.sh	[#2660/DSTOKN-1] the router wrote the token file
+passed	tests/unit/read-fence-test.sh	[#2660/DSTOKN-1] the token file is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSTOKN-1] ...as the token's
+passed	tests/unit/read-fence-test.sh	[#2660/DSTKSR-1] a search of a folder holding the token folder is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSTKSR-1] ...as reaching the token folder
+passed	tests/unit/read-fence-test.sh	[#2660/DSWEBS-1] the search is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSWEBF-1] the fetch is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] design's prompt names the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] design's writing call reads the copy
+passed	tests/unit/read-fence-test.sh	tests/unit/read-fence-test.sh
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] each value is <secret>; the rest and the shape are unchanged
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: ghp_aaaa
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: MIIEowIB
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: c2Vjb25k
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] a key with no END line is masked to the end
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] every value in one string
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] a credential is masked
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] no part of a credential is left: s3cretvalue
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] no part of a credential is left: tail words
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] no part of a credential is left: Zx9Qw8Er7Ty6
+passed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] a result with no secret value is unchanged
+passed	tests/unit/read-redact-test.sh	[#2660/DSGRPM-1] the search result is masked
+passed	tests/unit/read-redact-test.sh	[#2660/DSGLBM-1] the listing is masked
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (exit 5): the turn is ended
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (exit 5): saying why
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (exit 5): none of the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (cat; exit 5): the turn is ended
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (cat; exit 5): saying why
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] a jq that fails (cat; exit 5): none of the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] no secret definitions: the turn is ended
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] no secret definitions: saying why
+passed	tests/unit/read-redact-test.sh	[#2660/DSFAIL-1] no secret definitions: none of the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: one router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: a masked result is not said to be withheld
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: the event is a registered type
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: a clean read adds no event
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_call: ...and no warning
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 1: the call failed
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 1: a router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 1: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 1: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 1: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 124: the call failed
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 124: a router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 124: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 124: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_call, claude rc 124: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: one router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: a masked result is not said to be withheld
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: the event is a registered type
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: a clean read adds no event
+passed	tests/unit/read-redact-test.sh	[#2660/DSSAYS-1] zb_rf_loop: ...and no warning
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 1: the call failed
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 1: a router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 1: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 1: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 1: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 124: the try timed out
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 124: a router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 124: a warning says a result was redacted
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 124: ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSFSAY-1] zb_rf_loop, claude rc 124: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	[#2660/DSWHLD-1] one router.read.redacted event
+passed	tests/unit/read-redact-test.sh	[#2660/DSWHLD-1] ...saying the result was withheld
+passed	tests/unit/read-redact-test.sh	[#2660/DSWHLD-1] a warning says a result was withheld
+passed	tests/unit/read-redact-test.sh	[#2660/DSWHLD-1] ...a read's
+passed	tests/unit/read-redact-test.sh	[#2660/DSWHLD-1] withheld: neither the warning nor the event holds the result
+passed	tests/unit/read-redact-test.sh	tests/unit/read-redact-test.sh
