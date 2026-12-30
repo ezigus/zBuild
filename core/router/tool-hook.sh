@@ -78,7 +78,7 @@ fi
 
 git_only=0 gh_read=0 secret_dir="" code_copy="" repo="" done_word="" time_limit="" turn_limit=""
 globs=() places=() mask_log=""
-declare -A links=()
+declare -A links=() resolved=()
 while [[ $# -gt 2 ]]; do
     case "$1" in
         --git-only)   git_only=1; shift ;;
@@ -202,7 +202,8 @@ _git_spares_secret() {
 # link that cannot be read or a chain of more than 40.
 _resolve_v() {
     local -n _rv="$1"
-    local rest="$2" lexical="${3:-}" out="" part t hops=0
+    local rest="$2" lexical="${3:-}" out="" part t hops=0 key="${3:-} $2"
+    [[ -z "${resolved["$key"]-}" ]] || { _rv="${resolved["$key"]}"; return 0; }
     while [[ -n "$rest" ]]; do
         part="${rest%%/*}"
         if [[ "$rest" == */* ]]; then rest="${rest#*/}"; else rest=""; fi
@@ -226,7 +227,7 @@ _resolve_v() {
             out+="/$part"
         fi
     done
-    _rv="${out:-/}"
+    _rv="${out:-/}"; resolved["$key"]="$_rv"
 }
 
 # _abs_v <var> <path> <folder> — <path> as the tool reads it: ~ as HOME, a
