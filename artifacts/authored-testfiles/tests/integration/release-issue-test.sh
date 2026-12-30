@@ -177,7 +177,8 @@ assert_eq "[#2535/DSRLST-1] prepare exits 0 and the issue is opened" "0:1" "$rc_
 missing="$(rgf_field "$REL_TITLE" '.body // ""' | jq -Rrs '[scan("#([0-9]+)") | .[0] | tonumber] as $got | [range(300; 600)] - $got | length')"
 assert_eq "[#2535/DSRLST-1] the body names every closed issue by number" "0" "$missing"
 
-# ─── [#2535/DSRLST-1] a listed title mentions nobody ──────────────────────────
+# ─── a listed title mentions nobody ──────────────────────────────────────────
+# The plan's maintainer decision (only the maintainer is mentioned), ADR-048 §3.
 # Given: closed issues whose titles spell an @mention plainly and as character references
 rgf_install "$TEST_TEMP_DIR/rgf-ment"
 rgf_seed 201 "thank @octo-user for the report" CLOSED "2026-07-05T10:00:00Z"
@@ -188,18 +189,19 @@ rgf_seed 204 "named &commat;named-user" CLOSED "2026-07-05T10:00:00Z"
 rc_ment=0; _prepare || rc_ment=$?
 # Then
 ment_body="$(rgf_field "$REL_TITLE" '.body // ""')"
-assert_eq "[#2535/DSRLST-1] prepare exits 0 with such titles" "0" "$rc_ment"
+assert_eq "prepare exits 0 with such titles" "0" "$rc_ment"
 for n in 201 202 203 204; do
-    assert_eq "[#2535/DSRLST-1] the body lists #${n}" "1" "$(( $(grep -cE "#${n}([^0-9]|\$)" <<< "$ment_body" || true) > 0 ))"
+    assert_eq "the body lists #${n}" "1" "$(( $(grep -cE "#${n}([^0-9]|\$)" <<< "$ment_body" || true) > 0 ))"
 done
-assert_eq "[#2535/DSRLST-1] a plain @name in a title mentions nobody" "0" "$(_mentions "$ment_body" octo-user)"
+assert_eq "a plain @name in a title mentions nobody" "0" "$(_mentions "$ment_body" octo-user)"
 ment_seen="$(jq -Rrs 'gsub("`[^`\n]*`"; "")' <<< "$ment_body")"   # a code span shows a reference as typed
 for ref in '&#64;dec-user' '&#x40;hex-user' '&commat;named-user'; do
-    assert_eq "[#2535/DSRLST-1] the reference ${ref} is not left to render as a mention" "0" \
+    assert_eq "the reference ${ref} is not left to render as a mention" "0" \
         "$(grep -cF -- "$ref" <<< "$ment_seen" || true)"
 done
 
-# ─── [#2535/DSNTCF-1] a configured maintainer that is no login opens no issue ──
+# ─── a configured maintainer that is no login opens no issue ─────────────────
+# The plan's maintainer decision, ADR-048 §3.
 # Given: the config names something GitHub could not have as a login
 BL="$TEST_TEMP_DIR/bl-repo"; _fixture_repo "$BL"
 printf 'release:\n  maintainer: "jane doe, @all"\n' > "$BL/.zbuild/config.yaml"
@@ -207,17 +209,18 @@ rgf_install "$TEST_TEMP_DIR/rgf-badlogin"
 # When
 _prepare_in "$BL" || true
 # Then
-assert_eq "[#2535/DSNTCF-1] no issue is opened for a maintainer that is no login" "0:0" "$(rgf_count "$REL_TITLE"):$(_creates)"
-assert_contains "[#2535/DSNTCF-1] and the run says the maintainer is why" "$(_said)" "maintainer"
+assert_eq "no issue is opened for a maintainer that is no login" "0:0" "$(rgf_count "$REL_TITLE"):$(_creates)"
+assert_contains "and the run says the maintainer is why" "$(_said)" "maintainer"
 
-# ─── [#2535/DSNTFD-1] an owner gh cannot name opens no issue ──────────────────
+# ─── an owner gh cannot name opens no issue ──────────────────────────────────
+# The plan's maintainer decision, ADR-048 §3.
 # Given: no maintainer in config, no owner preset, and gh cannot say who owns the repository
 rgf_install "$TEST_TEMP_DIR/rgf-noowner"
 # When
 RGF_FAIL_REPO_VIEW=1 _prepare_in "$NC" || true
 # Then
-assert_eq "[#2535/DSNTFD-1] no issue is opened when the owner cannot be named" "0:0" "$(rgf_count "$REL_TITLE"):$(_creates)"
-assert_contains_regex "[#2535/DSNTFD-1] and the run says nobody could be named" "$(_said)" "(maintainer|owner)"
+assert_eq "no issue is opened when the owner cannot be named" "0:0" "$(rgf_count "$REL_TITLE"):$(_creates)"
+assert_contains_regex "and the run says nobody could be named" "$(_said)" "(maintainer|owner)"
 
 # ─── [#2535/DSRRRN-1] a rerun of the same release reuses its issue ────────────
 # Given: the first prepare opened the issue, and more than 1000 newer issues followed

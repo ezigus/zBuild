@@ -25,9 +25,18 @@ mkdir -p "$FIX"
 
 # A stand-in GitHub that holds the closed issues' dates, newest first, in
 # closed.txt. `issue list` returns at most --limit of them, as GitHub does;
-# search answers its total for the window its query names.
+# search answers its total for the window its query names; the REST issue listing
+# is release-gh-rest.sh's.
 CLOSED="$TEST_TEMP_DIR/closed.txt"
-mock_binary gh 'closed="'"$CLOSED"'"; jqx=""; q=""; limit=30; prev=""
+REST="$REPO_ROOT/tests/lib/release-gh-rest.sh"
+mock_binary gh 'closed="'"$CLOSED"'"; rest="'"$REST"'"
+if [[ "${1:-}" == api && "$*" == *repos/*/issues* ]]; then
+    shift
+    jq -Rnc "[inputs] | to_entries | map({number: (.key + 1), title: \"issue \(.key + 1)\", body: \"\",
+        state: \"CLOSED\", closedAt: .value, labels: [], assignees: []})" "$closed" > "$closed.json"
+    exec bash "$rest" "$closed.json" "$@"
+fi
+jqx=""; q=""; limit=30; prev=""
 for a in "$@"; do
     [[ "$prev" == "--jq" ]] && jqx="$a"
     [[ "$prev" == "--limit" ]] && limit="$a"

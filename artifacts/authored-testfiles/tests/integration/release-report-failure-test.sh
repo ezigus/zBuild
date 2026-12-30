@@ -183,7 +183,8 @@ assert_eq "[#2535/DSFIND-1] the report exits 0 and opens no second issue" "0:1:1
     "$rc_posf:$(rgf_count "$REL_TITLE"):$(jq 'length' "$RGF_STATE/issues.json")"
 assert_contains "[#2535/DSFIND-1] that issue gets the failure comment" "$(rgf_comments "$REL_TITLE")" "$RUN_LINK"
 
-# ─── [#2535/DSFIND-1] of several issues with the title, the oldest is used ─────
+# ─── of several issues with the title, the oldest is used ─────────
+# The plan's decision on which issue is used, ADR-048 §3.
 # Given: two issues have the release's title, the older one closed
 rgf_install "$TEST_TEMP_DIR/rgf-two"
 rgf_seed 400 "$REL_TITLE" CLOSED "2026-01-05T00:00:00Z"
@@ -191,11 +192,12 @@ rgf_seed 500 "$REL_TITLE" OPEN ""
 # When
 rc_two=0; _invoke_failure_script publish || rc_two=$?
 # Then
-assert_eq "[#2535/DSFIND-1] the report exits 0 and opens no third issue" "0:2" "$rc_two:$(jq 'length' "$RGF_STATE/issues.json")"
-assert_eq "[#2535/DSFIND-1] the oldest gets the comment, the newer none" "400:1 500:0" \
+assert_eq "the report exits 0 and opens no third issue" "0:2" "$rc_two:$(jq 'length' "$RGF_STATE/issues.json")"
+assert_eq "the oldest gets the comment, the newer none" "400:1 500:0" \
     "$(jq -r '[.[] | "\(.number):\(.comments | length)"] | sort | join(" ")' "$RGF_STATE/issues.json")"
 
-# ─── [#2535/DSCLAM-1] a claim that cannot be made writes nothing ───────────────
+# ─── a claim that cannot be made writes nothing ──────────────────────────────
+# The plan's claim decision, ADR-048 §3.
 # Given: the release's issue exists and the claim's store cannot be written (not a folder)
 rgf_install "$TEST_TEMP_DIR/rgf-nomake"
 rc_nm_prep=0; rgf_prepare || rc_nm_prep=$?
@@ -203,9 +205,9 @@ rc_nm_prep=0; rgf_prepare || rc_nm_prep=$?
 # When
 rc_nm=0; ZBUILD_CLAIM_STORE="$TEST_TEMP_DIR/not-a-folder" _invoke_failure_script publish || rc_nm=$?
 # Then
-assert_eq "[#2535/DSCLAM-1] the issue exists and the report exits 0" "0:1:0" "$rc_nm_prep:$(rgf_count "$REL_TITLE"):$rc_nm"
-assert_eq "[#2535/DSCLAM-1] no comment is added without a claim" "0" "$(rgf_field "$REL_TITLE" '.comments | length')"
-assert_contains_regex "[#2535/DSCLAM-1] the output says the claim was not made" \
+assert_eq "the issue exists and the report exits 0" "0:1:0" "$rc_nm_prep:$(rgf_count "$REL_TITLE"):$rc_nm"
+assert_eq "no comment is added without a claim" "0" "$(rgf_field "$REL_TITLE" '.comments | length')"
+assert_contains_regex "the output says the claim was not made" \
     "$(cat "$OUT" "$ERR" | tr '[:upper:]' '[:lower:]')" "(no[^.]*claim|claim[^.]*(not|fail|could))"
 
 # ─── [#2535/DSCLAM-1] a claimed release issue is not written ───────────────────
@@ -297,7 +299,8 @@ read -r -t 60 -u 3 _ || true
 HOOK
 exec 7<> "$CLSG/ready"
 set -m   # the run gets a process group of its own, as a cancelled job does
-{ RGF_ON_COMMENT="$CLSG/hook.sh" _invoke_failure_script publish; echo exited > "$CLSG/ready"; cat "$OUT" "$ERR"; } > "$CLSG/out" 2>&1 &
+# fd 8 is the pipe itself, held by every process of the run: the report's own output goes to files
+{ RGF_ON_COMMENT="$CLSG/hook.sh" _invoke_failure_script publish 8>&1; echo exited > "$CLSG/ready"; cat "$OUT" "$ERR"; } > "$CLSG/out" 2>&1 &
 clsg_pid=$!
 set +m
 exec 6< "$CLSG/out"
