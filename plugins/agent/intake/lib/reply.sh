@@ -165,6 +165,7 @@ _ireq_hold() {
         | ($labels | split(" ") | map(select(. != ""))) as $labs
         | def named($t): [$labs[] as $v | select($t | test("(^|[^A-Za-z0-9])" + $v + "([^A-Za-z0-9]|$)")) | $v];
           def words($r): ($r | rec_words);
+          def named_add($l; $c; $t): (named($t) | join(", ")) as $n | if $n == "" then . else .named += ["\($l)\u001f\($c)\u001f\($n)\u001f\($t | gsub("[\n\u001f]"; " "))"] end;
           def ctype: (.fields.type // "") | IN("missing", "misread", "not-asked");
           # The repository check'"'"'s findings are answered as the check'"'"'s are (ADR-068 §4).
           def answerable: ctype or ((.fields.type // "") | IN('"$_IRC_TYPES"'));
@@ -193,14 +194,8 @@ _ireq_hold() {
               ($o.fields.source // []) as $src
               | if ($src | length) == 0 then .hard += ["line \($o.line): \($o.code) does not say which part of the issue it came from: source: <each part it came from, as labelled, comma separated>"]
                 elif any($src[]; . as $s | $refs | index($s) | not) then .hard += ["line \($o.line): \($o.code) names \([$src[] | select(. as $s | $refs | index($s) | not)] | join(", ")), which the issue does not have: a source names only parts the issue has"]
-                # No requirement can copy it: the issue'"'"'s author rewords it (ADR-068 §6).
-                elif (named($o.text) | length) > 0 then
-                  "the issue'"'"'s sentence \"\($o.text)\" names another item by its label (\(named($o.text) | join(", "))): reword it to say what it means" as $w
-                  | .named += [$w]
-                  | .ops += [{op: "new", kind: rec_findkind, code: "\($px)NAME", text: $w, line: $o.line,
-                      fields: {type: "names-item", fix: "requirement", quote: $o.text, about: (($tx | it_about($o.text)) // ($tx[0].id // ""))}}
-                      | rec_raise([$recs[] | select(rec_isfinding)]) | . + {line: $o.line}]
-                else .ops += [$o] | .words += [{code: $o.code, text: $o.text}] end
+                # One naming an item label is judged in the shell: the issue'"'"'s own sentence stops the run (ADR-068 §6).
+                else .ops += [$o] | .words += [{code: $o.code, text: $o.text}] | named_add($o.line; $o.code; $o.text) end
             # A question in the wrong form is left out, and asked again once
             # (soft): a bad question never stops intake (#2571).
             elif $o.op == "new" and ($o | rec_isfinding) then
@@ -221,6 +216,7 @@ _ireq_hold() {
             # (ADR-077; audit A2: a rewording is a change of its own); the
             # same words change nothing.
             elif $call == "write" and $o.op == "reword" and $r != null and $r.kind == "requirement" then .ops += [$o]
+              | ($o.note.text // "") as $t | if (named($t) | length) > 0 then .words += [{code: $o.id, text: $t}] | named_add($o.line; $o.id; $t) else . end
             # Either call closes a finding of its own (ADR-077 §5: one rule), in the one form.
             elif $o.op == "move" and $r != null and ($r | rec_isfinding) and $o.to == rec_closeto then
               if (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i") | not) then
@@ -235,7 +231,7 @@ _ireq_hold() {
             ([(.limits // [])[] | "\(.id)\u001f\(.text | one)"] | join("\n")),
             ([.words[] | "\(.code)\u001f\(.text | one)"] | join("\n")),
             ([.cq[] | "\(.line)\u001f\(.code)\u001f\(.t)\u001f\(.u | one)\u001f\(.q | one)"] | join("\n")),
-            ({claims, open: ([$mine[] | select(rec_live)] | length)} | tojson), "", (.named | join("; "))])' <<< "$1" 2>/dev/null)" || return 2
+            ({claims, open: ([$mine[] | select(rec_live)] | length)} | tojson), "", (.named | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
     # The questions join the ops, in the shell.
@@ -269,7 +265,55 @@ _ireq_hold() {
     # F14, F15: a finding of the check's left out or kept unchecked is not
     # judged: the try cannot pass, and closes nothing (kept with the reply, [5]).
     _ZB_REC_HOLD_X[5]="$left"
+    _ireq_named_hold || return 2
     return 0
+}
+
+# _ireq_named_hold — a requirement, new or reworded, that is the issue's own
+# sentence naming another item by its label (_ZB_REC_HOLD_X[6], from the hold's
+# jq) is no requirement: a finding for the issue's author takes its place, and
+# the run stops whatever else the reply got wrong, so nothing is asked again
+# (ADR-068 §6). Words the issue never wrote stay a requirement not in its words.
+# The reasons ([6], and _IREQ_NAMED_WHY for every reply of the run) and the
+# findings (_IREQ_NAMED_OPS) are kept should a later reply leave them out. One
+# jq, only when such a sentence is read.
+_ireq_named_hold() {
+    local l code labs text lines="" w; local -a args=()
+    while IFS=$'\x1f' read -r l code labs text; do
+        [[ -n "$code" ]] || continue
+        [[ -n "$_IREQ_NI" ]] || _ireq_issue_norm_v _IREQ_NI "$_IREQ_ISSUE"
+        _ireq_in_norm "$text" "$_IREQ_NI" || continue
+        w="the issue's sentence \"$text\" names another item by its label ($labs): reword it to say what it means"
+        lines+=" $l"; args+=("$l" "$text" "$w")
+        [[ $'\n'"${_IREQ_NAMED_WHY:-}"$'\n' == *$'\n'"$w"$'\n'* ]] || _IREQ_NAMED_WHY+="${_IREQ_NAMED_WHY:+$'\n'}$w"
+    done <<< "${_ZB_REC_HOLD_X[6]:-}"
+    _ZB_REC_HOLD_X[6]=""
+    [[ -n "$lines" ]] || return 0
+    local out
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --slurpfile f "$_IREQ_FILE" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg ls "$lines " --arg px "${_IREQ_PX:-RQ}" \
+        "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ"'
+        ([$f[0].records[]? | objects | select(rec_isfinding)]) as $mine | ([$tf[0].records[]? | objects | select(it_current)]) as $tx
+        | ([$ARGS.positional | range(0; length; 3) as $i | {key: .[$i], value: {t: .[$i + 1], w: .[$i + 2]}}] | from_entries) as $n
+        | ([.[] | (.line | tostring) as $l | select($ls | contains(" \($l) ") | not)]) as $keep
+        | ([.[] | (.line | tostring) as $l | select($ls | contains(" \($l) ")) | $n[$l] as $x
+            | {op: "new", kind: rec_findkind, code: "\($px)NAME", text: $x.w,
+               fields: {type: "names-item", fix: "requirement", quote: $x.t, about: (($tx | it_about($x.t)) // ($tx[0].id // ""))}}
+            | rec_raise($mine) | . + {line: ($l | tonumber)}]) as $new
+        | ($keep + $new), $new' --args "${args[@]}" <<< "$_ZB_REC_HOLD_OPS" 2>/dev/null)" || return 1
+    _ZB_REC_HOLD_OPS="${out%%$'\n'*}"; _IREQ_NAMED_OPS="${out#*$'\n'}"
+    _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_STALE=""
+    _ZB_REC_HOLD_X[6]="$_IREQ_NAMED_WHY"
+}
+
+# _ireq_named_write <file> — the findings a labelled sentence raised this run
+# (_IREQ_NAMED_OPS), written when the reply the take kept left them out.
+_ireq_named_write() {
+    [[ -n "${_IREQ_NAMED_OPS:-}" && "$_IREQ_NAMED_OPS" != "[]" ]] || return 0
+    local ops
+    ops="$(jq -c --slurpfile f "$1" '[$f[0].records[]? | select(.fields.type == "names-item" and .state == "open") | .fields.quote] as $have
+        | [.[] | select(.fields.quote as $q | $have | index($q) | not)]' <<< "$_IREQ_NAMED_OPS" 2>/dev/null)" || return 1
+    [[ "$ops" == "[]" ]] && return 0
+    zb_rec_apply "$1" intake "$ops" > /dev/null 2>&1
 }
 
 # _ireq_issue_labels_v <var> <issue> — the issue's own names for its items: a

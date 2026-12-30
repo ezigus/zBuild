@@ -60,6 +60,12 @@
 #              the issue's author (its fix a kind only the author can settle,
 #              waiting on intake), and its reason says so; a later run on the
 #              reworded issue closes it
+# IR17 [change] only the issue's own sentence stops the run: a requirement
+#              naming a label in words the issue never wrote is an ordinary
+#              one not in its words (asked again once, then kept); a reworded
+#              requirement is held the same; and once a labelled sentence is
+#              read the run stops whatever else the reply got wrong, asking
+#              nothing again
 # IR8 [change] nothing builds or reads a list: the summary and what changed
 #              are drawn from the records; the stop word alone changes nothing
 set -uo pipefail
@@ -268,6 +274,26 @@ W=('LOOP_COMPLETE'); C=('LOOP_COMPLETE')
 _go "$A16" "$ISSUE16" > /dev/null
 assert_eq "[IR16] a later run on the reworded issue closes the finding" "closed" \
     "$(_rec '[.records[] | select(.fields.type == "names-item")][0].state' "$A16")"
+
+# ── IR17 ─────────────────────────────────────────────────────────────────────
+W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQPARA: open — Do everything R1 asks, and print nothing else.\nsource: HYTEXT-1:3')
+C=('LOOP_COMPLETE')
+A17="$TEST_TEMP_DIR/a17"; _r="$(_go "$A17"; printf '|%s' "${_INTAKE_REQ_LABELLED:-}")"
+assert_eq "[IR17] a label in words the issue never wrote does not stop the run: asked again once, no finding" "|2|0" \
+    "${_r#*|*|}|$(_asks 'Your job: list every requirement')|$(_rec '[.records[] | select(.fields.type == "names-item")] | length' "$A17")"
+assert_contains "[IR17] ...it is asked about as not the issue's words" "$(_prompt 2)" "RQPARA is not in the issue's words"
+A17b="$TEST_TEMP_DIR/a17b"
+W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2'); C=('LOOP_COMPLETE'); _go "$A17b" > /dev/null
+W=('RQFLAG-1: open — See R1 above.'); C=('LOOP_COMPLETE')
+_r="$(_go "$A17b"; printf '|%s' "${_INTAKE_REQ_LABELLED:-}")"
+assert_eq "[IR17] a requirement reworded to the issue's labelled sentence stops the run, raising its finding" "$_why16|open" \
+    "${_r#*|*|}|$(_rec '[.records[] | select(.fields.type == "names-item")][0].state' "$A17b")"
+A17c="$TEST_TEMP_DIR/a17c"
+W=($'RQSEER: open — See R1 above.\nsource: HYTEXT-1:5\n\nRQPRNT: open — Print its value when set.\nsource: HYTEXT-1:9' $'RQPRNT: open — Print its value when set.\nsource: HYTEXT-1:3')
+C=('LOOP_COMPLETE')
+_r="$(_go "$A17c"; printf '|%s' "${_INTAKE_REQ_LABELLED:-}")"
+assert_eq "[IR17] a labelled sentence beside another problem: the run stops at once, its finding raised, nothing asked again" "$_why16|open|1" \
+    "${_r#*|*|}|$(_rec '[.records[] | select(.fields.type == "names-item")][0].state' "$A17c")|$(_asks 'Your job: list every requirement')"
 
 print_test_results
 exit $((FAIL > 0))

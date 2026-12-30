@@ -90,12 +90,12 @@ rsc_records_v() {
             && { zb_rec_done_v _RSC_DONE _RSC_WAITS _RSC_NOBODY "$seen" "$mk" "${_rsf[@]}" 2>/dev/null || { _RSC_DONE=" "; _RSC_WAITS=""; _RSC_NOBODY=""; }; }
         _RSC_DONE_SD="$sd"
     fi
-    local id w mk="${ZBUILD_RECORDS_MAKERS:-}" hi=-1 fx="" ab=""
+    local id w mk="${ZBUILD_RECORDS_MAKERS:-}" hi=-1 fx="" ab="" ty=""
     local -a outl=()
     while IFS= read -r l; do
         [[ -n "$l" ]] || continue
         if _rsc_record_head "$l"; then
-            _rsc_flag_author; fx=""; ab=""
+            _rsc_flag_author; fx=""; ab=""; ty=""
             id="${_RSC_REF//$'\u200b'/}"; keep=1
             [[ "$closed" == *" $_RSC_STATE "* || "$_RSC_DONE" == *" $id "* ]] && keep=0
             w=$'\n'"$_RSC_WAITS"
@@ -113,6 +113,7 @@ rsc_records_v() {
         if (( keep )); then
             [[ "$l" == "- **"* ]] && hi=${#outl[@]}
             [[ "$l" == "  - fix: "* ]] && fx="${l#  - fix: }"
+            [[ "$l" == "  - type: "* ]] && ty="${l#  - type: }"
             [[ "$l" == "  - about: "* ]] && { ab="${l#  - about: }"; ab="${ab//$'\u200b'/}"; }
             outl+=("$l")
         fi
@@ -127,7 +128,8 @@ rsc_records_v() {
 # it stands out.
 _rsc_flag_author() {
     local au=0
-    (( hi >= 0 )) && zb_records_author_v au "$fx" "$ab"
+    # A finding by its fix alone; a question by what it is about too (ADR-064 §3).
+    (( hi >= 0 )) && { [[ "$ty" == question ]] || ab=""; zb_records_author_v au "$fx" "$ab"; }
     (( au )) || { hi=-1; return 0; }
     outl[hi]="${outl[hi]/): /): **needs you: edit the issue** — }"; hi=-1
 }
