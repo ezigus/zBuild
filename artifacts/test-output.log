@@ -1,11 +1,83 @@
 order (unit): 704 from cache, 0 from seed, 0 new
 unit: 704/704 passed (7 skipped)
 order (integration): 286 from cache, 0 from seed, 0 new
-integration: 290/290 passed (6 skipped)
+integration: FAIL /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zbuild-test-stage.whFLT1/tests/integration/release-report-failure-test.sh
+
+  release-report-failure.sh — a release failure is commented on the release's issue (#2535)
+
+  ✓ [#2535/DSRFRP-1] the release was prepared, opening its issue
+  ✓ [#2535/DSRFRP-1] the report exits 0
+  ✓ [#2535/DSRFRP-1] the issue holds a comment with the job's name
+  ✓ [#2535/DSRFRP-1] the comment holds the run's link
+  ✓ [#2535/DSRFRO-1] the report exits 0
+  ✓ [#2535/DSRFRO-1] the fake gh holds one issue titled 'zbuild v1.0.1.5'
+  ✓ [#2535/DSRFRO-1] the opened issue holds a comment naming the job
+  ✓ [#2535/DSRFRO-1] the comment holds the run's link
+  ✓ [#2535/DSRFRX-1] the report exits 0
+  ✓ [#2535/DSRFRX-1] it warns that the failure could not be reported
+  ✓ [#2535/DSSRFR-1] no issue is opened
+  ✓ [#2535/DSSRFR-1] no issue create call was made
+  ✓ [#2535/DSSRFR-1] one line says the lookup of the release's issue failed
+  ✓ [#2535/DSSRFR-1] and says why, with GitHub's reason
+  ✓ [#2535/DSSRFR-1] 999 results: the release's issue is opened
+  ✓ [#2535/DSSRFR-1] 1000 results: the release's issue is opened
+  ✓ [#2535/DSRRRN-1] the release was prepared and the report exits 0
+  ✓ [#2535/DSRRRN-1] the existing issue gets the failure comment
+  ✓ [#2535/DSRRRN-1] no second issue is opened
+  ✓ [#2535/DSFIND-1] the release's issue was opened, then closed
+  ✓ [#2535/DSFIND-1] the report exits 0
+  ✓ [#2535/DSFIND-1] the old closed issue gets the failure comment
+  ✓ [#2535/DSFIND-1] no new issue is opened
+  ✓ [#2535/DSFIND-1] the report makes no issue create call
+  ✓ [#2535/DSFIND-1] the near-title issue is left untouched
+  ✓ the opened issue @mentions the maintainer
+  ✓ and has no assignee
+  ✓ [#2535/DSFIND-1] the report exits 0 and opens no second issue
+  ✓ [#2535/DSFIND-1] that issue gets the failure comment
+  ✓ [#2535/DSFIND-1] the report exits 0 and opens no third issue
+  ✓ [#2535/DSFIND-1] the oldest gets the comment, the newer none
+  ✓ [#2535/DSCLAM-1] the issue exists and the report exits 0
+  ✓ [#2535/DSCLAM-1] no comment is added without a claim
+  ✓ [#2535/DSCLAM-1] the output says the claim was not made
+  ✓ [#2535/DSCLAM-1] the issue exists and the report exits 0
+  ✓ [#2535/DSCLAM-1] no comment is added to the issue
+  ✓ [#2535/DSCLAM-1] the output says another run holds the claim
+  ✓ [#2535/DSCLAM-1] and the other run keeps its claim
+  ✓ [#2535/DSCLAR-1] the comment is written while the issue carries the claim
+  ✓ [#2535/DSCLAR-1] the claim is gone afterwards
+  ✓ [#2535/DSMENT-1] with none configured the comment mentions the repository's owner
+  ✓ [#2535/DSMENT-1] the comment mentions the configured maintainer, not the owner
+  ✓ [#2535/DSMENF-1] the report exits 0
+  ✓ [#2535/DSMENF-1] the comment names the job
+  ✓ [#2535/DSMENF-1] and links its run
+  ✓ [#2535/DSMENF-1] it mentions nobody
+  ✓ [#2535/DSMENF-1] the run says why nobody was mentioned
+  ✓ [#2535/DSCLSG-1] the run was writing, holding the claim
+  ✓ [#2535/DSCLSG-1] every process of the run ended
+  ✗ [#2535/DSCLSG-1] the issue no longer carries the claim label
+    expected: no, got: yes
+  ✓ [#2535/DSNOLR-1] the report ran, opening the issue
+  ✓ [#2535/DSNOLR-1] the only lock ref it creates, if any, is the release lock
+  ✓ [#2535/DSRFRO-1] the release lock was held when the report ran
+  ✓ [#2535/DSRFRO-1] the release's issue is opened
+  ✓ [#2535/DSRFRO-1] it has a comment naming the failed job
+  ✓ [#2535/DSRFRO-1] and linking to its run
+  ✓ the report ran, exited 0 and reported its failure
+  ✓ exactly one issue has the release's title
+  ✓ it holds the first job's comment
+  ✓ and the second job's
+  ✓ with no owner preset, the issue @mentions the repository's owner
+
+
+  1 of 61 tests failed
+
+  ✗ [#2535/DSCLSG-1] the issue no longer carries the claim label
+
+integration: 289/290 passed (6 skipped)
 order (e2e): 10 from cache, 0 from seed, 0 new
 e2e: 10/10 passed
 golden: 1/1 passed
 mutation: 20/20 passed
 lint: 1/1 passed
 
-total: 1026/1026 passed (13 skipped)
+total: 1025/1026 passed (13 skipped)

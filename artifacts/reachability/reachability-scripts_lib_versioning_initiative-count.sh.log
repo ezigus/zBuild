@@ -1,3 +1,34 @@
+[… 3508 of 68981 bytes truncated — the tail is kept, it is where a run says why]
+  [38;2;74;222;128m✓[0m [#2535/DSCLAR-1] the claim is gone afterwards
+  [38;2;74;222;128m✓[0m [#2535/DSMENT-1] with none configured the comment mentions the repository's owner
+  [38;2;74;222;128m✓[0m [#2535/DSMENT-1] the comment mentions the configured maintainer, not the owner
+  [38;2;74;222;128m✓[0m [#2535/DSMENF-1] the report exits 0
+  [38;2;74;222;128m✓[0m [#2535/DSMENF-1] the comment names the job
+  [38;2;74;222;128m✓[0m [#2535/DSMENF-1] and links its run
+  [38;2;74;222;128m✓[0m [#2535/DSMENF-1] it mentions nobody
+  [38;2;74;222;128m✓[0m [#2535/DSMENF-1] the run says why nobody was mentioned
+  [38;2;74;222;128m✓[0m [#2535/DSCLSG-1] the run was writing, holding the claim
+  [38;2;74;222;128m✓[0m [#2535/DSCLSG-1] every process of the run ended
+  [38;2;248;113;113m✗[0m [#2535/DSCLSG-1] the issue no longer carries the claim label
+    [2mexpected: no, got: yes[0m
+  [38;2;74;222;128m✓[0m [#2535/DSNOLR-1] the report ran, opening the issue
+  [38;2;74;222;128m✓[0m [#2535/DSNOLR-1] the only lock ref it creates, if any, is the release lock
+  [38;2;74;222;128m✓[0m [#2535/DSRFRO-1] the release lock was held when the report ran
+  [38;2;74;222;128m✓[0m [#2535/DSRFRO-1] the release's issue is opened
+  [38;2;74;222;128m✓[0m [#2535/DSRFRO-1] it has a comment naming the failed job
+  [38;2;74;222;128m✓[0m [#2535/DSRFRO-1] and linking to its run
+  [38;2;74;222;128m✓[0m the report ran, exited 0 and reported its failure
+  [38;2;74;222;128m✓[0m exactly one issue has the release's title
+  [38;2;74;222;128m✓[0m it holds the first job's comment
+  [38;2;74;222;128m✓[0m and the second job's
+  [38;2;74;222;128m✓[0m with no owner preset, the issue @mentions the repository's owner
+
+[2m  ──────────────────────────────────────────[0m
+
+  [38;2;248;113;113m[1m1 of 61 tests failed[0m
+
+  [38;2;248;113;113m✗[0m [#2535/DSCLSG-1] the issue no longer carries the claim label
+
 unit: FAIL tests/integration/release-version-count-test.sh
 
 [38;2;0;212;255m[1m  a release's last number counts the issues closed since A.B.0.0 (#2838)[0m
@@ -29,7 +60,7 @@ unit: FAIL tests/integration/release-version-count-test.sh
   [38;2;248;113;113m✗[0m [#2535/DSUNCP-1] its output says the release issues could not be told apart
   [38;2;248;113;113m✗[0m [#2535/DSDCNT-1] a version is planned counting the 1000 others and not the release's own
 
-unit: 5/6 passed
+unit: 4/6 passed
 passed	scripts/run-tests.sh	run
 passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRCLS-1] prepare and publish exit 0
 passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRCLS-1] the release was created
@@ -62,7 +93,8 @@ passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOLP-1] the only
 passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] prepare and the report exit 0
 passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] the comment is on the issue prepare opened
 passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] the comment names the failed job
-passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] no second issue is opened
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] the older issue of the title is not written
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] no further issue is opened
 passed	tests/integration/release-issue-publish-test.sh	tests/integration/release-issue-publish-test.sh
 passed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] prepare exits 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] it computed the version the setup gives
@@ -87,6 +119,19 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #92's t
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the titles alone pass GitHub's limit
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] prepare exits 0 and the issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the body names every closed issue by number
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] prepare exits 0 with such titles
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the body lists #201
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the body lists #202
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the body lists #203
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the body lists #204
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] a plain @name in a title mentions nobody
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the reference &#64;dec-user is not left to render as a mention
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the reference &#x40;hex-user is not left to render as a mention
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the reference &commat;named-user is not left to render as a mention
+passed	tests/integration/release-issue-test.sh	[#2535/DSNTCF-1] no issue is opened for a maintainer that is no login
+passed	tests/integration/release-issue-test.sh	[#2535/DSNTCF-1] and the run says the maintainer is why
+passed	tests/integration/release-issue-test.sh	[#2535/DSNTFD-1] no issue is opened when the owner cannot be named
+passed	tests/integration/release-issue-test.sh	[#2535/DSNTFD-1] and the run says nobody could be named
 passed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] both runs exit 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] exactly one issue has the title
 passed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] it was created once across both runs
@@ -95,6 +140,14 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] prepare exits 0 
 passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the release link is written on that issue
 passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the release opens its own issue
 passed	tests/integration/release-issue-test.sh	prepare exits 0 and opens no second issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODY-1] its body mentions the maintainer
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODY-1] and lists closed issue #101
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODY-1] and lists closed issue #102
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODY-1] and lists closed issue #103
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODY-1] no second issue is opened and nobody is assigned
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODF-1] the run says why nothing was written on the issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODF-1] the body is unchanged
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODF-1] and the release is prepared
 passed	tests/integration/release-issue-test.sh	prepare exits 0 and the issue was created
 passed	tests/integration/release-issue-test.sh	no lock besides the release lock was held
 passed	tests/integration/release-issue-test.sh	[#2535/DSNOLK-1] prepare exits 0
@@ -151,12 +204,27 @@ passed	tests/integration/release-report-failure-test.sh	the opened issue @mentio
 passed	tests/integration/release-report-failure-test.sh	and has no assignee
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSFIND-1] the report exits 0 and opens no second issue
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSFIND-1] that issue gets the failure comment
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFIND-1] the report exits 0 and opens no third issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFIND-1] the oldest gets the comment, the newer none
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] the issue exists and the report exits 0
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] no comment is added without a claim
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] the output says the claim was not made
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] the issue exists and the report exits 0 (2)
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] no comment is added to the issue
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] the output says another run holds the claim
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] and the other run keeps its claim
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAR-1] the comment is written while the issue carries the claim
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAR-1] the claim is gone afterwards
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENT-1] with none configured the comment mentions the repository's owner
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENT-1] the comment mentions the configured maintainer, not the owner
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENF-1] the report exits 0
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENF-1] the comment names the job
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENF-1] and links its run
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENF-1] it mentions nobody
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENF-1] the run says why nobody was mentioned
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLSG-1] the run was writing, holding the claim
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLSG-1] every process of the run ended
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSCLSG-1] the issue no longer carries the claim label	expected: no, got: yes
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLR-1] the report ran, opening the issue
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLR-1] the only lock ref it creates, if any, is the release lock
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRO-1] the release lock was held when the report ran
@@ -168,7 +236,7 @@ passed	tests/integration/release-report-failure-test.sh	exactly one issue has th
 passed	tests/integration/release-report-failure-test.sh	it holds the first job's comment
 passed	tests/integration/release-report-failure-test.sh	and the second job's
 passed	tests/integration/release-report-failure-test.sh	with no owner preset, the issue @mentions the repository's owner
-passed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh
+failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 1:   ✓ it holds the first job's comment ⏎   ✓ and the second job's ⏎   ✓ with no owner preset, the issue @mentions the repository's owner ⏎   ────────────────────────────────────────── ⏎   1 of 61 tests failed ⏎   ✗ [#2535/DSCLSG-1] the issue no longer carries the claim label
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRFRP-1] release.yml parses to at least one job
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRFRP-1] prepare, which opens the release's issue, exits 0
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRFRP-1] prepare opens the release's issue
@@ -295,7 +363,8 @@ passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOLP-1] the only
 passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] prepare and the report exit 0
 passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] the comment is on the issue prepare opened
 passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] the comment names the failed job
-passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] no second issue is opened
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] the older issue of the title is not written
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSRFRP-1] no further issue is opened
 passed	tests/integration/release-issue-publish-test.sh	tests/integration/release-issue-publish-test.sh
 passed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] prepare exits 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSRISU-1] it computed the version the setup gives
@@ -320,6 +389,19 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] nor hold #92's t
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the titles alone pass GitHub's limit
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] prepare exits 0 and the issue is opened
 passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the body names every closed issue by number
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] prepare exits 0 with such titles
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the body lists #201
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the body lists #202
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the body lists #203
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the body lists #204
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] a plain @name in a title mentions nobody
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the reference &#64;dec-user is not left to render as a mention
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the reference &#x40;hex-user is not left to render as a mention
+passed	tests/integration/release-issue-test.sh	[#2535/DSRLST-1] the reference &commat;named-user is not left to render as a mention
+passed	tests/integration/release-issue-test.sh	[#2535/DSNTCF-1] no issue is opened for a maintainer that is no login
+passed	tests/integration/release-issue-test.sh	[#2535/DSNTCF-1] and the run says the maintainer is why
+passed	tests/integration/release-issue-test.sh	[#2535/DSNTFD-1] no issue is opened when the owner cannot be named
+passed	tests/integration/release-issue-test.sh	[#2535/DSNTFD-1] and the run says nobody could be named
 passed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] both runs exit 0
 passed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] exactly one issue has the title
 passed	tests/integration/release-issue-test.sh	[#2535/DSRRRN-1] it was created once across both runs
@@ -328,6 +410,14 @@ passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] prepare exits 0 
 passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the release link is written on that issue
 passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the release opens its own issue
 passed	tests/integration/release-issue-test.sh	prepare exits 0 and opens no second issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODY-1] its body mentions the maintainer
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODY-1] and lists closed issue #101
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODY-1] and lists closed issue #102
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODY-1] and lists closed issue #103
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODY-1] no second issue is opened and nobody is assigned
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODF-1] the run says why nothing was written on the issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODF-1] the body is unchanged
+passed	tests/integration/release-issue-test.sh	[#2535/DSBODF-1] and the release is prepared
 passed	tests/integration/release-issue-test.sh	prepare exits 0 and the issue was created
 passed	tests/integration/release-issue-test.sh	no lock besides the release lock was held
 passed	tests/integration/release-issue-test.sh	[#2535/DSNOLK-1] prepare exits 0
@@ -384,12 +474,27 @@ passed	tests/integration/release-report-failure-test.sh	the opened issue @mentio
 passed	tests/integration/release-report-failure-test.sh	and has no assignee
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSFIND-1] the report exits 0 and opens no second issue
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSFIND-1] that issue gets the failure comment
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFIND-1] the report exits 0 and opens no third issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFIND-1] the oldest gets the comment, the newer none
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] the issue exists and the report exits 0
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] no comment is added without a claim
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] the output says the claim was not made
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] the issue exists and the report exits 0 (2)
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] no comment is added to the issue
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] the output says another run holds the claim
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAM-1] and the other run keeps its claim
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAR-1] the comment is written while the issue carries the claim
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLAR-1] the claim is gone afterwards
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENT-1] with none configured the comment mentions the repository's owner
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENT-1] the comment mentions the configured maintainer, not the owner
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENF-1] the report exits 0
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENF-1] the comment names the job
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENF-1] and links its run
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENF-1] it mentions nobody
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSMENF-1] the run says why nobody was mentioned
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLSG-1] the run was writing, holding the claim
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCLSG-1] every process of the run ended
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSCLSG-1] the issue no longer carries the claim label	expected: no, got: yes
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLR-1] the report ran, opening the issue
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLR-1] the only lock ref it creates, if any, is the release lock
 passed	tests/integration/release-report-failure-test.sh	[#2535/DSRFRO-1] the release lock was held when the report ran
@@ -401,7 +506,7 @@ passed	tests/integration/release-report-failure-test.sh	exactly one issue has th
 passed	tests/integration/release-report-failure-test.sh	it holds the first job's comment
 passed	tests/integration/release-report-failure-test.sh	and the second job's
 passed	tests/integration/release-report-failure-test.sh	with no owner preset, the issue @mentions the repository's owner
-passed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh
+failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 1:   ✓ it holds the first job's comment ⏎   ✓ and the second job's ⏎   ✓ with no owner preset, the issue @mentions the repository's owner ⏎   ────────────────────────────────────────── ⏎   1 of 61 tests failed ⏎   ✗ [#2535/DSCLSG-1] the issue no longer carries the claim label
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRFRP-1] release.yml parses to at least one job
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRFRP-1] prepare, which opens the release's issue, exits 0
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSRFRP-1] prepare opens the release's issue
