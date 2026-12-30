@@ -1,6 +1,5 @@
-## issue-acceptance — pass
+## issue-acceptance — unusable
 
-- judged the change against the issue: every requirement is met
+- the answer could not be used, even when asked again: line 36: a finding's fix names kinds of the rules, as words; RQLOCK-1 is owed your status: RQLOCK-1: holds — <why it holds>, or a finding of yours about it; RQLOCK-1 has no answer: holds, or a finding about it (a question is never its verdict) — the change was not judged
 
-- every requirement the issue states is met by the change
-- IADRY-1 question about HYTEXT-1: RQKIND-1: does "any run of the release workflow" include a dry run, or a weekly run skipped as empty? I assumed neither is a release: they cut none, so they get no issue, and a failed dry run is reported nowhere — ACCEPTED IF: the issue says whether a dry run and a skipped empty week are releases that get an issue and failure reports
+- the answer could not be used, even when asked again: line 36: a finding's fix names kinds of the rules, as words; RQLOCK-1 is owed your status: RQLOCK-1: holds — <why it holds>, or a finding of yours about it; RQLOCK-1 has no answer: holds, or a finding about it (a question is never its verdict) — the change was not judged
