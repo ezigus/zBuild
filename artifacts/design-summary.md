@@ -1,6 +1,6 @@
 ## design — pass
 
-- 30 SPEC(s): DSRISU-1, DSFIND-1, DSRRRN-1, DSRLST-1, DSRFRP-1, DSCVER-1, DSRFRO-1, DSNORN-1, DSRCLS-1, DSSRFR-1, DSRFRX-1, DSSCHD-1, DSHAND-1, DSNTCF-1, DSNTFD-1, DSNTFY-1, DSNLIS-1, DSDCNT-1, DSNOWN-1, DSUNCP-1, DSCLAM-1, DSCLAR-1, DSNOLK-1, DSADRA-1, DSADRE-1, DSOUTW-1, DSPUBV-1, DSCLAP-1, DSNOLR-1, DSNOLP-1
+- 36 SPEC(s): DSRISU-1, DSFIND-1, DSRRRN-1, DSRLST-1, DSRFRP-1, DSCVER-1, DSRFRO-1, DSNORN-1, DSRCLS-1, DSSRFR-1, DSRFRX-1, DSSCHD-1, DSHAND-1, DSNTCF-1, DSNTFD-1, DSNTFY-1, DSNLIS-1, DSDCNT-1, DSNOWN-1, DSUNCP-1, DSCLAM-1, DSCLAR-1, DSNOLK-1, DSADRA-1, DSADRE-1, DSOUTW-1, DSPUBV-1, DSCLAP-1, DSNOLR-1, DSNOLP-1, DSBODY-1, DSBODF-1, DSMENT-1, DSMENF-1, DSCLSG-1, DSADR5-1
 
 - DSRISU-1 (covers RQONE-1, RQTEST-1, RQFAKE-1): Preparing a release in the release workflow opens one issue named as the release names itself
 - DSFIND-1 (covers RQFND-1, RQTEST-1, RQFAKE-1): The release's issue is recognised by its title alone, open or closed
@@ -32,3 +32,9 @@
 - DSCLAP-1 (covers RQLOCK-1, RQTEST-1, RQFAKE-1): Publishing does not write on a release issue another run has claimed
 - DSNOLR-1 (covers RQLOCK-2): Reporting a failure creates no lock besides the release lock
 - DSNOLP-1 (covers RQLOCK-2): Publishing a release creates no lock besides the release lock
+- DSBODY-1 (covers RQLST-1, RQNTF-2): Preparing a release writes the mention and the list on an issue of its name that someone else opened
+- DSBODF-1 (covers RQSAFE-1, RQLOCK-1): A body that cannot be written on a reused issue is said and does not stop the release
+- DSMENT-1 (covers RQFAIL-1, RQNTF-1): A failure comment mentions the maintainer, whoever opened the issue
+- DSMENF-1 (covers RQSAFE-1): A failure is still reported when the maintainer cannot be named
+- DSCLSG-1 (covers RQLOCK-1): A release ended by a signal while it writes gives up its claim
+- DSADR5-1 (covers RQLOCK-1): ADR-005 says that a release takes the claim on its own issue around each write, releases it on every way out, and posts no holder record in a run-status comment, so a run it refuses is not told its holder there.
