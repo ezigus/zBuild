@@ -83,8 +83,8 @@ release-notes-coverage: OK — all 5 closed issue(s) in the release window are r
 ✓ CHANGELOG.md updated for 1.0.1.5
 ✓ VERSION updated to 1.0.1.5
 ▸ release --ship: [1/7] prepare: bump VERSION+CHANGELOG, create branch release/1.0.1.5
-/Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.4gYyyo/scripts/lib/release-issue.sh: line 58: release_name: command not found
-/Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.4gYyyo/scripts/lib/release-issue.sh: line 60: _RN_ALL: unbound variable
+/Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.ne3Qic/scripts/lib/release-issue.sh: line 58: release_name: command not found
+/Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.ne3Qic/scripts/lib/release-issue.sh: line 60: _RN_ALL: unbound variable
 ✗ release issue: lookup of the release issue '' failed (exit 1): 
   [38;2;248;113;113m✗[0m [SPEC-1] --ship exits 0
 unit: FAIL tests/integration/release-version-count-test.sh
@@ -323,7 +323,7 @@ passed	tests/integration/release-report-workflow-test.sh	[#2535/DSNORN-1] releas
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSNORN-1] nothing reports on behalf of a job that ran no step
 failed	tests/integration/release-report-workflow-test.sh	tests/integration/release-report-workflow-test.sh	exited 23:   ✗ [#2535/DSPUBV-1] publish: the comment links the run ⏎   ✗ [#2535/DSPUBV-1] publish: no issue for another version is opened ⏎   ✗ [#2535/DSCVER-1] the only issue is titled for the computed version, not a recount ⏎   ✗ [#2535/DSCVER-1] and it holds the failure comment ⏎   ✗ [#2535/DSSCHD-1] the run succeeds and the release has its issue ⏎   ✗ [#2535/DSHAND-1] the run succeeds and the release has its issue
 failed	tests/integration/release-sh-ship-test.sh	[SPEC-1] --ship exits 0
-failed	tests/integration/release-sh-ship-test.sh	tests/integration/release-sh-ship-test.sh	exited 1: ✓ VERSION updated to 1.0.1.5 ⏎ ▸ release --ship: [1/7] prepare: bump VERSION+CHANGELOG, create branch release/1.0.1.5 ⏎ /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.4gYyyo/scripts/lib/release-issue.sh: line 58: release_name: command not found ⏎ /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.4gYyyo/scripts/lib/release-issue.sh: line 60: _RN_ALL: unbound variable ⏎ ✗ release issue: lookup of the release issue '' failed (exit 1):  ⏎   ✗ [SPEC-1] --ship exits 0
+failed	tests/integration/release-sh-ship-test.sh	tests/integration/release-sh-ship-test.sh	exited 1: ✓ VERSION updated to 1.0.1.5 ⏎ ▸ release --ship: [1/7] prepare: bump VERSION+CHANGELOG, create branch release/1.0.1.5 ⏎ /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.ne3Qic/scripts/lib/release-issue.sh: line 58: release_name: command not found ⏎ /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.ne3Qic/scripts/lib/release-issue.sh: line 60: _RN_ALL: unbound variable ⏎ ✗ release issue: lookup of the release issue '' failed (exit 1):  ⏎   ✗ [SPEC-1] --ship exits 0
 not-built	tests/integration/release-sh-ship-test.sh	[#2535/DSRCLS-1]	the file exited 1 before this ran
 failed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500	output missing: planned version: 1.2.2.521
 failed	tests/integration/release-version-count-test.sh	[#2838/DSNOLESS-1] the last number never gets smaller within 1.2	output missing: planned version: 1.2.2.30

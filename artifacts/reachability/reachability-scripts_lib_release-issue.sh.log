@@ -74,7 +74,7 @@ unit: FAIL tests/integration/release-sh-ship-test.sh
 [38;2;0;212;255m[1m  release.sh --ship: one-shot orchestration engine (SHIP-1)[0m
 [2m  ══════════════════════════════════════════[0m
 
-/Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.wu0kYo/scripts/release.sh: line 53: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.wu0kYo/scripts/lib/release-issue.sh: No such file or directory
+/Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.06ejFr/scripts/release.sh: line 53: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.06ejFr/scripts/lib/release-issue.sh: No such file or directory
   [38;2;248;113;113m✗[0m [SPEC-1] --ship exits 0
 unit: FAIL tests/integration/release-version-count-test.sh
 
@@ -316,7 +316,7 @@ passed	tests/integration/release-report-workflow-test.sh	[#2535/DSNORN-1] releas
 passed	tests/integration/release-report-workflow-test.sh	[#2535/DSNORN-1] nothing reports on behalf of a job that ran no step
 failed	tests/integration/release-report-workflow-test.sh	tests/integration/release-report-workflow-test.sh	exited 28:   ✗ [#2535/DSPUBV-1] publish: no issue for another version is opened ⏎   ✗ [#2535/DSCVER-1] the failure step exits 0 ⏎   ✗ [#2535/DSCVER-1] the only issue is titled for the computed version, not a recount ⏎   ✗ [#2535/DSCVER-1] and it holds the failure comment ⏎   ✗ [#2535/DSSCHD-1] the run succeeds and the release has its issue ⏎   ✗ [#2535/DSHAND-1] the run succeeds and the release has its issue
 failed	tests/integration/release-sh-ship-test.sh	[SPEC-1] --ship exits 0
-failed	tests/integration/release-sh-ship-test.sh	tests/integration/release-sh-ship-test.sh	exited 1:   release.sh --ship: one-shot orchestration engine (SHIP-1) ⏎   ══════════════════════════════════════════ ⏎ /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.wu0kYo/scripts/release.sh: line 53: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.wu0kYo/scripts/lib/release-issue.sh: No such file or directory ⏎   ✗ [SPEC-1] --ship exits 0
+failed	tests/integration/release-sh-ship-test.sh	tests/integration/release-sh-ship-test.sh	exited 1:   release.sh --ship: one-shot orchestration engine (SHIP-1) ⏎   ══════════════════════════════════════════ ⏎ /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.06ejFr/scripts/release.sh: line 53: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261229205841-94894/scratch/test/zb-reach.06ejFr/scripts/lib/release-issue.sh: No such file or directory ⏎   ✗ [SPEC-1] --ship exits 0
 not-built	tests/integration/release-sh-ship-test.sh	[#2535/DSRCLS-1]	the file exited 1 before this ran
 failed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500	output missing: planned version: 1.2.2.521
 failed	tests/integration/release-version-count-test.sh	[#2838/DSNOLESS-1] the last number never gets smaller within 1.2	output missing: planned version: 1.2.2.30
