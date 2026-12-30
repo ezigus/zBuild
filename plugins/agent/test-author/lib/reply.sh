@@ -41,7 +41,7 @@ _ta_px() { printf '%s' "${_TA_PX:-TA}"; }
 _ta_records_instructions_v() {
     local -n _tri="$1"; local px _rf="" _tans="" _tqd=""; px="$(_ta_px)"; zb_record_form_v _rf
     zb_quote_form_v _tqd test-author finding.already-done
-    zb_record_answer_form_v _tans "test finding"
+    zb_record_answer_form_v _tans "test finding"; local _tfx=""; zb_run_fix_kinds_v _tfx _tfx
     _tri="Write your records to this file as you go — a record line, its fields, a
 blank line after each; it is your answer, and what it holds when your time
 runs out still counts:
@@ -57,7 +57,17 @@ ${px}DONE: open — <the SPEC's id> is already met by the code from before this 
 kind: finding
 about: <the SPEC's id>
 ${_tqd}
-The quote is checked in that code. ${_rf}"
+The quote is checked in that code.
+
+When a record you were shown (a SPEC, another design part, a requirement) is
+wrong for the tests it asks for, raise a finding about it, for the kind that
+must change:
+${px}HAND: open — <what is wrong with it>
+kind: finding
+about: <its id>
+${_tfx}
+
+${_rf}"
 }
 
 # _ta_msg_v <msg-var> <art> — the message test-author's take reads its reply
@@ -69,27 +79,30 @@ _ta_msg_v() {
 }
 
 # _ta_hold <ops> — test-author's rules on its call's reply (the take's hook): its
-# answers stand; a finding of its is about a SPEC of the contract that the code
-# from before this change already meets — a [code] one: only its test must fail
-# first — quoting that code (the take checks the quote, ADR-077 §9); it makes
-# no other record. Reads _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> ") and
+# answers stand; a finding of its is judged by what it says: with a quote, a
+# [code] SPEC of the contract the code from before this change already meets
+# (only its test must fail first; the take checks the quote, ADR-077 §9);
+# without, a problem with a record it was shown, for the kind its fix names,
+# never its own tests. It makes no other record. Reads _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> ") and
 # _TA_HOLD_REC (its records file: a finding raised again is the same claim,
 # rec_raise; audit A2).
 _ta_hold() {
     local out
     # One jq (ADR-065): its ops and problems.
     local _own=/dev/null; [[ -s "${_TA_HOLD_REC:-}" ]] && _own="$_TA_HOLD_REC"
-    local _tqd=""; zb_quote_form_v _tqd test-author finding.already-done
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg tqd "$_tqd" --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine
         | reduce .[] as $o ({ops: [], hard: []};
-          if $o.op == "new" and ($o | rec_isfinding) then
+          if $o.op == "new" and ($o | rec_isfinding) and ($o.fields.quote // "") == "" then
+            if ($o | f_about[0] // "") == "" then .hard += ["line \($o.line): \($o.code) is about nothing: about: <the id of the record it is about>"]
+            elif ($o | f_kinds | index("test")) then .hard += ["line \($o.line): \($o.code) names test, the kind you write: fix your tests"]
+            else .ops += [$o | .fields.type = "handed" | .line as $l | rec_raise($mine) | . + {line: $l}] end
+          elif $o.op == "new" and ($o | rec_isfinding) then
             ($o | f_about[0] // "") as $a
             | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a | if . == "" then "nothing" else . end): a finding of yours is about a SPEC of the contract: about: <its id>"]
               elif ($code | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a), which is no [code] SPEC: only a [code] SPEC'"'"'s test must fail on the code from before this change, so only it can be already met — write its test"]
-              elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: \($tqd)"]
               else .ops += [$o | .fields = (.fields + {type: "already-done", fix: "design-part"}) | .line as $l | rec_raise($mine) | . + {line: $l}] end
-          elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings about a SPEC already met"]
+          elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings"]
           else .ops += [$o] end)
         | holdout([])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"

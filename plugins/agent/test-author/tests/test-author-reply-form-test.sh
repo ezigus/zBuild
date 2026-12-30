@@ -58,6 +58,11 @@
 #             the same finding again: the one finding stays open, never a second
 # TR14 [change] (audit B) another stage's records file test-author cannot
 #             read stops its take, naming that file
+# TR21 [change] a problem with a record it was shown (a SPEC that does not ask
+#             for what its decision speaks of) is a finding of its, judged by
+#             what it says: kept for the kind it names to fix, never refused
+#             as an already-met finding with no quote; one whose fix is its own
+#             tests is refused, saying so; its prompt shows that form
 # TR4 [change] (#2679) a lens's finding, in its records, is answered by its id
 #              like any other: the answer is in test-author's records, where
 #              the lens's check reads it
@@ -129,6 +134,17 @@ _r="$(_take "$_tad: closed — design made DSFLAG-1 ask for a new flag the old c
 _d18=""; _ta_done_open_v _d18 "$A"
 assert_eq "[TR18] test-author closes it, saying why: closed, and it ends no round" "0||closed|" \
     "$_r|$(_rec ".records[] | select(.id == \"$_tad\") | .state")|$_d18"
+
+# ── TR21 ─────────────────────────────────────────────────────────────────────
+_r="$(_take $'TAHAND: open — DSFLAG-1 does not ask that the flag is checked, though its decision speaks of it\nkind: finding\nabout: DSFLAG-1\nfix: design-part')"
+assert_eq "[TR21] a problem with a SPEC it was shown is kept, for the plan to change, asked nothing again" "0||0|handed|design-part|DSFLAG-1" \
+    "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.fields.type == "handed")][0] | "\(.fields.type)|\(.fields.fix)|\(.fields.about)"')"
+_take $'TAHANX: open — DSFLAG-1 is worded badly\nkind: finding\nabout: DSFLAG-1\nfix: test' > /dev/null
+assert_contains "[TR21] ...one whose fix is its own tests is refused, saying so" "$(cat "$TEST_TEMP_DIR/ta-prompt-2" 2>/dev/null)" \
+    "TAHANX names test, the kind you write: fix your tests"
+_i21=""; _ta_records_instructions_v _i21 "$RF"
+_w21=$'TAHAND: open — <what is wrong with it>\nkind: finding\nabout: <its id>\nfix: <the kind that must change'
+assert_eq "[TR21] its prompt shows the form of a problem with a record it was shown" "yes" "$([[ "$_i21" == *"$_w21"* ]] && echo yes || echo no)"
 
 # ── TR20 ─────────────────────────────────────────────────────────────────────
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
