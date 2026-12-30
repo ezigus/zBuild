@@ -8,8 +8,9 @@
 #
 # Mechanism (ADR-078 §5): the SPECs' test files run once on each side with the
 # repository's run_some, then its results:
-#   baseline — a detached `git worktree` at the merge-base, with the test files
-#              overlaid from HEAD (impl reverted, tests current).
+#   baseline — the merge-base with every test-folder file the change added or
+#              changed on top, from HEAD (old-code-tree.sh: code reverted,
+#              tests and their helpers current).
 #   head     — the test files in repo_root (everything at HEAD).
 #   valid control ⇔ the SPEC's result is failed at baseline and passed at head.
 #
@@ -40,6 +41,8 @@ source "$_ACCEPTANCE_NEGCTL_DIR/acceptance-block.sh" || _ZBUILD_CONTRACT_LOAD_ER
 source "$_ACCEPTANCE_NEGCTL_DIR/acceptance-coverage.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-coverage.sh"
 # shellcheck source=./merge-base.sh
 source "$_ACCEPTANCE_NEGCTL_DIR/merge-base.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" merge-base.sh"
+# shellcheck source=./old-code-tree.sh
+source "$_ACCEPTANCE_NEGCTL_DIR/old-code-tree.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" old-code-tree.sh"
 # The one writer of kept output, masked (zb_keep_output, ADR-004 §6).
 # shellcheck source=./secret-patterns.sh
 declare -F zb_keep_output >/dev/null 2>&1 || source "$_ACCEPTANCE_NEGCTL_DIR/secret-patterns.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" secret-patterns.sh"
@@ -176,23 +179,19 @@ acceptance_negctl_check() {
     _acceptance_sort_words_v _tf_all "$_tf_all"
     read -ra testfiles <<< "$_tf_all"
 
-    # Detached worktree at baseline; overlay each TESTFILE from HEAD.
+    # The old code with the change's test-folder files on top, helpers
+    # included, from HEAD (the shared step, ADR-078 §5).
     local wt_dir; wt_dir="$(mktemp -d "$(zbuild_engine_tmpdir)/zb-negctl.XXXXXX")"
     # #2110: one run per side per pass — the memo lives for this check (or for
     # the plugin's whole gate pass when it created the directory).
     _acceptance_run_cache_begin
     local _rc_rm=""; [[ "${_ACCEPTANCE_RUN_CACHE_OWNED:-0}" -eq 1 ]] && _rc_rm="rm -rf '${_ACCEPTANCE_RUN_CACHE_DIR:-}' 2>/dev/null; unset _ACCEPTANCE_RUN_CACHE_DIR;"
     # shellcheck disable=SC2064
-    trap "git -C '$repo_root' worktree remove --force '$wt_dir' >/dev/null 2>&1 || true; rm -rf '$wt_dir' '$wt_dir.lines' 2>/dev/null || true; $_rc_rm trap - RETURN" RETURN
-    if ! git -C "$repo_root" worktree add --detach "$wt_dir" "$base_sha" >/dev/null 2>&1; then
+    trap "zb_old_code_tree_remove '$repo_root' '$wt_dir'; rm -rf '$wt_dir.lines' 2>/dev/null || true; $_rc_rm trap - RETURN" RETURN
+    if ! zb_old_code_tree "$repo_root" "$base_sha" "$wt_dir" head "" ${testfiles[@]+"${testfiles[@]}"}; then
         printf 'NEGCTL ERROR worktree_failed\n'
         return 1
     fi
-    for tf in ${testfiles[@]+"${testfiles[@]}"}; do
-        mkdir -p "$wt_dir/$(dirname "$tf")"
-        git -C "$repo_root" show "HEAD:$tf" > "$wt_dir/$tf" 2>/dev/null || true
-        chmod +x "$wt_dir/$tf" 2>/dev/null || true
-    done
 
     # One run on each side. The logs (opt-in via ZBUILD_NEGCTL_ARTIFACT_DIR) are
     # in their own folder, which the gate empties first (#2611, ADR-021 §7).

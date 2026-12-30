@@ -41,6 +41,8 @@ if ! declare -F acceptance_negctl_check >/dev/null 2>&1; then
 fi
 # shellcheck source=./merge-base.sh
 source "$_ACCEPTANCE_REACHABILITY_DIR/merge-base.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" merge-base.sh"
+# shellcheck source=./old-code-tree.sh
+source "$_ACCEPTANCE_REACHABILITY_DIR/old-code-tree.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" old-code-tree.sh"
 # #2575: what the design asks the change to touch.
 # shellcheck source=./stage-readers.sh
 source "$_ACCEPTANCE_REACHABILITY_DIR/stage-readers.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" stage-readers.sh"
@@ -79,37 +81,14 @@ _reachability_code_changed() {
 _reachability_revert_one() {
     local target="$1" cf tf
     local wt_dir; wt_dir="$(mktemp -d "$(zbuild_engine_tmpdir)/zb-reach.XXXXXX")"
-    if ! git -C "$repo_root" worktree add --detach "$wt_dir" "$base_sha" >/dev/null 2>&1; then
+    # Every changed file and test file from HEAD but the target, which stays
+    # at the merge-base (#2429): the shared step (ADR-078 §5).
+    if ! zb_old_code_tree "$repo_root" "$base_sha" "$wt_dir" head "$target" \
+            ${changed_files[@]+"${changed_files[@]}"} ${testfiles[@]+"${testfiles[@]}"}; then
         rm -rf "${wt_dir:?}" 2>/dev/null || true
         printf 'worktree_failed'
         return 0
     fi
-
-    # Overlay ALL changed files from HEAD, EXCEPT the target.
-    for cf in "${changed_files[@]:-}"; do
-        [[ -z "$cf" ]] && continue
-        [[ "$cf" == "$target" ]] && continue  # leave the target at merge-base
-        mkdir -p "$wt_dir/$(dirname "$cf")"
-        # Overlay HEAD version; if the file was DELETED at HEAD, git show fails —
-        # remove it from the baseline overlay rather than leaving a truncated empty
-        # file (which would corrupt the flip detection).
-        if git -C "$repo_root" show "HEAD:$cf" > "$wt_dir/$cf.zbtmp" 2>/dev/null; then
-            mv "$wt_dir/$cf.zbtmp" "$wt_dir/$cf"
-            chmod +x "$wt_dir/$cf" 2>/dev/null || true
-        else
-            rm -f "${wt_dir:?}/${cf:?}.zbtmp" "${wt_dir:?}/${cf:?}" 2>/dev/null || true
-        fi
-    done
-
-    # Ensure testfiles are overlaid from HEAD (may not be in changed_files if unchanged).
-    # Never the target: overlaying it would undo the revert under test (#2429).
-    for tf in "${testfiles[@]:-}"; do
-        [[ -z "$tf" ]] && continue
-        [[ "$tf" == "$target" ]] && continue
-        mkdir -p "$wt_dir/$(dirname "$tf")"
-        git -C "$repo_root" show "HEAD:$tf" > "$wt_dir/$tf" 2>/dev/null || true
-        chmod +x "$wt_dir/$tf" 2>/dev/null || true
-    done
 
     # Does any SPEC's result flip passed→failed with the target at the
     # merge-base? Judged per SPEC from the result lines (ADR-078 §5): a file
@@ -159,8 +138,8 @@ _reachability_revert_one() {
         case $? in 0) found_flip=1 ;; 2) cut=1 ;; 3) rr=1; pr="$ACC_RUN_PROBLEM" ;; esac   # a stopped or unusable check says so
     fi
 
-    git -C "$repo_root" worktree remove --force "$wt_dir" >/dev/null 2>&1 || true
-    rm -rf "${wt_dir:?}" "${lx:?}" 2>/dev/null || true
+    zb_old_code_tree_remove "$repo_root" "$wt_dir"
+    rm -rf "${lx:?}" 2>/dev/null || true
 
     if [[ "$found_flip" -eq 1 ]]; then printf 'flip'   # a check guards it, test files or none
     elif [[ ${#present[@]} -eq 0 ]]; then printf 'no_testfiles'
