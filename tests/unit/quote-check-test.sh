@@ -25,7 +25,9 @@
 # QC8 [change] a quoted line not in the file now but in it as last saved was
 #              changed after it was quoted, and the refusal says so; a line
 #              never saved keeps the general reason
-set -uo pipefail
+# QC9 [change] that reason costs nothing for a quote that is taken: the file as
+#              last saved is read only once every place the quote may name has
+#              refused it, and once a file for each reply
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -135,6 +137,20 @@ assert_contains "[QC8] ...a line this change added, the same" "$(_c 'code: a.sh 
 assert_contains "[QC8] a line never saved keeps the general reason" "$(_c 'code: a.sh | never_saved = 9' 'code')" "no: is not a whole line of a.sh: never_saved = 9"
 assert_contains "[QC8] ...in the lines this change added too" "$(_c 'code: a.sh | never_saved = 9' 'code.added')" "no: is not a whole line this change added in a.sh: never_saved = 9"
 cp "$TEST_TEMP_DIR/a.sh.saved" "$R/a.sh"
+
+# ── QC9 ──────────────────────────────────────────────────────────────────────
+print_test_section "QC9: the file as last saved is read only for a quote refused everywhere"
+_shows() {   # <quote> <places> [<quote> <places>…] — the checks' answers, then how many saved files were read
+    : > "$TEST_TEMP_DIR/shows"
+    ( git() { [[ " $* " == *" show HEAD:"* ]] && printf x >> "$TEST_TEMP_DIR/shows"; command git "$@"; }
+      _ZB_QC_ADDED=(); _ZB_QC_SAVED=()
+      while (( $# )); do zb_quote_check_v _qw "$1" "$2" && printf 'ok,' || printf 'no,'; shift 2; done )
+    local _n; _n="$(< "$TEST_TEMP_DIR/shows")"; printf '|%s' "${#_n}"
+}
+assert_eq "[QC9] a quote the first place refuses and the next takes reads nothing saved" "ok,|0" "$(_shows 'a.sh | old_line = 2' 'code code-before')"
+assert_eq "[QC9] ...nor one taken where it is first looked for" "ok,|0" "$(_shows 'code: a.sh | new_line = 3' 'code')"
+assert_eq "[QC9] two quotes refused in one file, in one reply: its saved copy read once" "no,no,|1" \
+    "$(_shows 'code: a.sh | never_one = 1' 'code' 'code: a.sh | never_two = 2' 'code')"
 
 cleanup_test_env
 print_test_results

@@ -416,7 +416,7 @@ zb_rec_reply_take() {
         [[ "${_ZB_SIGNAL_FIRED:-0}" == 1 ]] && { _ZB_REC_TAKE_ASK_RC=130; _zb_rec_take_fail "a signal stopped this stage during the model call"; return 4; }
         _ZB_REC_TAKE_REPLY="$_reply"; _soft=""; _left="" _left_new=""; _txt="$_reply"; _pass=0
         # The model may have changed files: the lines a change added are read anew after each ask.
-        _ZB_QC_ADDED=()
+        _ZB_QC_ADDED=() _ZB_QC_SAVED=()
         # A problem on a line costs only the record it is on (#2798): its lines
         # are blanked and the rest read again, so all that is owed is judged on
         # what is kept; a refused write does the same. Bounded: each pass blanks

@@ -443,13 +443,13 @@ print_test_section "BS30: the quoted files' added lines, read once"
 _b30="$(git -C "$R9" rev-parse HEAD)"
 printf 'a\nadded_a() { :; }\n' > "$R9/a.sh"; printf 't\nadded_t() { :; }\n' > "$R9/top.sh"
 : > "$TEST_TEMP_DIR/gitn"
-_r30="$( git() { [[ " $* " == *" show "* ]] || printf x >> "$TEST_TEMP_DIR/gitn"; command git "$@"; }   # a refused quote's show: QC8
+_r30="$( git() { [[ " $* " == *" show HEAD:"* ]] && printf s >> "$TEST_TEMP_DIR/gitn" || printf x >> "$TEST_TEMP_DIR/gitn"; command git "$@"; }
     zb_quote_where repo="$R9" base_commit="$_b30"; zb_quote_added_load a.sh top.sh
     zb_quote_check_v _w 'a.sh | added_a() { :; }' code.added; printf '%s ' "$?"
     zb_quote_check_v _w 'top.sh | added_t() { :; }' code.added; printf '%s ' "$?"
     zb_quote_check_v _w 'top.sh | added_a() { :; }' code.added; printf '%s' "$?" )"
-_n30="$(cat "$TEST_TEMP_DIR/gitn")"
-assert_eq "[BS30] two quotes in two files: one git call; each found in its own file, never in another" "0 0 1|1" "$_r30|${#_n30}"
+_n30="$(< "$TEST_TEMP_DIR/gitn")"; _s30="${_n30//x/}"; _n30="${_n30//s/}"
+assert_eq "[BS30] two quotes in two files: one git call; each found in its own file, never in another; the refused one reads its file as saved once (QC8)" "0 0 1|1|1" "$_r30|${#_n30}|${#_s30}"
 
 # ── BS9: no design steps ─────────────────────────────────────────────────────
 print_test_section "BS9: no design steps"

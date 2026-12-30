@@ -28,7 +28,7 @@ declare -F zb_trace_path_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/trace
 # The line and the place the last quote was found in, for the caller.
 # shellcheck disable=SC2034
 ZB_QUOTE_LINE="" ZB_QUOTE_PLACE="" ZB_QUOTE_PATH=""
-declare -gA _ZB_QC_ADDED=() _ZB_QC_RECWORDS=()
+declare -gA _ZB_QC_ADDED=() _ZB_QC_RECWORDS=() _ZB_QC_SAVED=()
 
 # zb_quote_where <name=value>… — where a stage's quotes are looked for: repo,
 # base_dir, base_commit, issue, records (the files a record quote's words are
@@ -98,18 +98,21 @@ _zb_qc_lines() {
     done <<< "$_body"
     _zql="is not a whole line of $_p: $_t — copy one line of it, whole"
     [[ "$_w" == before ]] && _zql="is not a whole line of $_p as it was before this change: $_t — copy one line of it, whole"
-    [[ "$_w" == before || -n "${ZB_QUOTE_PATCH:-}" ]] || _zb_qc_saved "$1" "$_p" "$_t"
     return 1
 }
 
-# _zb_qc_saved <why_var> <path> <text> — a quote already refused: when <text>
-# is a whole line of <path> as last saved (HEAD; a stage that edits files saves
-# only after its quotes are checked), the line was changed after it was quoted.
+# _zb_qc_saved <why_var> <path> <text> — a quote every place refused: when
+# <text> is a whole line of <path> as last saved (HEAD; a stage that edits
+# files saves only after its quotes are checked), the line was changed after it
+# was quoted. HEAD's copy is read once a file a reply (_ZB_QC_SAVED, cleared with
+# _ZB_QC_ADDED), never for a quote that is taken.
 _zb_qc_saved() {
     local -n _zqs="$1"; local _l
+    [[ -n "${_ZB_QC_SAVED[$2]+x}" ]] \
+        || _ZB_QC_SAVED[$2]="$(git -C "${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}" show "HEAD:$2" 2>/dev/null)"
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         _zb_qc_whole "$_l" "$3" && { _zqs="is a line you changed after quoting it: quote it as it now reads in $2"; return 0; }
-    done < <(git -C "${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}" show "HEAD:$2" 2>/dev/null)
+    done <<< "${_ZB_QC_SAVED[$2]}"
     return 1
 }
 
@@ -171,7 +174,6 @@ _zb_qc_added() {
         [[ -n "$ZB_QUOTE_LINE" ]] && { _zqa="is a line that was there before this change: $ZB_QUOTE_LINE — quote a line this change added"; return 1; }
     fi
     _zqa="is not a whole line this change added in $_p: $_t — copy one line you added, whole"
-    _zb_qc_saved _zqa "$_p" "$_t"
     return 1
 }
 
@@ -268,5 +270,10 @@ zb_quote_check_v() {
         _zb_qc_in _zqc_w "$_zqc_e" "$_zqc_body" "$_zqc_ab" && { ZB_QUOTE_PLACE="${_zqc_e%%.*}"; return 0; }
         [[ -n "$_zqc" ]] || _zqc="$_zqc_w"
     done
+    # Refused everywhere: a line of the code or a test as last saved was changed after quoting (QC8).
+    if [[ -z "${ZB_QUOTE_PATCH:-}" && ( "$_zqc" == "is not a whole line this change added in "* \
+        || ( "$_zqc" == "is not a whole line of "* && "$_zqc" != *" as it was before this change: "* ) ) ]] && _judge_quote_split "$_zqc_body"; then
+        _zb_qc_path_v _jqs_path "$_jqs_path"; _zb_qc_saved _zqc "$_jqs_path" "$_jqs_txt"
+    fi
     return 1
 }
