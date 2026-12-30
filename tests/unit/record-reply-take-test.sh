@@ -45,6 +45,9 @@
 #              file) before the write, which refuses a type missing it
 # P18 [change] (#2887) a record the reply made new, left out, is asked about
 #              once, the re-ask naming it
+# P19 [change] a refusal names the line as it stands in the reply, after a
+#              record above it was left out and with blank lines between, and
+#              the re-ask quotes that line
 # P17 [change] a problem on a line leaves out only the record it is on, with a
 #              note, and alone is never asked again (#2887); a status still
 #              owed is unusable, but what read is held and written first; the
@@ -291,4 +294,12 @@ _B17n="$T/records-b17n.json"; cp "$BU" "$_B17n"; _before="$(cat "$_B17n")"
 zb_rec_reply_take "$_B17n" "$_m9" "$ST" _ask17n "p17" > /dev/null 2>&1; _rc=$?
 assert_eq "[P17] a reply none of whose lines can be used is unusable, nothing written" "2|same" "$_rc|$([[ "$(cat "$_B17n")" == "$_before" ]] && echo same || echo changed)"
 
+
+# ── P19: a refusal names the line as the reply has it ─────────────────────
+# A record left out is blanked, the blank lines between records kept: the line
+# the stage's hold refuses is the reply's own, and the re-ask quotes it.
+_ask19() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$1" > "$T/p19-prompt"; printf '%s\n' "$_f1: fixed — done" "" "BUADRDOC: open — its code too long" "" "BUGOOD: open — a change that reads" "" "BUHELD: open — a change the stage refuses"; }
+_hold19() { _ZB_REC_HOLD_OPS="$1" _ZB_REC_HOLD_SOFT=""; _ZB_REC_HOLD_HARD="$(jq -r '.[] | select(.code == "BUHELD") | "line \(.line): BUHELD is refused"' <<< "$1")"; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask19 "p19" _hold19 > /dev/null 2>&1
+assert_contains "[P19] the refused record's own line, quoted, after a record left out above it" "$(cat "$T/p19-prompt")" 'line 7: BUHELD is refused; you wrote "BUHELD: open — a change the stage refuses"'
 print_test_results

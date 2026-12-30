@@ -52,7 +52,7 @@ _zb_rec_take_blank() {
         | [$P[] | . as $p | (capture("^line (?<n>[0-9]+): ").n | tonumber) as $n | $items[$n - 1] as $i
             | select(($M[$n - 1] // false) or ($i != null and ($mi[$i | tostring] // false))) | $p] as $new
         | [($L | to_entries | map((.key + 1) as $k
-              | if ($items[$k - 1] | numbers | tostring | $gone[.]) or any($pl[]; . == $k) then "" else .value end) | join("\n")),
+              | if (($items[$k - 1] | numbers | tostring | $gone[.]) // false) or any($pl[]; . == $k) then "" else .value end) | join("\n")),
            ($P | join("\n")), ($new | join("\n"))]
         | map(gsub("\u001e"; " ")) | join("\u001e")' 4<<< "${_msg:-}")" || return 1   # the message by fd: never an argument
     local -a _bp=(); mapfile -t -d $'\x1e' _bp <<< "$_r"   # one split, linear, no process
