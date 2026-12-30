@@ -57,18 +57,16 @@ _fresh() {
 _events() { grep '"router\.read\.redacted"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true; }
 _warned() { grep -i 'redacted' "$RF_MOCK/stderr" 2>/dev/null | grep -v 'router\.read\.redacted' || true; }
 _reap() { pkill -KILL -f "tail -f $RF_MOCK/never" 2>/dev/null || true; }
-_said() {  # <tag> <label>
-    assert_file_exists "[#2660/$1] $2: the call had not returned when stopped" "$RF_MOCK/hung"
-    assert_contains "[#2660/$1] $2: a router.read.redacted event" "$(_events)" "router.read.redacted"
-    assert_contains_regex "[#2660/$1] $2: a warning says a read result was redacted" "$(_warned)" "[Rr]ead"
+_said() {  # <bracketed tag> <label>
+    assert_contains "$1 $2: a router.read.redacted event" "$(_events)" "router.read.redacted"
+    assert_contains_regex "$1 $2: a warning says a read result was redacted" "$(_warned)" "[Rr]ead"
     if grep -qF -e "$GH" -e "around the value" "$RF_MOCK/stderr" "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
-        assert_fail "[#2660/$1] $2: without the value"
-    else assert_pass "[#2660/$1] $2: without the value"; fi
+        assert_fail "$1 $2: without the value"
+    else assert_pass "$1 $2: without the value"; fi
 }
 _unsaid() {  # <tag> <label>
-    assert_file_exists "[#2660/$1] $2: the call had not returned when stopped" "$RF_MOCK/hung"
-    assert_eq "[#2660/$1] $2: no event" "" "$(_events)"
-    assert_eq "[#2660/$1] $2: no warning" "" "$(_warned)"
+    assert_eq "$1 $2: no event" "" "$(_events)"
+    assert_eq "$1 $2: no warning" "" "$(_warned)"
 }
 
 # ── DSKILL ──────────────────────────────────────────────────────────────────
@@ -85,7 +83,8 @@ for _case in "$_leak|_said" "plain|_unsaid"; do
     # Then
     assert_contains "[#2660/DSKILL-1] the time limit stopped it" \
         "$(cat "$ZBUILD_EVENTS_JSONL")" "stage.time_limit.reached"
-    "$_expect" DSKILL-1 "time limit, ${_expect#_}"
+    assert_file_exists "[#2660/DSKILL-1] ${_expect#_}: the call had not returned when stopped" "$RF_MOCK/hung"
+    "$_expect" "[#2660/DSKILL-1]" "time limit, ${_expect#_}"
     # Cleanup
     _reap
 done
@@ -114,7 +113,8 @@ for _case in "$_leak|_said|$_runner|run" "plain|_unsaid|$_runner|run" "$_leak|_s
     # When — a signal stops the run while it waits for the stage
     _signal "$_trap"
     # Then
-    "$_expect" DSSGNL-1 "$_what signal, ${_expect#_}"
+    assert_file_exists "[#2660/DSSGNL-1] $_what signal, ${_expect#_}: the call had not returned when stopped" "$RF_MOCK/hung"
+    "$_expect" "[#2660/DSSGNL-1]" "$_what signal, ${_expect#_}"
     # Cleanup
     _reap
 done
