@@ -215,7 +215,7 @@ assert_eq "[#2860/SN3] build, shown the test stage's findings, gets its own type
 assert_eq "[#2860/SN3] build is shown its own finding types and no other stage's" "yes|no" \
     "$([[ "$_KB" == *"type handed:"* ]] && echo yes || echo no)|$([[ "$_KB" == *"type misread:"* ]] && echo yes || echo no)"
 assert_eq "[#2860/SN3] ...and intake its own" "yes|no" \
-    "$([[ "$_KI" == *"type misread:"* ]] && echo yes || echo no)|$([[ "$_KI" == *"type handed:"* ]] && echo yes || echo no)"
+    "$([[ "$_KI" == *"type misread:"* ]] && echo yes || echo no)|$([[ "$_KI" == *"type failing-check:"* ]] && echo yes || echo no)"
 assert_eq "[#2860/SN3] ...neither names a stage" "|" "$(_others "$_KB")|$(_others "$_KI")"
 # (review on #2860) A kind is a stage's by a group it is shown, never by words
 # in a record's text that happen to read like a group's heading.

@@ -73,7 +73,7 @@ _rl_check_v() {
         emit_event "review_lens.check_unusable" "lens=$lens" "reason=compose_failed"
         return 0
     fi
-    local _h=""; zb_stage_hold_v _h "$by" check || { _RL_CHECK_NOTE="the check could not be run: its stage file names no hold"; return 0; }   # the hold its stage file names (ADR-054 §1)
+    local _h=""; zb_stage_hold_v _h "$by" check || { _RL_CHECK_NOTE="the check could not be run: this stage's file names no hold"; return 0; }   # the hold its stage file names (ADR-054 §1)
     stage_signal_begin _review_lens_interrupt_handler
     _RL_REC="$rec" _RL_OPEN="$open"
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"$by\",\"prefix\":\"$px\",\"creates\":[\"finding\"],\"closes\":true}" \

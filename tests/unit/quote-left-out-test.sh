@@ -45,7 +45,7 @@ assert_eq "[QL1] nothing left out: the changes as they were, no process" "$_befo
 
 print_test_section "QL2: through the take"
 A="$TEST_TEMP_DIR/art"; mkdir -p "$A"; REC="$A/design-output.json"
-ST='{"by":"design","prefix":"DS","creates":["finding"]}'
+ST='{"by":"design","prefix":"DS","creates":["design-part","finding"]}'
 _R1="" _R2="" _P="$TEST_TEMP_DIR/prompts" _C="$TEST_TEMP_DIR/calls"; : > "$_C"
 # The model at its wrapper; each call counted in a file (it may run in a subshell).
 _route_call_claude() { printf 'x\n' >> "$_C"; printf '%s\n\x1e\n' "$2" >> "$_P"
@@ -57,21 +57,21 @@ _hold() {
     _ZB_REC_HOLD_OPS="$1"
     while IFS=$'\t' read -r l c q; do
         [[ -n "$l" && "$q" != real* ]] && zb_rec_hold_leave "$l" "$c's quote \"$q\" is not in lib/x.sh"
-    done < <(jq -r '.[] | select(.op == "new") | [.line, .code, (.fields.quote // "")] | @tsv' <<< "$1")
+    done < <(jq -r '.[] | select(.op == "new") | [.line, .code, (.fields.files // [] | join(" "))] | @tsv' <<< "$1")
     zb_rec_hold_leave_apply
 }
 _texts() { jq -r '[.records[]? | .text] | join("|")' "$REC" 2>/dev/null; }
-_R1=$'DSGOOD: open — a good one — ACCEPTED IF: x\nquote: real line here\n\nDSBADQ: open — a bad one — ACCEPTED IF: y\nquote: made up words'
+_R1=$'DSGOOD: proposed — a good one\nkind: design-part\ntype: wiring\nfiles: real.sh\n\nDSBADQ: proposed — a bad one\nkind: design-part\ntype: wiring\nfiles: made-up.sh'
 _R2="$_R1"
 zb_rec_call_take "$REC" "$(zb_rec_message engine design "" "" "$REC")" "$ST" _hold "the prompt" T1 > /dev/null 2>&1; _rc=$?
 assert_eq "[QL2] asked again once" "2" "$(_n)"
-assert_contains "[QL2] ...naming it" "$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P")" "DSBADQ's quote \"made up words\" is not in lib/x.sh"
-assert_eq "[QL2] still wrong: the rest is written, the item is not" "0|a good one — ACCEPTED IF: x" "$_rc|$(_texts)"
-assert_contains "[QL2] ...and its why is a note" "$_ZB_REC_TAKE_NOTES" "DSBADQ's quote \"made up words\" is not in lib/x.sh"
+assert_contains "[QL2] ...naming it" "$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P")" "DSBADQ's quote \"made-up.sh\" is not in lib/x.sh"
+assert_eq "[QL2] still wrong: the rest is written, the item is not" "0|a good one" "$_rc|$(_texts)"
+assert_contains "[QL2] ...and its why is a note" "$_ZB_REC_TAKE_NOTES" "DSBADQ's quote \"made-up.sh\" is not in lib/x.sh"
 REC="$A/design2-output.json"; : > "$_C"; : > "$_P"
-_R2=$'DSGOOD: open — a good one — ACCEPTED IF: x\nquote: real line here\n\nDSBADQ: open — a bad one — ACCEPTED IF: y\nquote: real other line'
+_R2=$'DSGOOD: proposed — a good one\nkind: design-part\ntype: wiring\nfiles: real.sh\n\nDSBADQ: proposed — a bad one\nkind: design-part\ntype: wiring\nfiles: real-other.sh'
 zb_rec_call_take "$REC" "$(zb_rec_message engine design "" "" "$REC")" "$ST" _hold "the prompt" T1 > /dev/null 2>&1; _rc=$?
-assert_eq "[QL2] answered well on the re-ask: the whole reply is used" "0|2|a good one — ACCEPTED IF: x|a bad one — ACCEPTED IF: y" "$_rc|$(_n)|$(_texts)"
+assert_eq "[QL2] answered well on the re-ask: the whole reply is used" "0|2|a good one|a bad one" "$_rc|$(_n)|$(_texts)"
 
 cleanup_test_env
 print_test_results

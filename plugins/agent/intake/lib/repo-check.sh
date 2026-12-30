@@ -269,7 +269,7 @@ _intake_repo_check() {
         # repository judged, not in the branch's own earlier work.
         local bdir=""; [[ -n "$base" ]] && { judge_base_dir_v bdir "$root" 2>/dev/null || bdir=""; }
         _IRC_REC="$file" _IRC_SHOWN="$owed" _IRC_REPO="${bdir:-$root}" _IRC_TEXTS="$texts"; _ZB_REC_HOLD_X=(); zb_quote_where repo="${bdir:-$root}"
-        local _h=""; zb_stage_hold_v _h intake repo || { _INTAKE_REPO_OUTCOME=misconfigured _INTAKE_REPO_REASON="its stage file names no hold for the repository check"; return 1; }   # the hold its stage file names (ADR-054 §1)
+        local _h=""; zb_stage_hold_v _h intake repo || { _INTAKE_REPO_OUTCOME=misconfigured _INTAKE_REPO_REASON="this stage's file names no hold for the repository check"; return 1; }   # the hold its stage file names (ADR-054 §1)
         _ZB_CHK_REC="$file" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD="$_h" _ZB_CHK_KNOCKED=0 _IRC_UNC="$unc"
         zb_rec_call_take "$file" "$msg" "{\"by\":\"intake\",\"prefix\":\"${_IREQ_PX:-RQ}\",\"creates\":[\"finding\"],\"closes\":true}" \
             zb_check_split_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?

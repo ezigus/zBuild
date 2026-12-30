@@ -190,7 +190,7 @@ _review_lens_run_inner() {
         _review_lens_write_result "$out" misconfigured "no usable model tier, so nothing was reviewed"
         return 1
     fi
-    local _h=""; zb_stage_hold_v _h "$by" main || { _review_lens_write_result "$out" misconfigured "its stage file names no hold for its call, so nothing was reviewed"; return 1; }   # the hold its stage file names (ADR-054 §1)
+    local _h=""; zb_stage_hold_v _h "$by" main || { _review_lens_write_result "$out" misconfigured "this stage's file names no hold for its call, so nothing was reviewed"; return 1; }   # the hold its stage file names (ADR-054 §1)
     _rl_out_ref="$out"; _rl_interrupted=0
     stage_signal_begin _review_lens_interrupt_handler
     # It fills in what each entry is about from the quote (audit D5/F22).
