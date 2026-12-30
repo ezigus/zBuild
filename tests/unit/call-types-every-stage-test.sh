@@ -294,6 +294,43 @@ for _fn in $(tr ' ' '\n' <<< "$_defs" | sort -u); do
 done
 assert_eq "[CT6] ...and no plugin's code names a stage's hold" "" "${_named# }"
 
+# ── CT7 ──────────────────────────────────────────────────────────────────────
+# CT7 every list field of every kind a stage writes, as the shared renderer
+#     shows its record in Records, written back in a reply is read as the same
+#     list, for every stage.
+print_test_section "CT7: a list field shown is read back as the same list, every stage"
+declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "$REPO_ROOT/scripts/lib/record-render.sh"
+D7="$TEST_TEMP_DIR/ct7"; mkdir -p "$D7"; _bad7="" _n7=0
+for _s in "${STAGES[@]}"; do
+    _m=""; _inputs_stage_manifest_v _m "$_s" "$REPO_ROOT/plugins"
+    _cl=""; manifest_calls_v _cl "$_m"; [[ -n "$_cl" ]] || continue
+    _cr=""; zb_manifest_records_v _cr "$_m" creates
+    _px="$(awk '/^id_prefix:/ { gsub(/"/, "", $2); print $2; exit }' "$_m")"
+    for _k in $_cr; do
+        _rf="$(zb_test_rule_file "$_k")" || continue
+        for _f in $(jq -r '.fields // {} | to_entries[] | select(.value.type == "array") | .key' "$_rf" 2>/dev/null); do
+            (( ++_n7 ))
+            _of="$D7/$_s-$_k-$_f/$_s-output.json"; mkdir -p "${_of%/*}"
+            _id=""; ZBUILD_CURRENT_STAGE="$_s" zb_rec_new_v _id "$_of" "$_s" "$_k" "${_px}LIST" "a claim" "{\"$_f\": [\"XXREF-1\", \"XXREF-2:3\"]}" > /dev/null 2>&1
+            _shown="$(zb_rec_render_prompt "$(zb_rec_message engine "$_s" "$_id" "" "$_of")" "$_of" 2>/dev/null)"
+            # Its field as each view shows it: the record in reply form, and in
+            # full under its kind, written back under a new code.
+            _full=""; ZBUILD_CALL_ANSWERS="$_id" zb_rec_render_sections_v _full viewer "$_k|" "" "" "" viewer "$_of" 2>/dev/null
+            _fv="${_full#*"; $_f: "}"; _fv="${_fv%%;*}"; [[ "$_full" == *"; $_f: "* ]] || _fv="(not drawn)"
+            for _v in "$(awk -v id="$_id" -v f="$_f" '$0 ~ "^" id ":" { on = 1; next } on && /^$/ { exit } on && index($0, f ": ") == 1' <<< "$_shown")" "$_f: ${_fv%%$'\n'*}"; do
+                _msg="$(zb_rec_message engine "$_s" "" "" "$D7/$_s-reply-output.json")"
+                _ops="" _rp=""
+                ZBUILD_ROUTE_CALL=main zb_rec_reply_ops_v _ops _rp "$D7/$_s-reply-output.json" "$_msg" "{\"by\":\"$_s\",\"prefix\":\"$_px\",\"creates\":[\"${_cr// /\",\"}\"]}" \
+                    "${_px}BACK: ${INIT[$_k]:-open} — a claim"$'\n'"kind: $_k"$'\n'"$_v" > /dev/null 2>&1
+                _got="$(jq -c --arg f "$_f" '.[0].fields[$f] // null' <<< "$_ops" 2>/dev/null)"
+                [[ "$_got" == '["XXREF-1","XXREF-2:3"]' ]] || _bad7+="$_s $_k.$_f: shown \"${_v//$'\n'/ | }\", read back $_got"$'\n'
+            done
+        done
+    done
+done
+assert_eq "[CT7] every list field shown is read back as the same list" "" "${_bad7%$'\n'}"
+assert_eq "[CT7] ...over the list fields of every kind a stage writes" "yes" "$( (( _n7 >= 8 )) && echo yes || echo no)"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

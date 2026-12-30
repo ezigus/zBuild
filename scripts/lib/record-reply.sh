@@ -45,7 +45,7 @@ def notekeys: ["why", "accepted_if", "quote"];
 def hastext: (. // "") | explode | any(.[]; . as $c | ([$c] | implode | test("^[\\p{L}\\p{N}]$"))
   and ([4447, 4448, 12644, 65440] | index($c) | not) and (([$c] | implode | test("^\\p{Cf}$")) | not));
 def allfields: [$rules[].fields | keys[]] | unique;
-def linesfields: [$rules[].fields | to_entries[] | select(.value.lines == true) | .key] | unique;
+def linesfields: [$rules[].fields | to_entries[] | select(.value.lines == true) | .key] | unique; def lineitems: if test("^\\s*\\[1\\]\\s") then [splits("(^|\\s)\\[[0-9]+\\]\\s") | ws | select(. != "")] else [ws] end;   # a line, or its items as shown: [1] a [2] b
 def strs: type == "array" and all(.[]; type == "string");
 # A kind whose records are about another record (about holds an id): a finding.
 def isfinding($K): ($K.fields.about.holds // null) == "id";
@@ -60,7 +60,7 @@ def fieldval($kn; $key; $v0):
     # The reader marks what a writing call raised (ADR-077 §5): never a reply.
     elif $key == "raised" and isfinding($rules[$kn]) then {p: "raised: is set for you, never by a reply"}
     # A list its kind marks lines is one item a line (#2678): never split.
-    else (if $spec.lines == true then {v: [$val | ws]} else typed($spec.type; $val) end) as $tv
+    else (if $spec.lines == true then {v: ($val | lineitems)} else typed($spec.type; $val) end) as $tv
     | if $tv != null and deep($tv.v) then {p: "\($key) is nested more than 64 levels"}
       elif $tv == null and $spec.type == "object" and ($val | test("^\\s*\\{")) then {p: "\($key) is not JSON, or is nested more than 64 levels"}
       elif $tv == null then {p: "\($key) takes a \($spec.type)"}
@@ -245,7 +245,7 @@ def fieldval($kn; $key; $v0):
     .ops[$i] as $o
     | if $o.op != "field" then . else
       ($rules[$mine[$o.id].kind].fields[$o.field]) as $fs
-      | (if $fs.lines == true then {v: [$o.items[] | ws]} else fieldval($mine[$o.id].kind; $o.field; $o.raw) end) as $fv
+      | (if $fs.lines == true then {v: [$o.items[] | lineitems[]]} else fieldval($mine[$o.id].kind; $o.field; $o.raw) end) as $fv
       # The record as it will be, for the stage'"'"'s hold to check as a new one.
       | ((.acc[$o.id] // $mine[$o.id].fields) + {($o.field): $fv.v}) as $nf
       | if $fv.p != null then .probs += ["line \($o.line): \($fv.p)"]
