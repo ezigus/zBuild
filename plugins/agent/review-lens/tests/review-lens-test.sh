@@ -78,6 +78,9 @@ EOF
 # ─── SPEC-1: ONE isolated LLM call → normalized lens-<name>.json ─────────────
 out="$artifact_dir/lens-security-output.json"
 : > "$_RL_CALLS"
+# Given — a stage scratch, where a call may read a copy of the patch (#2660)
+export ZBUILD_STAGE_SCRATCH="$TEST_TEMP_DIR/scratch"; mkdir -p "$ZBUILD_STAGE_SCRATCH"
+# When — the lens runs
 set +e
 _review_lens_run_inner "security" "$scope_manifest" "$evidence" "$out" "$artifact_dir"
 _rc=$?
@@ -94,11 +97,17 @@ assert_eq "[#1140-1] findings normalized (1 finding)" "1" "$(jq '[.records[] | s
 assert_eq "[#1140-1] severity lowercased to enum" "critical" "$(jq -r '.records[0].fields.severity' "$rec")"
 
 # ─── SPEC-2: redaction reaches the model; raw text never sent without it ─────
+# Then — it is pointed at a copy of the patch in its stage scratch
 _p="$(cat "$_RL_PROMPT")"
-assert_contains "[#1140-2] the change reached the prompt: the patch it is pointed at" "$_p" "$evidence"
+_named="$(grep -oE "$ZBUILD_STAGE_SCRATCH/[A-Za-z0-9_./-]+" <<< "$_p" || true)"
+_named="${_named%%$'\n'*}"; _named="${_named%.}"
+assert_contains "[#1140-2] the change reached the prompt: the patch it is pointed at" "$_named" "$ZBUILD_STAGE_SCRATCH/"
+assert_eq "[#1140-2] ...which holds the round's patch" "$(cat "$evidence")" "$(cat "$_named" 2>/dev/null)"
 assert_contains "[#1140-2] ...and the file in it" "$_p" "core/y.sh"
 assert_contains "[#1140-2] prompt is the single-lens advisory contract" "$_p" 'A report, as this lens judges:'
 assert_contains "[#1140-2] ...with the security lens's own job" "$_p" 'security weaknesses the change brings in'
+# Cleanup
+unset ZBUILD_STAGE_SCRATCH
 
 # ─── SPEC-3: parametrized — SAME plugin serves a different lens ──────────────
 out_perf="$artifact_dir/lens-performance-output.json"

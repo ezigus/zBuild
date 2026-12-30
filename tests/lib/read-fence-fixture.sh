@@ -13,14 +13,16 @@
 #   zb_rf_loop <plugin dir>          — the same, one route_to_model_loop call
 #   zb_rf_pre <plugin dir>           → the call's PreToolUse hook command
 #   zb_rf_ask <command> <tool> <input json> → the hook's answer
+#   zb_rf_mask_log <settings file>   → the record its PostToolUse hook names
 #
 # The stand-in reads, from RF_MOCK: read-path (ask the PreToolUse hook to Read
 # it; the answer goes to decision-N), post.json (a PostToolUse input for the
 # settings' matching hooks; the answer goes to answer), badjq/ (put before PATH
 # for those hooks), after.jsonl (tool calls, one {tool_name, tool_input} a line,
 # asked of the PreToolUse hook after the PostToolUse one, in the same call; the
-# answers go to after-1, after-2, …), rc (the call's exit code). The call's
-# reply is kept in RF_MOCK/stdout.
+# answers go to after-1, after-2, …), during.sh (run after those, before the
+# call ends, with ZB_RF_SETTINGS naming the call's settings), rc (the call's
+# exit code). The call's reply is kept in RF_MOCK/stdout.
 #
 # Sourced by tests: no set -euo pipefail.
 
@@ -89,6 +91,9 @@ if [[ -f "$m/after.jsonl" ]]; then
         jq -c --arg c "$PWD" '. + {cwd:$c}' <<< "$line" | eval "${cmd:-cat >/dev/null}" > "$m/after-$i"
     done < "$m/after.jsonl"
 fi
+if [[ -f "$m/during.sh" ]]; then
+    ZB_RF_SETTINGS="$s" bash "$m/during.sh"
+fi
 rc="$(cat "$m/rc" 2>/dev/null || echo 0)"
 (( rc )) && exit "$rc"
 jq -cn '{type:"result", subtype:"success", is_error:false, result:"OK\nLOOP_COMPLETE", usage:{input_tokens:1, output_tokens:1}}'
@@ -127,6 +132,12 @@ zb_rf_loop() {
 zb_rf_pre() {
     ( zb_rf_call "$1" ) || true
     jq -r '.hooks.PreToolUse[0].hooks[0].command // "<none>"' "$RF_MOCK/settings.json" 2>/dev/null || echo "<no call>"
+}
+
+zb_rf_mask_log() {
+    local c; c="$(jq -r '.hooks.PostToolUse[0].hooks[0].command // ""' "$1" 2>/dev/null)"
+    [[ "$c" == *"--mask-reads "* ]] || return 0
+    c="${c#*--mask-reads }"; printf '%s' "${c%%[[:space:];|&)]*}"
 }
 
 zb_rf_ask() {

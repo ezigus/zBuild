@@ -162,6 +162,7 @@ assert_eq "[L9] ...and the finding stands" "1" "$(_standing)"
 
 # ── L6 ───────────────────────────────────────────────────────────────────────
 print_test_section "L6: no starting commit known"
+# Given — no repository, a round's patch and a stage scratch
 N="$TEST_TEMP_DIR/norepo"; NA="$N/artifacts"; NIN="$N/inputs/artifacts"; mkdir -p "$NA" "$NIN"
 printf '{}' > "$N/pipeline-state.json"
 _ia_inputs "$NIN"
@@ -169,10 +170,16 @@ printf '%s\n' 'diff --git a/p.sh b/p.sh' '+PATCH_LINE_ADDED' > "$NIN/diff.patch"
 zb_test_change_record "$NIN" > /dev/null
 zb_test_stage_index "$N/stage-inputs.json" "intake_records=$NIN/intake-output.json" "intake_result=$NIN/intake-output.json" "design_records=$NIN/design-output.json" "diff_patch=$NIN/diff.patch"
 ANSWER='RQLINE-1: holds — each line is printed once'
-( export ZBUILD_STAGE_INPUTS="$N/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$NA" ZBUILD_REPO_ROOT="$N"
+NSC="$N/scratch"; mkdir -p "$NSC"
+# When — the judge runs
+( export ZBUILD_STAGE_INPUTS="$N/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$NA" ZBUILD_REPO_ROOT="$N" ZBUILD_STAGE_SCRATCH="$NSC"
   cd "$N" && issue_acceptance_run issue-acceptance "$N/pipeline-state.json" ) >/dev/null 2>&1
 _p="$(cat "$PROMPT")"
-assert_contains "[L6] the judge is pointed at the patch file" "$_p" "$NIN/diff.patch"
+# Then — it is pointed at a copy of the patch in its stage scratch (#2660)
+_named="$(grep -oE "$NSC/[A-Za-z0-9_./-]+" <<< "$_p" || true)"
+_named="${_named%%$'\n'*}"; _named="${_named%.}"
+assert_contains "[L6] the judge is pointed at the patch file" "$_named" "$NSC/"
+assert_eq "[L6] ...which holds the round's patch" "$(cat "$NIN/diff.patch")" "$(cat "$_named" 2>/dev/null)"
 assert_contains "[L6] ...and told the files in it" "$_p" "p.sh"
 if [[ "$_p" == *PATCH_LINE_ADDED* ]]; then assert_fail "[L6] ...and the patch is not pasted in" "it is"
 else assert_pass "[L6] ...and the patch is not pasted in"; fi

@@ -118,13 +118,23 @@ _run() { : > "$_IA_PROMPT"; zb_test_dispatch_blocks issue-acceptance "$_S" hydra
 UNMET_PUSH=$'IAPUSH: open — the push failure is reported as broken — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
 
 print_test_section "SPEC-1: the prompt carries everything the judgement needs"
-_setup s1; _IA_ANSWER="$HOLDS"; _run
+# Given — a run with no starting commit, and a stage scratch (#2660)
+_setup s1; _IA_ANSWER="$HOLDS"
+export ZBUILD_STAGE_SCRATCH="$_S/scratch"; mkdir -p "$ZBUILD_STAGE_SCRATCH"
+# When — the check runs
+_run
+# Then — the prompt carries everything, the patch as a copy in the stage scratch
 _p="$(cat "$_IA_PROMPT")"
+_named="$(grep -oE "$ZBUILD_STAGE_SCRATCH/[A-Za-z0-9_./-]+" <<< "$_p" || true)"
+_named="${_named%%$'\n'*}"; _named="${_named%.}"
 assert_contains "[SPEC-1] the issue text" "$_p" "an interrupted push reports unavailable"
 assert_contains "[SPEC-1] the SPEC text" "$_p" "the plugin reads its inputs from the index"
-assert_contains "[SPEC-1] the change: with no starting commit, the patch it is pointed at" "$_p" "$_S/inputs/artifacts/diff.patch"
+assert_contains "[SPEC-1] the change: with no starting commit, the patch it is pointed at" "$_named" "$ZBUILD_STAGE_SCRATCH/"
+assert_eq "[SPEC-1] ...which holds the round's patch" "$(cat "$_S/inputs/artifacts/diff.patch")" "$(cat "$_named" 2>/dev/null)"
 assert_contains "[SPEC-1] ...and the file in it" "$_p" "p.sh"
 assert_contains "[SPEC-1] the test verdict" "$_p" "TEST VERDICT: pass"
+# Cleanup
+unset ZBUILD_STAGE_SCRATCH
 
 print_test_section "SPEC-2: unmet by the code → fail, a finding about it"
 _setup s2; _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"; _run; _rc=$?
