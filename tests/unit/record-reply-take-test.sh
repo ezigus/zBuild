@@ -53,6 +53,8 @@
 #              note, and alone is never asked again (#2887); a status still
 #              owed is unusable, but what read is held and written first; the
 #              hook's own hard problem writes nothing
+# P20 [change] a hold may end the take: what it keeps is written, nothing
+#    asked again, whatever problem it or the reader found
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -252,6 +254,13 @@ for _bad18 in $'BUBAD: open — a change with a bad field\nnokey: x|line 6: a ch
     assert_eq "[P18] a new record left out (${_bad18%%:*}): asked again once, naming it" "0|2|yes|1|fixed" \
         "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')|$(_yes grep -qF "$_why18" "$T/p18-prompt")|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")|$(jq -r '.answers[-1].state' "$_B17")"
 done
+# P20: a hold that ends the take ends it, a problem of its own beside: what
+# it keeps is written, and nothing is asked again.
+_hold20() { _ZB_REC_HOLD_OPS="$1" _ZB_REC_HOLD_HARD="line 3: a problem of the hold's" _ZB_REC_HOLD_END=1; }
+_ask20() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$_f1: fixed — done" "" "BUGOOD: open — a change that reads"; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask20 "p20" _hold20 > /dev/null 2>&1; _rc=$?
+assert_eq "[P20] a hold that ends the take, a problem of its own beside: written, asked once" "0|1|1" \
+    "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")"
 # A left-out line never pays what it owed (red-team review): an owed answer on
 # a bad line, or with a bad line under it, is still owed.
 _ask17o() { printf '%s\n' "$_f1: bogus — not a state it takes" "" "BUGOOD: open — a change that reads"; }

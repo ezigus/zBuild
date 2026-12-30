@@ -44,7 +44,8 @@
 #             place or narrowing the engine does not have; a check of the
 #             type may narrow them (check_quotes: <check>: [place, …]), each
 #             place checked the same way
-# M9 [change] (ADR-067 §5) a type may say which of the stage's calls write it
+# M9 [change] (ADR-067 §5) a type may say which of the stage's calls write it;
+#    handed is the engine's, and a stage file that declares it fails
 #             (calls: [call, …], [] when only its code does; none, every call),
 #             read by zb_manifest_records_decl_v; the lint names a call the
 #             stage does not make
@@ -249,6 +250,9 @@ assert_eq "[M9] ...and one no call writes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" '        calls: [main, repo]' 'outputs:' "$_out" "$_pth" "$_typ" 'calls:' '  main: []' '  check: []'
 assert_eq "[M9] a call the stage does not make fails, named" "1|yes" \
     "$_rc|$(_has "$_o" "records: type slow-file: repo is no call of the stage; its calls are main, check")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" '      handed:' '        description: "x"' '        raise_when: "never"' '        fields: [about]' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M9] a stage file that declares handed fails, named: the engine gives it, in one form" "1|yes" \
+    "$_rc|$(_has "$_o" "records: type handed is the engine's: a stage file never declares it")"
 _m9="$T/m9.yaml"; printf '%s\n' 'id: s' 'records:' '  creates: [finding]' "${_decl[@]}" '        calls: [check]' '    test:' '      t2:' '        description: "x"' '        raise_when: "never"' '        fields: []' '        calls: []' > "$_m9"
 declare -A _d9v=(); zb_manifest_records_decl_v _d9v "$_m9"
 assert_eq "[M9] the calls are read; [] is none, and no list is every call" "check|set:|unset" \

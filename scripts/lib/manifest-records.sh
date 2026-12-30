@@ -287,6 +287,7 @@ zb_manifest_records_check() {
                     || { printf '%s: records: %s: %s is not a word of the kind\n' "$_rel" "$_w" "$_t"; _bad=1; }
             elif [[ "$_k" =~ ^type\.([a-z-]+)\.([a-z0-9-]+)\.description$ ]]; then
                 _w="${BASH_REMATCH[1]}"; _t="${BASH_REMATCH[2]}"; _kf="${_kfs[$_w]:-}"
+                [[ "$_t" == handed ]] && grep -qE '^ {6}handed:' "$_m" && { printf '%s: records: type handed is the engine'"'"'s: a stage file never declares it\n' "$_rel"; _bad=1; continue; }
                 [[ " $_cr " == *" $_w "* && -n "$_kf" ]] || { printf '%s: records: type %s is of %s, which it does not create\n' "$_rel" "$_t" "$_w"; _bad=1; continue; }
                 [[ -n "${_dv[type.$_w.$_t.raise_when]:-}" ]] || { printf '%s: records: type %s has no raise_when\n' "$_rel" "$_t"; _bad=1; }
                 [[ -n "${_dv[type.$_w.$_t.fields]+x}" ]] || { printf '%s: records: type %s has no fields\n' "$_rel" "$_t"; _bad=1; }
