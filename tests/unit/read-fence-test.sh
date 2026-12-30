@@ -451,8 +451,17 @@ zbuild_change_files_v _d _fp "$_art/diff.patch" "$_nb" 2>"$RF_T/ptch.stderr"
 # Then
 _NOCOPY='([Cc]ould not|[Cc]annot|[Ff]ailed)[^.]*cop|cop[^.]*(could not|cannot|failed)'
 assert_contains_regex "[#2660/DSPTCF-1] the description says the patch could not be copied" "$_d" "$_NOCOPY"
-if [[ "$_d" == *diff.patch* || "$_d" == *"$_art"* ]]; then assert_fail "[#2660/DSPTCF-1] it names no patch file to open" "$_d"
-else assert_pass "[#2660/DSPTCF-1] it names no patch file to open"; fi
+# Any file to open, whatever its name or folder: an absolute path (the scratch
+# folder and the repository themselves aside), a relative path to a file, or a
+# patch's name. The changed files are listed bare (inc.sh).
+_said_paths="$(tr -s '[:space:]"`()<>=,;'"'" '\n' <<< "$_d")"
+_files=""
+while IFS= read -r _p; do
+    while [[ "$_p" == *[.:] ]]; do _p="${_p%?}"; done
+    [[ "$_p" == "$ZBUILD_STAGE_SCRATCH" || "$_p" == "$_nb" ]] && continue
+    if [[ "$_p" == /?* || "$_p" == */*.* || "$_p" == *?.patch || "$_p" == *?.diff ]]; then _files+="$_p "; fi
+done <<< "$_said_paths"
+assert_eq "[#2660/DSPTCF-1] it names no patch file to open" "" "$_files"
 assert_contains "[#2660/DSPTCF-1] it lists the changed files" "$_d" "inc.sh"
 if [[ "$_d" == *CHANGED_LINE_SENTINEL* ]]; then assert_fail "[#2660/DSPTCF-1] it holds none of the patch's changed lines" "$_d"
 else assert_pass "[#2660/DSPTCF-1] it holds none of the patch's changed lines"; fi

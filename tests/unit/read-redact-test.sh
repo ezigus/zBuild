@@ -240,10 +240,15 @@ _is() {
     local d; d="$(jq -r '.hookSpecificOutput.permissionDecision // "allow"' "$RF_MOCK/after-$1" 2>/dev/null)"
     echo "${d:-allow}"
 }
+# A "do not" about writing it, in one sentence: saying only that it was redacted,
+# or that this call is refused, tells the model nothing about its next try.
+_DONT="([Dd]o not|[Dd]on.t|[Mm]ust not|[Mm]ay not|[Ss]hould not|[Nn]ever|[Cc]an ?not|[Cc]an.t)[^.]*([Ww]rit|[Aa]dd|[Pp]ut|[Cc]op)"
+_DONT+="|([Ww]rit|[Aa]dd|[Cc]op)[^.]*(must not|may not|should not|not allowed|forbidden)"
 _told() {  # <tag> <n> — the reason: redacted from what was read, do not write it
     local why; why="$(jq -r '.hookSpecificOutput.permissionDecisionReason // ""' "$RF_MOCK/after-$2" 2>/dev/null)"
     assert_contains "[#2660/$1] the reason names the placeholder" "$why" "<secret>"
     assert_contains_regex "[#2660/$1] ...says it was redacted" "$why" "[Rr]edact"
+    assert_contains_regex "[#2660/$1] ...says not to write the placeholder" "$why" "$_DONT"
 }
 
 # Given — a read result of the call was redacted
