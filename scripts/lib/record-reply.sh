@@ -51,9 +51,12 @@ def strs: type == "array" and all(.[]; type == "string");
 # A kind whose records are about another record (about holds an id): a finding.
 def isfinding($K): ($K.fields.about.holds // null) == "id";
 def fixkinds: [$fixk | splits(" +") | select(. != "")]; # what fix: may name (ADR-068 §4)
+# A list of kinds is a list however it is written: spaces, commas or "or" between.
+def kindlist: gsub("[\\s,]+((or|and)\\s+)?"; " ") | ws;
+def fixsay: "\(fixkinds | sort | join(", ")) (a list: words, commas or \"or\" between); say why in your words";
 # A field value checked as its kind types it: a problem, or {v}.
-def fieldval($kn; $key; $val):
-  $rules[$kn].fields[$key] as $spec
+def fieldval($kn; $key; $v0):
+  (if $key == "fix" and isfinding($rules[$kn]) then $v0 | kindlist else $v0 end) as $val | $rules[$kn].fields[$key] as $spec
   | if $spec == null then {p: "a \($kn) has no field \($key)"}
     # The reader marks what a writing call raised (ADR-077 §5): never a reply.
     elif $key == "raised" and isfinding($rules[$kn]) then {p: "raised: is set for you, never by a reply"}
@@ -62,8 +65,8 @@ def fieldval($kn; $key; $val):
     | if $tv != null and deep($tv.v) then {p: "\($key) is nested more than 64 levels"}
       elif $tv == null and $spec.type == "object" and ($val | test("^\\s*\\{")) then {p: "\($key) is not JSON, or is nested more than 64 levels"}
       elif $tv == null then {p: "\($key) takes a \($spec.type)"}
+      elif $key == "fix" and isfinding($rules[$kn]) and any($tv.v | splits(" +") | select(. != ""); . as $w | fixkinds | index($w) | not) then {p: "each word of a finding'"'"'s fix is one of the run'"'"'s kinds: \(fixsay)"}
       elif fielderr($rules[$kn]; $kn; $key; $tv.v) != null then {p: fielderr($rules[$kn]; $kn; $key; $tv.v)}
-      elif $key == "fix" and isfinding($rules[$kn]) and any($tv.v | splits(" +") | select(. != ""); . as $w | fixkinds | index($w) | not) then {p: "each word of a finding'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"}
       else $tv end end;
 ($st | try fromjson catch null) as $S
 | ($mraw | try fromjson catch null) as $m
@@ -180,8 +183,8 @@ def fieldval($kn; $key; $val):
           elif $op.op == "answer" and $fkey == "fix" and $mine[$op.id] != null then
             .probs += ["line \($k): \($op.id) is a finding of yours: An answer to a finding of yours has no fix: line"] | .last = null
           elif $op.op == "answer" and $fkey == "fix" then
-            ($fc.val | ws) as $fx
-            | if $fx == "" or any($fx | splits(" +"); . as $w | fixkinds | index($w) | not) then .probs += ["line \($k): each word of an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"] | .last = null
+            ($fc.val | kindlist) as $fx
+            | if $fx == "" or any($fx | splits(" +"); . as $w | fixkinds | index($w) | not) then .probs += ["line \($k): each word of an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixsay)"] | .last = null
               else .ops[.cur].note.fix = $fx | .last = null end
           # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it; under its own finding'"'"'s, when you may not set its fields, the move'"'"'s (#2660); a quote always goes with the words it is under (ADR-077 §9).
           elif (notekeys | index($fkey)) != null and ($fkey == "quote" or $op.op == "answer" or ($op.op == "move" and isfinding($rules[$mine[$op.id].kind]) and $S.closes != true and ($mine[$op.id].set | index($fkey)) == null) or $rules[$mine[$op.id].kind].fields[$fkey] == null
