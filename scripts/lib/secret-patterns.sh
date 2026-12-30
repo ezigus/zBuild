@@ -57,7 +57,7 @@ def zb_mask_secrets: walk(if type != "string" then . else
     gsub($pem + "(?:[\\s\\S]*?" + $pem_end + "|[\\s\\S]*)"; "<secret>")
     | gsub($gh; "<secret>")
     | gsub($aws; "<secret>")
-    | gsub("(?<k>" + $key + ")(?<q>[\"'])" + $val + "(?:\\\\.|(?!\\k<q>)[^\\n])*"; "\(.k)\(.q)<secret>"; "i")
+    | gsub("(?<k>" + $key + ")(?<q>[\"'])(?=" + $val + ")(?:\\\\.|(?!\\k<q>)[^\\n]|\\k<q>(?=[A-Za-z0-9_]))*"; "\(.k)\(.q)<secret>"; "i")
     | gsub("(?<k>" + $key + ")" + $val + "[^[:space:]]*"; "\(.k)<secret>"; "i")
     end);
 JQ

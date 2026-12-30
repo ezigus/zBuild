@@ -453,7 +453,7 @@ _route_call_claude() {
             claude "${_claude_args[@]}" <"$_prompt_in" 2>"$stderr_file"
         )" || rc=$?
     fi
-    _route_report_masked_reads
+    _route_report_masked_reads || (( rc == 130 || rc == 143 || rc == 137 )) || rc=1
     # #2139: keep the stream to diagnose with; read the envelope from here on.
     local _sync_stream="$response"
     response="$(_route_stream_envelope_text <<< "$_sync_stream")"
@@ -937,7 +937,7 @@ _route_to_model_loop_run() {
     # reachable by `zbuild cleanup --pgroups` afterwards (#2018).
     zbuild_pg_register "$_ROUTE_LOOP_CHILD_PGID" 2>/dev/null || true
     wait "$_ROUTE_LOOP_CHILD_PID" 2>/dev/null || rc=$?
-    _route_report_masked_reads
+    _route_report_masked_reads || (( rc == 130 || rc == 143 || rc == 137 )) || rc=1
     _ROUTE_LOOP_CHILD_PID=""
     _ROUTE_LOOP_CHILD_PGID=""
     # #2139: the envelope everything below reads is the stream's result line.

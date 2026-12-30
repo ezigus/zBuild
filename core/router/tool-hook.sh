@@ -36,6 +36,8 @@
 #                        reach only these folders and the notes file, the path
 #                        resolved first (~, .., the call's folder, links); and
 #                        none of them runs when what a secret is cannot be loaded
+#   --mask-log <log>     (#2660, ADR-004) once <log> says a result was redacted, no
+#                        write or command may add <secret> (the notes file aside)
 # And always: a subagent asked for by its own model is refused — it runs on the
 # call's model (ADR-003); a web search or fetch holding text that looks like a
 # secret is refused (ADR-004).
@@ -76,13 +78,15 @@ if [[ "${1:-}" == --mask-reads ]]; then
 fi
 
 git_only=0 gh_read=0 secret_dir="" code_copy="" repo="" done_word="" time_limit="" turn_limit=""
-globs=() places=()
+globs=() places=() mask_log=""
+declare -A links=()
 while [[ $# -gt 2 ]]; do
     case "$1" in
         --git-only)   git_only=1; shift ;;
         --gh-read)    gh_read=1; shift ;;
         --secret-dir) secret_dir="${2%/}"; shift 2 ;;
         --read-dir)   places+=("$2"); shift 2 ;;
+        --mask-log)   mask_log="$2"; shift 2 ;;
         --repo)       repo="${2%/}"; shift 2 ;;
         --code-copy)  code_copy="${2%/}"; shift 2 ;;
         --test-glob)  globs+=("$2"); shift 2 ;;
@@ -209,7 +213,14 @@ _resolve_v() {
         esac
         if [[ -z "$lexical" && -L "$out/$part" ]]; then
             hops=$(( hops + 1 )); (( hops <= 40 )) || return 1
-            t="$(readlink "$out/$part")" || return 1
+            # read, not $( ), which drops a target's own trailing newlines.
+            t="${links["$out/$part"]-}"
+            if [[ -z "$t" ]]; then
+                IFS= read -r -d '' t < <(readlink "$out/$part")
+                t="${t%$'\n'}"
+                [[ -n "$t" ]] || return 1
+                links["$out/$part"]="$t"
+            fi
             [[ "$t" == /* ]] && out=""
             rest="$t${rest:+/$rest}"
         else
@@ -219,12 +230,11 @@ _resolve_v() {
     _rv="${out:-/}"
 }
 
-# _abs_v <var> <path> <folder> — <path> as the tool reads it: blanks around it
-# dropped, ~ as HOME, a relative one from <folder>. rc 1 for ~user.
+# _abs_v <var> <path> <folder> — <path> as the tool reads it: ~ as HOME, a
+# relative one from <folder>. rc 1 for ~user.
 _abs_v() {
     local -n _av="$1"
     local p="$2"
-    p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
     # shellcheck disable=SC2088  # the tilde is matched as text, not expanded
     case "$p" in
         '~')   p="${HOME:-}" ;;
@@ -235,13 +245,47 @@ _abs_v() {
     _av="$p"
 }
 
+# What the CLI's own trim() drops from a path: more than [[:space:]] knows.
+_BLANKS=(' ' $'\t' $'\n' $'\r' $'\v' $'\f' $'\xc2\xa0' $'\xef\xbb\xbf' $'\xe1\x9a\x80'
+    $'\xe2\x80\x80' $'\xe2\x80\x81' $'\xe2\x80\x82' $'\xe2\x80\x83' $'\xe2\x80\x84'
+    $'\xe2\x80\x85' $'\xe2\x80\x86' $'\xe2\x80\x87' $'\xe2\x80\x88' $'\xe2\x80\x89'
+    $'\xe2\x80\x8a' $'\xe2\x80\xa8' $'\xe2\x80\xa9' $'\xe2\x80\xaf' $'\xe2\x81\x9f' $'\xe3\x80\x80')
+
+# _forms_v <array> <path> — each way the tool may take <path>: as written, with
+# the blanks around it dropped, and each of those in Unicode's composed form
+# (NFC). rc 1 when that form cannot be made.
+_forms_v() {
+    local -n _fv="$1"
+    local t="$2" was="" b f n
+    while [[ "$t" != "$was" ]]; do
+        was="$t"
+        for b in "${_BLANKS[@]}"; do t="${t#"$b"}"; t="${t%"$b"}"; done
+    done
+    _fv=("$2")
+    [[ "$t" == "$2" ]] || _fv+=("$t")
+    local LC_ALL=C
+    for f in "${_fv[@]}"; do
+        [[ "$f" == *[!$'\001'-$'\177']* ]] || continue
+        n="$(perl -MUnicode::Normalize -CSDA -e 'print NFC($ARGV[0]), "x"' -- "$f" 2>/dev/null)" || return 1
+        n="${n%x}"
+        [[ -n "$n" ]] || return 1
+        [[ "$n" == "$f" ]] || _fv+=("$n")
+    done
+    return 0
+}
+
 # _in_places <absolute path> — rc 0 when it is the notes file, or lies in a place,
 # both as the system resolves it and with its .. taken out first: a tool may do
 # either.
 _in_places() {
     local lex r d rd nr="" v ok
     _resolve_v lex "$1" lexical
-    [[ -n "$notes" ]] && { _resolve_v nr "$notes" || nr=""; }
+    # The notes file and its folder are not followed: a link there is judged as
+    # any other, by where it leads.
+    if [[ -n "$notes" ]]; then
+        d="${notes%/*/*}"
+        _resolve_v nr "${d:-/}" && nr="${nr%/}/${notes#"$d"/}" || nr=""
+    fi
     for v in "$1" "$lex"; do
         _resolve_v r "$v" || return 1
         [[ -n "$nr" && "$r" == "$nr" ]] && continue
@@ -263,13 +307,32 @@ _outside() {
     _deny "Refused: $1 is outside the places this call may read. It may read only what is in these folders: $list${notes:+, and its notes file, $notes}."
 }
 
+# _reaches <tool> <path> <folder> <what is named> — refuses unless every way the
+# tool may take <path> stays in the places and out of the token folder. Sets
+# reached to the first, the path as written.
+reached=""
+_reaches() {
+    local tool="$1" f abs above=""
+    local -a forms=()
+    [[ "$tool" == Grep ]] && above=1
+    _forms_v forms "$2" || _deny "Refused: $4 has characters whose composed form cannot be checked here. Name it another way."
+    reached=""
+    for f in "${forms[@]}"; do
+        { _abs_v abs "$f" "$3" && _in_places "$abs"; } || _outside "$4"
+        [[ "$tool" != Glob && -n "$secret_dir" ]] && _near_secret "$abs" "$above" \
+            && _deny "Refused: $4 holds, or is above, the folder of the engine's GitHub token, which no tool reads. Read or search elsewhere."
+        [[ -n "$reached" ]] || reached="$abs"
+    done
+}
+
 # _fence <tool> <path> <pattern> <call's folder> — refuses a read, search or
 # listing that reaches outside the places. A Glob's pattern names files too: its
 # part before the first wildcard is a folder, and what follows may not climb.
 _fence() {
-    local tool="$1" path="$2" pat="$3" cwd="${4:-$PWD}" folder lit="" rest="" part target
+    local tool="$1" path="$2" pat="$3" cwd="${4:-$PWD}" folder lit="" rest="" part
     [[ "$tool" == Read && -z "$path" ]] && return 0
-    { _abs_v folder "$path" "$cwd" && _in_places "$folder"; } || _outside "$path"
+    _reaches "$tool" "$path" "$cwd" "$path"
+    folder="$reached"
     [[ "$tool" == Glob && -n "$pat" ]] || return 0
     rest="$pat"
     while [[ -n "$rest" ]]; do
@@ -281,7 +344,7 @@ _fence() {
     local climbs='(^|[/{,])\.\.($|[/},])'
     [[ "$rest" =~ $climbs || "$rest" == *'{/'* || "$rest" == *',/'* || "$rest" == *'{~'* || "$rest" == *',~'* ]] \
         && _outside "the pattern $pat"
-    { _abs_v target "$lit" "$folder" && _in_places "$target"; } || _outside "the pattern $pat"
+    _reaches "$tool" "$lit" "$folder" "the pattern $pat"
 }
 
 tool=""
@@ -306,6 +369,28 @@ if [[ "$deadline" =~ ^[0-9]+$ ]] && (( deadline > 0 && now >= deadline )); then
     why+=" Every other tool is refused."
     _deny "$why"
 fi
+
+# _no_placeholder <tool> — refuses a write that would add the placeholder, once
+# a read result of this call was redacted. No log is a log that was taken away.
+_no_placeholder() {
+    local line redacted="" ok="" f="" old="" new="" had has
+    [[ -r "$mask_log" ]] || redacted=1
+    [[ -n "$redacted" ]] || while IFS= read -r line; do [[ "$line" == redacted ]] && redacted=1; done < "$mask_log"
+    [[ -n "$redacted" ]] || return 0
+    {
+        IFS= read -r -d '' ok; IFS= read -r -d '' f
+        IFS= read -r -d '' old; IFS= read -r -d '' new
+    } < <(jq -j '.tool_input // {} |
+        ["ok", (.file_path // ""), (.old_string // ""), (.content // .new_string // .command // "")]
+        | .[] | tostring | split("\u0000") | join("") + "\u0000"' <<< "$input" 2>/dev/null)
+    [[ "$ok" == ok ]] || _deny "Refused: what this call asks to write could not be told."
+    [[ "$1" != Bash && -n "$notes" && "$f" == "$notes" ]] && return 0
+    [[ "$1" == Write && -f "$f" ]] && IFS= read -r -d '' old < "$f"
+    had="${old//"<secret>"/}" has="${new//"<secret>"/}"
+    (( ${#new} - ${#has} > ${#old} - ${#had} )) || return 0
+    _deny "Refused: a secret value was redacted from what this call read, so <secret> is a placeholder, not the file's text. Do not write <secret> into a file or a command: the real line is still in the file, so edit around it."
+}
+[[ -n "$mask_log" && ( "$tool" == Write || "$tool" == Edit || "$tool" == Bash ) ]] && _no_placeholder "$tool"
 
 case "$tool" in
     Bash)                          (( git_only || gh_read )) || exit 0 ;;

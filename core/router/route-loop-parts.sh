@@ -36,7 +36,7 @@ _route_report_masked_reads() {
         warn "router: a read result was withheld: it could not be checked for secrets, so the model's turn was ended" >&2
         eb_emit_event "router.read.redacted" "result=withheld" "stage=${ZBUILD_CURRENT_STAGE:-}" 2>/dev/null || true
     fi
-    return 0
+    return "$withheld"
 }
 
 # ─── _route_loop_report_call <tier> <timeout_s> <envelope> ───────────────────

@@ -26,7 +26,7 @@ Each redaction emits `redaction.applied` with `size_before` and `size_after` (by
 
 ### §6 — File reads are fenced and checked
 
-A stage's file reads (Read, Grep, Glob) stay inside the places the call may read (ADR-003 §4). What a read returns is held to the same secret check (`scripts/lib/secret-patterns.sh`): each value it detects is redacted before the model sees it. A result that cannot be checked is withheld: the model's turn ends on it, and no read is allowed when the check cannot be loaded. The run says which happened, redacted or withheld (`router.read.redacted`).
+A stage's file reads (Read, Grep, Glob) stay inside the places the call may read (ADR-003 §4). What a read returns is held to the same secret check (`scripts/lib/secret-patterns.sh`): each value it detects is redacted before the model sees it. A result that cannot be checked is withheld: the model's turn ends on it, and no read is allowed when the check cannot be loaded. The run says which happened, redacted or withheld (`router.read.redacted`). A call whose read result was withheld fails, and a check that dies before it answers withholds the result. Once a read result of a call was redacted, the call cannot put the placeholder `<secret>` into any file but its notes file with Write or Edit, nor run a shell command that holds it: the real line is still in the file.
 
 ## Why
 
@@ -39,4 +39,4 @@ A secret sent to a model is published. Making redaction part of the call means n
 - §3 → `tests/unit/private-paths-test.sh` P4; `tests/unit/router-permissions-deny-test.sh`
 - §4 → `tests/unit/call-hook-test.sh` G1, G4
 - §5 → `tests/unit/core-redaction-test.sh`
-- §6 → `tests/unit/read-fence-test.sh`; `tests/unit/read-redact-test.sh`
+- §6 → `tests/unit/read-fence-test.sh`; `tests/unit/read-redact-test.sh` DSPLCW-1, DSPLCE-1, DSPLCB-1, DSWFLS-1, DSWFLL-1, DSDEAD-1
