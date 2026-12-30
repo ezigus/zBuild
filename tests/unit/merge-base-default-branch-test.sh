@@ -337,17 +337,26 @@ print_test_section "[MB-10] the change falls back to diff.patch with no baseline
 # per-run diff.patch takes over. Both directions are asserted so neither can
 # pass for free.
 
-# Negative: no baseline → the judge is pointed at the diff.patch.
-ART_NB="$TEST_TEMP_DIR/artifacts-no-baseline"; mkdir -p "$ART_NB"
+# Given — no baseline, a round's diff.patch, and a stage scratch
+ART_NB="$TEST_TEMP_DIR/artifacts-no-baseline"; mkdir -p "$ART_NB" "$TEST_TEMP_DIR/scratch-mb10"
 printf 'diff --git a/inc.sh b/inc.sh\n+INCREMENTAL_PATCH_SENTINEL\n' > "$ART_NB/diff.patch"
+export ZBUILD_STAGE_SCRATCH="$TEST_TEMP_DIR/scratch-mb10"
+# When — the change is described for a judge
 _cf=""; _cfp=""; zbuild_change_files_v _cf _cfp "$ART_NB/diff.patch" "$R_SHALLOW"
-assert_contains "[MB-10] unresolvable baseline → pointed at the incremental diff.patch" "$_cf" "$ART_NB/diff.patch"
+# Then — it is pointed at a copy of the patch in the stage scratch
+_named="$(grep -oE "$ZBUILD_STAGE_SCRATCH/[A-Za-z0-9_./-]+" <<< "$_cf" || true)"
+_named="${_named%%$'\n'*}"; _named="${_named%.}"
+assert_contains "[MB-10] unresolvable baseline → pointed at a patch in the stage scratch" "$_named" "$ZBUILD_STAGE_SCRATCH/"
+assert_eq "[MB-10] ...the incremental diff.patch's copy" "$(cat "$ART_NB/diff.patch")" "$(cat "$_named" 2>/dev/null)"
 assert_contains "[MB-10] ...told the files in it" "$_cf" "inc.sh"
 assert_eq "[MB-10] ...and no starting commit is claimed" "" "$_ZB_CHANGE_BASE"
+# Cleanup
+unset ZBUILD_STAGE_SCRATCH
 
-# Positive control: a resolvable baseline must still give the FULL branch: the
-# starting commit is the true merge-base, not HEAD~1 — a HEAD~1 basis would
-# omit the branch's earlier commit.
+# Given — a resolvable baseline and an empty patch
+# When — the change is described
+# Then — the full branch's, from the true merge-base, not HEAD~1
+# Positive control: a HEAD~1 basis would omit the branch's earlier commit.
 : > "$ART_NB/empty.patch"
 _cf=""; _cfp=""; zbuild_change_files_v _cf _cfp "$ART_NB/empty.patch" "$R_MASTER"
 assert_eq "[MB-10] resolvable baseline → the starting commit is the merge-base" "$EXPECT_MASTER" "$_ZB_CHANGE_BASE"

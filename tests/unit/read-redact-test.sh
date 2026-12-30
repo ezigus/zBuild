@@ -63,12 +63,30 @@ _o="$(_seen Read "$(_read_resp $'head\n'"$BEGIN"$'\n'"$BODY1"$'\n'"$BODY2")")"
 assert_eq "[#2660/DSMASK-1] a key with no END line is masked to the end" "$(_want "$(_read_resp $'head\n<secret>')")" "$_o"
 _o="$(_seen Read "$(_read_resp "one $GH two $GH2 three $AWS four")")"
 assert_eq "[#2660/DSMASK-1] every value in one string" "$(_want "$(_read_resp 'one <secret> two <secret> three <secret> four')")" "$_o"
-_o="$(_seen Read "$(_read_resp $'a\nPASS''WORD = "s3cretvalue tail words"\nAPI_''KEY=Zx9Qw8Er7Ty6\nz')")"
+_o="$(_seen Read "$(_read_resp $'a\nPASS'$'WORD = "s3cretvalue tail words"\nAPI_'$'KEY=Zx9Qw8Er7Ty6\nz')")"
 assert_contains "[#2660/DSMASK-1] a credential is masked" "$_o" "<secret>"
+_c="$(jq -r '.file.content' <<< "$_o" 2>/dev/null)"
+_lines=(); while IFS= read -r _l; do _lines+=("$_l"); done <<< "$_c"
+assert_eq "[#2660/DSMASK-1] masking a credential removes no line" "4" "${#_lines[@]}"
+assert_eq "[#2660/DSMASK-1] the line before a credential is as it was" "a" "${_lines[0]:-}"
+assert_eq "[#2660/DSMASK-1] the line after a credential is as it was" "z" "${_lines[3]:-}"
+assert_contains "[#2660/DSMASK-1] the first credential's name is kept" "${_lines[1]:-}" "PASSWORD"
+assert_contains "[#2660/DSMASK-1] the second credential's name is kept" "${_lines[2]:-}" "API_KEY"
+assert_eq "[#2660/DSMASK-1] nothing but the content changes" \
+    "$(jq -cS 'del(.file.content)' <<< "$(_read_resp x)")" "$(jq -cS 'del(.file.content)' <<< "$_o" 2>/dev/null)"
 for _v in s3cretvalue 'tail words' Zx9Qw8Er7Ty6; do
     if [[ "$_o" == *"$_v"* ]]; then assert_fail "[#2660/DSMASK-1] no part of a credential is left: $_v" "$_o"
     else assert_pass "[#2660/DSMASK-1] no part of a credential is left: $_v"; fi
 done
+# A JSON-style quoted key, and a value holding an escaped quote
+_o="$(_seen Read "$(_read_resp $'{\n  "api_''key": "Zx9Qw8Er7Ty6uI",\n  "pass''word": "abcd1234XY\\"EfGh1234tail",\n  "keep": 1\n}')")"
+_c="$(jq -r '.file.content' <<< "$_o" 2>/dev/null)"
+for _v in Zx9Qw8Er7Ty6uI abcd1234XY EfGh1234tail; do
+    if [[ -z "$_c" || "$_c" == *"$_v"* ]]; then assert_fail "[#2660/DSMASK-1] a quoted-key credential leaves no part: $_v" "$_c"
+    else assert_pass "[#2660/DSMASK-1] a quoted-key credential leaves no part: $_v"; fi
+done
+assert_contains "[#2660/DSMASK-1] ...the field after it is as it was" "$_c" $'\n  "keep": 1\n}'
+assert_contains "[#2660/DSMASK-1] ...and so is the line before it" "$_c" $'{\n  "api_key'
 _clean="$(_read_resp $'plain line\nsecrets are discussed here\ntoken: ${{ secrets.X }}')"
 assert_eq "[#2660/DSMASK-1] a result with no secret value is unchanged" "$(_want "$_clean")" "$(_seen Read "$_clean")"
 
@@ -194,7 +212,147 @@ assert_contains "[#2660/DSWHLD-1] a warning says a result was withheld" "$(_warn
 assert_contains_regex "[#2660/DSWHLD-1] ...a read's" "$(_warned withheld)" "[Rr]ead"
 _no_value DSWHLD-1 "withheld"
 # Cleanup
-rm -rf "${RF_MOCK:?}/badjq" "$RF_MOCK/post.json"
+rm -rf "${RF_MOCK:?}/badjq"
+
+# ── DSPLCW DSPLCE DSPLCB DSPLCK DSNOTE ──────────────────────────────────────
+export ZBUILD_STATE_DIR="$RF_T/state-pl"
+mkdir -p "$ZBUILD_STATE_DIR/artifacts/notes"
+W_PLUGIN="$(zb_rf_plugin writer 'read-files, edit-files, run-commands')"
+_notes=""; stage_notes_path_v _notes "$ZBUILD_STATE_DIR" writer
+_f="$RF_R/scripts/a.sh" _h1="$RF_R/scripts/holds.sh"
+echo 'key=<secret>' > "$_h1"
+
+_w() { jq -cn --arg f "$1" --arg c "$2" '{tool_name:"Write", tool_input:{file_path:$f, content:$c}}'; }
+_e() { jq -cn --arg f "$1" --arg o "$2" --arg n "$3" '{tool_name:"Edit", tool_input:{file_path:$f, old_string:$o, new_string:$n}}'; }
+_b() { jq -cn --arg c "$1" '{tool_name:"Bash", tool_input:{command:$c}}'; }
+# _asked <read content> <tool call>... — one model call: a read returns the
+# content, then the model asks for each tool call. Answers in $RF_MOCK/after-N.
+_asked() {
+    local content="$1"; shift
+    _post Read "$(_read_resp "$content")"
+    printf '%s\n' "$@" > "$RF_MOCK/after.jsonl"
+    rm -f "$RF_MOCK"/after-[0-9]*
+    ( zb_rf_call "$W_PLUGIN" ) >/dev/null 2>&1 || true
+}
+# _is <n> → allow, deny, or not-asked when the call never put question n.
+_is() {
+    [[ -f "$RF_MOCK/after-$1" ]] || { echo not-asked; return 0; }
+    local d; d="$(jq -r '.hookSpecificOutput.permissionDecision // "allow"' "$RF_MOCK/after-$1" 2>/dev/null)"
+    echo "${d:-allow}"
+}
+_told() {  # <tag> <n> — the reason: redacted from what was read, do not write it
+    local why; why="$(jq -r '.hookSpecificOutput.permissionDecisionReason // ""' "$RF_MOCK/after-$2" 2>/dev/null)"
+    assert_contains "[#2660/$1] the reason names the placeholder" "$why" "<secret>"
+    assert_contains_regex "[#2660/$1] ...says it was redacted" "$why" "[Rr]edact"
+}
+
+# Given — a read result of the call was redacted
+# When — the model asks to Write, Edit or run a command
+_asked "$_leak" \
+    "$(_w "$_f" 'key=<secret>')" \
+    "$(_w "$_h1" $'key=<secret>\nother=<secret>')" \
+    "$(_w "$RF_R/scripts/new.sh" '<secret>')" \
+    "$(_w "$_h1" $'key=<secret>\nmore')" \
+    "$(_e "$_f" 'new()' 'key=<secret>')" \
+    "$(_e "$_h1" 'key=<secret>' '<secret> <secret>')" \
+    "$(_e "$_h1" 'key=<secret>' 'name=<secret>')" \
+    "$(_b "sed -i 's/new/<secret>/' scripts/a.sh")" \
+    "$(_b 'ls scripts')" \
+    "$(_e "$_f" 'new()' 'newer()')" \
+    "$(_w "$_notes" 'saw key=<secret>')"
+# Then
+assert_eq "[#2660/DSPLCW-1] a Write adding the placeholder is refused" "deny" "$(_is 1)"
+_told DSPLCW-1 1
+assert_eq "[#2660/DSPLCW-1] a Write with one more placeholder than the file holds is refused" "deny" "$(_is 2)"
+assert_eq "[#2660/DSPLCW-1] a new file holding the placeholder is refused" "deny" "$(_is 3)"
+assert_eq "[#2660/DSPLCW-1] a Write keeping the file's own number is allowed" "allow" "$(_is 4)"
+assert_eq "[#2660/DSPLCE-1] an Edit adding the placeholder is refused" "deny" "$(_is 5)"
+_told DSPLCE-1 5
+assert_eq "[#2660/DSPLCE-1] an Edit with one more placeholder than it replaces is refused" "deny" "$(_is 6)"
+assert_eq "[#2660/DSPLCE-1] an Edit keeping the replaced text's number is allowed" "allow" "$(_is 7)"
+assert_eq "[#2660/DSPLCB-1] a command holding the placeholder is refused" "deny" "$(_is 8)"
+_told DSPLCB-1 8
+assert_eq "[#2660/DSPLCB-1] a command without it is allowed" "allow" "$(_is 9)"
+assert_eq "[#2660/DSPLCK-1] an Edit adding no placeholder is allowed" "allow" "$(_is 10)"
+assert_eq "[#2660/DSNOTE-1] the notes file may be written, placeholder and all" "allow" "$(_is 11)"
+
+# Given — a call in which nothing was redacted (after one that had a redaction)
+# When — the model asks for the same kinds of write
+_asked 'plain' "$(_w "$_f" 'key=<secret>')" "$(_e "$_f" 'new()' 'key=<secret>')" "$(_b 'echo "<secret>"')"
+# Then — allowed
+assert_eq "[#2660/DSPLCW-1] with nothing redacted, the Write is allowed" "allow" "$(_is 1)"
+assert_eq "[#2660/DSPLCE-1] with nothing redacted, the Edit is allowed" "allow" "$(_is 2)"
+assert_eq "[#2660/DSPLCB-1] with nothing redacted, the command is allowed" "allow" "$(_is 3)"
+# Cleanup
+rm -f "$RF_MOCK/after.jsonl" "$RF_MOCK"/after-[0-9]* "$_h1"
+unset ZBUILD_STATE_DIR
+
+# ── DSWFLS DSWFLL ───────────────────────────────────────────────────────────
+_loops_done() { grep -c '"loop\.complete"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true; }
+_bad_jq() { mkdir -p "$RF_MOCK/badjq"; printf '#!/usr/bin/env bash\nexit 5\n' > "$RF_MOCK/badjq/jq"; chmod +x "$RF_MOCK/badjq/jq"; }
+# Given — model calls whose read result could not be checked, and as the other
+# side calls whose read result was redacted
+# When — the CLI ends each successfully, its reply holding the done word
+_fresh; _post Read "$(_read_resp "$_leak")"
+_got=0; ( zb_rf_call "$R_PLUGIN" ) >/dev/null 2>&1 || _got=$?
+# Then
+assert_eq "[#2660/DSWFLS-1] a redacted read: the call succeeds" "0" "$_got"
+assert_contains "[#2660/DSWFLS-1] ...and its reply is the answer" "$(cat "$RF_MOCK/stdout" 2>/dev/null)" "OK"
+_fresh; _got=0; ( zb_rf_loop "$R_PLUGIN" ) >/dev/null 2>&1 || _got=$?
+assert_eq "[#2660/DSWFLL-1] a redacted read: the loop succeeds" "0" "$_got"
+assert_eq "[#2660/DSWFLL-1] ...and ends as done" "1" "$(_loops_done)"
+_bad_jq
+_fresh; rm -f "$RF_MOCK/stdout"
+_got=0; ( zb_rf_call "$R_PLUGIN" ) >/dev/null 2>&1 || _got=$?
+assert_gt "[#2660/DSWFLS-1] a withheld read: the router returns failure" "$_got" 0
+assert_file_exists "[#2660/DSWFLS-1] the CLI was called" "$RF_MOCK/calls"
+if grep -q 'OK' "$RF_MOCK/stdout" 2>/dev/null; then assert_fail "[#2660/DSWFLS-1] the reply is not handed back" "$(cat "$RF_MOCK/stdout")"
+else assert_pass "[#2660/DSWFLS-1] the reply is not handed back"; fi
+_fresh; _got=0; ( zb_rf_loop "$R_PLUGIN" ) >/dev/null 2>&1 || _got=$?
+assert_file_exists "[#2660/DSWFLL-1] the CLI was called" "$RF_MOCK/calls"
+assert_gt "[#2660/DSWFLL-1] a withheld read: the loop returns failure" "$_got" 0
+assert_eq "[#2660/DSWFLL-1] ...and does not end as done" "0" "$(_loops_done)"
+# Cleanup
+rm -rf "${RF_MOCK:?}/badjq"
+
+# ── DSDEAD ──────────────────────────────────────────────────────────────────
+# Given — a call with read-files, and a mask check whose process is killed: the
+# first jq it runs kills the hook (every process running tool-hook.sh) and
+# itself; later ones are the real jq
+mkdir -p "$RF_MOCK/badjq"
+cat > "$RF_MOCK/badjq/jq" <<KILL
+#!/usr/bin/env bash
+mark="$RF_MOCK/killed" real="$(command -v jq)"
+KILL
+cat >> "$RF_MOCK/badjq/jq" <<'KILL'
+[[ -e "$mark" ]] && exec "$real" "$@"
+: > "$mark"
+p=$PPID hooks=()
+while (( p > 1 )); do
+    while IFS= read -r -d '' a; do [[ "$a" == */tool-hook.sh ]] && { hooks=("$p" ${hooks[@]+"${hooks[@]}"}); break; }; done < "/proc/$p/cmdline"
+    p="$(awk '/^PPid:/ {print $2}' "/proc/$p/status")"
+done
+(( ${#hooks[@]} )) && kill -9 "${hooks[@]}"
+kill -9 $$
+KILL
+chmod +x "$RF_MOCK/badjq/jq"
+_fresh; _post Read "$(_read_resp "$_leak")"; : > "$RF_MOCK/answer"; rm -f "$RF_MOCK/killed"
+# When — the check dies before it answers
+( zb_rf_call "$R_PLUGIN" ) >/dev/null 2>&1 || true
+# Then — the turn is ended, and the run says the result was withheld
+assert_file_exists "[#2660/DSDEAD-1] the check was killed" "$RF_MOCK/killed"
+assert_eq "[#2660/DSDEAD-1] the hook answers that the turn is ended" "false" "$(jq -r '.continue' "$RF_MOCK/answer" 2>/dev/null)"
+assert_contains "[#2660/DSDEAD-1] the event says withheld" "$(_event_lines)" "withheld"
+assert_contains "[#2660/DSDEAD-1] the warning says withheld" "$(_warned withheld)" "withheld"
+# Given — a check that is not killed
+rm -rf "${RF_MOCK:?}/badjq"; _fresh
+# When
+( zb_rf_call "$R_PLUGIN" ) >/dev/null 2>&1 || true
+# Then — the turn goes on
+assert_contains "[#2660/DSDEAD-1] a check that answers: the result is replaced" "$(cat "$RF_MOCK/answer")" "updatedToolOutput"
+assert_eq "[#2660/DSDEAD-1] ...and the turn is not ended" "0" "$(grep -c '"continue"[[:space:]]*:[[:space:]]*false' "$RF_MOCK/answer" || true)"
+# Cleanup
+rm -f "$RF_MOCK/post.json" "$RF_MOCK/killed"
 
 cleanup_test_env
 print_test_results

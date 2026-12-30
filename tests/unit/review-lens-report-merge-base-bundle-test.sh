@@ -106,11 +106,17 @@ REPO2="$TEST_TEMP_DIR/repo2"; mkdir -p "$REPO2"
     printf 'x\n' > core/bar.sh
     git add core/bar.sh; git commit -q -m "only"
 )
-ART2="$TEST_TEMP_DIR/state2/artifacts"; mkdir -p "$ART2"
+# Given — a round's patch, no resolvable base, and a stage scratch
+ART2="$TEST_TEMP_DIR/state2/artifacts"; mkdir -p "$ART2" "$TEST_TEMP_DIR/scratch2"
 printf 'diff --git a/core/bar.sh b/core/bar.sh\n+FALLBACK_DIFF_PATCH\n' > "$ART2/diff.patch"
 zb_test_change_record "$ART2" > /dev/null
-_cf2="$(cd "$REPO2" && zbuild_change_files_v _c _f "$ART2/diff.patch" && printf '%s' "$_c")"
-assert_contains "MB4 no base → the judge is pointed at diff.patch" "$_cf2" "$ART2/diff.patch"
+# When — the change is described for a judge
+_cf2="$(cd "$REPO2" && ZBUILD_STAGE_SCRATCH="$TEST_TEMP_DIR/scratch2" zbuild_change_files_v _c _f "$ART2/diff.patch" && printf '%s' "$_c")"
+# Then — it is pointed at a copy of the patch in the stage scratch
+_named="$(grep -oE "$TEST_TEMP_DIR/scratch2/[A-Za-z0-9_./-]+" <<< "$_cf2" || true)"
+_named="${_named%%$'\n'*}"; _named="${_named%.}"
+assert_contains "MB4 no base → the judge is pointed at a patch in the stage scratch" "$_named" "$TEST_TEMP_DIR/scratch2/"
+assert_eq "MB4 ...the diff.patch's copy" "$(cat "$ART2/diff.patch")" "$(cat "$_named" 2>/dev/null)"
 assert_contains "MB4 ...and the files in it" "$_cf2" "core/bar.sh"
 
 cleanup_test_env
