@@ -83,12 +83,16 @@ zb_stage_hold_v() {
 # (ZBUILD_ROUTE_CALL) writes in one type only: a record of it that names no
 # type is of that one, nothing assumed; with more than one it is refused.
 zb_call_sole_types_v() {
-    local -n _zcs="$1"; local _k _al _j=""; _zcs="{}"
+    local -n _zcs="$1"; local _k _f _t _n _one _j="" _c="${ZBUILD_ROUTE_CALL:-main}"; _zcs="{}"
     [[ -n "$2" ]] || return 0
     _zb_ct_load "$2"
     for _k in ${_ZB_CT[$2|kinds]}; do
-        zb_call_types_list_v _al "$2" "$_k" "${ZBUILD_ROUTE_CALL:-main}"
-        [[ -n "$_al" && "$_al" != *[\ ,]* ]] && _j+="${_j:+,}\"$_k\":\"$_al\""
+        _n=0 _one=""
+        for _f in "${!_ZB_CT[@]}"; do
+            [[ "$_f" == "$2|$_k."* ]] || continue
+            _t="${_f#"$2|$_k."}"; zb_call_type_ok "$2" "$_k" "$_t" "$_c" && { _n=$((_n + 1)); _one="$_t"; }
+        done
+        (( _n == 1 )) && _j+="${_j:+,}\"$_k\":\"$_one\""
     done
     _zcs="{$_j}"
 }

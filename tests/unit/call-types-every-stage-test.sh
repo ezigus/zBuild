@@ -23,8 +23,10 @@
 #     whose finding has a type its call does not write costs only that line,
 #     asked about with the types the call does write
 # CT4 [change] every call a stage file lists names its hold (holds:), and that
-#     real hold, given a record of each type the call is shown, with and
-#     without a quote, never judges the type itself: what it keeps keeps the
+#     real hold, handed what its stage hands it (a record it was shown, the
+#     issue's text, a check it knows) and given a record of each type the call
+#     is shown, with and without a quote, keeps some for every call, its
+#     check's included, and never judges the type itself: what it keeps keeps the
 #     type the reply wrote (or one only the stage's code writes), and nothing
 #     it refuses says the record is of another type
 # CT5 [change] every stage that raises findings raises a problem with a record
@@ -172,7 +174,15 @@ _holds_v() {
         elif [[ -n "$_in" && "$_l" =~ ^[^\ #] ]]; then _in=""; fi
     done < "$2"
 }
-_bad=""; _held=0; _writing=(); : > "$TEST_TEMP_DIR/kept"
+# Each call is handed what its hold reads, as its stage hands it: a record it
+# was shown (XXREF-1, or intake's own requirement), the issue's text, and a
+# check its stage knows.
+declare -F zb_test_issue_texts >/dev/null 2>&1 || source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+D4="$TEST_TEMP_DIR/ct4"; mkdir -p "$D4"
+zb_test_issue_texts "$D4" '{"number":1,"title":"a claim","body":"a claim"}' > /dev/null
+_rqi=""; ZBUILD_CURRENT_STAGE=intake zb_rec_new_v _rqi "$D4/intake-output.json" intake requirement RQFLAG "a claim" '{"source": ["HYTEXT-1:2"]}' > /dev/null
+declare -A CHK=([design]=contradicts [test-author]=corresponds)
+_bad=""; _held=0; : > "$TEST_TEMP_DIR/kept"; : > "$TEST_TEMP_DIR/tried"
 for _s in "${STAGES[@]}"; do
     _m=""; _inputs_stage_manifest_v _m "$_s" "$REPO_ROOT/plugins"
     _cl=""; manifest_calls_v _cl "$_m"; [[ -n "$_cl" ]] || continue
@@ -189,12 +199,15 @@ for _s in "${STAGES[@]}"; do
             set +u; cd "$TEST_TEMP_DIR" || exit 1
             # shellcheck disable=SC1090
             source "$REPO_ROOT/${_h% *}" || { echo "$_s $_c: ${_h% *} does not load"; exit 0; }
-            export ZBUILD_ROUTE_CALL="$_c" ZBUILD_CURRENT_STAGE="$_s"
+            export ZBUILD_ROUTE_CALL="$_c" ZBUILD_CURRENT_STAGE="$_s" _BSJ_IDS=" XXREF-1 " _TCK_IDS=" XXREF-1 " _DVAL_PARTS="XXREF-1" \
+                _IREQ_FILE="$D4/intake-output.json" _IRC_REC="$D4/intake-output.json" _IRC_SHOWN="$_rqi" _IREQ_TEXTS="$D4/hydrate-output.json" _IRC_TEXTS="$D4/hydrate-output.json"
+            _ab=XXREF-1; [[ "$_s" == intake ]] && _ab="$_rqi"; _ck="${CHK[$_s]:-$_c}"
             while IFS=. read -r _k _t; do
                 [[ -n "$_t" ]] || continue
                 _oth=""; for _key in "${!_d[@]}"; do [[ "$_key" =~ ^type\.$_k\.([a-z0-9-]+)\.description$ && "${BASH_REMATCH[1]}" != "$_t" ]] && _oth+="${_oth:+|}${BASH_REMATCH[1]}"; done
                 for _q in ',"quote":"code: a.sh | x"' ',"quote":"issue: a claim"' ''; do
-                    _ops="[{\"op\":\"new\",\"kind\":\"$_k\",\"code\":\"XXTYPE\",\"text\":\"one reading, or another; ASSUMED: one reading — ACCEPTED IF: it holds\",\"line\":4,\"fields\":{\"type\":\"$_t\",\"about\":\"XXREF-1\",\"fix\":\"$_fx\",\"severity\":\"high\",\"introduced\":true,\"outcome\":\"no case of it happens\",\"trigger\":\"a real run\",\"confirm_by\":\"run it\",\"check\":\"$_c\",\"step\":\"DSSTEP-1\"$_q}}]"
+                    _a="$_ab"; [[ "$_t" == missing ]] && _a=""; echo "$_s $_c" >> "$TEST_TEMP_DIR/tried"
+                    _ops="[{\"op\":\"new\",\"kind\":\"$_k\",\"code\":\"XXTYPE\",\"text\":\"one reading, or another; ASSUMED: one reading — ACCEPTED IF: it holds\",\"line\":4,\"fields\":{\"type\":\"$_t\"${_a:+,\"about\":\"$_a\"},\"fix\":\"$_fx\",\"severity\":\"high\",\"introduced\":true,\"outcome\":\"no case of it happens\",\"trigger\":\"a real run\",\"confirm_by\":\"run it\",\"check\":\"$_ck\",\"step\":\"DSSTEP-1\"$_q}}]"
                     _ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
                     "${_h#* }" "$_ops" > /dev/null 2>&1 || { echo "$_s $_c: $_k.$_t: its hold could not read it"; continue; }
                     _kt="$(jq -r '.[] | select(.line == 4 and .op == "new") | .fields.type // ""' <<< "$_ZB_REC_HOLD_OPS" 2>/dev/null)"
@@ -206,17 +219,18 @@ for _s in "${STAGES[@]}"; do
             done <<< "$_sh"
             exit 0
         )"$'\n'
-        (( ++_held )); [[ "$_c" == check || "$_c" == coverage ]] || _writing+=("$_s $_c")
+        (( ++_held ))
     done <<< "$_cl"
     unset _d
 done
 assert_eq "[CT4] every call names its hold, and none judges the type the reply wrote" "" "$(grep -v '^$' <<< "$_bad")"
 assert_eq "[CT4] ...over every call of every stage that makes model calls" "yes" "$( (( _held >= 20 )) && echo yes || echo no)"
 # A hold that refuses a record for another reason never shows what it does to
-# the type: the records above are whole enough that every writing call's hold
-# keeps some (a check call takes only statuses on what it was shown).
-_unkept=""; for _cc in "${_writing[@]}"; do grep -q "^$_cc " "$TEST_TEMP_DIR/kept" 2>/dev/null || _unkept+=" $_cc"; done
-assert_eq "[CT4] ...each writing call's hold keeps records, so what it does to their type is seen" "" "${_unkept# }"
+# the type: the records above, with what each call is handed, are whole enough
+# that every call's hold keeps some, its check's included.
+_unkept=""; while IFS= read -r _cc; do grep -q "^$_cc " "$TEST_TEMP_DIR/kept" 2>/dev/null || _unkept+=" $_cc"; done < <(sort -u "$TEST_TEMP_DIR/tried")
+assert_eq "[CT4] ...each call's hold keeps records, its check's included, so what it does to their type is seen" "" "${_unkept# }"
+assert_eq "[CT4] ...over every check call that is shown a type" "yes" "$( (( $(grep -cE ' (check|coverage|repo)$' < <(sort -u "$TEST_TEMP_DIR/tried")) >= 5 )) && echo yes || echo no)"
 assert_eq "[CT4] ...most records of the types those calls write are kept" "yes" "$( (( $(sort -u "$TEST_TEMP_DIR/kept" 2>/dev/null | wc -l) >= 40 )) && echo yes || echo no)"
 
 # ── CT5 ──────────────────────────────────────────────────────────────────────
