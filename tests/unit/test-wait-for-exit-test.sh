@@ -11,6 +11,11 @@
 # [#2639/SPEC-3] a process that ends on the signal: 128 + the signal comes back
 # [#2639/SPEC-3] a process that ignores the signal: 124 within the limit, and
 #                it and everything under it are gone
+# [#2903/SPEC-1] a run in a group of its own (set -m) whose first process exits
+#                while another is still cleaning up: it returns only once the
+#                whole group has ended, with the leader's status
+# [#2903/SPEC-2] such a run that outlives the limit: 124, and the whole group
+#                is gone
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -69,6 +74,49 @@ if started "$_m"; then
 else
     zb_test_kill_tree "$_p"; assert_fail "[#2639/SPEC-3] the fixture started" "no start marker"
 fi
+
+print_test_section "a run in a group of its own whose first process exits first"
+# The run is a group (set -m): a leader that ends on the signal, and a member
+# that cleans up on it for a while (as a script's EXIT trap gives up a claim)
+# and names itself in a file. The check comes after the whole run has ended.
+_run="$TEST_TEMP_DIR/run.sh"
+cat > "$_run" <<'EOF'
+m="$1"
+member() { echo "$BASHPID" > "$m.member"; touch "$m"; while :; do sleep 0.05; done; }
+case "$2" in
+    clean)  ( trap 'sleep 0.3; touch "$m.cleaned"; exit 0' TERM; member ) & ;;
+    ignore) ( trap '' TERM; member ) & ;;
+esac
+while [[ ! -e "$1" ]]; do sleep 0.05; done
+while :; do sleep 0.05; done
+EOF
+_m="$TEST_TEMP_DIR/group.started"
+set -m; bash "$_run" "$_m" clean & _p=$!; set +m
+if started "$_m"; then
+    kill -TERM -- -"$_p" 2>/dev/null
+    _rc=0; wait_for_exit "$_p" 200 0.05 || _rc=$?
+    assert_eq "[#2903/SPEC-1] the leader's status comes back" "143" "$_rc"
+    assert_eq "[#2903/SPEC-1] it returns only once the member has cleaned up" "yes" "$([[ -e "$_m.cleaned" ]] && echo yes || echo no)"
+else
+    assert_fail "[#2903/SPEC-1] the fixture started" "no start marker"
+fi
+kill -KILL -- -"$_p" 2>/dev/null  # whatever is left of the group, on a red run too
+
+print_test_section "a run in a group of its own that outlives the limit"
+# The member ignores TERM and is no longer the leader's child once the leader
+# is gone, so only the group reaches it.
+_m="$TEST_TEMP_DIR/ignore-group.started"
+set -m; bash "$_run" "$_m" ignore & _p=$!; set +m
+if started "$_m"; then
+    _member="$(cat "$_m.member")"
+    kill -TERM -- -"$_p" 2>/dev/null
+    _rc=0; wait_for_exit "$_p" 40 0.05 || _rc=$?
+    assert_eq "[#2903/SPEC-2] 124 comes back once the limit passes" "124" "$_rc"
+    assert_eq "[#2903/SPEC-2] the member is gone too" "gone" "$(kill -0 "$_member" 2>/dev/null && echo alive || echo gone)"
+else
+    assert_fail "[#2903/SPEC-2] the fixture started" "no start marker"
+fi
+kill -KILL -- -"$_p" 2>/dev/null  # whatever is left of the group, on a red run too
 
 cleanup_test_env
 print_test_results
