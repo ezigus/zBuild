@@ -54,10 +54,8 @@ When the issue says not to do something, decide which it is:
 Copy each requirement from the issue as it is written, whole sentences, never
 a paraphrase or a part of a sentence.
 
-When a requirement refers to another of the issue's items by the issue's own
-name for it (R1, R1–R5), write the id of the requirement it means instead, for
-each one it means: the records are read on their own, without the issue's
-names.
+When a sentence refers to another of the issue's items by the issue's own name
+for it (R1, R1–R5), copy it as written all the same: no requirement names the issue's items, so it is raised for the issue's author to reword, and the run stops.
 
 Your records from earlier runs are under Records. They are a
 starting point, not the whole issue: read the whole issue for every requirement
@@ -149,9 +147,6 @@ answers it, or it is not needed, close it. $_c
 Leave it as it is while it stands.
 
 ${_q}
-
-A requirement that names another of the issue's items by the issue's own name
-for it (R1, R1–R5), not by the ids of the requirements it means, is misread.
 
 Read the issue literally, not charitably: a listed requirement narrower than the issue's words —
 fewer of its cases, a weaker condition, some of its files — misses the rest. Name what it misses as

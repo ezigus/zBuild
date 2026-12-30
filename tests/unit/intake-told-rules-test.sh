@@ -10,8 +10,8 @@
 # TR1 [change] the check is told, by id, each record it owes a status; it is
 #              offered LOOP_COMPLETE alone only when it owes none
 # TR2 [change] the writing call's rules: a source, a part the issue has, a
-#              limit in the issue's words, the requirement's id for the issue's
-#              own item name, a check's finding answered by its id, rejudge
+#              limit in the issue's words, a check's finding answered by its
+#              id (an item label is no refusal: intake-reply-form IR16), rejudge
 #              intake's own, what the writing call does, a limit kept while the
 #              issue states it, the issue's own words, a question's quote and
 #              ASSUMED, how its own question is closed
@@ -91,7 +91,6 @@ print_test_section "TR2: the writing call's rules"
 _row_w TR2 $'RQFLAG: open — Add a --flag option.' "source: <each part it came from, as labelled, comma separated>"
 _row_w TR2 $'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:9' "a source names only parts the issue has"
 _row_w TR2 $'RQCODE: open — Keep the exit code\nsource: HYTEXT-1:4\nlimit: true' "never a paraphrase or a part of a sentence"
-_row_w TR2 $'RQSEER: open — See R1 above.\nsource: HYTEXT-1:5' "write the id of the requirement it means instead"
 _row_w TR2 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: Print its value when set.' \
     "the writing call answers it by its id"
 _row_w TR2 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1' \

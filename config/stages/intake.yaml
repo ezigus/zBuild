@@ -40,6 +40,11 @@ records:
         raise_when: "never"
         fields: [about, fix, quote]
         quotes: [issue]
+      names-item:
+        description: "a sentence of the issue that names another of its items by its label, which no requirement can copy: its author must reword it"
+        raise_when: "never"
+        fields: [about, fix, quote]
+        quotes: [issue]
       missing:
         description: "a requirement or limit the issue states that your list misses, quoting the issue's words for it"
         raise_when: "never"

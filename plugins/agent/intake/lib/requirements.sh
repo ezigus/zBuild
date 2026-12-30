@@ -76,7 +76,7 @@ _ireq_input_fp_v() {
 _intake_requirements_take() {
     local file="$2" issue texts _o
     _IREQ_TEXTS="${3:-}"
-    _INTAKE_REQ_OUTCOME=""; _INTAKE_REQ_CHANGES=""; _INTAKE_REQ_NOTES=""; _INTAKE_REQ_WHY=""; _INTAKE_REQ_WROTE=""; _INTAKE_REQ_KEPT=""; _INTAKE_REQ_META="{}"
+    _INTAKE_REQ_OUTCOME=""; _INTAKE_REQ_LABELLED=""; _INTAKE_REQ_CHANGES=""; _INTAKE_REQ_NOTES=""; _INTAKE_REQ_WHY=""; _INTAKE_REQ_WROTE=""; _INTAKE_REQ_KEPT=""; _INTAKE_REQ_META="{}"
     # The issue's texts (#2678; hydrate's, audit D2/D3): their parts, by id.
     texts="$(jq -c "$ZB_ISSUE_TEXT_JQ"'{texts: [.records[]? | select(it_current) | {id, parts: .fields.parts}]}' "${_IREQ_TEXTS:-/dev/null}" 2>/dev/null)"
     [[ -n "$texts" ]] || texts='{"texts":[]}'
@@ -107,7 +107,11 @@ _intake_requirements_take() {
     _wmsg="$(_ireq_rejudge_write "$file" "$_IREQ_TEXTS" 2>&1)" || _wrc=$?
     (( _wrc == 0 )) || { _ireq_broken "$_wrc" "$file" "$_wmsg"; return 1; }
     _INTAKE_REQ_WROTE=1   # the records now hold this try's texts (plugin.sh)
-    _ireq_take write "$file" "$issue" || return 1
+    _ireq_labels_close "$file" "$issue" || { _ireq_broken 1 "$file" "its findings about item labels could not be closed"; return 1; }
+    _ZB_REC_HOLD_X=(); _ireq_take write "$file" "$issue" || return 1
+    # A sentence naming an item label is no requirement: its finding stops the run (ADR-068 §6).
+    _INTAKE_REQ_LABELLED="${_ZB_REC_HOLD_X[6]:-}"
+    [[ -z "$_INTAKE_REQ_LABELLED" ]] || return 0
     _ireq_take check "$file" "$issue" || return 1
     # F15: the check never changes the list. What it finds, the writing call
     # fixes on a second turn, and the check judges again; still found, the try

@@ -36,6 +36,13 @@ source "$_INTAKE_DIR/lib/repo-check.sh"
 source "$_INTAKE_ROOT/scripts/lib/stage-result.sh"
 
 # ─── result writer (contract 3, #2366) ───────────────────────────────────────
+# _intake_labelled_result <art_dir> <why> — an issue sentence names an item by
+# its label: intake's finding stops the run (ADR-068 §6), and its result says why.
+_intake_labelled_result() {
+    _INTAKE_REQ_META='{"input_fp":null}' _intake_write_result "$1" fail "$2" "{}" || return 1
+    stage_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "intake" "fail" "$2" ""
+}
+
 # _intake_write_result <art_dir> <outcome> <reason> [data-json]
 # One outcome from the engine's list (stage_result_write). There is no fallback
 # directory: the engine names the artifact dir, and a result that cannot be
@@ -271,6 +278,8 @@ _intake_run_inner() {
             return 1
         fi
         warn "intake_run: could not write $_art/intake-output.json — later stages judge the issue text alone"
+    elif [[ -n "$fetched_ok" && -n "$_art" && -n "${_INTAKE_REQ_LABELLED:-}" ]]; then
+        _intake_labelled_result "$_art" "$_INTAKE_REQ_LABELLED"; return
     elif [[ -n "$fetched_ok" && -n "$_art" ]]; then
         _req_written=1
     elif [[ -z "$issue" || "$issue" == 0 ]] && [[ -n "$_art" ]]; then

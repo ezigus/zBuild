@@ -18,10 +18,10 @@
 #              limit: true; a line in the old form (REQUIREMENT: …) is a form
 #              problem, asked again
 # IR3 [change] each new requirement, from either call, is held to intake's
-#              rules: its source names parts the issue has, it names none of
-#              the issue's own items (R1) — asked again once, naming each, then
-#              unusable; not the issue's own words, a limit as any other —
-#              asked again once, then kept and noted
+#              rules: its source names parts the issue has — asked again
+#              once, naming it, then unusable (an item label: IR16); not the
+#              issue's own words, a limit as any other — asked again once,
+#              then kept and noted
 # IR13 [change] (#2887) a requirement left out for a line the reader cannot use
 #              is noted as left out, never as kept
 # IR12 [change] (#2678) an edit is held as a creation is: a requirement made a
@@ -53,6 +53,13 @@
 #              intake goes on
 # IR15 [change] a source written as a record is shown (with its list marker,
 #              [1] HYTEXT-1:2) is the source it names
+# IR16 [change] an issue sentence that names another of its items by its label
+#              (R1) cannot become a requirement: the first reply that writes it
+#              ends the take, asking nothing again and calling no check; intake
+#              raises a finding whose words name the sentence and the label, for
+#              the issue's author (its fix a kind only the author can settle,
+#              waiting on intake), and its reason says so; a later run on the
+#              reworded issue closes it
 # IR8 [change] nothing builds or reads a list: the summary and what changed
 #              are drawn from the records; the stop word alone changes nothing
 set -uo pipefail
@@ -131,7 +138,7 @@ assert_eq "[IR2] a line in the old form is asked again, naming it; the record-fo
     "$_r|$(_asks 'Your job: list every requirement')|$(grep -qF 'line 1: not in the form' <<< "$(_prompt 2)" && echo yes || echo no)|$(_rec '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$A2")"
 
 # ── IR3 ──────────────────────────────────────────────────────────────────────
-W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:9\n\nRQCODE: open — Keep the exit code\nsource: HYTEXT-1:4\nlimit: true\n\nRQSEER: open — See R1 above.\nsource: HYTEXT-1:5')
+W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:9\n\nRQCODE: open — Keep the exit code\nsource: HYTEXT-1:4\nlimit: true')
 C=('LOOP_COMPLETE')
 A3="$TEST_TEMP_DIR/a3"; _r="$(_go "$A3")"
 _p2="$(_prompt 2)"
@@ -139,7 +146,6 @@ assert_eq "[IR3] still against intake's rules after the one re-ask: unusable, no
     "$_r|$(_rec '[.records[] | select(.kind == "requirement")] | length' "$A3")"
 assert_contains "[IR3] ...a part the issue does not have is named" "$_p2" "RQFLAG names HYTEXT-1:9, which the issue does not have"
 assert_contains "[IR3] ...a limit not in the issue's words, as any requirement" "$_p2" "RQCODE is not in the issue's words"
-assert_contains "[IR3] ...the issue's own item name" "$_p2" "RQSEER writes R1, the issue's own name for one of its items"
 A12="$TEST_TEMP_DIR/a12"; cp -R "$A1" "$A12"
 W=($'RQFLAG-1: open — Add a --flag option.\nlimit: true'); C=('LOOP_COMPLETE')
 _r="$(_go "$A12" "$ISSUE2")"
@@ -237,6 +243,31 @@ assert_eq "[IR14] a question the check writes as shown is kept, and intake goes 
     "$_r|$(_rec '.records[] | select(.id == "RQCKQ-1") | "\(.fields.type)|\(.state)"' "$A14")"
 assert_eq "[IR15] a source written as a record is shown, its list marker in front, names that part" "HYTEXT-1:2" \
     "$(_rec '.records[] | select(.id == "RQFLAG-1") | .fields.source | join(",")' "$A14")"
+
+# ── IR16 ─────────────────────────────────────────────────────────────────────
+W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQSEER: open — See R1 above.\nsource: HYTEXT-1:5')
+C=('LOOP_COMPLETE')
+A16="$TEST_TEMP_DIR/a16"; _r="$(_go "$A16"; printf '|%s' "${_INTAKE_REQ_LABELLED:-}")"
+_why16="the issue's sentence \"See R1 above.\" names another item by its label (R1): reword it to say what it means"
+assert_eq "[IR16] a sentence naming an item label ends intake after one writing call: no ask again, no check" "0||1|0|$_why16" \
+    "${_r%%|*}|$(cut -d'|' -f2 <<< "$_r")|$(_asks 'Your job: list every requirement')|$(_asks 'Your job: check the list')|${_r#*|*|}"
+assert_eq "[IR16] ...intake raises a finding for the issue's author: its words name the sentence and the label" "open|names-item|requirement|HYTEXT-1|$_why16" \
+    "$(_rec '[.records[] | select(.fields.type == "names-item")][0] | "\(.state)|\(.fields.type)|\(.fields.fix)|\(.fields.about)|\(.text)"' "$A16")"
+_au16="$( zb_records_makers_v ZBUILD_RECORDS_MAKERS "$REPO_ROOT/plugins" hydrate intake design; _a=""
+    zb_records_author_v _a requirement HYTEXT-1; printf '%s' "$_a" )"
+assert_eq "[IR16] ...its fix is a kind only the author settles (flagged: needs you)" "1" "$_au16"
+_intake_labelled_result "$A16" "${_r#*|*|}" 2>/dev/null
+assert_eq "[IR16] ...intake's result says why, naming the sentence and the label" "fail|$_why16" \
+    "$(jq -r '"\(.outcome)|\(.reason)"' "$A16/intake-output.json")"
+assert_contains "[IR16] the writing call is told such a sentence is copied as written, for the issue's author to reword" "$(_prompt 1)" \
+    "copy it as written all the same: no requirement names the issue's items, so it is raised for the issue's author to reword, and the run stops"
+assert_eq "[IR16] ...and no call is told to write a requirement's id in its place, or that such a sentence is misread" "no" \
+    "$(grep -qE "write the id of the requirement it means instead|not by the ids of the requirements it means, is misread" "$P" && echo yes || echo no)"
+ISSUE16="$(jq -c '.body = "- R1: Add a --flag option.\n\nPrint its value when set.\n\n- Do not change the exit code\n\nSee the flag above."' <<< "$ISSUE")"
+W=('LOOP_COMPLETE'); C=('LOOP_COMPLETE')
+_go "$A16" "$ISSUE16" > /dev/null
+assert_eq "[IR16] a later run on the reworded issue closes the finding" "closed" \
+    "$(_rec '[.records[] | select(.fields.type == "names-item")][0].state' "$A16")"
 
 print_test_results
 exit $((FAIL > 0))
