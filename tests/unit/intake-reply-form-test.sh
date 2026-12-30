@@ -18,15 +18,15 @@
 #              limit: true; a line in the old form (REQUIREMENT: …) is a form
 #              problem, asked again
 # IR3 [change] each new requirement, from either call, is held to intake's
-#              rules: its source names parts the issue has, a limit starts
-#              "Do not" or "Never", it names none of the issue's own items
-#              (R1) — asked again once, naming each, then unusable; not the
-#              issue's own words — asked again once, then kept and noted
+#              rules: its source names parts the issue has, it names none of
+#              the issue's own items (R1) — asked again once, naming each, then
+#              unusable; not the issue's own words, a limit as any other —
+#              asked again once, then kept and noted
 # IR13 [change] (#2887) a requirement left out for a line the reader cannot use
 #              is noted as left out, never as kept
 # IR12 [change] (#2678) an edit is held as a creation is: a requirement made a
-#              limit by a later reply (limit: true under its line) is held to
-#              the limit's rule — asked again once, naming it, then unusable
+#              limit by a later reply (limit: true under its line), its words
+#              the issue's, is taken as a new limit in those words would be
 # IR4 [change] a removal moves a record to removed with its why; a limit is
 #              removed only once the issue no longer states its words; new
 #              words for a held requirement are a change that starts it over
@@ -133,14 +133,13 @@ _p2="$(_prompt 2)"
 assert_eq "[IR3] still against intake's rules after the one re-ask: unusable, nothing of it written" "1|unusable|0" \
     "$_r|$(_rec '[.records[] | select(.kind == "requirement")] | length' "$A3")"
 assert_contains "[IR3] ...a part the issue does not have is named" "$_p2" "RQFLAG names HYTEXT-1:9, which the issue does not have"
-assert_contains "[IR3] ...a limit that does not say what the change must not do" "$_p2" "RQCODE is a limit, and a limit starts \"Do not\""
+assert_contains "[IR3] ...a limit not in the issue's words, as any requirement" "$_p2" "RQCODE is not in the issue's words"
 assert_contains "[IR3] ...the issue's own item name" "$_p2" "RQSEER writes R1, the issue's own name for one of its items"
 A12="$TEST_TEMP_DIR/a12"; cp -R "$A1" "$A12"
 W=($'RQFLAG-1: open — Add a --flag option.\nlimit: true'); C=('LOOP_COMPLETE')
 _r="$(_go "$A12" "$ISSUE2")"
-assert_eq "[IR12] a requirement made a limit by a later reply: unusable after the one re-ask, not a limit" "1|unusable|null" \
-    "$_r|$(_rec '.records[] | select(.id == "RQFLAG-1") | .fields.limit' "$A12")"
-assert_contains "[IR12] ...the limit's rule named" "$(_prompt 2)" "RQFLAG-1 is a limit, and a limit starts \"Do not\""
+assert_eq "[IR12] a requirement made a limit by a later reply, in the issue's words: taken at once, a limit" "0||true|1" \
+    "$_r|$(_rec '.records[] | select(.id == "RQFLAG-1") | .fields.limit' "$A12")|$(_asks 'Your job: list every requirement')"
 W=($'RQFLAG: open — Add a flag that prints\nsource: HYTEXT-1:2')
 C=('LOOP_COMPLETE')
 A3b="$TEST_TEMP_DIR/a3b"; _r="$(_go "$A3b")"

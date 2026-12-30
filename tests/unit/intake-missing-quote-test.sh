@@ -29,8 +29,8 @@
 # M7 [change] the check is told what the issue's words are: whole sentences,
 #             never a paraphrase or a part of one (the quote of a missing
 #             finding, F15)
-# M6 [guard]  a LIMIT line ("Do not …", which the issue may not write) is not
-#             held to the issue's words
+# M6 [change] a limit is held to the issue's words as any requirement is: one
+#             copied as written passes, one reworded ("Do not …") is asked again
 # M8 [change] a sentence the issue hard-wraps over two lines is one sentence:
 #             the whole of it passes; the part after its colon does not
 # M9 [change] a list item's sub-bullets are part of the item: the item with its
@@ -151,10 +151,13 @@ assert_eq "[M5] the list's ids in place of the issue's item names pass" "pass" "
 assert_eq "[M5] ...on the first answer" "2" "$CALLS"
 
 # ── M6 ───────────────────────────────────────────────────────────────────────
+_w $'RQNMC: open — There is no machine name in the label.\nsource: HYTEXT-1:3\nlimit: true'
+_intake
+assert_eq "[M6] a limit copied as the issue writes it passes" "pass" "$OUTCOME"
+assert_eq "[M6] ...on the first answer" "2" "$CALLS"
 _w $'RQNMC: open — Do not put a machine name in the label\nsource: HYTEXT-1:3\nlimit: true'
 _intake
-assert_eq "[M6] a limit's \"Do not\" line is not held to the issue's words" "pass" "$OUTCOME"
-assert_eq "[M6] ...on the first answer" "2" "$CALLS"
+assert_eq "[M6] a limit reworded (\"Do not …\") is asked again, as any requirement not in the issue's words" "3" "$CALLS"
 
 # ── M8–M13: the comparison itself ────────────────────────────────────────────
 # _in <name> <expect: in|out> <text> <issue>

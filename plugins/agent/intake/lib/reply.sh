@@ -7,9 +7,9 @@
 # hold them, and intake's own open records drawn by the shared renderer. Its
 # reply is read by the shared parser and written by zb_rec_reply_take; intake's
 # rules are its hook (_ireq_hold), the same for both calls:
-#   - a new requirement names parts the issue has (source), a limit starts
-#     "Do not" or "Never", none names one of the issue's own items (R1); not
-#     the issue's own words is asked again once, then kept and noted;
+#   - a new requirement names parts the issue has (source), none names one of
+#     the issue's own items (R1); not the issue's own words, a limit as any
+#     other, is asked again once, then kept and noted;
 #   - a question is a finding with the issue's words quoted (quote:) and the
 #     reading it took (ASSUMED:); intake fills its type, fix and about; one
 #     in the wrong form is asked again once, then left out and noted;
@@ -193,11 +193,8 @@ _ireq_hold() {
               ($o.fields.source // []) as $src
               | if ($src | length) == 0 then .hard += ["line \($o.line): \($o.code) does not say which part of the issue it came from: source: <each part it came from, as labelled, comma separated>"]
                 elif any($src[]; . as $s | $refs | index($s) | not) then .hard += ["line \($o.line): \($o.code) names \([$src[] | select(. as $s | $refs | index($s) | not)] | join(", ")), which the issue does not have: a source names only parts the issue has"]
-                elif $o.fields.limit == true and (($o.text | ascii_downcase | test("^(do not|don.t|never)\\s")) | not) then
-                  .hard += ["line \($o.line): \($o.code) is a limit, and a limit starts \"Do not\" or \"Never\": say what the change must not do"]
                 elif (named($o.text) | length) > 0 then .hard += ["line \($o.line): \($o.code) writes \(named($o.text) | join(", ")), the issue'"'"'s own name for one of its items: write the id of the requirement it means instead"]
-                # A limit ("Do not …") is in the words of the change, which the issue may not write.
-                else .ops += [$o] | if $o.fields.limit == true then . else .words += [{code: $o.code, text: $o.text}] end end
+                else .ops += [$o] | .words += [{code: $o.code, text: $o.text}] end
             # A question in the wrong form is left out, and asked again once
             # (soft): a bad question never stops intake (#2571).
             elif $o.op == "new" and ($o | rec_isfinding) then
@@ -223,11 +220,6 @@ _ireq_hold() {
               if (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i") | not) then
                   .hard += ["line \($o.line): \($o.id) is closed saying answered: <how the issue answers it>, or not needed: <why>"]
                 else .ops += [$o] end
-            # An edit is held as a creation is (#2678): a requirement an edit
-            # makes a limit is held to the limit'"'"'s rule.
-            elif $o.op == "field" and $r != null and $o.after.kind == "requirement" and $o.after.fields.limit == true
-                 and ((($o.after.text // "") | ascii_downcase | test("^(do not|don.t|never)\\s")) | not) then
-              .hard += ["line \($o.line): \($o.id) is a limit, and a limit starts \"Do not\" or \"Never\": say what the change must not do"]
             elif $o.op == "field" and $r != null then .ops += [$o]
             elif $call == "write" then .hard += ["line \($o.line): nothing else: the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, answers a finding of its checks (missing, misread, not-asked, already-true, contradicts-adr, gone) by its id, or closes a finding of its own"]
             else .hard += ["line \($o.line): the check raises a finding about the list, states holds on a requirement, or closes a question; nothing else"] end)
