@@ -144,6 +144,7 @@ print_test_section "R3: zBuild's own rules file"
 _zr="$(_flat "$(cat "$REPO_ROOT/.zbuild/rules.md" 2>/dev/null)")"
 for _w in "A remote service is replaced at the project's own wrapper around it, never the project's own code" \
           "Never wait on a clock in a test" \
+          "A test that stops a run it started waits for it with \`wait_for_exit\`, which waits for the whole run" \
           "Write the test first" \
           "If the code drifts from the spec, the spec wins" \
           "Every issue cites the ADR and section it implements" \

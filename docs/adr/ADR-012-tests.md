@@ -23,7 +23,7 @@ CI enforces a statement coverage floor on `core/` and `scripts/lib/` (`scripts/c
 1. A remote service (`gh`, a model, `curl`, the network) is replaced at the project's innermost wrapper around it, listed in `config/test-fake-wrappers.txt`, by a *mock*, which answers with replies written by hand, or a *fake*, a working stand-in that keeps what is written to it. Data our own code writes to an outside service is written, in a test, by that code, into a fake.
 2. Our own code is never replaced: neither a test nor a helper it sources defines a function that our code it loads defines — a file it sources, or one sourced from there; a file our code picks only when it runs (a stage's own) is not one. A program it only runs loads nothing into it. Signals sent to the engine stay real.
 3. Fast, local, deterministic tools (git in a temp repository, jq, the filesystem) run for real.
-4. A test never waits on a clock: no sleep before a check or a signal, and no reading of a clock to see how long something took. It waits for a marker the process writes, with a timeout; a process it signalled is waited for with a limit (`wait_for_exit`).
+4. A test never waits on a clock: no sleep before a check or a signal, and no reading of a clock to see how long something took. It waits for a marker the process writes, with a timeout; a run it signalled is waited for with a limit (`wait_for_exit`), the whole run: the process and every process in its process group, which a run started under `set -m` has of its own.
 5. A test signals only the processes it started.
 6. No test sees a real credential: the harness clears them.
 7. A test never reads the real checkout or runs a lint over the real tree.
@@ -31,7 +31,7 @@ CI enforces a statement coverage floor on `core/` and `scripts/lib/` (`scripts/c
 
 Test helpers live in the test folders (`config/test-helper-place-waiting.txt` lists the exceptions). The runner fails a test file that changes the checkout's HEAD, its branch or its tracked files, and points pushes to the real origin at a dead path. `scripts/lib/lint-grep-c.sh` refuses `$(grep -c … || echo …)`; the SIGPIPE guard scans every `.sh` under `scripts/`, `core/`, `plugins/` and `tests/`.
 
-`scripts/lib/lint-test-determinism.sh` enforces the remote calls, the clock and our own code; findings from before the rule sit in a baseline that only shrinks.
+`scripts/lib/lint-test-determinism.sh` enforces the remote calls, the clock, our own code, and that a test which signals a process waits for it with `wait_for_exit`; findings from before the rule sit in a baseline that only shrinks.
 
 ### §4 — Flakes
 
@@ -45,5 +45,5 @@ A test that passes or fails with the machine's load, or that tests a stand-in fo
 
 - §1 → `tests/unit/run-tests-files-guard-test.sh`; `tests/unit/run-tests-timeout-report-test.sh`; `tests/unit/run-tests-total-note-test.sh`; `tests/unit/run-tests-killed-tier-test.sh` [SPEC-3], [SPEC-4]; `tests/unit/run-all-sweep-test.sh`; `tests/integration/mutation-infra-nonfatal-test.sh`; `tests/unit/run-mutation-stale-anchor-test.sh`; `tests/unit/run-mutation-empty-dir-clean-gate-test.sh` SPEC-1
 - §2 → `tests/unit/coverage-untraced-file-test.sh`
-- §3 → `tests/unit/lint-test-determinism-test.sh`; `tests/unit/test-folders-test.sh` F1, F8; `tests/unit/fixture-cd-escape-guard-test.sh` SPEC-5, SPEC-6; `tests/unit/lint-grep-c-test.sh`; `tests/unit/sigpipe-antipattern-guard-test.sh`; `tests/unit/test-wait-for-exit-test.sh` SPEC-3; `tests/unit/tests-signal-only-their-own-test.sh`; `tests/unit/test-env-no-credentials-test.sh`; `tests/unit/lint-test-real-tree-test.sh`; `tests/unit/scripts-lib-atomic-replace-test.sh` SPEC-3
+- §3 → `tests/unit/lint-test-determinism-test.sh` T16; `tests/unit/test-folders-test.sh` F1, F8; `tests/unit/fixture-cd-escape-guard-test.sh` SPEC-5, SPEC-6; `tests/unit/lint-grep-c-test.sh`; `tests/unit/sigpipe-antipattern-guard-test.sh`; `tests/unit/test-wait-for-exit-test.sh` SPEC-1, SPEC-2, SPEC-3; `tests/unit/tests-lens-and-rules-test.sh` R3; `tests/unit/tests-signal-only-their-own-test.sh`; `tests/unit/test-env-no-credentials-test.sh`; `tests/unit/lint-test-real-tree-test.sh`; `tests/unit/scripts-lib-atomic-replace-test.sh` SPEC-3
 - §4 → `tests/unit/run-tests-parallel-test.sh` SPEC-17, SPEC-17c

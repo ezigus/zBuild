@@ -38,6 +38,9 @@
 #   T11 a test that reads the clock to see how long something took ($SECONDS,
 #       date +%s) fails; a mention in a comment or string does not (#2525: on
 #       #1805 run 43093018140 a busy machine made a 15 s bound 16 s)
+#   T16 (ADR-012 §3) a test that signals a process (any signal but 0) and
+#       never calls wait_for_exit fails, naming its first signal; one that calls
+#       it passes. The baseline holds such files from before the rule
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -120,22 +123,22 @@ assert_eq "[T5] ...indented, in an if" "rc=1" \
 
 print_test_section "T6: waiting on a condition passes"
 assert_eq "[T6] a one-line poll loop" "rc=0" \
-    "$(_rc "$U" $'for _ in $(seq 1 100); do [[ -s "$f" ]] && break; sleep 0.05; done\nkill -TERM "$pid"')"
+    "$(_rc "$U" $'for _ in $(seq 1 100); do [[ -s "$f" ]] && break; sleep 0.05; done\nkill -TERM "$pid"; wait_for_exit "$pid"')"
 assert_eq "[T6] a multi-line poll loop" "rc=0" \
-    "$(_rc "$U" $'while [[ ! -s "$f" ]]; do\n    sleep 0.1\ndone\nkill -TERM "$pid"')"
-assert_eq "[T6] a background sleeper" "rc=0" "$(_rc "$U" $'sleep 30 &\np=$!\nkill "$p"')"
+    "$(_rc "$U" $'while [[ ! -s "$f" ]]; do\n    sleep 0.1\ndone\nkill -TERM "$pid"; wait_for_exit "$pid"')"
+assert_eq "[T6] a background sleeper" "rc=0" "$(_rc "$U" $'sleep 30 &\np=$!\nkill "$p"; wait_for_exit "$p"')"
 assert_eq "[T6] kill -0 is a liveness check" "rc=0" \
     "$(_rc "$U" $'sleep 0.2\nkill -0 "$pid" && alive=1')"
 assert_eq "[T6] ...and so is kill -s 0 (review on #2500)" "rc=0" \
     "$(_rc "$U" $'sleep 0.2\nkill -s 0 "$pid" && alive=1')"
 assert_eq "[T6] a kill more than three commands later" "rc=0" \
-    "$(_rc "$U" $'sleep 1\na\nb\nc\nkill "$pid"')"
+    "$(_rc "$U" $'sleep 1\na\nb\nc\nkill "$pid"; wait_for_exit "$pid"')"
 
 print_test_section "T7: the determinism-ok mark"
 assert_eq "[T7] a mark with a reason on the sleep passes" "rc=0" \
-    "$(_rc "$U" $'sleep 0.3  # determinism-ok: asserts nothing happens in 0.3s\nkill -KILL "$p"')"
+    "$(_rc "$U" $'sleep 0.3  # determinism-ok: asserts nothing happens in 0.3s\nkill -KILL "$p"; wait_for_exit "$p"')"
 assert_eq "[T7] ...or on the kill" "rc=0" \
-    "$(_rc "$U" $'sleep 0.3\nkill -KILL "$p"  # determinism-ok: clean-up only')"
+    "$(_rc "$U" $'sleep 0.3\nkill -KILL "$p"; wait_for_exit "$p"  # determinism-ok: clean-up only')"
 assert_eq "[T7] ...or on a remote call" "rc=0" \
     "$(_rc "$U" 'gh --version  # determinism-ok: a local version query')"
 assert_eq "[T7] a mark with no reason fails" "rc=1" \
@@ -146,7 +149,7 @@ assert_eq "[T8] scripts/ is not a test" "rc=0" "$(_rc scripts/lib/x.sh 'gh pr li
 assert_eq "[T8] a plugin's own code is not a test" "rc=0" "$(_rc plugins/tool/x/plugin.sh $'sleep 1\nkill "$p"')"
 
 print_test_section "T9: the baseline only shrinks"
-_body=$'sleep 0.1\nkill -KILL "$pid"'
+_body=$'sleep 0.1\nkill -KILL "$pid"; wait_for_exit "$pid"'
 assert_eq "[T9] a listed finding passes" "rc=0" \
     "$(_rc "$U" "$_body" $'# header\nsleep-kill|tests/unit/x-test.sh|sleep 0.1')"
 _t9="$(_lint "$U" "$_body"$'\ngh pr list' $'sleep-kill|tests/unit/x-test.sh|sleep 0.1')"
@@ -307,6 +310,22 @@ _load "a helper sourced by a path the lint cannot read, beside the file that def
 _load "a helper that defines it fails when a test sources it with the file that defines it" "rc=1" "${_R}source \"\$R/core/x/x.sh\"; source \"\$R/tests/lib/stub.sh\"" ':'
 _OWN_LOAD="${_R}source \"\$R/core/x/x.sh\"; source \"\$R/tests/lib/stub.sh\""; _t15="$(_lint_own ':')"; _OWN_LOAD="$_OWN_ALL"
 assert_contains "[T15] ...naming the helper's line" "$_t15" "tests/lib/stub.sh:1"
+
+print_test_section "T16: a test that signals a process waits for it with wait_for_exit"
+_t16="$(_lint "$U" $'( run_release ) &\npid=$!\nkill -TERM "$pid"\nwait "$pid"')"
+assert_eq "[#2903/SPEC-3] a signal with no wait_for_exit in the file fails" "rc=1" "${_t16%%$'\n'*}"
+assert_contains "[#2903/SPEC-3] ...naming the signal's line" "$_t16" "tests/unit/x-test.sh:4"
+assert_contains "[#2903/SPEC-3] ...and wait_for_exit" "$_t16" "wait_for_exit"
+assert_eq "[#2903/SPEC-3] ...also kill -s TERM" "rc=1" "$(_rc "$U" $'kill -s TERM "$pid"; wait "$pid"')"
+assert_eq "[#2903/SPEC-3] ...also a group" "rc=1" "$(_rc "$U" $'kill -TERM -- -"$pid"')"
+assert_eq "[#2903/SPEC-3] ...also kill with no signal named" "rc=1" "$(_rc "$U" $'kill "$pid"')"
+assert_eq "[#2903/SPEC-3] a file that waits with wait_for_exit passes" "rc=0" \
+    "$(_rc "$U" $'( run_release ) &\npid=$!\nkill -TERM "$pid"\nwait_for_exit "$pid" 200 0.05 || rc=$?')"
+assert_eq "[#2903/SPEC-3] kill -0 is no signal" "rc=0" "$(_rc "$U" $'kill -0 "$pid" && alive=1')"
+assert_eq "[#2903/SPEC-3] a kill in a comment or a string is none" "rc=0" "$(_rc "$U" $'# kill -TERM "$pid"\necho "kill -TERM it"')"
+assert_eq "[#2903/SPEC-3] a marked signal passes" "rc=0" "$(_rc "$U" $'kill -TERM "$pid"  # determinism-ok: the process is not ours to reap')"
+assert_eq "[#2903/SPEC-3] a listed one passes" "rc=0" \
+    "$(_rc "$U" $'kill -TERM "$pid"' 'unwaited|tests/unit/x-test.sh|kill -TERM "$pid"')"
 
 print_test_section "T10: the real tree"
 assert_contains "[T10] npm run lint runs it" \

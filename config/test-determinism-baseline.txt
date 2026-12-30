@@ -619,3 +619,49 @@ own-code|tests/integration/acceptance-gate-summary-test.sh|( cd "$repo" && sourc
 own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
 own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf 'BUSTEP-1: holds — it holds\n'; }
+
+# unwaited: a test signals a process and never waits for it with wait_for_exit,
+# which waits for the whole run it started (its process group under set -m).
+unwaited|plugins/agent/review-lens/tests/review-lens-v2-budget-test.sh|route_to_model() { kill -TERM "$$"; return 130; }
+unwaited|plugins/tool/memory-ruflo/tests/memory-ruflo-adversarial-test.sh|kill -KILL "$_kill_pid" 2>/dev/null || true
+unwaited|plugins/tool/orch-ruflo-hive/tests/orch-ruflo-hive-test.sh|kill -KILL "$_pid" 2>/dev/null || true
+unwaited|tests/e2e/crash-resume-test.sh|kill -9 "$pipeline_pid" 2>/dev/null || true
+unwaited|tests/integration/always-run-exit-paths-test.sh|kill -TERM "$_runner_pid" 2>/dev/null || true
+unwaited|tests/integration/claim-release-on-exit-test.sh|kill -TERM "$CLAIM_PID" 2>/dev/null || true
+unwaited|tests/integration/core-orch-parallel-test.sh|kill -KILL "$_pid" 2>/dev/null || true
+unwaited|tests/integration/core-pipeline-runner-test.sh|kill -TERM "$runner_pid" 2>/dev/null || true
+unwaited|tests/integration/hard-kill-sweep-e2e-test.sh|kill -KILL "$RUNNER_PID" 2>/dev/null || true
+unwaited|tests/integration/orch-timeout-applies-test.sh|kill "$_s1e_pid" 2>/dev/null || true
+unwaited|tests/integration/route-fast-abort-test.sh|kill -TERM "$DRV_PID" 2>/dev/null || true
+unwaited|tests/integration/run-cap-runner-test.sh|kill "$_p" 2>/dev/null || true
+unwaited|tests/integration/run-status-comment-runner-test.sh|kill -TERM "$RUNNER_PID" 2>/dev/null || true
+unwaited|tests/integration/run-timed-out-test.sh|kill -KILL "$_gc_pid" 2>/dev/null || true
+unwaited|tests/integration/runner-job-control-abort-test.sh|kill -TERM "-$RUNNER_PGID" 2>/dev/null || kill -TERM "$RUNNER_PID" 2>/dev/null || true
+unwaited|tests/integration/runner-release-exit-paths-test.sh|kill -TERM "$RUNNER_PID" 2>/dev/null || true
+unwaited|tests/integration/sigterm-aborts-pipeline-test.sh|kill -TERM "-$RUNNER_PGID" 2>/dev/null || kill -TERM "$RUNNER_PID" 2>/dev/null || true
+unwaited|tests/integration/teardown-pgroup-kill-test.sh|kill -9 -- "-$G1" 2>/dev/null || true
+unwaited|tests/integration/teardown-repeat-signal-test.sh|kill -TERM "$RUNNER_PID" 2>/dev/null || true
+unwaited|tests/integration/test-stage-proc-group-test.sh|kill -KILL -- "-$_c" 2>/dev/null || true
+unwaited|tests/lib/claim-runner-fixture.sh|kill -KILL "$1" 2>/dev/null || true
+unwaited|tests/lib/test-helpers.sh|[[ -n "$pids" ]] && kill $pids 2>/dev/null || true
+unwaited|tests/lib/timeout-child-only-stub.sh|kill -TERM "$child" 2>/dev/null
+unwaited|tests/unit/claim-cleanup-test.sh|kill "$_parent" "$_loop" 2>/dev/null; wait "$_parent" "$_loop" 2>/dev/null
+unwaited|tests/unit/harness-term-trap-test.sh|kill "$CHILD_PID" 2>/dev/null || true
+unwaited|tests/unit/issue-lock-test.sh|kill "$_holder_pid" 2>/dev/null || true
+unwaited|tests/unit/leftover-zombie-discriminator-test.sh|kill "$_Z_PARENT" 2>/dev/null || true
+unwaited|tests/unit/orch-kill-uses-pg-kill-guard-test.sh|kill -KILL "$_s6rt_child_pid" 2>/dev/null || true
+unwaited|tests/unit/pg-register-test.sh|kill -9 -- "-$CHILD_PG" 2>/dev/null || true
+unwaited|tests/unit/proc-group-test.sh|kill -KILL "$_u9_child" 2>/dev/null || true
+unwaited|tests/unit/process-group-isolation-test.sh|kill -9 "$_GRAND_PID" 2>/dev/null || true
+unwaited|tests/unit/repo-tests-config-test.sh|kill -9 "$_r11" 2>/dev/null || true; kill -9 "$(cat "$TEST_TEMP_DIR/r11.pid" 2>/dev/null)" 2>/dev/null || true; wait "$_r11" 2>/dev/null || true
+unwaited|tests/unit/run-cap-test.sh|kill "$_p" 2>/dev/null || true
+unwaited|tests/unit/run-mutation-kill-grace-test.sh|kill -KILL $_left 2>/dev/null || true
+unwaited|tests/unit/run-status-comment-heartbeat-test.sh|kill "$sidecar_pid" 2>/dev/null; wait "$sidecar_pid" 2>/dev/null
+unwaited|tests/unit/run-status-comment-loop-test.sh|kill -KILL "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+unwaited|tests/unit/run-status-comment-quiet-test.sh|kill -TERM "$SIDECAR" 2>/dev/null; wait "$SIDECAR" 2>/dev/null
+unwaited|tests/unit/run-watchdog-clean-exit-test.sh|for _sp in $(pgrep -f "^sleep $_LIM\$" 2>/dev/null); do kill -KILL "$_sp" 2>/dev/null || true; done
+unwaited|tests/unit/runner-status-comment-hook-test.sh|assert_fail "[SPEC-4] the sidecar is gone after the reap" "pid $spawned alive"; kill -KILL "$spawned" 2>/dev/null
+unwaited|tests/unit/stage-signal-test.sh|kill -TERM "$BASHPID"
+unwaited|tests/unit/stage-stop-on-signal-test.sh|kill -TERM "$sh" 2>/dev/null || true
+unwaited|tests/unit/timeout-group-run-test.sh|kill -TERM "$_m" 2>/dev/null
+unwaited|tests/unit/write-boundary-sweep-test.sh|kill "$_ext_pid" 2>/dev/null || true
