@@ -322,6 +322,8 @@ assert_eq "[#2903/SPEC-3] ...also kill with no signal named" "rc=1" "$(_rc "$U" 
 assert_eq "[#2903/SPEC-3] a file that waits with wait_for_exit passes" "rc=0" \
     "$(_rc "$U" $'( run_release ) &\npid=$!\nkill -TERM "$pid"\nwait_for_exit "$pid" 200 0.05 || rc=$?')"
 assert_eq "[#2903/SPEC-3] kill -0 is no signal" "rc=0" "$(_rc "$U" $'kill -0 "$pid" && alive=1')"
+assert_eq "[#2903/SPEC-3] ...but a signal on the same line as kill -0 is one" "rc=1" "$(_rc "$U" $'kill -0 "$pid" && kill -TERM "$pid"')"
+assert_eq "[#2903/SPEC-3] ...also after if kill -0" "rc=1" "$(_rc "$U" $'if kill -0 "$p"; then kill "$p"; fi')"
 assert_eq "[#2903/SPEC-3] a kill in a comment or a string is none" "rc=0" "$(_rc "$U" $'# kill -TERM "$pid"\necho "kill -TERM it"')"
 assert_eq "[#2903/SPEC-3] a marked signal passes" "rc=0" "$(_rc "$U" $'kill -TERM "$pid"  # determinism-ok: the process is not ours to reap')"
 assert_eq "[#2903/SPEC-3] a listed one passes" "rc=0" \

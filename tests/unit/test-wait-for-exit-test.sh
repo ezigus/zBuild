@@ -118,6 +118,16 @@ else
 fi
 kill -KILL -- -"$_p" 2>/dev/null  # whatever is left of the group, on a red run too
 
+print_test_section "a value that names no process the test started"
+# Run in a group of its own: an unguarded helper would KILL the group named by
+# 0, which is the caller's own, and must take down only this probe.
+for _bad in 0 "" x; do
+    _o="$TEST_TEMP_DIR/bad-pid.out"
+    set -m; ( _r=0; wait_for_exit "$_bad" 3 0.01 || _r=$?; printf '%s' "$_r" > "$_o" ) & _p=$!; set +m
+    wait_for_exit "$_p" 200 0.05 || true
+    assert_eq "[#2903/SPEC-4] wait_for_exit '$_bad' refuses at once, signalling nothing" "2" "$(cat "$_o" 2>/dev/null || echo killed)"
+done
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

@@ -363,7 +363,7 @@ zb_test_clip() { printf '%s' "${2:0:$1}"; }
 # wait_for_exit <pid> [max_iters=600] [interval=0.05] — waits for a run a test
 # started (and usually signalled), with a limit (#2639): its exit status once it
 # is gone; 124 once the limit passes, when it and everything under it are
-# killed. A run started under `set -m` leads a process group of its own, and the
+# killed; 2 at once for a value that names no child. A run started under `set -m` leads a process group of its own, and the
 # run is the whole group: a member still cleaning up after the leader has
 # exited is waited for too. A <pid> that leads no group names no group, so only
 # it is waited for. A bare `wait` on a process that ignores its signal hangs the
@@ -372,6 +372,8 @@ zb_test_clip() { printf '%s' "${2:0:$1}"; }
 _zb_test_running() { kill -0 "$1" 2>/dev/null || kill -0 -- -"$1" 2>/dev/null; }
 wait_for_exit() {
     local pid="$1" max_iters="${2:-600}" interval="${3:-0.05}" i rc=0
+    # 0, 1 or no number names no child: as a group, 0 is the caller's own, -1 every process.
+    [[ "$pid" =~ ^[0-9]+$ ]] && (( pid > 1 )) || return 2
     for (( i = 0; i < max_iters; i++ )); do
         if ! _zb_test_running "$pid"; then
             wait "$pid" 2>/dev/null || rc=$?

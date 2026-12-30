@@ -311,7 +311,8 @@ tag == "K" {
         }
     }
     if (mark[f ":" l] != "ok" && c ~ /([$][{]?SECONDS([^A-Za-z0-9_]|$)|[(][(]([^)]*[^A-Za-z0-9_)])?SECONDS([^A-Za-z0-9_]|$)|date([ \t]+-[A-Za-z]+)*[ \t]+["'"'"']?[+]%s)/) bad(f, l, "clock|reads the clock to time something")
-    if (mark[f ":" l] != "ok" && !(f in sig) && at(c, "kill") && c !~ /kill[ \t]+(-0|-s[ \t]+0)([ \t]|$)/) sig[f] = l
+    d = c; gsub(/kill[ \t]+(-0|-s[ \t]+0)([ \t;]|$)/, " ", d)
+    if (mark[f ":" l] != "ok" && !(f in sig) && at(d, "kill")) sig[f] = l
     if (c ~ /(^|[^A-Za-z0-9_])wait_for_exit([^A-Za-z0-9_]|$)/) waited[f] = 1
     loop = (c ~ /(^|[;&| \t])done([ \t;|&)]|$)/)
     if (left > 0) {
