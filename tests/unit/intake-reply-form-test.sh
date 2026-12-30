@@ -48,6 +48,11 @@
 #              may close a question or raise a finding, and nothing else — a
 #              check that makes or removes a requirement is asked again (audit
 #              E, F15: the check never changes the list)
+# IR14 [change] the check is shown the question form, in the words its reader
+#              holds a question to; a question it writes so is kept, and
+#              intake goes on
+# IR15 [change] a source written as a record is shown (with its list marker,
+#              [1] HYTEXT-1:2) is the source it names
 # IR8 [change] nothing builds or reads a list: the summary and what changed
 #              are drawn from the records; the stop word alone changes nothing
 set -uo pipefail
@@ -222,6 +227,16 @@ C=('LOOP_COMPLETE')
 _r="$(_go "$TEST_TEMP_DIR/a13")"
 assert_eq "[IR13] a requirement with a line the reader cannot use is left out, its note saying so" "yes|no" \
     "$(grep -q 'has no field nokey — left out' "$TEST_TEMP_DIR/notes" && echo yes || echo no)|$(grep -q 'kept as the model wrote it' "$TEST_TEMP_DIR/notes" && echo yes || echo no)"
+
+# ── IR14 / IR15 ──────────────────────────────────────────────────────────────
+W=($'RQFLAG: open — Add a --flag option.\nsource: [1] HYTEXT-1:2')
+C=($'RQCKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.')
+A14="$TEST_TEMP_DIR/a14"; _r="$(_go "$A14")"
+assert_contains "[IR14] the check is shown the question form, as its reader holds it" "$(_prompt 2)" "ASKQ: open — <the readings you see>; ASSUMED: <the reading you act on>"
+assert_eq "[IR14] a question the check writes as shown is kept, and intake goes on" "0||question|open" \
+    "$_r|$(_rec '.records[] | select(.id == "RQCKQ-1") | "\(.fields.type)|\(.state)"' "$A14")"
+assert_eq "[IR15] a source written as a record is shown, its list marker in front, names that part" "HYTEXT-1:2" \
+    "$(_rec '.records[] | select(.id == "RQFLAG-1") | .fields.source | join(",")' "$A14")"
 
 print_test_results
 exit $((FAIL > 0))

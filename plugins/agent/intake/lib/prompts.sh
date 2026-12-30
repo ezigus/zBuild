@@ -97,7 +97,7 @@ EOF
 _ireq_check_own() {
     # #2629 (ADR-069 §3): the list traces to the issue, in the rule's words.
     local _trace="" _rf="" _end _c; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf; zb_question_close_form_v _c intake
-    local _qm=""; zb_quote_form_v _qm intake finding.missing
+    local _qm="" _q=""; zb_quote_form_v _qm intake finding.missing; zb_question_record_rules_v _q "$_IREQ_PX" intake
     _end="When the list misses nothing and holds nothing that is not a requirement,
 answer only: LOOP_COMPLETE"
     local _ow="${1:-}"; [[ -n "${_ow// }" ]] && _end="Each record marked answer this under Records is owed an answer."
@@ -147,6 +147,8 @@ You may state that a requirement holds.
 Each question asked about the issue is shown too. When the issue now
 answers it, or it is not needed, close it. $_c
 Leave it as it is while it stands.
+
+${_q}
 
 A requirement that names another of the issue's items by the issue's own name
 for it (R1, R1–R5), not by the ids of the requirements it means, is misread.

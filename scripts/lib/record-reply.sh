@@ -38,7 +38,7 @@ def typed($t; $v):
   if $t == "string" then {v: $v}
   elif $t == "boolean" then (if $v == "true" then {v: true} elif $v == "false" then {v: false} else null end)
   elif $t == "number" then ([$v | tonumber?] | if length == 1 and ((.[0] | isnan or isinfinite) | not) then {v: .[0]} else null end)
-  elif $t == "array" then {v: ($v | split(",") | map(ws) | map(select(. != "")))}
+  elif $t == "array" then {v: ($v | gsub("(^|\\s)\\[[0-9]+\\]\\s"; ",") | split(",") | map(ws) | map(select(. != "")))}   # as shown: [1] a [2] b
   else ([$v | fromjson?] | if length == 1 and (.[0] | type) == "object" then {v: .[0]} else null end) end;
 def notekeys: ["why", "accepted_if", "quote"];
 # Text has a letter or digit that shows: format marks and blank fillers are not one.
