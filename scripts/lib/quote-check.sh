@@ -98,6 +98,18 @@ _zb_qc_lines() {
     done <<< "$_body"
     _zql="is not a whole line of $_p: $_t — copy one line of it, whole"
     [[ "$_w" == before ]] && _zql="is not a whole line of $_p as it was before this change: $_t — copy one line of it, whole"
+    [[ "$_w" == before || -n "${ZB_QUOTE_PATCH:-}" ]] || _zb_qc_saved "$1" "$_p" "$_t"
+    return 1
+}
+
+# _zb_qc_saved <why_var> <path> <text> — a quote already refused: when <text>
+# is a whole line of <path> as last saved (HEAD; a stage that edits files saves
+# only after its quotes are checked), the line was changed after it was quoted.
+_zb_qc_saved() {
+    local -n _zqs="$1"; local _l
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        _zb_qc_whole "$_l" "$3" && { _zqs="is a line you changed after quoting it: quote it as it now reads in $2"; return 0; }
+    done < <(git -C "${ZB_QUOTE_REPO:-${ZBUILD_REPO_ROOT:-$PWD}}" show "HEAD:$2" 2>/dev/null)
     return 1
 }
 
@@ -159,6 +171,7 @@ _zb_qc_added() {
         [[ -n "$ZB_QUOTE_LINE" ]] && { _zqa="is a line that was there before this change: $ZB_QUOTE_LINE — quote a line this change added"; return 1; }
     fi
     _zqa="is not a whole line this change added in $_p: $_t — copy one line you added, whole"
+    _zb_qc_saved _zqa "$_p" "$_t"
     return 1
 }
 
