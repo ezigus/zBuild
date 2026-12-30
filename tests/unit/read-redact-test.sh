@@ -332,20 +332,29 @@ KILL
 cat >> "$RF_MOCK/badjq/jq" <<'KILL'
 [[ -e "$mark" ]] && exec "$real" "$@"
 : > "$mark"
+# ps, not /proc: macOS has no /proc. A hook is a process whose script is
+# tool-hook.sh; a shell that only names it in a -c string is not one.
+re='^([^ ]*/tool-hook\.sh|([^ ]*/)?(env )?([^ ]*/)?bash( -[abd-zA-Z]+| --[a-z]+)* [^ ]*/tool-hook\.sh)( |$)'
 p=$PPID hooks=()
-while (( p > 1 )); do
-    while IFS= read -r -d '' a; do [[ "$a" == */tool-hook.sh ]] && { hooks=("$p" ${hooks[@]+"${hooks[@]}"}); break; }; done < "/proc/$p/cmdline"
-    p="$(awk '/^PPid:/ {print $2}' "/proc/$p/status")"
+while [[ -n "$p" ]] && (( p > 1 )); do
+    args="$(ps -ww -o args= -p "$p")"
+    [[ "$args" =~ $re ]] && hooks+=("$p")
+    read -r p <<< "$(ps -o ppid= -p "$p")"
 done
-(( ${#hooks[@]} )) && kill -9 "${hooks[@]}"
+if (( ${#hooks[@]} )); then
+    printf '%s\n' "${hooks[@]}" > "$mark-hooks"
+    kill -9 "${hooks[@]}"
+fi
 kill -9 $$
 KILL
 chmod +x "$RF_MOCK/badjq/jq"
-_fresh; _post Read "$(_read_resp "$_leak")"; : > "$RF_MOCK/answer"; rm -f "$RF_MOCK/killed"
+_fresh; _post Read "$(_read_resp "$_leak")"; : > "$RF_MOCK/answer"; rm -f "$RF_MOCK/killed" "$RF_MOCK/killed-hooks"
 # When — the check dies before it answers
 ( zb_rf_call "$R_PLUGIN" ) >/dev/null 2>&1 || true
 # Then — the turn is ended, and the run says the result was withheld
-assert_file_exists "[#2660/DSDEAD-1] the check was killed" "$RF_MOCK/killed"
+assert_file_exists "[#2660/DSDEAD-1] the check was run" "$RF_MOCK/killed"
+if [[ -s "$RF_MOCK/killed-hooks" ]]; then assert_pass "[#2660/DSDEAD-1] the hook's process was found and killed"
+else assert_fail "[#2660/DSDEAD-1] the hook's process was found and killed" "no tool-hook.sh process above the check"; fi
 assert_eq "[#2660/DSDEAD-1] the hook answers that the turn is ended" "false" "$(jq -r '.continue' "$RF_MOCK/answer" 2>/dev/null)"
 assert_contains "[#2660/DSDEAD-1] the event says withheld" "$(_event_lines)" "withheld"
 assert_contains "[#2660/DSDEAD-1] the warning says withheld" "$(_warned withheld)" "withheld"
@@ -357,7 +366,7 @@ rm -rf "${RF_MOCK:?}/badjq"; _fresh
 assert_contains "[#2660/DSDEAD-1] a check that answers: the result is replaced" "$(cat "$RF_MOCK/answer")" "updatedToolOutput"
 assert_eq "[#2660/DSDEAD-1] ...and the turn is not ended" "0" "$(grep -c '"continue"[[:space:]]*:[[:space:]]*false' "$RF_MOCK/answer" || true)"
 # Cleanup
-rm -f "$RF_MOCK/post.json" "$RF_MOCK/killed"
+rm -f "$RF_MOCK/post.json" "$RF_MOCK/killed" "$RF_MOCK/killed-hooks"
 
 cleanup_test_env
 print_test_results
