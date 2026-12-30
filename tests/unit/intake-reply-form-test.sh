@@ -291,12 +291,19 @@ W=('RQFLAG-1: open — See R1 above.'); C=('LOOP_COMPLETE')
 _r="$(_go "$A17b"; printf '|%s' "${_INTAKE_REQ_LABELLED:-}")"
 assert_eq "[IR17] a requirement reworded to the issue's labelled sentence stops the run, raising its finding" "$_why16|open" \
     "${_r#*|*|}|$(_rec '[.records[] | select(.fields.type == "names-item")][0].state' "$A17b")"
-A17c="$TEST_TEMP_DIR/a17c"
-W=($'RQSEER: open — See R1 above.\nsource: HYTEXT-1:5\n\nRQPRNT: open — Print its value when set.\nsource: HYTEXT-1:9' $'RQPRNT: open — Print its value when set.\nsource: HYTEXT-1:3')
-C=('LOOP_COMPLETE')
-_r="$(_go "$A17c"; printf '|%s' "${_INTAKE_REQ_LABELLED:-}")"
-assert_eq "[IR17] a labelled sentence beside another problem: the run stops at once, its finding raised, nothing asked again" "$_why16|open|1" \
-    "${_r#*|*|}|$(_rec '[.records[] | select(.fields.type == "names-item")][0].state' "$A17c")|$(_asks 'Your job: list every requirement')"
+# Whatever finds the other problem: intake's own rules (a part the issue lacks),
+# the shared reader (a field no requirement has), or the call's types (a type
+# the writing call does not write).
+_n17=0
+for _other in $'RQPRNT: open — Print its value when set.\nsource: HYTEXT-1:9' $'RQPRNT: open — Print its value when set.\nsource: HYTEXT-1:3\ncolour: red' \
+    $'RQMISS: open — a part is left out; ASSUMED: none — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: issue: Print its value when set.'; do
+    A17c="$TEST_TEMP_DIR/a17c$((++_n17))"
+    W=($'RQSEER: open — See R1 above.\nsource: HYTEXT-1:5\n\n'"$_other" $'RQPRNT: open — Print its value when set.\nsource: HYTEXT-1:3')
+    C=('LOOP_COMPLETE')
+    _r="$(_go "$A17c"; printf '|%s' "${_INTAKE_REQ_LABELLED:-}")"
+    assert_eq "[IR17] a labelled sentence beside another problem ($_n17): the run stops at once, its finding raised, nothing asked again" "$_why16|open|1" \
+        "${_r#*|*|}|$(_rec '[.records[] | select(.fields.type == "names-item")][0].state' "$A17c")|$(_asks 'Your job: list every requirement')"
+done
 
 A17d="$TEST_TEMP_DIR/a17d"
 W=($'RQFLAG: open — R1: Add a --flag option.\nsource: HYTEXT-1:2'); C=('LOOP_COMPLETE')

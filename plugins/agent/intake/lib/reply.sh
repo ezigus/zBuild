@@ -301,7 +301,7 @@ _ireq_named_hold() {
         | map(. as $x | {op: "new", kind: rec_findkind, code: "\($px)NAME", text: $x.w, line: $x.l,
                fields: {type: "names-item", fix: "requirement", quote: $x.t, about: (($tx | it_about($x.t)) // ($tx[0].id // ""))}}
             | .line as $l | rec_raise($mine) | . + {line: $l})' --args "${args[@]}" 2>/dev/null)" || return 1
-    _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_STALE=""
+    _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_END=1
 }
 
 # _ireq_issue_labels_v <var> <issue> — the issue's own names for its items: a
