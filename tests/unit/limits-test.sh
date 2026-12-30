@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/limits-test.sh — an item the issue says not to do or build stays
-# a limit, with its "Do not", from intake to issue-acceptance (#2550, ADR-069
+# a limit, in the issue's words, from intake to issue-acceptance (#2550, ADR-069
 # §1, ADR-069, ADR-067 §6).
 #
 # Why: on #1764 run 43735596812 the issue said "Do not build: a check of a CI
@@ -11,11 +11,12 @@
 # the list had dropped.
 #
 # LM1 [change] intake keeps a "do not" item as a limit — a record, with
-#              limit: true and its "Do not" (#2678: the reply form), made by the
-#              writing call; one the check finds missing is its finding, which
+#              limit: true, copied as the issue writes it (#2678: the reply
+#              form), made by the writing call; one the check finds missing is its finding, which
 #              the writing call's second turn answers (audit E, F15)
-# LM2 [change] a limit whose words do not start with "Do not" or "Never" is
-#              asked again
+# LM2 [change] a limit is held to the issue's words as any requirement is:
+#              one copied as written ("No other lock is added.") is taken, one
+#              reworded ("Never add …") is asked again
 # LM3 [change] intake's writing call asks for a limit as a record with limit:
 #              true; its check, for a missing one as a finding (F15)
 # LM4 [change] the requirement list every stage is shown leaves limits out; the
@@ -89,11 +90,11 @@ print_test_section "LM1/LM3: intake keeps a 'do not' item as a limit"
 REQ="$TEST_TEMP_DIR/lim1/artifacts"
 # The check finds a limit missing (a finding: it never changes the list, audit
 # E, F15); the writing call's second turn adds it.
-_intake_list "$REQ" $'RQCLM: open — Add the claimed label before the first stage.\nsource: HYTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true' \
+_intake_list "$REQ" $'RQCLM: open — Add the claimed label before the first stage.\nsource: HYTEXT-1:2\n\nRQNCI: open — a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true' \
 $'RQSLIM: open — the list misses a limit — ACCEPTED IF: a limit for it\nkind: finding\ntype: missing\nquote: a do I still hold the claim check before each stage' \
-$'RQSTG: open — Do not build a do I still hold the claim check before each stage\nsource: HYTEXT-1:5\nlimit: true\n\nRQSLIM-1: fixed — RQSTG is the limit'
+$'RQSTG: open — a do I still hold the claim check before each stage\nsource: HYTEXT-1:5\nlimit: true\n\nRQSLIM-1: fixed — RQSTG is the limit'
 assert_eq "[LM1] the write call's limit is a record, marked a limit" "true" "$(_lim "$REQ" RQNCI-1 .fields.limit)"
-assert_eq "[LM1] ...with its Do not" "Do not build a check of a CI job status through the GitHub Actions API" "$(_lim "$REQ" RQNCI-1 .text)"
+assert_eq "[LM1] ...in the issue's words, as written" "a check of a CI job status through the GitHub Actions API" "$(_lim "$REQ" RQNCI-1 .text)"
 assert_eq "[LM1] a limit the check finds missing is added by the write call, marked a limit" "true" "$(_lim "$REQ" RQSTG-1 .fields.limit)"
 assert_eq "[LM1] a requirement is no limit" "null" "$(_lim "$REQ" RQCLM-1 .fields.limit)"
 REQR="$REQ/intake-output.json"
@@ -102,12 +103,18 @@ assert_contains "[LM3] the write call asks for a limit as a record, marked (#267
 assert_contains "[LM3] the check call asks for a missing limit as a finding (F15)" "$_pc" "something the issue says the change must not build (a limit"
 
 # ── LM2 ──────────────────────────────────────────────────────────────────────
-print_test_section "LM2: a limit must say what not to do"
+print_test_section "LM2: a limit is the issue's words"
+_ij="$ISSUE_JSON"; ISSUE_JSON='{"title":"Claim the release issue","body":"Two runs never write the same issue at once: the run takes the issue claim. No other lock is added."}'
+_lk=$'RQCLM: open — Two runs never write the same issue at once: the run takes the issue claim.\nsource: HYTEXT-1:2\n\nRQLCK: open — No other lock is added.\nsource: HYTEXT-1:2\nlimit: true'
 REQ2="$TEST_TEMP_DIR/lim2"
-_intake_list "$REQ2" $'RQCLM: open — Add the claimed label before the first stage.\nsource: HYTEXT-1:2\n\nRQNCI: open — a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true' 'LOOP_COMPLETE' \
-$'RQCLM: open — Add the claimed label before the first stage.\nsource: HYTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true'
-assert_contains "[LM2] the re-ask says a limit starts with Do not" "$(cat "$TEST_TEMP_DIR/ip-2" 2>/dev/null)" 'a limit starts "Do not"'
-assert_eq "[LM2] ...and the answer to it is kept" "Do not build a check of a CI job status through the GitHub Actions API" "$(_lim "$REQ2" RQNCI-1 .text)"
+_intake_list "$REQ2" "$_lk" 'LOOP_COMPLETE'
+assert_eq "[LM2] a limit copied as the issue writes it is taken at once, marked a limit" "true|No other lock is added.|yes" \
+    "$(_lim "$REQ2" RQLCK-1 .fields.limit)|$(_lim "$REQ2" RQLCK-1 .text)|$(grep -qF 'Your job: check the list' "$TEST_TEMP_DIR/ip-2" 2>/dev/null && echo yes || echo no)"
+REQ2b="$TEST_TEMP_DIR/lim2b"
+_intake_list "$REQ2b" "${_lk/No other lock is added./Never add a lock other than the issue claim.}" 'LOOP_COMPLETE' "$_lk"
+assert_contains "[LM2] a reworded limit is asked again, as any requirement not in the issue's words" "$(cat "$TEST_TEMP_DIR/ip-2" 2>/dev/null)" "RQLCK is not in the issue's words"
+assert_eq "[LM2] ...and the answer copied as written is kept" "No other lock is added." "$(_lim "$REQ2b" RQLCK-1 .text)"
+ISSUE_JSON="$_ij"
 
 # ── LM4 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM4: the lists"
@@ -190,7 +197,7 @@ _ia $'RQCLM-1: holds — the label is added\n\nRQNCI-1: holds — no CI check is
 _ip="$(cat "$TEST_TEMP_DIR/ia-prompt" 2>/dev/null)"
 _l="$(grep -E '^- RQNCI-1( \([^)]*\))?: ' <<< "$_ip" || true)"
 assert_eq "[LM8] issue-acceptance is shown each limit, as one, in Records" "yes|yes" \
-    "$([[ "$_l" == "- RQNCI-1 (answer this): Do not build a check of a CI job status through the GitHub Actions API;"* ]] && echo yes || echo no)|$([[ "$_l" == *"; limit: true"* ]] && echo yes || echo no)"
+    "$([[ "$_l" == "- RQNCI-1 (answer this): a check of a CI job status through the GitHub Actions API;"* ]] && echo yes || echo no)|$([[ "$_l" == *"; limit: true"* ]] && echo yes || echo no)"
 assert_contains "[LM8] ...and asked whether the change breaks it" "$_ip" "with type: broken-limit and the limit's id on its about: line"
 assert_eq "[LM8] every limit kept: it passes" "pass" "$(jq -r '.outcome' "$A/issue-acceptance-output.json" 2>/dev/null)"
 _ia $'RQCLM-1: holds — the label is added\n\nRQSTG-1: holds — kept\n\nIACICK: open — the change adds a CI status check — ACCEPTED IF: no check of a CI job status is built\ntype: broken-limit\nabout: RQNCI-1\nfix: change\nquote: core/a.sh | ci_job_status_check() { :; }'
@@ -203,7 +210,7 @@ assert_eq "[LM8] a limit with no line: the answer cannot be used" "unusable" "$(
 # ── LM9 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM9: the check cannot drop a limit"
 REQ9="$TEST_TEMP_DIR/lim9"
-_intake_list "$REQ9" $'RQCLM: open — Add the claimed label before the first stage.\nsource: HYTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true' \
+_intake_list "$REQ9" $'RQCLM: open — Add the claimed label before the first stage.\nsource: HYTEXT-1:2\n\nRQNCI: open — a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true' \
 'RQNCI-1: removed — it is a limit'
 assert_contains "[LM9] the check is asked again: it never changes the list, a limit included" "$(grep -l 'check the list' "$TEST_TEMP_DIR"/ip-* | xargs cat 2>/dev/null)" "RQNCI-1: the check never changes the list"
 assert_eq "[LM9] ...and the limit stays" "open" "$(_lim "$REQ9" RQNCI-1 .state)"

@@ -10,15 +10,14 @@
 # TR1 [change] the check is told, by id, each record it owes a status; it is
 #              offered LOOP_COMPLETE alone only when it owes none
 # TR2 [change] the writing call's rules: a source, a part the issue has, a
-#              limit's "Do not" or "Never", the requirement's id for the issue's
+#              limit in the issue's words, the requirement's id for the issue's
 #              own item name, a check's finding answered by its id, rejudge
 #              intake's own, what the writing call does, a limit kept while the
 #              issue states it, the issue's own words, a question's quote and
 #              ASSUMED, how its own question is closed
 # TR3 [change] the check's rules: never the list, what a finding is about, a
 #              missing finding with no about line, how a question is closed,
-#              what the check does; a limit's wording is never a misread; a
-#              not-asked has no quote
+#              what the check does; a not-asked has no quote
 # TR4 [change] the answer form, every stage's: an answer to the stage's own
 #              check's finding carries no fix: line, as the reader refuses one
 # TR5 [change] the ask again names every refusal at once: the stage's own rules
@@ -91,7 +90,7 @@ _with_list() { local d="$TEST_TEMP_DIR/l$RANDOM$RANDOM"; cp -R "$L" "$d"; printf
 print_test_section "TR2: the writing call's rules"
 _row_w TR2 $'RQFLAG: open — Add a --flag option.' "source: <each part it came from, as labelled, comma separated>"
 _row_w TR2 $'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:9' "a source names only parts the issue has"
-_row_w TR2 $'RQCODE: open — Keep the exit code\nsource: HYTEXT-1:4\nlimit: true' 'a limit starts "Do not" or "Never"'
+_row_w TR2 $'RQCODE: open — Keep the exit code\nsource: HYTEXT-1:4\nlimit: true' "never a paraphrase or a part of a sentence"
 _row_w TR2 $'RQSEER: open — See R1 above.\nsource: HYTEXT-1:5' "write the id of the requirement it means instead"
 _row_w TR2 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: Print its value when set.' \
     "the writing call answers it by its id"
@@ -135,7 +134,6 @@ _told TR3 "$CJ" "is closed saying answered: <how the issue answers it>, or not n
 # only the prompt is read for it.
 assert_contains "[TR3] the check is told what it does, and nothing else" "$(_flat "$(_nth "$CJ" 1)")" \
     "the check raises a finding about the list, states holds on a requirement, or closes a question; nothing else"
-assert_contains "[TR3] a limit's wording is never a misread" "$(_flat "$(_nth "$CJ" 1)")" "A limit's \"Do not\" or \"Never\" is never a misread"
 
 # ── TR1: the status the check owes ───────────────────────────────────────────
 print_test_section "TR1: the check is told what it owes"

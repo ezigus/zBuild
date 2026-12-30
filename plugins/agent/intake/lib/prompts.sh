@@ -49,8 +49,7 @@ When the issue says not to do something, decide which it is:
 - A note that another issue covers something ("two runs at once is #2534"):
   not a requirement. Leave it out.
 - Something the change must not build, which no test can show was not built:
-  a limit — a requirement with the line limit: true; a limit starts "Do not"
-  or "Never".
+  a limit — a requirement with the line limit: true.
 
 Copy each requirement from the issue as it is written, whole sentences, never
 a paraphrase or a part of a sentence.
@@ -131,12 +130,11 @@ Its about: a finding of type misread or not-asked is about one requirement in
 the list; what the list misses is about no requirement: no about: line.
 
 - missing — a requirement the issue states that the list misses, or something
-  the issue says the change must not build (a limit, its "Do not" or
-  "Never"). Its quote is the issue's whole sentence or item for it — in the
-  issue's own words, never a paraphrase and never a part of a sentence.
+  the issue says the change must not build (a limit). Its quote is the
+  issue's whole sentence or item for it — in the issue's own words, never a
+  paraphrase and never a part of a sentence.
 - misread — a listed requirement that is not the issue's own words, or is
-  narrower than them; its quote is the issue's words it should be. A limit's
-  "Do not" or "Never" is never a misread: it is the limit's own wording.
+  narrower than them; its quote is the issue's words it should be.
 - not-asked — a listed item that is not a requirement: a note about how or
   when to do the work, which no change to the code can show is met, or an item
   no sentence of the issue asks for. It needs no quote: a not-asked has no

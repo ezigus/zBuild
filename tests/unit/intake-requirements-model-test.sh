@@ -182,11 +182,11 @@ _intake
 assert_eq "[I7] the list is the model's alone; no checkbox is scraped into it" "what the model read" "$(_reqs .text '|')"
 
 # ── I8 ───────────────────────────────────────────────────────────────────────
-WRITE_REPLY=$'RQNCI: open — a CI status check\nsource: HYTEXT-1:2\nlimit: true'
+WRITE_REPLY=$'RQNCI: open — a CI status check\nsource: HYTEXT-1:9\nlimit: true'
 CHECK_REPLY='HOLDS'
 _intake
 assert_eq "[I8] an answer that breaks a rule twice: unusable" "unusable" "$OUTCOME"
-assert_contains "[I8] ...and the reason names the rule the last answer broke" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" 'RQNCI is a limit, and a limit starts "Do not"'
+assert_contains "[I8] ...and the reason names the rule the last answer broke" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" 'RQNCI names HYTEXT-1:9, which the issue does not have'
 
 cleanup_test_env
 print_test_results
