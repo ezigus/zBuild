@@ -35,15 +35,18 @@ records:
         raise_when: "never"
         fields: [about?, fix, check?, files?, quote?]
         quotes: [code, test]
+        calls: [check]
       already-done:
         description: "a SPEC the code from before this change already meets, quoting that code; close it once you no longer find it so"
         raise_when: "never"
         fields: [about, fix, quote]
         quotes: [code-before]
+        calls: [main]
       handed:
         description: "a record you were shown (a SPEC, another design part, a requirement) that is wrong for the tests it asks for, and the kind that must change for it"
         raise_when: "never"
         fields: [about, fix]
+        calls: [main]
     test:
       test-file:
         description: "one test file, the requirements it proves, and the digest of its content (it moves when the file changes)"
@@ -59,6 +62,10 @@ config:
 calls:
   main: [read-files, edit-files, run-commands, web-search, subagents, todo-list]
   check: [read-files, read-git, web-search, subagents]
+# ADR-067 §5: the hold that reads each call's reply, after the shared take.
+holds:
+  main: plugins/agent/test-author/lib/reply.sh _ta_hold
+  check: plugins/agent/test-author/lib/reply.sh _tck_hold
 # ADR-054 §8: the persona each call runs as — a call that judges work is
 # not run as the persona that wrote it.
 personas:

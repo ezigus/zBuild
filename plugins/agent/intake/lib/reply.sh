@@ -109,7 +109,7 @@ _ireq_take() {
     prompt="$(stage_prompt_compose_text --fresh ${cf:+"$cf"} --answers "$owes" "$own" \
         "THE ISSUE and the requirements taken from it: their records under Records${view:+, yours among them}." "$(_ireq_limits)")" \
         || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }
-    _IREQ_CALL="$call" _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""; zb_quote_where issue="$issue"
+    _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""; zb_quote_where issue="$issue"
     _ireq_issue_labels_v _IREQ_LABELS "$issue"
     local _itier=""; _ireq_tier_v _itier
     _ZB_CHK_REC="$file" _ZB_CHK_OPEN="${_IREQ_UNC:-}" _ZB_CHK_STAGE_HOLD=_ireq_hold _ZB_CHK_KNOCKED=0
@@ -148,16 +148,17 @@ _ireq_take() {
 
 # _ireq_hold <ops> — intake's rules on a reply's changes (the take's hook): the
 # changes to write in _ZB_REC_HOLD_OPS, hard and soft problems one a line.
-# Reads _IREQ_CALL, _IREQ_FILE, _IREQ_TEXTS (the issue's texts, hydrate's
-# records), _IREQ_ISSUE and _IREQ_LABELS. rc 2 when
-# intake's own records cannot be read.
+# Reads ZBUILD_ROUTE_CALL (check, or the writing call), _IREQ_FILE,
+# _IREQ_TEXTS (the issue's texts, hydrate's records), _IREQ_ISSUE and
+# _IREQ_LABELS. rc 2 when intake's own records cannot be read.
 _ireq_hold() {
     local out code text q l
     # One jq (ADR-065): its ops and problems, then its questions (JSON) and, a
     # line each, each limit's words, each requirement's words and each check
     # finding's quote. The take has checked every quote (ADR-077 §9).
-    local _qq="" _qm=""; zb_quote_form_v _qq intake finding.question; zb_quote_form_v _qm intake finding.missing
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "$_IREQ_FILE" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg call "$_IREQ_CALL" --arg qq "$_qq" --arg labels "${_IREQ_LABELS:-}" --arg px "${_IREQ_PX:-RQ}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
+    local _qq="" _qm="" _ic=write; zb_quote_form_v _qq intake finding.question; zb_quote_form_v _qm intake finding.missing
+    [[ "${ZBUILD_ROUTE_CALL:-main}" == check ]] && _ic=check
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "${_IREQ_FILE:-/dev/null}" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg call "$_ic" --arg qq "$_qq" --arg labels "${_IREQ_LABELS:-}" --arg px "${_IREQ_PX:-RQ}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
         [$f[0].records[]? | objects] as $recs
         | ($recs | map({key: .id, value: .}) | from_entries) as $by
         | ([$tf[0].records[]? | objects | select(it_current)]) as $tx

@@ -103,6 +103,11 @@ calls:
   main: []
   check: []
   repo: [read-files, read-git]
+# ADR-067 §5: the hold that reads each call's reply, after the shared take.
+holds:
+  main: plugins/agent/intake/lib/reply.sh _ireq_hold
+  check: plugins/agent/intake/lib/reply.sh _ireq_hold
+  repo: plugins/agent/intake/lib/repo-check.sh _irc_hold
 # ADR-054 §8: the persona each call runs as — a call that judges work is
 # not run as the persona that wrote it; the architect knows the repository.
 personas:

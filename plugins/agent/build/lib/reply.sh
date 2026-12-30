@@ -93,15 +93,14 @@ _build_msg_v() {
 # _build_hold <ops> — build's rules on its reply (the take's hook). A change
 # record names a design step (step:), one record a step; its quote, when it
 # has one, the step check checks, whatever its words say (ADR-077 §9). A
-# finding of build's is about a design step, for design. Reads _BUILD_RECF and _BUILD_STEP_IDS (" <ids> ").
+# finding of build's is a problem with a record it was shown (rec_handed_bad).
+# Reads _BUILD_RECF and _BUILD_STEP_IDS (" <ids> ").
 _build_hold() {
     local out _rf="$_BUILD_RECF" l w
     [[ -s "$_rf" ]] || _rf=/dev/null
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg steps "${_BUILD_STEP_IDS:- }" --slurpfile f "$_rf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         ([($f[0] // {}).records[]? | select(.kind == "change") | {key: (.fields.step // ""), value: .id}] | from_entries) as $have
-        | ([($f[0] // {}).records[]? | {key: .id, value: .}] | from_entries) as $by
         | def isstep($s): ($steps | contains(" \($s) "));
-          def untraced($s): (($by[$s].fields.check // "") | . == "change-check" or . == "build-check") and ($by[$s].text // "" | test(" traces to no (design )?step"));
         reduce .[] as $o ({ops: [], hard: [], seen: {}, left: []};
           if $o.op == "new" and $o.kind == "change" then
             ($o.fields.step // "") as $s
@@ -110,12 +109,8 @@ _build_hold() {
               elif .seen[$s] then .hard += ["line \($o.line): step \($s) has two change records in this reply: one a step"]
               else .seen[$s] = true | .ops += [$o | .fields.type = "step-work"] end
           elif $o.op == "new" and ($o | rec_isfinding) then
-            # For design (audit D5/F22, A2): about one design step, or one
-            # finding of build'"'"'s about a file that traces to no step.
-            ($o | f_about[0] // "") as $a
-            | if ($o | f_kinds) != ["design-part"] or $a == "" or ((isstep($a) or untraced($a)) | not) then
-              .hard += ["line \($o.line): \($o.code): a finding of yours is about a step of the plan, or a file of yours that traces to no step: about: <the step id, or that finding'"'"'s id>, fix: design-part"]
-            else .ops += [$o | .fields.type = "handed"] end
+            ($o | rec_handed_bad(" change finding ")) as $b
+            | if $b != null then .hard += ["line \($o.line): \($b)"] else .ops += [$o | .fields.type //= "handed"] end
           else .ops += [$o] end) | holdout([.left | map(gsub("\n"; " ")) | join("\n")])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     while IFS=$'\x1f' read -r l w; do [[ -n "$l" ]] && zb_rec_hold_leave "$l" "line $l: $w"; done <<< "${_ZB_REC_HOLD_X[0]:-}"

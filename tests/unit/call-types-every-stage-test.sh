@@ -19,6 +19,16 @@
 # CT3 [change] the refusal is the take's own, every stage the same: a reply
 #     whose finding has a type its call does not write costs only that line,
 #     asked about with the types the call does write
+# CT4 [change] every call a stage file lists names its hold (holds:), and that
+#     real hold, given a record of each type the call is shown, with and
+#     without a quote, never judges the type itself: what it keeps keeps the
+#     type the reply wrote (or one only the stage's code writes), and nothing
+#     it refuses says the record is of another type
+# CT5 [change] design, build and test-author raise a problem with a record they
+#     were shown in one form: a finding of type handed, shown to their main
+#     call, taken by its real hold when it is about a record and names a kind
+#     the stage does not make, and refused when about nothing or naming one
+#     it makes
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -123,6 +133,81 @@ assert_contains "[CT3] the writing call is asked again, told the type is not one
     "is of type missing, which you do not write here: a finding of yours here is of type question"
 assert_eq "[CT3] ...and no finding of type missing is written" "0" \
     "$( [[ -s "$F" ]] && jq '[.records[]? | select(.fields.type == "missing")] | length' "$F" || echo 0)"
+
+# ── CT4 ──────────────────────────────────────────────────────────────────────
+print_test_section "CT4: every call's real hold takes the type the reply wrote"
+# _holds_v <var> <stage file> — "<call> <file> <function>" a line, from holds:.
+_holds_v() {
+    local -n _hv="$1"; local _l _in=""; _hv=""
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        if [[ "$_l" == "holds:" ]]; then _in=1
+        elif [[ -n "$_in" && "$_l" =~ ^\ \ ([a-z-]+):\ +([^ ]+)\ +([A-Za-z_]+) ]]; then _hv+="${BASH_REMATCH[1]} ${BASH_REMATCH[2]} ${BASH_REMATCH[3]}"$'\n'
+        elif [[ -n "$_in" && "$_l" =~ ^[^\ #] ]]; then _in=""; fi
+    done < "$2"
+}
+_bad=""; _held=0
+for _s in "${STAGES[@]}"; do
+    _m=""; _inputs_stage_manifest_v _m "$_s" "$REPO_ROOT/plugins"
+    _cl=""; manifest_calls_v _cl "$_m"; [[ -n "$_cl" ]] || continue
+    _hl=""; _holds_v _hl "$_m"
+    declare -A _d=(); zb_manifest_records_decl_v _d "$_m"
+    _cr=""; zb_manifest_records_v _cr "$_m" creates
+    _fx=""; for _k in design-part requirement change test; do [[ " $_cr " == *" $_k "* ]] || { _fx="$_k"; break; }; done
+    while IFS=' ' read -r _c _; do
+        [[ -n "$_c" ]] || continue
+        _h="$(awk -v c="$_c" '$1 == c { print $2, $3 }' <<< "$_hl")"
+        [[ -n "$_h" ]] || { _bad+="$_s $_c: names no hold"$'\n'; continue; }
+        _sh="$(_shown "$_s" "$_c")"
+        _bad+="$(
+            set +u; cd "$TEST_TEMP_DIR" || exit 1
+            # shellcheck disable=SC1090
+            source "$REPO_ROOT/${_h% *}" || { echo "$_s $_c: ${_h% *} does not load"; exit 0; }
+            export ZBUILD_ROUTE_CALL="$_c" ZBUILD_CURRENT_STAGE="$_s"
+            while IFS=. read -r _k _t; do
+                [[ -n "$_t" ]] || continue
+                _oth=""; for _key in "${!_d[@]}"; do [[ "$_key" =~ ^type\.$_k\.([a-z0-9-]+)\.description$ && "${BASH_REMATCH[1]}" != "$_t" ]] && _oth+="${_oth:+|}${BASH_REMATCH[1]}"; done
+                for _q in ',"quote":"code: a.sh | x"' ''; do
+                    _ops="[{\"op\":\"new\",\"kind\":\"$_k\",\"code\":\"XXTYPE\",\"text\":\"a claim — ACCEPTED IF: it holds\",\"line\":4,\"fields\":{\"type\":\"$_t\",\"about\":\"XXREF-1\",\"fix\":\"$_fx\"$_q}}]"
+                    _ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
+                    "${_h#* }" "$_ops" > /dev/null 2>&1 || { echo "$_s $_c: $_k.$_t: its hold could not read it"; continue; }
+                    _kt="$(jq -r '.[] | select(.line == 4 and .op == "new") | .fields.type // ""' <<< "$_ZB_REC_HOLD_OPS" 2>/dev/null)"
+                    _code=1; while IFS=' ' read -r _cc _; do zb_call_type_ok "$_s" "$_k" "$_kt" "$_cc" && _code=""; done <<< "$_cl"
+                    [[ -z "$_kt" || "$_kt" == "$_t" || -n "$_code" ]] || echo "$_s $_c: $_k.$_t${_q:+ quoted} is kept as $_kt"
+                    [[ -n "$_oth" ]] && grep -E "(line 4|XXTYPE).* is (a |an |of type )?($_oth)([^a-z-]|\$)" <<< "$_ZB_REC_HOLD_HARD"$'\n'"$_ZB_REC_HOLD_SOFT" | sed "s/^/$_s $_c: $_k.$_t: /"
+                done
+            done <<< "$_sh"
+            exit 0
+        )"$'\n'
+        (( ++_held ))
+    done <<< "$_cl"
+    unset _d
+done
+assert_eq "[CT4] every call names its hold, and none judges the type the reply wrote" "" "$(grep -v '^$' <<< "$_bad")"
+assert_eq "[CT4] ...over every call of every stage that makes model calls" "yes" "$( (( _held >= 20 )) && echo yes || echo no)"
+
+# ── CT5 ──────────────────────────────────────────────────────────────────────
+print_test_section "CT5: one form for a problem with a record shown"
+_got=""
+for _s in design build test-author; do
+    _m=""; _inputs_stage_manifest_v _m "$_s" "$REPO_ROOT/plugins"
+    _hl=""; _holds_v _hl "$_m"; _h="$(awk '$1 == "main" { print $2, $3 }' <<< "$_hl")"
+    _cr=""; zb_manifest_records_v _cr "$_m" creates
+    _fx=""; for _k in design-part requirement change test; do [[ " $_cr " == *" $_k "* ]] || { _fx="$_k"; break; }; done
+    _sh="$(_shown "$_s" main)"
+    _got+="$_s:$([[ $'\n'"$_sh"$'\n' == *$'\n'finding.handed$'\n'* ]] && printf shown || printf hidden)"
+    _got+="$(
+        set +u; cd "$TEST_TEMP_DIR" || exit 1
+        # shellcheck disable=SC1090
+        source "$REPO_ROOT/${_h% *}"; export ZBUILD_ROUTE_CALL=main ZBUILD_CURRENT_STAGE="$_s"
+        for _f in "\"about\":\"XXREF-1\",\"fix\":\"$_fx\"" "\"about\":\"XXREF-1\",\"fix\":\"${_cr%% *}\"" "\"fix\":\"$_fx\""; do
+            _ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
+            "${_h#* }" "[{\"op\":\"new\",\"kind\":\"finding\",\"code\":\"XXHAND\",\"text\":\"it is wrong — ACCEPTED IF: it is right\",\"line\":4,\"fields\":{\"type\":\"handed\",$_f}}]" > /dev/null 2>&1
+            printf '|%s' "$(jq -r '[.[] | select(.line == 4) | .fields.type] | first // "refused"' <<< "$_ZB_REC_HOLD_OPS" 2>/dev/null)"
+        done
+    ) "
+done
+assert_eq "[CT5] handed is shown; about a record naming another's kind is taken; its own kind or no about refused" \
+    "design:shown|handed|refused|refused build:shown|handed|refused|refused test-author:shown|handed|refused|refused " "$_got"
 
 cleanup_test_env
 print_test_results
