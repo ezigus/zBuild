@@ -9,6 +9,9 @@
 # The reader's own problems on a line leave that record out too (#2798): the take
 # blanks it (_zb_rec_take_blank), reads the rest again and keeps it, the why a
 # note, never alone asked again, unless it was a record the reply made (#2887).
+# So does a type its call does not write (record-call-types.sh, ADR-067 §5).
+# shellcheck source=record-call-types.sh
+source "${BASH_SOURCE[0]%/*}/record-call-types.sh"
 
 # zb_rec_hold_leave <line> <why> — leave the change on <line> out; no process.
 zb_rec_hold_leave() {

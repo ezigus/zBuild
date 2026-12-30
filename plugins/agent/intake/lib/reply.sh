@@ -97,6 +97,9 @@ _ireq_take() {
     st+='}'
     _ireq_view_v msg view "$file" owes "$call" || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="its own records could not be read"; return 1; }
     if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own "$owes")"; fi
+    # Set before the prompt: Records shows the call the types it writes (ADR-067 §5).
+    local -x ZBUILD_ROUTE_CALL=main
+    [[ "$call" == check ]] && ZBUILD_ROUTE_CALL=check
     if [[ -n "${_IREQ_UNC:-}" ]]; then
         local _ZB_CHK_FORM _r; zb_quote_form_v _ZB_CHK_FORM intake finding.misread; zb_check_rules_text_v _r
         own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_r"
@@ -108,8 +111,6 @@ _ireq_take() {
         || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }
     _IREQ_CALL="$call" _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""; zb_quote_where issue="$issue"
     _ireq_issue_labels_v _IREQ_LABELS "$issue"
-    local -x ZBUILD_ROUTE_CALL=main
-    [[ "$call" == check ]] && ZBUILD_ROUTE_CALL=check
     local _itier=""; _ireq_tier_v _itier
     _ZB_CHK_REC="$file" _ZB_CHK_OPEN="${_IREQ_UNC:-}" _ZB_CHK_STAGE_HOLD=_ireq_hold _ZB_CHK_KNOCKED=0
     zb_rec_call_take "$file" "$msg" "$st" zb_check_split_hold "$prompt" "$_itier" > /dev/null 2> "${_IREQ_ERR:-/dev/null}" || rc=$?
@@ -187,10 +188,7 @@ _ireq_hold() {
                   | .claims += [$n | f_claim]
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}]
                   | .cq += [{line: $o.line, code: $o.code, t: $t, q: $q, u: ($o.fields.unchecked // "")}] end
-            elif $call == "check" and $o.op == "new" and ($o | rec_isfinding) and (($o.fields.type // "question") | IN("question") | not) then
-              .hard += ["line \($o.line): \($o.code) is of type \($o.fields.type): say what is wrong as a finding of type missing, misread or not-asked"]
-            elif $o.op == "new" and ($o | rec_isfinding) and (($o.fields.type // "question") | IN("question") | not) then
-              .hard += ["line \($o.line): \($o.code): a finding of type \($o.fields.type) is a check'"'"'s; the writing call answers it by its id"]
+            # A type its call does not write never reaches here: the take refuses it (ADR-067 §5).
             elif $o.op == "new" and $o.kind == "requirement" then
               ($o.fields.source // []) as $src
               | if ($src | length) == 0 then .hard += ["line \($o.line): \($o.code) does not say which part of the issue it came from: source: <each part it came from, as labelled, comma separated>"]
@@ -199,7 +197,7 @@ _ireq_hold() {
                 elif (named($o.text) | length) > 0 then
                   "the issue'"'"'s sentence \"\($o.text)\" names another item by its label (\(named($o.text) | join(", "))): reword it to say what it means" as $w
                   | .named += [$w]
-                  | .ops += [{op: "new", kind: "finding", code: "\($px)NAME", text: $w, line: $o.line,
+                  | .ops += [{op: "new", kind: rec_findkind, code: "\($px)NAME", text: $w, line: $o.line,
                       fields: {type: "names-item", fix: "requirement", quote: $o.text, about: (($tx | it_about($o.text)) // ($tx[0].id // ""))}}
                       | rec_raise([$recs[] | select(rec_isfinding)]) | . + {line: $o.line}]
                 else .ops += [$o] | .words += [{code: $o.code, text: $o.text}] end

@@ -35,7 +35,9 @@
 #               requirement is not judged, so the try ends unusable naming it
 #               (audit E, F14: one rule)
 #   IC7 [code]: a requirement with no line is asked again, then unusable
-#   IC23 [change]: (F21) a suggest record is refused: asked again, then unusable
+#   IC23 [change]: (F21) a suggest record is refused: asked again, then left
+#                  out, costing only its own line (ADR-067 §5: a type its call
+#                  does not write)
 #   IC9 [guard]: a rerun judges again a requirement with a finding about it:
 #               an earlier stop is never kept
 #   IC10 [code]: its call reads files and git only (no GitHub), as the
@@ -187,7 +189,8 @@ print_test_section "IC23: no suggest type (F21)"
 _setup ic23
 _IC_ANSWER="$DONE_S"$'\n\n'"$H_E"$'\n\nRQSUGG: open — a skip says it was a skip\ntype: suggest'
 _run
-assert_eq "[IC23] a suggest record: asked again once, then unusable" "2|unusable" "$(_calls)|$(_out)"
+assert_eq "[IC23] a suggest record: asked again once, then left out; the rest judged" "2|fail|0" \
+    "$(_calls)|$(_out)|$(jq '[.records[]? | select(.fields.type == "suggest")] | length' "$_R" 2>/dev/null)"
 
 print_test_section "IC9: a rerun judges again"
 _setup ic9

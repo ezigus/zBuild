@@ -12,7 +12,8 @@
 #                 repository-check finding is open: one open reaches the writing
 #                 call
 #   RA4 [change]: each rule the repository check's reply is refused by is in its
-#                 prompt, in the refusal's words
+#                 prompt, in the refusal's words; a type it does not write is
+#                 never shown it, and the refusal names that type (ADR-067 §5)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -104,8 +105,11 @@ _told() {
     # [id]: the refusal names the requirement it is about, whatever its words.
     [[ -z "${4:-}" ]] || assert_contains "[$1] ...about $4" "$(grep -vxF -f <(printf '%s\n' "$first") <<< "$again" | grep -F "$4" || true)" "$4"
 }
-_told RA4 $'RQBAD: open — x — ACCEPTED IF: y\ntype: suggest\nabout: RQSKIP-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip\n\n'"$H_E" \
-    "a requirement that does not hold is already-true, contradicts-adr or gone"
+_setup "ra4$RANDOM$RANDOM"; : > "$_LOG"; _IC_ANSWER=$'RQBAD: open — x — ACCEPTED IF: y\ntype: missing\nabout: RQSKIP-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip\n\n'"$H_E"; _IC_ANSWER_2="$H_E"$'\n\n'"$H_S"; _run
+_ra4_1="$(_flat "$(_nth 1)")"; _ra4_2="$(_flat "$(grep -vxF -f <(printf '%s\n' "$(_nth 1)") <<< "$(_nth 2)")")"
+assert_eq "[RA4] told its types: already-true shown, a check's missing never" "yes|no" \
+    "$([[ "$_ra4_1" == *"- type already-true:"* ]] && echo yes || echo no)|$([[ "$_ra4_1" == *"- type missing:"* ]] && echo yes || echo no)"
+assert_contains "[RA4] ...and its refusal names the type it does not write" "$_ra4_2" "RQBAD is of type missing, which you do not write here"
 _told RA4 $'RQBAD: open — x — ACCEPTED IF: y\ntype: gone\nabout: RQNONE-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip\n\n'"$H_E"$'\n\n'"$H_S" \
     "a finding is about one requirement you were shown: about: <its id>"
 _told RA4 $'RQSKIP-1: removed — not needed\n\n'"$H_E" \

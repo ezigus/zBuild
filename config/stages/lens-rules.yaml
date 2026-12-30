@@ -64,6 +64,7 @@ records:
         raise_when: "never"
         fields: [severity, introduced, about, fix, outcome!, same_as?, category?, trigger?, quote?, unchecked?, reason?]
         quotes: [code, code-before]
+        calls: []
       question:
         description: "words of the issue that could be read two ways, with the reading you assumed"
         raise_when: "never"

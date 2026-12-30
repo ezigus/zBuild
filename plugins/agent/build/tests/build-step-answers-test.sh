@@ -443,7 +443,7 @@ print_test_section "BS30: the quoted files' added lines, read once"
 _b30="$(git -C "$R9" rev-parse HEAD)"
 printf 'a\nadded_a() { :; }\n' > "$R9/a.sh"; printf 't\nadded_t() { :; }\n' > "$R9/top.sh"
 : > "$TEST_TEMP_DIR/gitn"
-_r30="$( git() { printf x >> "$TEST_TEMP_DIR/gitn"; command git "$@"; }
+_r30="$( git() { [[ " $* " == *" show "* ]] || printf x >> "$TEST_TEMP_DIR/gitn"; command git "$@"; }   # a refused quote's show: QC8
     zb_quote_where repo="$R9" base_commit="$_b30"; zb_quote_added_load a.sh top.sh
     zb_quote_check_v _w 'a.sh | added_a() { :; }' code.added; printf '%s ' "$?"
     zb_quote_check_v _w 'top.sh | added_t() { :; }' code.added; printf '%s ' "$?"

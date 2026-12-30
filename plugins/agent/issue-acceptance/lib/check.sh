@@ -50,11 +50,13 @@ _ia_check() {
     local _qa="" _qb=""; zb_quote_form_v _qa issue-acceptance finding.unmet; zb_quote_form_v _qb issue-acceptance finding.question
     _ZB_CHK_FORM="$_qa; or ${_qb#quote: }"
     msg="$(zb_rec_message engine issue-acceptance "$open" "" "$rec" 2>/dev/null)" || msg=""
+    # ADR-054 §8: the call the stage file names check, as its persona; set
+    # before the prompt, whose Records shows the call its types (ADR-067 §5).
+    local -x ZBUILD_ROUTE_CALL=check
     if [[ -z "$msg" ]] || ! prompt="$(stage_prompt_compose_parts --fresh --answers "$open" "$(_ia_check_prompt "$change")")"; then
         _IA_CHECK_NOTE="the check could not be run: its prompt could not be composed"; return 0
     fi
-    # ADR-054 §8: the call the stage file names check, as its persona.
-    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$open" ZBUILD_ROUTE_CALL=check zb_rec_call_take "$rec" "$msg" \
+    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$open" zb_rec_call_take "$rec" "$msg" \
         "{\"by\":\"issue-acceptance\",\"prefix\":\"${_IA_PREFIX:-IA}\",\"creates\":[\"finding\"],\"closes\":true}" \
         zb_check_hold "$prompt" "$tier" > /dev/null 2>&1 || rc=$?
     # The notes the stage reports are its main call's.

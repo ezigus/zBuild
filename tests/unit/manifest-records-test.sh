@@ -44,6 +44,10 @@
 #             place or narrowing the engine does not have; a check of the
 #             type may narrow them (check_quotes: <check>: [place, …]), each
 #             place checked the same way
+# M9 [change] (ADR-067 §5) a type may say which of the stage's calls write it
+#             (calls: [call, …], [] when only its code does; none, every call),
+#             read by zb_manifest_records_decl_v; the lint names a call the
+#             stage does not make
 # M5 [change] (ADR-054 §1) the lint checks a stage file's records: the same
 #             way, its reader a file of the plugin the stage runs
 set -uo pipefail
@@ -236,6 +240,19 @@ _d9=("${_decl[@]}" '        check_quotes:' '          new-owner: [code-before]' 
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_d9[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M8] a check's places are checked the same way: one the engine does not have fails, named" "1|yes" \
     "$_rc|$(_has "$_o" "records: type slow-file: check status: nowhere is no place a quote may name")"
+
+# ── M9 ───────────────────────────────────────────────────────────────────────
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" '        calls: [main, check]' 'outputs:' "$_out" "$_pth" "$_typ" 'calls:' '  main: []' '  check: []'
+assert_eq "[M9] a type written by calls the stage makes passes" "0|" "$_rc|$_o"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" '        calls: []' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M9] ...and one no call writes" "0|" "$_rc|$_o"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" '        calls: [main, repo]' 'outputs:' "$_out" "$_pth" "$_typ" 'calls:' '  main: []' '  check: []'
+assert_eq "[M9] a call the stage does not make fails, named" "1|yes" \
+    "$_rc|$(_has "$_o" "records: type slow-file: repo is no call of the stage; its calls are main, check")"
+_m9="$T/m9.yaml"; printf '%s\n' 'id: s' 'records:' '  creates: [finding]' "${_decl[@]}" '        calls: [check]' '    test:' '      t2:' '        description: "x"' '        raise_when: "never"' '        fields: []' '        calls: []' > "$_m9"
+declare -A _d9v=(); zb_manifest_records_decl_v _d9v "$_m9"
+assert_eq "[M9] the calls are read; [] is none, and no list is every call" "check|set:|unset" \
+    "${_d9v[type.finding.slow-file.calls]}|${_d9v[type.test.t2.calls]+set}:${_d9v[type.test.t2.calls]:-}|${_d9v[type.finding.no.calls]+set}${_d9v[type.finding.no.calls]-unset}"
 
 print_test_results
 exit $((FAIL > 0))

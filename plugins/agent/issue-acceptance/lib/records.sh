@@ -71,7 +71,7 @@ _ia_hold() {
               | ($am.itx // []) as $it
               # The one requirement or limit it is about (audit A2), and the one kind to fix.
               | ($o | f_about[0] // "") as $ab | ($o.fields.fix // "") as $fx
-              | if ($t | IN("unmet", "broken-limit", "unasked", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a finding of yours is unmet, broken-limit, unasked or question"]
+              | if $t == "" then .hard += ["line \($o.line): \($o.code) is of type none: a finding of yours is unmet, broken-limit, unasked or question"]
                 elif $q == "" then .hard += ["line \($o.line): \($o.code) has no quote: \(if $t == "question" then $qq else $qu end)"]
                 elif ($t | IN("unasked", "question")) and $ab != "" then .hard += ["line \($o.line): \($o.code) is \($t) and about \($ab): \(if $t == "unasked" then "an unasked part is about no requirement" else "a question is about the issue'"'"'s words: name the requirement in its text" end), with no about: line"]
                 elif $t != "unasked" and $t != "question" and ($shown | length) == 0 and ($ab != "" or $t == "broken-limit") then .hard += ["line \($o.line): \($o.code) is about \(if $ab == "" then "a limit" else $ab end): no requirement or limit was shown to you, so a finding is about the issue itself, with no about: line"]

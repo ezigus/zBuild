@@ -11,11 +11,14 @@
 #              offered LOOP_COMPLETE alone only when it owes none
 # TR2 [change] the writing call's rules: a source, a part the issue has, a
 #              limit in the issue's words, a check's finding answered by its
-#              id (an item label is no refusal: intake-reply-form IR16), rejudge
+#              id, never written (a type the call does not write is never
+#              shown it, and refused; ADR-067 §5; an item label is no
+#              refusal: intake-reply-form IR16), rejudge
 #              intake's own, what the writing call does, a limit kept while the
 #              issue states it, the issue's own words, a question's quote and
 #              ASSUMED, how its own question is closed
-# TR3 [change] the check's rules: never the list, what a finding is about, a
+# TR3 [change] the check's rules: never the list, a type it does not write
+#              never shown it and refused (ADR-067 §5), what a finding is about, a
 #              missing finding with no about line, how a question is closed,
 #              what the check does; a not-asked has no quote
 # TR4 [change] the answer form, every stage's: an answer to the stage's own
@@ -91,10 +94,18 @@ print_test_section "TR2: the writing call's rules"
 _row_w TR2 $'RQFLAG: open — Add a --flag option.' "source: <each part it came from, as labelled, comma separated>"
 _row_w TR2 $'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:9' "a source names only parts the issue has"
 _row_w TR2 $'RQCODE: open — Keep the exit code\nsource: HYTEXT-1:4\nlimit: true' "never a paraphrase or a part of a sentence"
-_row_w TR2 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: Print its value when set.' \
-    "the writing call answers it by its id"
-_row_w TR2 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1' \
-    "the writing call answers it by its id"
+# A type the call does not write: never shown it, and the take's refusal names it (ADR-067 §5).
+_typed() {   # <label> <job words> <type> <code>
+    local first added
+    first="$(_flat "$(_nth "$2" 1)")"; added="$(_flat "$(grep -vxF -f <(printf '%s\n' "$(_nth "$2" 1)") <<< "$(_nth "$2" 2)")")"
+    assert_eq "[$1] the call is shown its question, never the type $3" "yes|no" \
+        "$([[ "$first" == *"- type question:"* ]] && echo yes || echo no)|$([[ "$first" == *"- type $3:"* ]] && echo yes || echo no)"
+    assert_contains "[$1] ...and its refusal names the type it does not write" "$added" "$4 is of type $3, which you do not write here"
+}
+W=($'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: Print its value when set.' "$BASE") C=('LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/tw1"
+_typed TR2 "$WJ" missing RQMISS
+W=($'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1' "$BASE") C=('LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/tw2"
+_typed TR2 "$WJ" gone RQGONE
 _row_w TR2 'RQFLAG-1: rejudge — the words changed' "only your stage's code moves a requirement to rejudge, when the issue's words for it change" "$(_with_list)"
 Q=$'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.'
 QL="$TEST_TEMP_DIR/qlist"; W=("$Q") C=('LOOP_COMPLETE'); _go "$QL"
@@ -120,8 +131,8 @@ _row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\n
     "quote: issue: <the issue's words, as they are>"
 _row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: words the issue never wrote' \
     "copy the issue's own words"
-_row_c TR3 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1' \
-    "say what is wrong as a finding of type missing, misread or not-asked"
+W=("$BASE") C=($'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/tc1"
+_typed TR3 "$CJ" gone RQGONE
 # #2660's sweep: the finding block shows a quote: line, which a not-asked may not have.
 _row_c TR3 $'RQNOTA: open — a note on when to run it — ACCEPTED IF: it is not listed\nkind: finding\ntype: not-asked\nabout: RQPRNT-1\nquote: Print its value when set.' \
     "a not-asked has no field quote"

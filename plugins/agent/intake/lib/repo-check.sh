@@ -135,7 +135,7 @@ _irc_hold() {
                 | .qclaims += [$n | f_claim] | .qs += [$n | rec_raise($mq)] end
             elif $o.op == "new" then
               ($o.fields.type // "") as $t | ($o | f_about) as $ab
-              | if ($t | IN('"$_IRC_TYPES"') | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a requirement that does not hold is already-true, contradicts-adr or gone"]
+              | if $t == "" then .hard += ["line \($o.line): \($o.code) is of type none: a requirement that does not hold is already-true, contradicts-adr or gone"]
                 elif ($ab | length) != 1 or ($shown | index($ab[0])) == null then .hard += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement you were shown: about: <its id>"]
                 else .about[$ab[0]] = (.about[$ab[0]] // 0) + 1
                   | .quotes += [{line: $o.line, code: $o.code, type: $t, about: $ab[0], q: ($o.fields.quote // "")}]

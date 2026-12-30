@@ -8,6 +8,8 @@
 
 [[ -n "${_ZBUILD_STAGE_PROMPT_COMPOSE_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_PROMPT_COMPOSE_LOADED=1
+# shellcheck source=record-call-types.sh
+source "${BASH_SOURCE[0]%/*}/record-call-types.sh"
 
 # _sp_own_size_v <var> <stage> <state_dir> — how many changes the stage's own
 # records (<stage>-output.json, ADR-077, where Records reads them) have
@@ -94,6 +96,8 @@ stage_prompt_compose() {
     fi
     IFS= read -r -d '' _sp_r < "$dir/from-repo.md" || true
     IFS= read -r -d '' _sp_p < "$dir/previous-work$_v.md" || true
+    # Records shows a call only the types it writes (ADR-067 §5).
+    zb_call_types_text_v _sp_p "$_sp_p" "${ZBUILD_CURRENT_STAGE:-}" "${ZBUILD_ROUTE_CALL:-main}"
     IFS= read -r -d '' _sp_u < "$dir/rules$_rv.md" || true
     # Audit E: the engine's rules say the stage's limits; a call the stage file
     # gives its own (limits:) is told those.

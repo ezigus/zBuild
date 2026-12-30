@@ -276,11 +276,11 @@ _design_validate() {
         _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_rules"
     fi
     # What it answers: the parts, questions and requirements it judges now, and its findings kept unchecked.
+    local -x ZBUILD_ROUTE_CALL=coverage   # before the prompt: Records shows the call its types (ADR-067 §5)
     framed="$(stage_prompt_compose_text --check --answers "$pids $rids${unc:+ $unc}" "$(_dval_prompt_own)" \
         "$_own" \
         "- Do not suggest SPEC text, and do not rewrite the plan."$'\n'"- Answer only, in the form above.")" \
         || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }
-    local -x ZBUILD_ROUTE_CALL=coverage
     _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD=_dval_hold _DVAL_UNC="$unc"
     zb_rec_call_take "$rec" "$msg" "$(_design_stage_json validator)" zb_check_split_hold "$framed" "${_DVAL_TIER:-T2}" > /dev/null 2>&1 || rc=$?
     # What the kept reply raised and left unanswered (#2775).

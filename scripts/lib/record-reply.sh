@@ -423,7 +423,7 @@ zb_rec_reply_take() {
         # at least one more line.
         while (( ++_pass <= 25 )); do
             zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" "$_txt"; _n=$?
-            _by="$_ZB_REC_REPLY_BY"
+            _by="$_ZB_REC_REPLY_BY"; (( _n == 2 )) || zb_rec_call_types_hold _probs _n "$_ops" "$_by"   # a type its call does not write (ADR-067 §5)
             (( _n == 2 )) && { _zb_rec_take_fail "$_probs; the model is not asked again"; return 3; }
             if (( _n == 1 )) && [[ "$_probs" == *"line "[0-9]* ]]; then
                 _zb_rec_take_blank_step; case $? in 0) continue ;; 2) return 3 ;; esac
