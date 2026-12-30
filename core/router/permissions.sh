@@ -181,6 +181,8 @@ _zbuild_build_permissions_settings() {
     fi
     local _hook_cmd; _zbuild_tool_hook_cmd_v _hook_cmd "$_secs"
     _json="{\"permissions\":{\"deny\":[$_rules]}"
+    # #2660 (ADR-004 §6): the CLI would attach an @<path> of the prompt past every hook.
+    _json+=",\"env\":{\"CLAUDE_CODE_DISABLE_FILE_MENTIONS\":\"1\"}"
     if [[ -n "$_hook_cmd" ]]; then
         zb_json_str_v _j "$_hook_cmd"
         # --settings outranks the repository's own, which could switch hooks off.

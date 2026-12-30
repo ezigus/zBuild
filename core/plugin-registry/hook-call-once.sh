@@ -402,7 +402,7 @@ _plugin_hook_call_once() {
         break
     done
     _ZB_LC_STAGE_PID="$_lc_prev"; _ZB_LC_WATCHDOG_PID="$_lc_wd_prev"
-    [[ "$hook_name" != run ]] || zb_branch_commit_export
+    [[ "$hook_name" != run ]] || { zb_branch_commit_export; _lc_report_masked_reads; }
     if [[ -n "$_tl_wd" ]]; then
         kill -TERM "$_tl_wd" 2>/dev/null; wait "$_tl_wd" 2>/dev/null || true
         rm -f "$_tl_pidf" 2>/dev/null || true

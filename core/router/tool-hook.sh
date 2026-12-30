@@ -68,12 +68,11 @@ if [[ "${1:-}" == --mask-reads ]]; then
               else {hookSpecificOutput: {hookEventName: "PostToolUse", updatedToolOutput: $m}} end' -c 2>/dev/null)" \
         && [[ -n "$out" ]]; then
         [[ "$out" == '"same"' ]] && exit 0
-        printf 'redacted\n' >> "$log"
-        printf '%s\n' "$out"
-    else
-        printf 'withheld\n' >> "$log"
-        printf '%s\n' '{"continue":false,"stopReason":"A read result could not be checked for secrets, so it was not masked and the turn is ended."}'
+        # A redaction the run cannot be told of is withheld.
+        printf 'redacted\n' 2>/dev/null >> "$log" && { printf '%s\n' "$out"; exit 0; }
     fi
+    printf 'withheld\n' 2>/dev/null >> "$log"
+    printf '%s\n' '{"continue":false,"stopReason":"A read result could not be checked for secrets, or its redaction could not be noted, so the turn is ended."}'
     exit 0
 fi
 

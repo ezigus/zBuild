@@ -28,6 +28,8 @@ Each redaction emits `redaction.applied` with `size_before` and `size_after` (by
 
 A stage's file reads (Read, Grep, Glob) stay inside the places the call may read (ADR-003 §4). What a read returns is held to the same secret check (`scripts/lib/secret-patterns.sh`): each value it detects is redacted before the model sees it. A result that cannot be checked is withheld: the model's turn ends on it, and no read is allowed when the check cannot be loaded. The run says which happened, redacted or withheld (`router.read.redacted`). A call whose read result was withheld fails, and a check that dies before it answers withholds the result. Once a read result of a call was redacted, the call cannot put the placeholder `<secret>` into any file but its notes file with Write or Edit, nor run a shell command that holds it: the real line is still in the file.
 
+A record of redacted reads that is gone or cannot be written when the call ends counts as a withheld read, and a redaction the check cannot note withholds the result. The run still says what happened when the stage's time limit stops it, or a signal stops a run waiting on the stage, before the call returns; nothing is promised for a map's stages when a signal stops the run, for a process killed outright or for a full disk. The record is kept from the file tools, not from a call's shell, which is not fenced. No call has the CLI attach the files its prompt names with `@`.
+
 ## Why
 
 A secret sent to a model is published. Making redaction part of the call means no stage can forget it.
@@ -39,4 +41,4 @@ A secret sent to a model is published. Making redaction part of the call means n
 - §3 → `tests/unit/private-paths-test.sh` P4; `tests/unit/router-permissions-deny-test.sh`
 - §4 → `tests/unit/call-hook-test.sh` G1, G4
 - §5 → `tests/unit/core-redaction-test.sh`
-- §6 → `tests/unit/read-fence-test.sh`; `tests/unit/read-redact-test.sh` DSPLCW-1, DSPLCE-1, DSPLCB-1, DSWFLS-1, DSWFLL-1, DSDEAD-1
+- §6 → `tests/unit/read-fence-test.sh`; `tests/unit/read-redact-test.sh` DSPLCW-1, DSPLCE-1, DSPLCB-1, DSWFLS-1, DSWFLL-1, DSDEAD-1; `tests/unit/read-record-test.sh` DSATCH-1, DSUNW-1, DSLOGD-1, DSGONE-1; `tests/unit/read-stopped-test.sh` DSKILL-1, DSSGNL-1
