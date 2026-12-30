@@ -1,5 +1,5 @@
-## issue-acceptance — unusable
+## issue-acceptance — fail
 
-- the answer could not be used, even when asked again: line 36: a finding's fix names kinds of the rules, as words; RQLOCK-1 is owed your status: RQLOCK-1: holds — <why it holds>, or a finding of yours about it; RQLOCK-1 has no answer: holds, or a finding about it (a question is never its verdict) — the change was not judged
+- judged the change against the issue: 1 finding(s) — RQPRE-1 unmet
 
-- the answer could not be used, even when asked again: line 36: a finding's fix names kinds of the rules, as words; RQLOCK-1 is owed your status: RQLOCK-1: holds — <why it holds>, or a finding of yours about it; RQLOCK-1 has no answer: holds, or a finding about it (a question is never its verdict) — the change was not judged
+- IAPRE-1 unmet about RQPRE-1: A release failure that happens before the issue exists does not open it when the issue's body cannot be built, even with GitHub reachable. With a `release.maintainer` that is not a GitHub login, `release.sh` prepare fails in `release_issue_ensure`; the failure report calls the same function, fails the same way and only warns. The same happens when the closed-issue list cannot be read in full. Nothing is opened or commented on, so nobody is told. An existing issue still gets the comment without a mention, but no test covers a failure with no issue and an unbuildable body. — ACCEPTED IF: A failure that comes before the issue exists opens it first.
