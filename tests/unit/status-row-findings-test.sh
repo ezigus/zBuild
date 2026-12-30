@@ -36,6 +36,8 @@
 #             where a file named requirement is, is not flagged
 # W25 [change] with no makers handed to it, the questions section works them
 #             out from the run's template, and still flags
+# W26 [change] an open finding only the issue's author can settle (its fix is
+#             the issue text) is flagged the same as a question
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -252,6 +254,12 @@ ZBUILD_RUN_ID=r20 ZBUILD_STAGE_TRY=3 zb_rec_new_v _q23 "$A20/lens-scope-output.j
 cp "$A20/lens-scope-output.json" "$A20/hydrate-output.json" "$S20/saved/"
 w23="$(_w20)"
 assert_contains "[W23] a question about the issue's own words is flagged, though its fix names the change" "$w23" "**LSABOU-1** (open): **needs you: edit the issue**"
+_f26=""
+ZBUILD_RUN_ID=r20 ZBUILD_STAGE_TRY=4 zb_rec_new_v _f26 "$A20/lens-scope-output.json" lens-scope finding LSISSU "the issue lets anyone plant a release by its title" \
+    "$(jq -cn --arg i "$_ch20" '{type: "finding", severity: "high", introduced: false, about: $i, fix: "issue-text", quote: "When any job fails", outcome: "only the author can start a release"}')" > /dev/null
+cp "$A20/lens-scope-output.json" "$S20/saved/"
+w26="$(_w20)"
+assert_contains "[W26] an open finding whose fix is the issue text is flagged, the same as a question" "$w26" "**LSISSU-1** (open): **needs you: edit the issue**"
 
 mkdir -p "$TEST_TEMP_DIR/glob24"; : > "$TEST_TEMP_DIR/glob24/requirement"
 _a24="$( zb_records_makers_v ZBUILD_RECORDS_MAKERS "$REPO_ROOT/plugins" intake; cd "$TEST_TEMP_DIR/glob24" || exit 1; _a=""
