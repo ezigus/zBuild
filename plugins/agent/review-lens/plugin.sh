@@ -195,6 +195,7 @@ _review_lens_run_inner() {
     # It fills in what each entry is about from the quote (audit D5/F22).
     local rc=0 st="{\"by\":\"$by\",\"prefix\":\"$px\",\"creates\":[\"finding\"]}"
     _RL_REC="$rec" _RL_BASE="$_rl_base" _RL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _RL_PATCH="$_rl_patch"
+    zb_quote_where issue="$_RL_ISSUE" repo="$_RL_REPO" base_commit="$_rl_base" patch="$_rl_patch"
     # ADR-027 Pattern 1: the call is tagged as the lens's; an outer caller's tag is kept.
     local _prev_artifact_env="${ZBUILD_ROUTER_ARTIFACT_ID-__UNSET__}"
     export ZBUILD_ROUTER_ARTIFACT_ID="review-lens"
@@ -246,6 +247,8 @@ _review_lens_run_inner() {
     esac
 
     # ─── Its check: the validator of its findings (#2552, ADR-069) ──────────
+    # What its own take left out, kept apart: the check's take has notes of its own.
+    local _rl_main_notes="${_ZB_REC_TAKE_NOTES:-}"
     _rl_check_v "$lens" "$rec" "$_rl_change" "$px" "$tier"
     if [[ "$_RL_CHECK_RC" -eq 130 ]]; then
         [[ "${_rl_interrupted:-0}" == "1" ]] || _review_lens_write_result "$out" interrupted "interrupted by a signal"
@@ -254,6 +257,12 @@ _review_lens_run_inner() {
     if [[ "$_RL_CHECK_RC" -eq 10 ]]; then
         _review_lens_write_result "$out" out_of_turns "the check of the findings ran out of turns"
         return 1
+    fi
+    if [[ -n "$_RL_CHECK_DISP" ]]; then
+        _review_lens_write_result "$out" "$_RL_CHECK_DISP" "the check of its findings could not be used (${_ZB_REC_TAKE_WHY:-$_RL_CHECK_DISP}) — the change was not judged"
+        stage_summary_write "$summary" "$by" "skip" "the check of its findings could not be used" \
+            "Its findings were not checked. Absence here is not evidence of a clean change."
+        return 0
     fi
 
     # #2366, #2368: when a lens fails is the template's to say — its group's
@@ -265,7 +274,7 @@ _review_lens_run_inner() {
     local _rl_data _rl_src=/dev/null; [[ -s "$rec" ]] && _rl_src="$rec"
     # One pass gives the outcome (its first line), the findings whose type
     # changes (its second: rl_notes) and the result's data.
-    _rl_all="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --slurpfile d "$_rl_src" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" \
+    _rl_all="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --slurpfile d "$_rl_src" --arg n "$lens" --arg notes "${_rl_main_notes:+${_rl_main_notes%$'\n'}$'\n'}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" \
         --arg on " ${!_rl_fail_var:-} " --arg now "${ZBUILD_RUN_ID:-}.${ZBUILD_STAGE_TRY:-0}" "$ZB_REC_JQ$_RL_OUTCOME_JQ$_RL_HELD_JQ$_RL_NOTES_JQ"'
         (($d[0] // {}) | rl_outcome($on; $now)),
         (($d[0] // {}) | rl_notes($on)),
@@ -289,7 +298,7 @@ _review_lens_run_inner() {
     [[ -s "$rec" ]] && body="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .state == rec_knockedto)
         | "- knocked down: \(.text | split(" — ACCEPTED IF:")[0]) — \(.history[-1].text // "")"]
         + [.records[]? | select(rec_isfinding and rec_live)
-        | if .fields.type == "suspicion" then (.fields.quote // "") as $q
+        | if .fields.type == "suspicion" then (rec_quote | rec_qplain) as $q
             | "- suspected, not confirmed: \(.text | split(" — ACCEPTED IF:")[0]) (\($q | split(" | ")[0]): \"\($q | split(" | ")[1:] | join(" | "))\") — what would confirm it: \(.fields.confirm_by // "")"
           else "- \(.id) \(.fields.type)\(if .fields.severity then ", " + .fields.severity else "" end): \(.text)" end] | join("\n")' "$rec" 2>/dev/null)"
     stage_summary_write "$summary" "$by" "$_rl_outcome" "$_rl_reason" "${body:-- no open finding}${_RL_CHECK_NOTE:+$'\n'- $_RL_CHECK_NOTE}"

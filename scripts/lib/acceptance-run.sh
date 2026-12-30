@@ -14,6 +14,8 @@ if ! declare -F zbuild_engine_tmpdir >/dev/null 2>&1; then
     # shellcheck source=./helpers.sh
     source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/helpers.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" helpers.sh"
 fi
+# shellcheck source=./secret-patterns.sh
+declare -F zb_keep_output >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/secret-patterns.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" secret-patterns.sh"
 
 # _acceptance_timeout_prefix lives in timeout-cmd.sh (#1752), loaded above —
 # the one helper every timeout bound in core/, scripts/ and plugins/ uses.
@@ -87,8 +89,12 @@ acceptance_spec_run() {
     local -a _acc_run_tout=()
     if [[ ${#_ACCEPTANCE_TOUT[@]} -gt 0 ]]; then _acc_run_tout=("${_ACCEPTANCE_TOUT[@]}"); fi
     # #1644: every ZBUILD_* variable, fd 3 and stdin scrubbed, as the test stage does.
+    # What it prints reaches <log> by the one writer of kept output, masked and
+    # cut to 64 KiB (ADR-004 §6); output no log keeps is not written.
+    local olog=/dev/null; [[ "$log" == /dev/null || -z "$log" ]] || olog="$out.log"
     ( cd "$repo" || exit 2; _zbuild_make_fresh_shell; zb_timeout_run _acc_run_tout bash -c "$c" ) \
-        >> "$log" 2>&1 3>&- < /dev/null || rc=$?
+        > "$olog" 2>&1 3>&- < /dev/null || rc=$?
+    zb_keep_output "$log" append 65536 "$olog"
     IFS= read -r rrc < "$out.rc" || true
     case "$rc" in
         124|130|137|143)
@@ -98,8 +104,9 @@ acceptance_spec_run() {
             : > "$out"; _acceptance_timeout_prefix "${ZBUILD_NEGCTL_TIMEOUT:-60}"
             _acc_run_tout=(${_ACCEPTANCE_TOUT[@]+"${_ACCEPTANCE_TOUT[@]}"})
             if ! ( cd "$repo" || exit 2; _zbuild_make_fresh_shell; zb_timeout_run _acc_run_tout bash -c "$r" ) \
-                    > "$out" 2>> "$log" 3>&- < /dev/null \
-                || ! zb_repo_tests_check "$out"; then : > "$out"; fi ;;
+                    > "$out" 2> "$olog" 3>&- < /dev/null \
+                || ! zb_repo_tests_check "$out"; then : > "$out"; fi
+            zb_keep_output "$log" append 65536 "$olog" ;;
         *)
             rc=1
             if [[ -z "$rrc" ]]; then ACC_RUN_PROBLEM="the results command (${ZB_RT[results]:-}) never ran: the run stopped its shell"

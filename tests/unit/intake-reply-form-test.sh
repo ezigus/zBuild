@@ -206,8 +206,9 @@ A6b="$TEST_TEMP_DIR/a6b"
 W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: words the issue never wrote')
 C=('LOOP_COMPLETE')
 _r="$(_go "$A6b")"
-assert_eq "[IR6] a question whose quote is not the issue's words: asked again, then left out and noted; the requirement kept" "0||2|0|yes|RQFLAG-1" \
-    "$_r|$(_asks 'Your job: list every requirement')|$(_rec '[.records[] | select(.kind == "finding")] | length' "$A6b")|$(grep -qF 'RQASKQ quotes words that are not in the issue' "$TEST_TEMP_DIR/notes" && echo yes || echo no)|$(_rec '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$A6b")"
+# Decision: kept unchecked — the question is kept, marked unchecked, and noted.
+assert_eq "[IR6] a question whose quote is not the issue's words: asked again, then kept unchecked and noted; the requirement kept" "0||2|1|yes|RQFLAG-1" \
+    "$_r|$(_asks 'Your job: list every requirement')|$(_rec '[.records[] | select(.kind == "finding")] | length' "$A6b")|$(grep -qF "RQASKQ's quote is not in the issue's words" "$TEST_TEMP_DIR/notes" && echo yes || echo no)|$(_rec '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$A6b")"
 A6c="$TEST_TEMP_DIR/a6c"
 W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.')
 C=('LOOP_COMPLETE')

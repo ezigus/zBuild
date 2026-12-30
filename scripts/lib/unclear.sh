@@ -32,31 +32,41 @@ source "${BASH_SOURCE[0]%/*}/record-jq.sh"
 # _ZB_UNCLEAR_LINE_MAX characters, from a records file of at most
 # _ZB_UNCLEAR_FILE_MAX characters.
 _ZB_UNCLEAR_READ_MAX=50 _ZB_UNCLEAR_LINE_MAX=500 _ZB_UNCLEAR_FILE_MAX=1048576
-# zb_question_record_rules_v <var> <prefix> — the rule a stage that writes its
+# _zb_question_quote_v <var> <by> — the quote: line of <by>'s question, from its
+# stage file, in the words the check's refusal names (ADR-077 §9).
+_zb_question_quote_v() {
+    local -n _zqq="$1"
+    declare -F zb_quote_form_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-quote-hold.sh"
+    zb_quote_form_v _zqq "${2:-${ZBUILD_CURRENT_STAGE:-}}" finding.question
+    [[ -n "$_zqq" ]] || { zb_quote_place_says_v _zqq issue; _zqq="quote: $_zqq"; }
+}
+
+# zb_question_record_rules_v <var> <prefix> [by] — the rule a stage that writes its
 # records in the reply form is told about what is unclear in the issue (#2678;
 # decided with the user 2026-12-06: every rebuilt stage in the new shape): a
 # question is a finding of its own, with the issue's words quoted under it.
 zb_question_record_rules_v() {
-    local -n _zqr="$1"
+    local -n _zqr="$1"; local _qq=""; _zb_question_quote_v _qq "${3:-}"
     _zqr="When the issue's words could mean either of two things, do not guess in
 silence, and do not leave it undecided. Write a question, a record of its own:
 ${2}ASKQ: open — <the readings you see>; ASSUMED: <the reading you act on>
 kind: finding
-quote: <the issue's unclear words, copied as they are>
+$_qq
 The quote is the issue's own words: it is checked against the issue. Pick one
 reading and act on it: work as if it were the answer. A question is about what
 the issue means, never about how to make it, and it never takes the place of a
 decision you can make yourself. It is shown to the people who can answer it."
 }
 
-# zb_question_close_form_v <var> — how a question is closed, in the one form
+# zb_question_close_form_v <var> [by] — how a question is closed, in the one form
 # its reader holds it to (#2660: the writing call was shown another and refused).
 zb_question_close_form_v() {
-    local -n _zqc="$1"
-    _zqc="A question is closed saying answered: <the issue's words that answer it>, or not needed: <why>; for answered,
-quote the issue's own words that answer it:
-  <its id>: closed — answered: <the issue's words that answer it>
-  <its id>: closed — not needed: <why>"
+    local -n _zqc="$1"; local _qq=""; _zb_question_quote_v _qq "${2:-}"
+    _zqc="A question is closed saying answered: <how the issue answers it>, or not needed: <why>; for answered, quote the issue's own words that answer it under it:
+  <its id>: closed — answered: <how the issue answers it>
+  $_qq
+  <its id>: closed — not needed: <why>
+A quote is the issue's own words: it is checked against the issue."
 }
 
 # What a stage that works from the design parts is told instead (#2571 R5): it asks
@@ -104,26 +114,6 @@ zb_unclear_parse_v() {
     _zup="$_zup_id"$'\t'"$_zup_q"$'\t'"$_zup_rd"$'\t'"$_zup_a"$'\t'one
 }
 
-# _zb_unclear_words_hold <text> <quote> — rc 0 when <text> holds <quote> as
-# whole words, spacing and the marks a quote may drop aside (_judge_marks_v);
-# a backslash escape is read as the character it stands for, as _judge_holds does.
-_zb_unclear_words_hold() {
-    local _zwh_t _zwh_q _zwh_r _zwh_pre _zwh_post _zwh_try _zwh_u
-    _judge_marks_v _zwh_t "$1"; _judge_words_v _zwh_t "$_zwh_t"; _zwh_t=" $_zwh_t "
-    _zwh_u="${2//\\\\/$'\x01'}"; _zwh_u="${_zwh_u//\\/}"; _zwh_u="${_zwh_u//$'\x01'/\\}"
-    for _zwh_try in "$2" "$_zwh_u"; do
-        _judge_marks_v _zwh_q "$_zwh_try"; _judge_words_v _zwh_q "$_zwh_q"
-        [[ -n "$_zwh_q" ]] || continue
-        _zwh_r="$_zwh_t"
-        while [[ "$_zwh_r" == *"$_zwh_q"* ]]; do
-            _zwh_pre="${_zwh_r%%"$_zwh_q"*}"; _zwh_post="${_zwh_r#*"$_zwh_q"}"
-            [[ "${_zwh_pre: -1}" != [[:alnum:]] && "${_zwh_post:0:1}" != [[:alnum:]] ]] && return 0
-            _zwh_r="${_zwh_r#"$_zwh_pre"?}"
-        done
-    done
-    return 1
-}
-
 # The reports' side — the questions section every report shows, from the
 # stages' records — is in unclear-report.sh.
 # shellcheck source=unclear-report.sh
@@ -142,13 +132,16 @@ zb_unclear_from_records_v() {
         [.records[]? | select(rec_isfinding and (.fields.type // "") == "question")] as $q
         # The one form people read (scripts/lib/unclear.sh), from the record:
         # its quote, its readings and the reading it took.
-        | def line: (.text | sub("\\s+—\\s+ACCEPTED IF:.*$"; "") | capture("^(?<r>.*?)[;,]?\\s*ASSUMED:\\s*(?<a>.*)$"; "i") // {r: .text, a: ""}) as $p
-            | "UNCLEAR \(.id) | \"\(.fields.quote // "")\" | \($p.r) | ASSUMED: \($p.a)";
+        # Its words and their quote ($s, from rec_said): its latest while open;
+        # closed, those before the close gave its answer.
+        | def line($s): ($s.text | sub("\\s+—\\s+ACCEPTED IF:.*$"; "") | capture("^(?<r>.*?)[;,]?\\s*ASSUMED:\\s*(?<a>.*)$"; "i") // {r: $s.text, a: ""}) as $p
+            | "UNCLEAR \(.id) | \"\($s.quote)\" | \($p.r) | ASSUMED: \($p.a)";
+          def line: line(rec_said[-1]);
         ([$q[] | select(rec_live) | line]),
           ([$q[] | select(.state == rec_closeto) | (.history | last) as $h | select(($h.run // "") == $run and ($h.try // 0) == $try)
             | ($h.text // "") as $w
             | {id, verdict: (if ($w | ascii_downcase | startswith("not needed")) then "not needed" else "answered" end),
-               why: ($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i")), quote: ($h.quote // .fields.quote // ""), question: line}])' "$3" 2>/dev/null)" || return 0
+               why: ($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i")), quote: rec_quote, question: line(rec_said | if $h.text != null and length > 1 then .[-2] else .[-1] end)}])' "$3" 2>/dev/null)" || return 0
     _iqr_u="${_o%%$'\n'*}"; _iqr_d="${_o#*$'\n'}"
     [[ "$_o" == *$'\n'* ]] || _iqr_d="[]"
 }

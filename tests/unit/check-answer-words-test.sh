@@ -74,7 +74,7 @@ assert_eq "[CW1] the lens check's confirm line is read with no problem" "" "$(_p
 assert_eq "[CW1] ...its overturn, with its quote" "" "$(_probs "$A/lens-correctness-output.json" "$LC" "$_lf" "$_lo")"
 assert_eq "[CW1] ...its close" "" "$(_probs "$A/lens-correctness-output.json" "$LC" "$_lf" "$_lx")"
 _dc="$(_fill "$(grep -E "^<its id>: confirmed" <<< "$_DFORM")" "$_q")"
-_dx="$(_fill "$(grep -E "^<its id>: closed — <the issue" <<< "$_DFORM")" "$_q")"
+_dx="$(_fill "$(grep -E "^<its id>: closed — answered|^quote: <the issue" <<< "$_DFORM")" "$_q")"
 assert_eq "[CW1] design's validator confirms a question with no problem" "" "$(_probs "$A/design-output.json" "$DS" "$_q" "$_dc")"
 assert_eq "[CW1] ...and closes one" "" "$(_probs "$A/design-output.json" "$DS" "$_q" "$_dx")"
 

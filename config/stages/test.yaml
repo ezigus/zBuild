@@ -15,14 +15,17 @@ records:
         description: "a check of a test file that failed when the suite ran"
         raise_when: "when a test fails for a reason no finding names yet"
         fields: [check, about?, fix, files, log, quote?, failure?]
+        quotes: [test, code]
       own-check:
         description: "one of your own checks found a test file wrong: its assertions changed after its tests were written, or it is far slower than the rest"
         raise_when: "never"
         fields: [check, about?, fix, files, log, quote?, failure?]
+        quotes: [test, code]
       acceptance:
         description: "your acceptance check found a requirement or a SPEC its tests do not hold"
         raise_when: "never"
         fields: [check, about?, fix, log, quote?, failure?, source?, files?]
+        quotes: [test, code]
 
 config:
   # #2372: the acceptance check test runs over its own run.

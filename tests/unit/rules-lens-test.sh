@@ -117,7 +117,7 @@ _r="$TEST_TEMP_DIR/art-with/artifacts/lens-rules-output.json"
 # #2679: its findings are records; one whose quote is not in the change is never written.
 assert_eq "[RL5] one finding, checked (its quote is in the change)" "1" "$(jq -r '[.records[] | select(.kind == "finding")] | length' "$_r" 2>/dev/null)"
 assert_contains "[RL5] it names the rule it breaks" "$(jq -r '.records[0].text' "$_r" 2>/dev/null)" "Never pipe into a bare \`head\`"
-assert_eq "[RL5] ...and keeps the line it quoted" "a.sh | ls | head -1" "$(jq -r '.records[0].fields.quote' "$_r" 2>/dev/null)"   # sigpipe-ok: the line the fixture plants, compared as text
+assert_eq "[RL5] ...and keeps the line it quoted" "a.sh | ls | head -1" "$(jq -r '.records[0] | ((.history // [])[0].quote // .fields.quote)' "$_r" 2>/dev/null)"   # sigpipe-ok: the line the fixture plants, compared as text
 
 cleanup_test_env
 print_test_results

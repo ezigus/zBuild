@@ -27,6 +27,8 @@ _ZBUILD_TA_REPLY_LOADED=1
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
+# shellcheck source=../../../../scripts/lib/check-hold.sh
+source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
 declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
@@ -37,7 +39,8 @@ _ta_px() { printf '%s' "${_TA_PX:-TA}"; }
 # _ta_records_instructions_v <var> <reply file> — what test-author's prompt
 # says about its records.
 _ta_records_instructions_v() {
-    local -n _tri="$1"; local px _rf="" _tans=""; px="$(_ta_px)"; zb_record_form_v _rf
+    local -n _tri="$1"; local px _rf="" _tans="" _tqd=""; px="$(_ta_px)"; zb_record_form_v _rf
+    zb_quote_form_v _tqd test-author finding.already-done
     zb_record_answer_form_v _tans "test finding"
     _tri="Write your records to this file as you go — a record line, its fields, a
 blank line after each; it is your answer, and what it holds when your time
@@ -53,7 +56,7 @@ the code from before this change that already does it:
 ${px}DONE: open — <the SPEC's id> is already met by the code from before this change: <how>
 kind: finding
 about: <the SPEC's id>
-quote: <file> | <the line of the code from before this change that does it>
+${_tqd}
 The quote is checked in that code. ${_rf}"
 }
 
@@ -68,36 +71,28 @@ _ta_msg_v() {
 # _ta_hold <ops> — test-author's rules on its call's reply (the take's hook): its
 # answers stand; a finding of its is about a SPEC of the contract that the code
 # from before this change already meets — a [code] one: only its test must fail
-# first — quoting that code (checked there); it makes no other record. Reads
-# _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> "), _TA_BASE and _TA_HOLD_REC (its
-# records file: a finding raised again is the same claim, rec_raise; audit A2).
+# first — quoting that code (the take checks the quote, ADR-077 §9); it makes
+# no other record. Reads _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> ") and
+# _TA_HOLD_REC (its records file: a finding raised again is the same claim,
+# rec_raise; audit A2).
 _ta_hold() {
-    local out l k q w
-    # One jq (ADR-065): its ops and problems, then each quote, a line each.
+    local out
+    # One jq (ADR-065): its ops and problems.
     local _own=/dev/null; [[ -s "${_TA_HOLD_REC:-}" ]] && _own="$_TA_HOLD_REC"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    local _tqd=""; zb_quote_form_v _tqd test-author finding.already-done
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg tqd "$_tqd" --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine
-        | reduce .[] as $o ({ops: [], hard: [], quotes: []};
+        | reduce .[] as $o ({ops: [], hard: []};
           if $o.op == "new" and ($o | rec_isfinding) then
             ($o | f_about[0] // "") as $a
             | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a | if . == "" then "nothing" else . end): a finding of yours is about a SPEC of the contract: about: <its id>"]
               elif ($code | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a), which is no [code] SPEC: only a [code] SPEC'"'"'s test must fail on the code from before this change, so only it can be already met — write its test"]
-              elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line of the code from before this change that does it>"]
-              else .ops += [$o | .fields = (.fields + {type: "already-done", fix: "design-part"}) | .line as $l | rec_raise($mine) | . + {line: $l}]
-                | .quotes += [{line: $o.line, code: $o.code, q: $o.fields.quote}] end
+              elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: \($tqd)"]
+              else .ops += [$o | .fields = (.fields + {type: "already-done", fix: "design-part"}) | .line as $l | rec_raise($mine) | . + {line: $l}] end
           elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings about a SPEC already met"]
           else .ops += [$o] end)
-        | holdout([([.quotes[] | "\(.line)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+        | holdout([])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
-    # #2543 (ADR-069): the quote is checked in the code from before this change.
-    # One that is not there: that finding is left out with a note, the rest
-    # kept (audit E, F14); its SPEC's test is still owed.
-    while IFS=$'\x1f' read -r l k q; do
-        [[ -n "$k" ]] || continue
-        judge_quote_check_v w "$q" "" "${_TA_BASE:-${ZBUILD_REPO_ROOT:-$PWD}}" && continue
-        zb_rec_hold_leave "$l" "$k's quote $w (in the code from before this change) — left out"
-    done <<< "${_ZB_REC_HOLD_X[0]:-}"
-    zb_rec_hold_leave_apply
     return 0
 }
 
@@ -120,7 +115,7 @@ _ta_take() {
 _ta_done_open_v() {
     local -n _tdo="$1"; _tdo=""
     [[ -s "${2%/}/test-author-output.json" ]] || return 0
-    _tdo="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.type == "already-done") | .fields.about // empty] | unique | join(" ")' "${2%/}/test-author-output.json" 2>/dev/null)"
+    _tdo="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.type == "already-done" and (.fields.unchecked // "") == "") | .fields.about // empty] | unique | join(" ")' "${2%/}/test-author-output.json" 2>/dev/null)"
 }
 
 # _ta_check <design> <repo> <tier> <art> — the validator above. Sets
@@ -139,9 +134,11 @@ _ta_check() {
     # A SPEC is asked about when an answer to its finding is unseen, or when
     # design removed it and the check has not judged it since (rec_held, with
     # the part's latest move from design's records). Only those are judged.
-    local _ua="" gspecs="" _rm="" gtests="" aspecs=""
+    # Its findings kept unchecked (ADR-077 §9) are judged too, by the rules
+    # every check holds (scripts/lib/check-hold.sh), though no test is.
+    local _ua="" gspecs="" _rm="" gtests="" aspecs="" unc=""
     zb_design_load "$design" && _rm="${_ZBD_REMOVED[*]%%$'\t'*}"
-    { IFS= read -r ids; IFS= read -r aspecs; IFS= read -r gspecs; IFS= read -r gtests; } < <(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg rm "$_rm" \
+    { IFS= read -r ids; IFS= read -r aspecs; IFS= read -r gspecs; IFS= read -r gtests; IFS= read -r unc; } < <(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg rm "$_rm" \
         --arg sp " ${_ZBD_SPECS[*]-} " --slurpfile ds "$design" "$ZB_REC_JQ"'. as $d
         | [.records[]? | select(.kind == "test" and (.state == "written" or rec_found_by($d; "validator:")) and (rec_held($d; "validator:") | not))] as $t
         | rec_unseen_about($d; "validator:") as $ua
@@ -151,9 +148,11 @@ _ta_check() {
         | ($t | map(.id) | join(" ")),
           ([$ua[] | . as $i | select($sp | contains(" \($i) "))] + $g | join(" ")),
           ($g | join(" ")),
-          ([$t[] | select(.state != "written") | .id] | join(" "))' "$rec" 2>/dev/null)
-    [[ -n "$ids" || -n "$aspecs" ]] || { _ta_check_count "$rec"; return 0; }
+          ([$t[] | select(.state != "written") | .id] | join(" ")),
+          ([.records[]? | select(rec_isfinding and rec_live and (.fields.unchecked // "") != "") | .id] | join(" "))' "$rec" 2>/dev/null)
+    [[ -n "$ids" || -n "$aspecs" || -n "$unc" ]] || { _ta_check_count "$rec"; return 0; }
     vids="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:"))) | .id] | join(" ")' "$rec" 2>/dev/null)"
+    local _v _vk=""; for _v in $vids; do [[ " $unc " == *" $_v "* ]] || _vk+=" $_v"; done; _vk+="${unc:+ $unc}"; vids="${_vk# }"
     # It answers each record it judges, and its own open findings (each with
     # the answer to it, ADR-067 §7): Records draws and marks them, with the
     # plan's SPECs and steps (ADR-067 §2); this part names none.
@@ -171,25 +170,31 @@ _ta_check() {
     done
     local _own="THE SPECS — the plan's parts of type spec, under Records."$'\n'"THE PLAN'S STEPS — its parts of type step, under Records."$'\n\n'"YOUR TEST RECORDS — those marked answer this, under Records."$'\n\n'"THEIR CHECKS WITH NO TAG, by file:"$'\n'"${lines:-(none)}"
     [[ -n "$gspecs$gtests" ]] && _own+=$'\n'"$ZB_CHECK_GONE_RULE"
+    if [[ -n "$unc" ]]; then
+        local _qa="" _qb=""; zb_quote_form_v _qa test-author finding.already-done; zb_quote_form_v _qb test-author finding.own-check
+        _ZB_CHK_FORM="$_qa; or ${_qb#quote: }"
+        local _rules=""; zb_check_rules_text_v _rules
+        _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_rules"
+    fi
     msg="$(zb_rec_message engine test-author "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "" "$rec" "$design" 2>/dev/null)" || { _TA_CHECK_OUTCOME=broken; return 0; }
     framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "$(_ta_check_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
-    _TCK_IDS=" $ids${aspecs:+ $aspecs} " _TCK_SPECS=" ${_ZBD_SPECS[*]-}${gspecs:+ $gspecs} " _TCK_DOCS="$docs" _TCK_TIER="$tier" _TCK_REPO="$repo" _TCK_LEFT="" _TCK_REC="$rec"
+    _TCK_IDS=" $ids${aspecs:+ $aspecs} " _TCK_SPECS=" ${_ZBD_SPECS[*]-}${gspecs:+ $gspecs} " _TCK_DOCS="$docs" _TCK_TIER="$tier" _TCK_LEFT="" _TCK_REC="$rec"
+    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD=_tck_hold
+    zb_quote_where repo="$repo"
     local -x ZBUILD_ROUTE_CALL=check
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"],\"closes\":true}" \
-        _tck_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
+        zb_check_split_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     # What the kept reply raised and left unanswered (#2775).
     _TA_CHECK_RAISED="$_ZB_REC_HOLD_RAISED" _TCK_LEFT="$_ZB_REC_HOLD_UNSAID"
     case "$rc" in
-        0) { zb_stage_validator_close "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$ids $aspecs" "${_TCK_LEFT:-}" \
+        0) { zb_stage_validator_close "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$ids $aspecs" "${_TCK_LEFT:-}" "$unc" \
                 && zb_stage_validator_judged "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$design"; } || _TA_CHECK_OUTCOME=broken
            # Its good verdicts are kept; a test record still unjudged makes the
            # check unusable, and the next check asks for it (ADR-067 §6).
            [[ -z "${_TCK_LEFT:-}" || -n "$_TA_CHECK_OUTCOME" ]] || _TA_CHECK_OUTCOME=unusable ;;
-        4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
-           _TA_CHECK_OUTCOME="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_TA_CHECK_OUTCOME" ]] || _TA_CHECK_OUTCOME=unavailable ;;
-        2) _TA_CHECK_OUTCOME=unusable ;;
-        *) _TA_CHECK_OUTCOME=broken ;;
+        # One mapping for every stage's check call (ADR-068 §6).
+        *) zb_check_call_fail_v _TA_CHECK_OUTCOME "$rc" ;;
     esac
     _ta_check_count "$rec"
 }
@@ -211,15 +216,16 @@ _ta_check_count() {
 
 # _tck_hold <ops> — the check call's rules (the take's hook).
 _tck_hold() {
-    local out k q w
-    # One jq (ADR-065): its ops and problems, then what it raised (JSON), each
-    # quote and what it leaves unanswered; a second jq only when a quote is bad.
+    local out
+    # One jq (ADR-065): its ops and problems, then what it raised (JSON) and
+    # what it leaves unanswered. The take has checked each quote (ADR-077 §9).
     local _tf=/dev/null; [[ -s "${_TCK_REC:-}" ]] && _tf="$_TCK_REC"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --arg docs "${_TCK_DOCS:- }" --slurpfile f "$_tf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    local _tqo=""; zb_quote_form_v _tqo test-author finding.own-check
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg tqo "$_tqo" --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --arg docs "${_TCK_DOCS:- }" --slurpfile f "$_tf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         # The same claim raised again (audit A2): it stands; a closed
         # or overturned one is never raised again under its id (D-3).
         ([($f[0] // {}).records[]? | select(rec_isfinding and ((.fields.check // "") | startswith("validator:")))]) as $mine
-        | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: [], quotes: []};
+        | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: []};
           # Its status on a test record it finds right (audit A2: no notes).
           if $o.op == "answer" and $o.state == "holds" and ($ids | contains(" \($o.id) ")) then .ops += [$o]
           elif $o.op == "new" and ($o | rec_isfinding) then
@@ -231,35 +237,17 @@ _tck_hold() {
               elif $c == "untestable" and ($specs | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is untestable: about the SPEC no test can prove: about: <its id>"]
               elif ($sp | not) and ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the test records shown: about: <its id>"]
               elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
-              elif ($sp | not) and (($o.fields.quote // "") == "") then .soft += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line>"]
+              elif ($sp | not) and (($o.fields.quote // "") == "") then .soft += ["line \($o.line): \($o.code) quotes nothing: \($tqo)"]
               # The kind to fix: design for a SPEC no test can prove or no doc, else the test.
               else ($o | .fields = (.fields + {type: "own-check", check: "validator:\($c)", fix: (if $sp then "design-part" else "test" end)})) as $n
                 | .ops += [$n | rec_raise($mine) | . + {line: $o.line}]
-                | .raised += [{about: $a, check: "validator:\($c)", claim: ($n | f_claim), line: $o.line}]
-                | if ($sp | not) then .quotes += [{code: $o.code, q: $o.fields.quote, line: $o.line}] else . end end
+                | .raised += [{about: $a, check: "validator:\($c)", claim: ($n | f_claim)}] end
           else .hard += ["line \($o.line): the check states holds on a test record it finds right or raises a finding about one; nothing else"] end)
         | def left($ops; $rz): [$ids | split(" ")[] | select(. != "") | select(. as $i | (($ops | any(.id == $i)) or ($rz | any(.about == $i))) | not)] | join(" ");
-        holdout([([.raised[] | del(.line)] | tojson),
-            ([.quotes[] | "\(.code)\u001f\(.line)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")), left(.ops; .raised), (. | tojson)])
+        holdout([(.raised | tojson), left(.ops; .raised)])
         ' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
-    _ZB_REC_HOLD_RAISED="${_ZB_REC_HOLD_X[0]:-[]}" _ZB_REC_HOLD_UNSAID="${_ZB_REC_HOLD_X[2]:-}"
-    # ADR-067 §6: a finding whose quote is not there is left out; it costs only its own item.
-    local _badl="" ln
-    while IFS=$'\x1f' read -r k ln q; do
-        [[ -n "$k" ]] || continue
-        judge_quote_check_v w "$q" "" "$_TCK_REPO" && continue
-        _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $w"; _badl+=" $ln"
-    done <<< "${_ZB_REC_HOLD_X[1]:-}"
-    if [[ -n "$_badl" ]]; then
-        local _f; _f="$(jq -r --arg b " $_badl " --arg ids "$_TCK_IDS" '
-            [.ops[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)] as $ops
-            | [.raised[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)] as $rz
-            | ($ops | tojson), ($rz | tojson),
-              ([$ids | split(" ")[] | select(. != "") | select(. as $i | (($ops | any(.id == $i)) or ($rz | any(.about == $i))) | not)] | join(" "))' \
-            <<< "${_ZB_REC_HOLD_X[3]}" 2>/dev/null)" || return 2
-        { IFS= read -r _ZB_REC_HOLD_OPS; IFS= read -r _ZB_REC_HOLD_RAISED; IFS= read -r _ZB_REC_HOLD_UNSAID; } <<< "$_f"
-    fi
+    _ZB_REC_HOLD_RAISED="${_ZB_REC_HOLD_X[0]:-[]}" _ZB_REC_HOLD_UNSAID="${_ZB_REC_HOLD_X[1]:-}"
     [[ -z "$_ZB_REC_HOLD_UNSAID" ]] || _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$_ZB_REC_HOLD_UNSAID: no answer — holds, or a finding about it"
     return 0
 }
@@ -270,7 +258,8 @@ _ta_check_own() {
     declare -F zb_trace_rule_v >/dev/null 2>&1 \
         || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh" 2>/dev/null
     zb_trace_rule_v _tr "a SPEC or a step's change" "a design part"
-    cat <<'EOF'
+    local _tqo=""; zb_quote_form_v _tqo test-author finding.own-check
+    cat <<EOF
 Your job: judge each test record — a test file and the SPECs
 it proves. Open the file. Each assertion tagged with a SPEC must test what that
 SPEC demands: its When, and each of its Thens, a check that fails when the code
@@ -289,7 +278,7 @@ Your finding about a test, one for each thing wrong, looks like this:
 TACHCK: open — <what is wrong> — ACCEPTED IF: <what must be true for it to be accepted>
 check: <corresponds for an assertion that does not test what its SPEC demands, unasked for a check no SPEC and no step asks for, sections for a test not laid out in its sections (# Given, # When, # Then), cleanup for a test that changes something outside its own sandbox and does not put it back>
 about: <its id>
-quote: <the file> | <the line, copied as it is>
+${_tqo}
 
 When a SPEC is something no test could prove — no test could observe it — the SPEC
 must be rewritten:

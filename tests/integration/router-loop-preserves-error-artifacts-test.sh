@@ -66,6 +66,7 @@ if [[ "\$(wc -l < "\$mark" 2>/dev/null | tr -d ' ')" -ge 2 ]]; then
 fi
 # Iter 1: error envelope + stderr + rc=1.
 printf 'CLI internal warning: tool limit nearing\n' >&2
+printf 'auth: token %s refused\n' "ghp_$(printf 'Q%.0s' {1..36})" >&2
 jq -n '{type:"result", subtype:"error_max_turns", is_error:true, error:"max_turns_reached", result:"", num_turns:25, usage:{input_tokens:100, output_tokens:0}}'
 exit 1
 MOCK
@@ -175,6 +176,10 @@ if [[ -s "$RAW_STDERR_PATH" ]]; then
         assert_pass "T9: preserved stderr contains the original line"
     else
         assert_fail "T9: preserved stderr should contain 'tool limit nearing'" "missing"
+    fi
+    # Kept program output is masked as it is written (ADR-004 §6).
+    if grep -q "ghp_QQQQ" "$RAW_STDERR_PATH"; then assert_fail "T9b: the kept stderr masks the token" "token kept"
+    else assert_contains "T9b: the kept stderr masks the token" "$(cat "$RAW_STDERR_PATH")" "auth: token <secret> refused"
     fi
 else
     assert_fail "T8: raw-claude-stderr.txt MUST exist at $RAW_STDERR_PATH" "not found"

@@ -17,6 +17,8 @@
 # IR9 [change] a records write that fails ends intake broken, saying why in
 #              the library's words (zb_rec_status_line); no list is left
 #              behind for later stages as if it were this one's
+# IR14 [change] a check call that fails for any reason, its records unreadable
+#              included, sends stage.call_failed (ADR-068 §6)
 # IR10 [change] an open item is a record not done (ADR-077, decided with the
 #              user 2026-12-05): a requirement is one, saying which stage it
 #              waits on, until every stage of the run that sees its kind has
@@ -78,11 +80,37 @@ _ir12 m $'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list say
 assert_eq "[IR12] a misread finding about it is its status, and still is in the next round, where the check stands by it" "no" \
     "$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir12m-why" 2>/dev/null && echo yes || echo no)"
 _ir12 l $'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the process status zero.'
-assert_eq "[IR12] a finding the hold leaves out answers nothing: the take names the requirement" "1|yes" \
-    "$(cut -d'|' -f1 "$TEST_TEMP_DIR/ir12l" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir12l-why" 2>/dev/null && echo yes || echo no)"
+# Decision: kept unchecked — a finding whose quote is not found is kept, unchecked, and judges nothing.
+assert_eq "[IR12] a finding kept unchecked judges nothing: the try is not judged, naming it" "1|unusable|yes" \
+    "$(cat "$TEST_TEMP_DIR/ir12l" 2>/dev/null)|$(grep -qF "not judged: RQMISR" "$TEST_TEMP_DIR/ir12l-why" 2>/dev/null && echo yes || echo no)"
 _ir12 c $'RQFLAG-1: holds — the issue says so\n\nRQMISR: closed — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the exit code.'
 assert_eq "[IR12] a finding born closed is no status on it: refused, naming it" "1|unusable|yes" \
     "$(cat "$TEST_TEMP_DIR/ir12c" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir12c-why" 2>/dev/null && echo yes || echo no)"
+
+print_test_section "IR13: a finding kept unchecked is judged by the check (ADR-068 §6)"
+_BADM=$'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the process status zero.'
+_ir13() { jq -r '.records[] | select(.id == "RQMISR-1") | "\(.state)|\(.fields.unchecked // "")"' "$TEST_TEMP_DIR/a12$1/intake-output.json" 2>/dev/null; }
+_ir12 u "$_BADM"; _ir12 u $'RQFLAG-1: holds — the issue says so\n\nRQMISR-1: confirmed — the issue says exit code\nquote: issue: Keep the exit code.'
+assert_eq "[IR13] the next check confirms it with a quote that is found: it stands, checked" "confirmed|" "$(_ir13 u)"
+_ir12 o "$_BADM"; _ir12 o $'RQFLAG-1: holds — the issue says so\n\nRQMISR-1: overturned — the list keeps the issue\'s words\nquote: issue: Add a flag.'
+assert_eq "[IR13] overturned with a quote, it no longer stands; its requirement is not judged yet: unusable" "overturned|1|unusable" \
+    "$(_ir13 o | cut -d'|' -f1)|$(cat "$TEST_TEMP_DIR/ir12o" 2>/dev/null)"
+_ir12 n "$_BADM"; _ir12 n $'RQFLAG-1: holds — the issue says so\n\nRQMISR-1: confirmed — it reads two ways'
+assert_eq "[IR13] confirmed with no quote, it does not stand: a claim with no evidence does not stand" "no" \
+    "$(_s="$(_ir13 n)"; [[ "${_s%%|*}" == open || "${_s%%|*}" == confirmed ]] && echo yes || echo no)"
+
+print_test_section "IR14: a check call whose records cannot be read sends the failed-call event"
+A14="$TEST_TEMP_DIR/a14"; mkdir -p "$A14"
+( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" ZBUILD_RUN_ID="intake-records-ir14" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
+  export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev14"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+  source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+  _route_call_claude() {   # the model, at our innermost wrapper (ADR-012); the check's turn leaves a folder where the records file was
+      if [[ "$2" == *"Your job: check the list"* ]]; then mv "$A14/intake-output.json" "$A14/aside.json"; mkdir "$A14/intake-output.json"; _ROUTE_RESPONSE='RQFLAG-1: holds — the issue says so'
+      else _ROUTE_RESPONSE=$'RQFLAG: open — Add a flag.\nsource: HYTEXT-1:2'; fi; return 0; }
+  _intake_write_requirements "$A14" '{"title":"t","body":"Add a flag."}' "$(zb_test_issue_texts "$A14" '{"title":"t","body":"Add a flag."}')"
+  printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}" > "$TEST_TEMP_DIR/ir14" ) >/dev/null 2>&1
+assert_eq "[IR14] the check's records cannot be read: broken, with the one event every stage's failed check sends" "1|broken|broken" \
+    "$(cat "$TEST_TEMP_DIR/ir14" 2>/dev/null)|$(jq -r 'select(.type == "stage.call_failed") | .data.disposition' "$TEST_TEMP_DIR/ev14/e.jsonl" 2>/dev/null | tail -n 1)"
 
 print_test_section "IR10: open items"
 SD="$TEST_TEMP_DIR/sd"; mkdir -p "$SD/artifacts" "$SD/saved"

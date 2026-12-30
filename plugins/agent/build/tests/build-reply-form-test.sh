@@ -14,9 +14,8 @@
 #              reply that leaves it unanswered is asked again, naming it
 # BR3 [change] build's rules: a change record names a design step, one a step;
 #              asked again once (the call run again), then unusable; a done one
-#              quotes its line or says not needed — asked again once, then that
-#              change is left out with a note, the rest kept, so its step is
-#              still owed (audit E, F14: the one rule)
+#              with no quote is taken whatever its words say: no hold reads a
+#              claim's words to decide about its quote (ADR-077 §9)
 # BR4 [change] the step check reads the change records, and its check call is
 #              shown each one it judges (a done one too): a step with none is a
 #              finding of build's; a quote that is no line this branch added in
@@ -46,6 +45,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 #             stops its take, naming that file, not build's own
 # BR11 [change] a prompt larger than a program's environment may hold does not
 #             stop build's take
+# BR12 [change] (ADR-077 §9) a done step said not needed after its quoted line
+#              was taken out passes the step check: the old quote went with
+#              the old words
 # BR9 [change] build's reply is its reply file: a file it left empty is no
 #              answer (LOOP_COMPLETE) — the call's last words, prose, are never
 #              read as records
@@ -95,7 +97,7 @@ assert_eq "[BR1] no step is listed: its words, areas and SPECs are drawn under R
 _r="$(_take 'ANSWER TAFAIL-1: done — fixed it' $'BUSTEP: done — read the flag\nstep: DSSTEP-1\nquote: scripts/zbuild | flag="$1"\n\nTAFAIL-1: fixed — the flag is kept now\nquote: scripts/zbuild | flag="$1"')"
 assert_eq "[BR2] an ANSWER line is a form problem: the call is run again once; the record-form reply is written" "0||1" "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")"
 assert_eq "[BR2] a change record of build's for the step, its quote" 'BUSTEP-1|done|DSSTEP-1|scripts/zbuild | flag="$1"' \
-    "$(_rec '.records[] | select(.kind == "change") | "\(.id)|\(.state)|\(.fields.step)|\(.fields.quote)"')"
+    "$(_rec '.records[] | select(.kind == "change") | "\(.id)|\(.state)|\(.fields.step)|\(((.history // [])[0].quote // .fields.quote))"')"
 assert_eq "[BR2] its answer to the finding raised for it, with its quote" 'fixed|scripts/zbuild | flag="$1"' "$(_rec '[.answers[] | select(.id == "TAFAIL-1")][0] | "\(.state)|\(.quote)"')"
 ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/test-author-output.json" test-author finding TAOWED "the flag test reads the wrong file" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null )
 _take 'BUSTEP-1: done — read the flag' 'TAOWED-1: fixed — it reads scripts/zbuild now' > /dev/null
@@ -105,9 +107,13 @@ assert_eq "[BR3] a second record for a step, then one naming no step: unusable" 
 mv "$REC" "$REC.kept"
 _NQ=$'BUNOQT: done — read the flag\nstep: DSSTEP-1\n\nTAFAIL-1: fixed — the flag is kept now\nquote: scripts/zbuild | flag="$1"\n\nTAOWED-1: fixed — it reads scripts/zbuild now\nquote: scripts/zbuild | flag="$1"'
 _take "$_NQ" "$_NQ" > "$TEST_TEMP_DIR/br3"
-assert_eq "[BR3] a done change with no quote: asked again, then left out; the rest of the reply written" "0||1|0|fixed" \
+# No hold reads a claim's words to decide about its quote (ADR-077 §9): a
+# done change with no quote is taken whatever its words say; the step check
+# judges it.
+assert_eq "[BR3] a done change with no quote, its words saying nothing of why: taken, not asked again" "0||0|1|fixed" \
     "$(cat "$TEST_TEMP_DIR/br3")|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.kind == "change")] | length')|$(_rec '[.answers[] | select(.id == "TAFAIL-1")][0].state')"
-assert_contains "[BR3] ...with a note naming it" "${_BUILD_TAKE_NOTES:-}" "BUNOQT is done: quote the line that does it"
+_lacks3="${_BUILD_TAKE_NOTES:-}"
+if [[ "$_lacks3" != *"BUNOQT is done: quote"* ]]; then assert_pass "[BR3] ...with no note asking for a quote"; else assert_fail "[BR3] ...with no note asking for a quote" "$_lacks3"; fi
 mv "$REC.kept" "$REC"
 _take $'BUSTEP-1: done — read the flag, kept in flag\nquote: scripts/zbuild | flag="$1"' > /dev/null
 
@@ -126,8 +132,7 @@ assert_eq "[BR4] a done step whose quote is a line this branch added: judged onc
 _build_steps_check "$R" "$A" T2
 assert_eq "[BR4] ...not judged again until it changes" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
 _take $'BUSTEP-1: done — read it again\nquote: scripts/zbuild | main() { :; }' > /dev/null
-_build_steps_check "$R" "$A" T2
-assert_contains "[BR4] a quote that is no line this branch added is a finding of build's" "${_BUILD_STEP_FINDINGS[*]:-}" "BUSTEP-1's quote is part of a line that was there before this change"
+assert_contains "[BR4] a quote that is no line this branch added is refused, build told why (ADR-077 §9)" "$(cat "$TEST_TEMP_DIR/build-prompt-2" 2>/dev/null)" "BUSTEP-1's quote is a line that was there before this change: main() { :; }"
 _take $'BUSTEP-1: done — read it once more\nquote: scripts/zbuild | flag="$1"' > /dev/null
 _JUDGE=$'BUCHCK: open — the line keeps the flag but the step reads it in the argument loop — ACCEPTED IF: the flag is read in the argument loop\nabout: BUSTEP-1\nfix: change'
 _build_steps_check "$R" "$A" T2
@@ -224,6 +229,22 @@ _big="$(printf '%01200000d' 0)"; printf '%s\n' "$_big" > "$PF"; unset _big
 printf 'BUSTEP-1: done — read the flag\n' > "$RF"
 _BUILD_TAKE_WHY=""; _BUILD_REPLY_FILE="$RF" _build_take "$R" "$A" "$PF" T2 > /dev/null 2>&1; _r="$?|${_BUILD_TAKE_FAIL:-}"
 assert_eq "[BR11] a prompt over the environment limit: build's reply is taken" "0|" "$_r"
+
+# ── BR12 ─────────────────────────────────────────────────────────────────────
+# Done with a line, then the line taken out and the step said not needed: the
+# old quote went with the old words (ADR-077 §9), so nothing checks it.
+_build_steps_load "$D"
+printf 'main() { :; }\nflag="$1"\nkeep_flag=1\n' > "$R/scripts/zbuild"
+_take $'BUSTEP-1: done — keeps the flag\nquote: scripts/zbuild | keep_flag=1' > /dev/null
+printf 'main() { :; }\nflag="$1"\n' > "$R/scripts/zbuild"
+_r="$(_take 'BUSTEP-1: done — not needed: the flag line already keeps it')"
+assert_eq "[BR12] a done step said not needed with no quote is taken" "0|" "$_r"
+assert_eq "[BR12] ...and has no quote" "" "$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[] | select(.id == "BUSTEP-1") | rec_quote' "$REC" 2>&1)"
+_JUDGE='BUSTEP-1: holds — it holds'; _BUILD_STEP_FINDINGS=()
+( _build_steps_check "$R" "$A" T2; printf '%s' "${_BUILD_STEP_FINDINGS[*]:-}" > "$TEST_TEMP_DIR/br12" )
+_r="$(cat "$TEST_TEMP_DIR/br12")"
+if [[ "$_r" != *"BUSTEP-1's quote"* ]]; then assert_pass "[BR12] the step check raises nothing about the quote it no longer has"
+else assert_fail "[BR12] the step check raises nothing about the quote it no longer has" "$_r"; fi
 
 print_test_results
 exit $((FAIL > 0))

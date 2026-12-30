@@ -27,7 +27,8 @@
 # BS4 [R1] a "done" whose quote is in a file outside the step's areas is refused without asking the check
 # BS5 [R2] steps answered not needed with their reasons go to the check with
 #          the done ones, in one call; reasons it accepts pass; one with no
-#          reason is refused before the check is asked
+#          reason goes to the check as well (no hold reads its words, ADR-077
+#          §9), and the check's refusal keeps the try from passing
 # BS15 #1764 run 44417314654's case: a not-needed reason the check says does
 #          not hold: unusable, its finding about step 1's answer
 # BS16 [ADR-067 §7] an accepted answer is kept while it and its step's files
@@ -236,7 +237,7 @@ _lacks "[BS2] the check is not shown the step with no answer" "$(cat "$JPROMPT" 
 print_test_section "BS3: a done whose quote this branch did not add is refused"
 _run bs3 "${DONE1/"$SRC_LINE"/"$BASE_LINE"}"$'\n\n'"$DONE2"
 assert_eq "[BS3] build's try is unusable" "unusable" "$(_outcome)"
-assert_contains "[BS3] the finding says the line was there before this change, giving it" "$(_findings)" "BUAMND-1's quote is part of a line that was there before this change: $BASE_LINE"
+assert_contains "[BS3] build is told the line was there before this change, giving it" "$(cat "$AD/build-prompt.txt" "$AD/build-output.json" 2>/dev/null)" "BUAMND's quote is a line that was there before this change: $BASE_LINE"
 _lacks "[BS3] the check is not shown the refused step" "$(cat "$JPROMPT" 2>/dev/null)" "plugin.sh must not source"
 
 # ── BS4: a quote outside the step's areas ────────────────────────────────────
@@ -254,13 +255,13 @@ assert_eq "[BS5] reasons the check accepts: build passes, with no finding, after
 assert_contains "[BS5] the check is shown the reason" "$(cat "$JPROMPT" 2>/dev/null)" "release.sh already removes the label"
 assert_contains "[BS5] build's summary carries the answer" "$(cat "$AD/build-summary.md" 2>/dev/null)" \
     "DSAMND-1: not needed: claim_coordinator_claim already adds zbuild:claimed"
-# Audit E, F14 (one rule): the answer with no reason is asked again once, then
-# left out with a note; the rest is kept and judged; its step is still owed.
-JUDGE_REPLY="$OK2"
+# No hold reads its words to decide about its quote (ADR-077 §9): the answer
+# with no reason goes to the check with the rest, and the check refuses it.
+JUDGE_REPLY="$(_chk x BUAMND-1 "it gives no reason the step is not needed")"$'\n\n'"$OK2"
 _run bs5b $'BUAMND: done — not needed\nstep: DSAMND-1\n\n'"$DONE2"
-assert_eq "[BS5] a not needed with no reason: left out, never done, so the try does not pass" "no|no" \
-    "$([[ "$(_outcome)" == pass ]] && echo yes || echo no)|$(jq -r '[.records[]? | select(.kind == "change" and .fields.step == "DSAMND-1" and .state == "done")] | if length > 0 then "yes" else "no" end' "$AD/build-output.json" 2>/dev/null || echo no)"
-assert_contains "[BS5] ...with a note saying why" "$(jq -r '.data.notes // ""' "$AD/build-output.json" 2>/dev/null)" "is done: quote the line that does it"
+assert_eq "[BS5] a not needed with no reason: judged with the rest, refused, so the try does not pass" "no|1" \
+    "$([[ "$(_outcome)" == pass ]] && echo yes || echo no)|$(_ncalls)"
+assert_contains "[BS5] ...the check's finding is about it" "$(_findings)" "BUAMND-1|it gives no reason"
 assert_contains "[BS5] ...and the rest is kept: the other step's answer is judged" "$(cat "$JPROMPT" 2>/dev/null)" "release.sh"
 
 # ── BS15–BS17: a not-needed is judged ────────────────────────────────────────
@@ -364,23 +365,23 @@ assert_eq "[BS35] its handed finding closed, the check says the step can be done
 
 # ── BS11: a check call that fails ────────────────────────────────────────────
 print_test_section "BS11: a check call that fails is not a pass"
-JUDGE_REPLY=""; JUDGE_RC=1
+JUDGE_REPLY=""; JUDGE_RC=1; : > "$ZBUILD_EVENTS_JSONL"
 _run bs11 "$DONE1_OK"$'\n\n'"$DONE2"
 assert_eq "[BS11] rc 1: build's outcome is the call's disposition" "unavailable" "$(_outcome)"
-JUDGE_RC=124
-_run bs11b "$DONE1_OK"$'\n\n'"$DONE2"
+assert_eq "[BS11] ...with the one event every stage's failed check sends (ADR-068 §6)" "unavailable" "$(jq -r 'select(.type == "stage.call_failed") | .data.disposition' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -n 1)"
+JUDGE_RC=124; _run bs11b "$DONE1_OK"$'\n\n'"$DONE2"
 assert_eq "[BS11] rc 124: timed_out" "timed_out" "$(_outcome)"
 assert_contains "[BS11] ...and the summary still shows the steps' answers" "$(cat "$AD/build-summary.md" 2>/dev/null)" "DSAMND-1: done"
 JUDGE_RC=0
 
 # ── BS12 / BS20 / BS22: the quote ────────────────────────────────────────────
-print_test_section "BS12: a done quote is a whole line this branch added, or a piece of one"
+print_test_section "BS12: a done quote is a whole line this branch added, never a piece of one"
 JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs12 $'BUAMND: done — the label\nstep: DSAMND-1\nquote: '"$P/plugin.sh | --add-label zbuild:claimed"$'\n\n'"$DONE2"
-assert_eq "[BS12] a piece of one added line is taken" "pass" "$(_outcome)"
-assert_contains "[BS12] ...and judged as the whole line" "$(cat "$JPROMPT" 2>/dev/null)" "the line: $P/plugin.sh | $_ok_line"
+assert_eq "[BS12] a piece of one added line is refused (a quote is a whole line, ADR-077 §9)" "unusable" "$(_outcome)"
+assert_contains "[BS12] ...saying so" "$(cat "$AD/build-prompt.txt" 2>/dev/null)" "is not a whole line this change added in $P/plugin.sh"
 _run bs12c $'BUAMND: done — the label\nstep: DSAMND-1\nquote: '"$P/plugin.sh | claim"$'\n\n'"$DONE2"
-assert_contains "[BS12] a piece of more than one added line is refused, saying so" "$(_findings)" "part of more than one line this branch added"
+assert_contains "[BS12] a piece of more than one added line is refused, saying so" "$(cat "$AD/build-prompt.txt" 2>/dev/null)" "is not a whole line this change added in $P/plugin.sh: claim"
 _run bs12b "$DONE1_OK"$'\n\nBURELS: done — the helper\nstep: DSRELS-1\nquote: '"$P/release.sh | \`claim_release() {\`"
 assert_eq "[BS12] a whole line in backticks is taken" "pass" "$(_outcome)"
 print_test_section "BS20: a done quote with escaped backticks is the line it quotes"
@@ -390,7 +391,7 @@ _run bs20 "$DONE1_OK"$'\n\nBURELS: done — the line\nstep: DSRELS-1\nquote: '"$
 assert_eq "[BS20] the escaped quote is taken: build passes" "pass" "$(_outcome)"
 print_test_section "BS22: every way a model has mis-copied a step's quote is read"
 for _q in "$P/plugin.sh | \`$_ok_line\`" "$P/plugin.sh | **$_ok_line**" "\`$P/plugin.sh\` | $_ok_line" \
-          "$P/plugin.sh | ${_ok_line//\"/\\\"}" "$P/plugin.sh | \"$_ok_line\"" "$P/plugin.sh | gh issue edit \"\$1\" --add-label …"; do
+          "$P/plugin.sh | ${_ok_line//\"/\\\"}" "$P/plugin.sh | \"$_ok_line\""; do
     _run bs22 $'BUAMND: done — the label\nstep: DSAMND-1\nquote: '"$_q"$'\n\n'"$DONE2"
     _lacks "[BS22] read: $_q" "$(_findings)" "BUAMND-1's quote"
 done
@@ -443,10 +444,10 @@ _b30="$(git -C "$R9" rev-parse HEAD)"
 printf 'a\nadded_a() { :; }\n' > "$R9/a.sh"; printf 't\nadded_t() { :; }\n' > "$R9/top.sh"
 : > "$TEST_TEMP_DIR/gitn"
 _r30="$( git() { printf x >> "$TEST_TEMP_DIR/gitn"; command git "$@"; }
-    _build_steps_added_load "$R9" "$_b30" a.sh top.sh
-    _build_steps_added "$R9" "$_b30" a.sh 'added_a() { :; }'; printf '%s ' "$?"
-    _build_steps_added "$R9" "$_b30" top.sh 'added_t() { :; }'; printf '%s ' "$?"
-    _build_steps_added "$R9" "$_b30" top.sh 'added_a() { :; }'; printf '%s' "$?" )"
+    zb_quote_where repo="$R9" base_commit="$_b30"; zb_quote_added_load a.sh top.sh
+    zb_quote_check_v _w 'a.sh | added_a() { :; }' code.added; printf '%s ' "$?"
+    zb_quote_check_v _w 'top.sh | added_t() { :; }' code.added; printf '%s ' "$?"
+    zb_quote_check_v _w 'top.sh | added_a() { :; }' code.added; printf '%s' "$?" )"
 _n30="$(cat "$TEST_TEMP_DIR/gitn")"
 assert_eq "[BS30] two quotes in two files: one git call; each found in its own file, never in another" "0 0 1|1" "$_r30|${#_n30}"
 

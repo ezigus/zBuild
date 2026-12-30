@@ -142,7 +142,7 @@ def declerr($d):
        else ($d.types[$r.kind] // {}) as $T | ($r.fields.type // null) as $t
          | if $t == null then null
            elif $T[$t] == null then "\($r.id): \($t) is no \($r.kind) type this file holds"
-           else ($r.fields | keys - ["type"]) as $have
+           else (($r.fields | keys - ["type"]) + (if ($r.history[0].quote // "") != "" then ["quote"] else [] end) | unique) as $have
              # A field! is required of a record this write makes new (born under its stamp).
              | ($T[$t].req + (if ($r.born // "") | startswith($stamp + ".") then $T[$t].new // [] else [] end)) as $rq
              | [$rq[] | . as $f | select(($have | index($f)) == null)] as $miss
@@ -173,8 +173,10 @@ def new($k; $code; $text; $fields; $num):
               # A finding names its raiser (ADR-077 §5), read as rec_raiser reads an old one.
               | (if ($K.fields.about.holds // null) == "id" and ($fields | has("raised") | not)
                  then $fields + {raised: ({fields: $fields} | rec_raiser($by))} else $fields end) as $fields
-              | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial, fields: $fields, history: [hist($K.initial; $b)],
-                              born: $b}])} end end end;
+              # Its quote goes on its making note, with its words (ADR-077 §9).
+              | ($fields.quote // "") as $nq
+              | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial, fields: ($fields | del(.quote)),
+                              history: [hist($K.initial; $b) + (if $nq == "" then {} else {quote: $nq} end)], born: $b}])} end end end;
 def new($k; $code; $text; $fields): new($k; $code; $text; $fields; null);
 def move($id; $to; $note):
   at($id) as $i
@@ -197,11 +199,14 @@ def reword($id; $at; $note):
     elif $i == null then {error: "no record \($id)"}
     elif ($note.text // "") == "" then {error: "a rewording needs its text"}
     elif $at != .records[$i].state then {error: "\($id) is \(.records[$i].state) now, not \($at | tostring)"}
-    elif $note.text == (.records[$i] | rec_words) then {out: $id, store: .}
+    # The same words change nothing, unless they come with another quote (ADR-077 §9).
+    elif $note.text == (.records[$i] | rec_words) and (($note.quote // null) == null or $note.quote == (.records[$i] | rec_quote)) then {out: $id, store: .}
     else {out: $id, store: (.records[$i].history += [hist(.records[$i].state; "\($stamp).\($i).\(.records[$i].history | length)") + $note])} end;
 def field($id; $f; $v):
   at($id) as $i
   | if $i == null then {error: "no record \($id)"}
+    # A quote is given with words, never alone (ADR-077 §9).
+    elif $f == "quote" then {error: "a quote goes with the words it is given with: write it under the record'"'"'s words, never as a field change"}
     # null removes the field (a note held again drops its reason, audit D6).
     else .records[$i] as $r | (if $v == null then null else fielderr(kind($r.kind); $r.kind; $f; $v) end) as $e
       # A field changes what the record says: like a move, it voids the statuses given before it;

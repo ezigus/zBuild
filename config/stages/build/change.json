@@ -64,6 +64,12 @@
     },
     "digest": {
       "type": "string"
+    },
+    "unchecked": {
+      "type": "string"
     }
-  }
+  },
+  "every_type": [
+    "unchecked"
+  ]
 }

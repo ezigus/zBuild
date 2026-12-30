@@ -39,11 +39,13 @@ ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
 # #2464 (ADR-067 §6): each finding quotes the change.
 printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"; printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 zb_test_change_record "$ART" > /dev/null
+# The template loaded once, before any case: each case's fail_on is its own, never the template's.
+zb_test_index_dir "$ART" && zb_test_dispatch_blocks lens-red-team "$TEST_TEMP_DIR" intake build
 _lens() {  # <fail_on> <findings json> — prints the lens's outcome
     zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}" "$2"; return 0; }
     rm -f "$ART"/lens-red-team*.json   # each case its own records
     _FINDINGS="$2" _TPL_STAGE_FAIL_ON_lens_red_team="$1" ZBUILD_CURRENT_STAGE=lens-red-team \
-        _review_lens_run_inner red-team "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1 || true
+        zb_test_lens_run_inner red-team "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1 || true
     jq -r '.outcome // "none"' "$ART/lens-red-team-output.json" 2>/dev/null
 }
 _med='[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"medium","line":1,"message":"m","introduced":true}]'

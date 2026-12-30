@@ -22,7 +22,7 @@ ZB_ISSUE_TEXT_JQ='def it_text: .kind == "issue-text";
 def it_current: it_text and .state == "current";
 def it_held: it_text and .state == "holds";
 def it_words: [.records[]? | objects | select(it_current)][0].fields.parts // [] | map(tostring) | join("\n\n");
-def it_about($q): ($q | tostring | gsub("\\s+"; " ")) as $w | [.[]? | objects | select(it_current)] as $c
+def it_about($q): ($q | tostring | sub("^[a-z]+(-[a-z]+)*:\\s+"; "") | gsub("\\s+"; " ")) as $w | [.[]? | objects | select(it_current)] as $c
   | (([$c[] | select(((([.history[]? | .text // empty] | last) // .text | tostring) + " " + ((.fields.parts // []) | map(tostring) | join(" ")))
         | gsub("\\s+"; " ") | contains($w))][0]) // $c[0]) | .id;
 '

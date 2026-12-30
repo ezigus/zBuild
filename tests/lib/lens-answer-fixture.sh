@@ -60,3 +60,14 @@ zb_test_lens_check_answer() {
     declare -F zb_test_marked_holds >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-fixtures.sh"
     zb_test_marked_holds "$1" finding "confirmed — it can happen"
 }
+
+# zb_test_lens_run_inner <lens> <scope> <evidence> <out> <artifacts> — a lens
+# run as its dispatch runs it: the folder's outputs handed on and the engine's
+# blocks written first (ADR-067 §2), so its check call is shown its findings
+# under Records, then _review_lens_run_inner. <artifacts> is the run's
+# <state>/artifacts folder.
+zb_test_lens_run_inner() {
+    local -x ZBUILD_CURRENT_STAGE="${ZBUILD_CURRENT_STAGE:-lens-$1}"
+    zb_test_index_dir "$5" && zb_test_dispatch_blocks "$ZBUILD_CURRENT_STAGE" "${5%/*}" intake build || return 1
+    _review_lens_run_inner "$@"
+}

@@ -179,7 +179,7 @@ _test_records_write() {
                  ($r | rec_lastmove as $lm | select(any($othans[]; .id == $r.id and .of == $r.born and .state == "fixed" and rec_current($lm)))
                   | {op: "move", id: .id, to: (if .state == "open" then "confirmed" else "open" end), at: .state}) end),
         ($mine[] | select(rec_live) | . as $h | select($kept | index($h.id) | not)
-          | select(seenpass or (($requoted | index($h.fields.quote // "")) != null))
+          | select(seenpass or (($requoted | index($h | rec_quote)) != null))
           | {op: "move", id: .id, to: rec_closeto, at: .state}),
         # Its status on each open test and change once the suite ran to its
         # end: holds, unless a failing check of this try is about it — its

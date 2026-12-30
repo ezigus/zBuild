@@ -35,6 +35,7 @@ _IRC_TYPES='"already-true", "contradicts-adr", "gone"'
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
 declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
+declare -F zb_check_call_fail_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 # The issue-text kind is hydrate's: its reader (audit D2/D3).
 # shellcheck source=../../../../scripts/lib/stage-readers.sh
 declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
@@ -62,10 +63,12 @@ _ireq_view_v() {
            # are its own).
            ([$c[] | select(.state == "rejudge" or ($call == "write" and rec_isfinding and ((.fields.type // "") | IN("missing", "misread", "not-asked", '"$_IRC_TYPES"')))
                or ($call == "check" and .kind == "requirement" and .state == "open" and (.id as $i | $fa | index([$i]) | not)
-                   and (. as $r | any($ans[]; .id == $r.id and .after == ($r | rec_lastmove)) | not))) | .id] | join(" "))]
+                   and (. as $r | any($ans[]; .id == $r.id and .after == ($r | rec_lastmove)) | not))) | .id] | join(" ")),
+           # Its findings kept unchecked (ADR-068 §6): the check judges them, by the rules every check holds.
+           (if $call == "check" then [$c[] | select(rec_isfinding and ((.fields.type // "") | IN("missing", "misread", "not-asked")) and (.fields.unchecked // "") != "") | .id] | join(" ") else "" end)]
         | join("\u001f")' "$3" 2>/dev/null)" || return 1
-    IFS=$'\x1f' read -r -d '' _carry _ivo <<< "$_o" || true
-    _ivo="${_ivo%$'\n'}"
+    IFS=$'\x1f' read -r -d '' _carry _ivo _IREQ_UNC <<< "$_o" || true
+    _IREQ_UNC="${_IREQ_UNC%$'\n'}"; _ivo+="${_IREQ_UNC:+ $_IREQ_UNC}"
     _ivm="$(zb_rec_message engine intake "$_carry" "$_ivo" "$3" 2>/dev/null)" || return 1
     # Drawn under Records (ADR-067 §2): whether there are any.
     _ivv="$_carry"
@@ -92,42 +95,50 @@ _ireq_take() {
     st+='}'
     _ireq_view_v msg view "$file" owes "$call" || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="its own records could not be read"; return 1; }
     if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own "$owes")"; fi
+    if [[ -n "${_IREQ_UNC:-}" ]]; then
+        local _ZB_CHK_FORM _r; zb_quote_form_v _ZB_CHK_FORM intake finding.misread; zb_check_rules_text_v _r
+        own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_r"
+    fi
     # The issue's text and its records are under Records, each part numbered;
     # the call answers what its message owes (ADR-067 §2).
     prompt="$(stage_prompt_compose_text --fresh ${cf:+"$cf"} --answers "$owes" "$own" \
         "THE ISSUE and the requirements taken from it: their records under Records${view:+, yours among them}." "$(_ireq_limits)")" \
         || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }
-    _IREQ_CALL="$call" _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""
+    _IREQ_CALL="$call" _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""; zb_quote_where issue="$issue"
     _ireq_issue_labels_v _IREQ_LABELS "$issue"
     local -x ZBUILD_ROUTE_CALL=main
     [[ "$call" == check ]] && ZBUILD_ROUTE_CALL=check
     local _itier=""; _ireq_tier_v _itier
-    zb_rec_call_take "$file" "$msg" "$st" _ireq_hold "$prompt" "$_itier" > /dev/null 2> "${_IREQ_ERR:-/dev/null}" || rc=$?
+    _ZB_CHK_REC="$file" _ZB_CHK_OPEN="${_IREQ_UNC:-}" _ZB_CHK_STAGE_HOLD=_ireq_hold _ZB_CHK_KNOCKED=0
+    zb_rec_call_take "$file" "$msg" "$st" zb_check_split_hold "$prompt" "$_itier" > /dev/null 2> "${_IREQ_ERR:-/dev/null}" || rc=$?
     local _n
     # A requirement not in the issue's words is kept; a question in the wrong
     # form is left out.
     while IFS= read -r _n; do
         [[ -n "$_n" ]] || continue
-        if [[ "$_n" == *" quotes words that are not in the issue"* || "$_n" == *" is a question"* || "$_n" == *" has no quote:"* ]]; then _INTAKE_REQ_NOTES+="${_n%% — copy*} — left out"$'\n'
+        if [[ "$_n" == *" — left out" || "$_n" == *" — kept, marked unchecked" ]]; then _INTAKE_REQ_NOTES+="$_n"$'\n'
+        elif [[ "$_n" == *" is a question"* || "$_n" == *" has no quote:"* ]]; then _INTAKE_REQ_NOTES+="${_n%% — copy*} — left out"$'\n'
         # A line the reader could not use: its record is left out (#2887).
         elif [[ "$_n" =~ ^line\ [0-9]+:\  ]]; then _INTAKE_REQ_NOTES+="$_n — left out"$'\n'
-        elif [[ "$_n" == *" is answered with words that are not in the issue"* ]]; then _INTAKE_REQ_NOTES+="${_n%% — quote*} — the close is left out; the question stays open"$'\n'
         else _INTAKE_REQ_NOTES+="${_n%% — copy*} — kept as the model wrote it"$'\n'; fi
     done <<< "$_ZB_REC_TAKE_NOTES"
     case "$rc" in
         0)  [[ "$call" == check ]] || return 0
-            if [[ -n "${_ZB_REC_HOLD_X[7]:-}" ]]; then
-                _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="not judged: ${_ZB_REC_HOLD_X[7]} — ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
+            # A finding of the check's left out for its form is not judged (F14, F15).
+            local _nj="${_ZB_REC_HOLD_X[5]:-}"
+            if [[ -n "${_nj# }" ]]; then
+                _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="not judged: ${_nj# } — ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
                 return 1
             fi
-            _ireq_check_close "$file" && return 0
-            _ireq_broken 1 "$file" "the check's findings could not be closed" ;;
-        4)  local _rv _rr
-            _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
-            _INTAKE_REQ_OUTCOME="$(router_reason_disposition "${_rr:-}" 2>/dev/null || true)"
-            [[ -n "$_INTAKE_REQ_OUTCOME" ]] || _INTAKE_REQ_OUTCOME=unavailable ;;
-        2)  _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="$_ZB_REC_TAKE_WHY" ;;
-        *)  _ireq_broken "$_ZB_REC_LIB_RC" "$file" "$_ZB_REC_TAKE_WHY" ;;
+            _ireq_check_close "$file" || { _ireq_broken 1 "$file" "the check's findings could not be closed"; return 1; }
+            # One kept unchecked its check overturned leaves its requirement unjudged: the next check judges it.
+            [[ -z "${_IREQ_UNC:-}" || "${_ZB_CHK_KNOCKED:-0}" == 0 ]] && return 0
+            _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="not judged: a finding kept unchecked did not stand, so its requirement is judged again"
+            return 1
+            ;;
+        # One mapping for every stage's check call (ADR-068 §6).
+        4|2) zb_check_call_fail_v _INTAKE_REQ_OUTCOME "$rc"; _INTAKE_REQ_WHY="$_ZB_REC_TAKE_WHY" ;;
+        *)  zb_check_call_fail_v _INTAKE_REQ_OUTCOME "$rc"; _ireq_broken "$_ZB_REC_LIB_RC" "$file" "$_ZB_REC_TAKE_WHY" ;;
     esac
     return 1
 }
@@ -138,11 +149,12 @@ _ireq_take() {
 # records), _IREQ_ISSUE and _IREQ_LABELS. rc 2 when
 # intake's own records cannot be read.
 _ireq_hold() {
-    local out code text q l _qi=0 _all=1 _qok=""
+    local out code text q l
     # One jq (ADR-065): its ops and problems, then its questions (JSON) and, a
-    # line each, each question's quote, each limit's words, each answer's quote
-    # and each requirement's words.
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "$_IREQ_FILE" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
+    # line each, each limit's words, each requirement's words and each check
+    # finding's quote. The take has checked every quote (ADR-077 §9).
+    local _qq="" _qm=""; zb_quote_form_v _qq intake finding.question; zb_quote_form_v _qm intake finding.missing
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "$_IREQ_FILE" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg call "$_IREQ_CALL" --arg qq "$_qq" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
         [$f[0].records[]? | objects] as $recs
         | ($recs | map({key: .id, value: .}) | from_entries) as $by
         | ([$tf[0].records[]? | objects | select(it_current)]) as $tx
@@ -155,7 +167,7 @@ _ireq_hold() {
           def answerable: ctype or ((.fields.type // "") | IN('"$_IRC_TYPES"'));
         ([$recs[] | select(rec_isfinding and ctype)]) as $mine
         | "the check never changes the list: say what is wrong as a finding of type missing, misread or not-asked" as $never
-        | reduce .[] as $o ({ops: [], hard: [], words: [], qs: [], qsoft: [], answers: [], cq: [], claims: []};
+        | reduce .[] as $o ({ops: [], hard: [], words: [], qs: [], qsoft: [], cq: [], claims: []};
           ($by[$o.id // ""] // null) as $r
           # F15: the writing call answers its check'"'"'s findings; the check may
           # state holds on a requirement. Each is the take'"'"'s answer op.
@@ -172,7 +184,7 @@ _ireq_hold() {
                 else ($o | .fields += {type: $t, fix: "requirement", about: (if $t == "missing" then (($tx | it_about($q)) // ($tx[0].id // "")) else $ab end)}) as $n
                   | .claims += [$n | f_claim]
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}]
-                  | .cq += [{line: $o.line, code: $o.code, t: $t, q: $q}] end
+                  | .cq += [{line: $o.line, code: $o.code, t: $t, q: $q, u: ($o.fields.unchecked // "")}] end
             elif $call == "check" and $o.op == "new" and ($o | rec_isfinding) and (($o.fields.type // "question") | IN("question") | not) then
               .hard += ["line \($o.line): \($o.code) is of type \($o.fields.type): say what is wrong as a finding of type missing, misread or not-asked"]
             elif $o.op == "new" and ($o | rec_isfinding) and (($o.fields.type // "question") | IN("question") | not) then
@@ -189,7 +201,7 @@ _ireq_hold() {
             # A question in the wrong form is left out, and asked again once
             # (soft): a bad question never stops intake (#2571).
             elif $o.op == "new" and ($o | rec_isfinding) then
-              if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote: <the issue'"'"'s unclear words, copied as they are>"]
+              if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: \($qq)"]
               elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: <the readings you see>; ASSUMED: <the reading you act on>"]
               else ($tx | it_about($o.fields.quote)) as $ab
                 # A question is about the issue text it quotes (audit D5/F22, A2: one, never none).
@@ -208,10 +220,9 @@ _ireq_hold() {
             elif $call == "write" and $o.op == "reword" and $r != null and $r.kind == "requirement" then .ops += [$o]
             # Either call closes a finding of its own (ADR-077 §5: one rule), in the one form.
             elif $o.op == "move" and $r != null and ($r | rec_isfinding) and $o.to == rec_closeto then
-              (($o.note.text // "") | capture("^\\s*answered\\s*:\\s*(?<q>.*)$"; "i").q // null) as $q
-              | if $q == null and (($o.note.text // "") | test("^\\s*not needed\\s*:"; "i") | not) then
-                  .hard += ["line \($o.line): \($o.id) is closed saying answered: <the issue'"'"'s words that answer it>, or not needed: <why>"]
-                else .ops += [$o] | if $q != null then .answers += [{id: $o.id, q: $q, line: $o.line}] else . end end
+              if (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i") | not) then
+                  .hard += ["line \($o.line): \($o.id) is closed saying answered: <how the issue answers it>, or not needed: <why>"]
+                else .ops += [$o] end
             # An edit is held as a creation is (#2678): a requirement an edit
             # makes a limit is held to the limit'"'"'s rule.
             elif $o.op == "field" and $r != null and $o.after.kind == "requirement" and $o.after.fields.limit == true
@@ -223,64 +234,43 @@ _ireq_hold() {
         | def one: tostring | gsub("[\n\u001f]"; " ");
         .soft = .qsoft
         | holdout([(.qs | tojson),
-            ([.qs[] | "\(.code)\u001f\(.fields.quote | one)"] | join("\n")),
             ([(.limits // [])[] | "\(.id)\u001f\(.text | one)"] | join("\n")),
-            ([.answers[] | "\(.id)\u001f\(.q | one)\u001f\(.line)"] | join("\n")),
             ([.words[] | "\(.code)\u001f\(.text | one)"] | join("\n")),
-            ([.cq[] | "\(.line)\u001f\(.code)\u001f\(.t)\u001f\(.q | one)"] | join("\n")),
+            ([.cq[] | "\(.line)\u001f\(.code)\u001f\(.t)\u001f\(.u | one)\u001f\(.q | one)"] | join("\n")),
             ({claims, open: ([$mine[] | select(rec_live)] | length)} | tojson)])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
-    # A question's words are the issue's (#2571): one that quotes others is left out.
-    while IFS=$'\x1f' read -r code q; do
-        [[ -n "$code" ]] || continue
-        if _zb_unclear_words_hold "$_IREQ_ISSUE" "$q"; then _qok+="${_qok:+,}$_qi"
-        else _all=0; _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; fi
-        _qi=$((_qi + 1))
-    done <<< "${_ZB_REC_HOLD_X[1]:-}"
-    # The questions join the ops: in the shell when every one holds; a jq picks
-    # those that do only when one does not.
+    # The questions join the ops, in the shell.
     if [[ "$_qs" == "[]" ]]; then :
-    elif (( _all )); then
-        if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$_qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${_qs#[}"; fi
-    else
-        _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "$_qs" "\$o + (if \"$_qok\" == \"\" then [] else [\$q[$_qok]] end)" 2>/dev/null)"
-    fi
+    elif [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$_qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${_qs#[}"; fi
     # A limit is removed only once the issue no longer states its words (#1608).
     while IFS=$'\x1f' read -r code text; do
         [[ -n "$code" ]] || continue
         [[ -n "$_IREQ_NI" ]] || _ireq_issue_norm_v _IREQ_NI "$_IREQ_ISSUE"
         _ireq_in_norm "$text" "$_IREQ_NI" \
             && _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$code is a limit, and the issue still states it (\"${text:0:80}\"): a limit is removed only once the issue no longer states it"
-    done <<< "${_ZB_REC_HOLD_X[2]:-}"
-    # The words that answer a question are the issue's (#2571); a close whose
-    # words are not is left out with a note, the question still open (F14).
-    while IFS=$'\x1f' read -r code q l; do
-        [[ -n "$code" ]] || continue
-        _zb_unclear_words_hold "$_IREQ_ISSUE" "$q" \
-            || zb_rec_hold_leave "$l" "$code is answered with words that are not in the issue: \"${q:0:100}\" — quote the issue's own words that answer it"
-    done <<< "${_ZB_REC_HOLD_X[3]:-}"
+    done <<< "${_ZB_REC_HOLD_X[1]:-}"
     # A requirement is the issue's own words: asked again once, then kept (#2569).
     while IFS=$'\x1f' read -r code text; do
         [[ -n "$code" ]] || continue
         [[ -n "$_IREQ_NI" ]] || _ireq_issue_norm_v _IREQ_NI "$_IREQ_ISSUE"
         _ireq_in_norm "$text" "$_IREQ_NI" \
             || _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code is not in the issue's words: \"${text:0:100}\" — copy the requirement from the issue as it is written, whole sentences, never a paraphrase or a part of a sentence"
-    done <<< "${_ZB_REC_HOLD_X[4]:-}"
-    # The check's findings quote the issue's words (F14: one that does not is
-    # left out, with a note; not-asked needs no quote).
-    local left=""
-    while IFS=$'\x1f' read -r l code text q; do
+    done <<< "${_ZB_REC_HOLD_X[2]:-}"
+    # The check's findings quote the issue's words (F14: one with none is left
+    # out, with a note; not-asked needs no quote). One kept unchecked (its quote
+    # not found, ADR-077 §9) is kept, and not judged.
+    local left="" u
+    while IFS=$'\x1f' read -r l code text u q; do
         [[ -n "$code" ]] || continue
-        if [[ -z "$q" && "$text" != not-asked ]]; then zb_rec_hold_leave "$l" "$code has no quote: quote: <the issue's words it is about, copied as they are>"; left+="${left:+ }$code"
-        elif [[ -n "$q" ]] && ! _zb_unclear_words_hold "$_IREQ_ISSUE" "$q"; then
-            zb_rec_hold_leave "$l" "$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; left+="${left:+ }$code"
-        fi
-    done <<< "${_ZB_REC_HOLD_X[5]:-}"
+        [[ -n "$u" ]] && { left+="${left:+ }$code"; continue; }
+        [[ -z "$q" && "$text" != not-asked ]] || continue
+        zb_rec_hold_leave "$l" "$code has no quote: $_qm"; left+="${left:+ }$code"
+    done <<< "${_ZB_REC_HOLD_X[3]:-}"
     zb_rec_hold_leave_apply
-    # F14, F15: a finding of the check's left out is not judged: the try
-    # cannot pass, and closes nothing (kept with the reply, [7]).
-    _ZB_REC_HOLD_X[7]="$left"
+    # F14, F15: a finding of the check's left out or kept unchecked is not
+    # judged: the try cannot pass, and closes nothing (kept with the reply, [5]).
+    _ZB_REC_HOLD_X[5]="$left"
     return 0
 }
 
@@ -303,14 +293,16 @@ _ireq_issue_labels_v() {
 # finds it — and _IREQ_OPEN holds the ids of those it raised, still open. No
 # jq when it raised none and none was open (ADR-065).
 _ireq_check_close() {
-    local said="${_ZB_REC_HOLD_X[6]:-}" ops
+    local said="${_ZB_REC_HOLD_X[4]:-}" ops
     _IREQ_OPEN=""
-    [[ -n "$said" && "$said" != '{"claims":[],"open":0}' ]] || return 0
-    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --argjson said "$said" "$ZB_REC_JQ"'
+    [[ -n "$said" && "$said" != '{"claims":[],"open":0}' || -n "${_IREQ_UNC:-}" ]] || return 0
+    [[ -n "$said" ]] || said='{"claims":[]}'
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --argjson said "$said" --arg unc " ${_IREQ_UNC:-} " "$ZB_REC_JQ"'
         [.records[]? | select(rec_isfinding and rec_live and ((.fields.type // "") | IN("missing", "misread", "not-asked")))
-            | {id, state, k: f_claim}]
-        | [([.[] | select(.k as $k | $said.claims | index([$k]) | not) | {op: "move", id, to: rec_closeto, at: .state}] | tojson),
-           ([.[] | select(.k as $k | $said.claims | index([$k]) != null) | .id] | join(" "))]
+            | .id as $i | {id, state, k: f_claim, u: ($unc | contains(" \($i) "))}]
+        # One kept unchecked is moved only by the check, never closed so; still standing, it is open.
+        | [([.[] | select((.u | not) and (.k as $k | $said.claims | index([$k]) | not)) | {op: "move", id, to: rec_closeto, at: .state}] | tojson),
+           ([.[] | select(.u or (.k as $k | $said.claims | index([$k]) != null)) | .id] | join(" "))]
         | join("\u001e")' "$1" 2>/dev/null)" || return 1
     _IREQ_OPEN="${ops#*$'\x1e'}"; ops="${ops%%$'\x1e'*}"
     [[ "$ops" == "[]" ]] || zb_rec_apply "$1" intake "$ops" > /dev/null

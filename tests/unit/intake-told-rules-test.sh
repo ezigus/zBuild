@@ -95,7 +95,7 @@ _row_w TR2 $'RQCODE: open — Keep the exit code\nsource: HYTEXT-1:4\nlimit: tru
 _row_w TR2 $'RQSEER: open — See R1 above.\nsource: HYTEXT-1:5' "write the id of the requirement it means instead"
 _row_w TR2 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: Print its value when set.' \
     "the writing call answers it by its id"
-_row_w TR2 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1\nquote: Add a --flag option.' \
+_row_w TR2 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1' \
     "the writing call answers it by its id"
 _row_w TR2 'RQFLAG-1: rejudge — the words changed' "only your stage's code moves a requirement to rejudge, when the issue's words for it change" "$(_with_list)"
 Q=$'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.'
@@ -103,10 +103,10 @@ QL="$TEST_TEMP_DIR/qlist"; W=("$Q") C=('LOOP_COMPLETE'); _go "$QL"
 # A question of its own is never answered fixed or wrong, as every reader holds (ADR-077 §5.3).
 _row_w TR2 'RQASKQ-1: wrong — it is clear' "is never answered fixed or wrong" "$QL"
 # #2660's stop: the writing call closes its own question too, in the form its reader holds it to.
-_row_w TR2 'RQASKQ-1: closed — the issue is clear now' "is closed saying answered: <the issue's words that answer it>, or not needed: <why>" "$QL"
+_row_w TR2 'RQASKQ-1: closed — the issue is clear now' "is closed saying answered: <how the issue answers it>, or not needed: <why>" "$QL"
 _row_w TR2 'RQCODE-1: removed — not wanted' "is removed only once the issue no longer states it" "$(_with_list)"
 _row_w TR2 $'RQFLAG: open — Add a flag that prints\nsource: HYTEXT-1:2' "never a paraphrase or a part of a sentence"
-_row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding' "quote: <the issue's unclear words, copied as they are>"
+_row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding' "quote: issue: <the issue's words, as they are>"
 _row_w TR2 $'RQASKQ: open — a number or a name\nkind: finding\nquote: Add a --flag option.' "<the readings you see>; ASSUMED: <the reading you act on>"
 _row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: words the issue never wrote' "copy the issue's own words"
 assert_contains "[TR2] the call is told a question with no issue text to be about is left out" "$(_flat "$(_nth "$WJ" 1)")" "there is no issue text for it to be about: leave it out"
@@ -119,18 +119,18 @@ _row_c TR3 $'RQMISR: open — narrower than the issue — ACCEPTED IF: the whole
 _row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nabout: RQFLAG-1\nquote: Print its value when set.' \
     "what the list misses is about no requirement: no about: line"
 _row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing' \
-    "quote: <the issue's words it is about, copied as they are>"
+    "quote: issue: <the issue's words, as they are>"
 _row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: words the issue never wrote' \
     "copy the issue's own words"
-_row_c TR3 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1\nquote: Add a --flag option.' \
+_row_c TR3 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1' \
     "say what is wrong as a finding of type missing, misread or not-asked"
 # #2660's sweep: the finding block shows a quote: line, which a not-asked may not have.
 _row_c TR3 $'RQNOTA: open — a note on when to run it — ACCEPTED IF: it is not listed\nkind: finding\ntype: not-asked\nabout: RQPRNT-1\nquote: Print its value when set.' \
     "a not-asked has no field quote"
-W=("$Q") C=('RQASKQ-1: closed — answered: words the issue never wrote' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cqa"
-_told TR3 "$CJ" "quote the issue's own words that answer it"
+W=("$Q") C=($'RQASKQ-1: closed — answered: it is clear\nquote: words the issue never wrote' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cqa"
+_told TR3 "$CJ" "copy the issue's own words"
 W=("$Q") C=('RQASKQ-1: closed — because' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cq"
-_told TR3 "$CJ" "is closed saying answered: <the issue's words that answer it>, or not needed: <why>"
+_told TR3 "$CJ" "is closed saying answered: <how the issue answers it>, or not needed: <why>"
 # The check's last rule: the shared reader refuses every other line first, so
 # only the prompt is read for it.
 assert_contains "[TR3] the check is told what it does, and nothing else" "$(_flat "$(_nth "$CJ" 1)")" \
@@ -182,7 +182,7 @@ NOHOLD=1 W=("$Q") C=('RQASKQ-1: closed — because' 'LOOP_COMPLETE'); _go "$TEST
 _a5="$(grep -vxF -f <(printf '%s\n' "$(_nth "$CJ" 1)") <<< "$(_nth "$CJ" 2)")"
 assert_contains "[TR5] the ask again names the status still owed" "$(_flat "$_a5")" "is owed an answer"
 assert_contains "[TR5] ...and, in the same ask, the question closed in the wrong form" "$(_flat "$_a5")" \
-    "is closed saying answered: <the issue's words that answer it>, or not needed: <why>"
+    "is closed saying answered: <how the issue answers it>, or not needed: <why>"
 NOHOLD=""
 
 cleanup_test_env

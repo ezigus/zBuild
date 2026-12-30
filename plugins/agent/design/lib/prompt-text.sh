@@ -14,7 +14,7 @@ _ZBUILD_DESIGN_PROMPT_TEXT_LOADED=1
 _design_prompt_text() {
     local _px="${_DCK_ID_PREFIX:-DS}" _q="" _rf="" _dans=""; zb_record_form_v _rf
     zb_record_answer_form_v _dans design-part; _dans="  ${_dans//$'\n'/$'\n'  }"
-    zb_question_record_rules_v _q "$_px"
+    zb_question_record_rules_v _q "$_px" design
     # Read into a variable and printed: no cat to start (ADR-065).
     local _dpt; IFS= read -r -d '' _dpt <<DESIGN_PROMPT || true
 ## What you own

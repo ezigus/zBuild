@@ -24,7 +24,7 @@
 # S8 [change] [code] with facts that give [no-code] (already, work left) → [no-code]
 # S9 [change] facts that give the SPEC's own status make the answer unusable
 # S10 [change] a fact that is not yes or no makes the answer unusable
-# S11 [guard]  a quote that is not in the code makes the answer unusable
+# S11 [guard]  a quote that is not in the code: the finding is kept, marked unchecked
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -142,7 +142,9 @@ assert_eq "[S9] facts that give the SPEC's own status: unusable" "unusable" "$_D
 _run "$(_status DSMODE-1 no maybe no "unsure" "$QOLD")"
 assert_eq "[S10] a fact that is not yes or no: unusable" "unusable" "$_DESIGN_VAL_OUTCOME"
 _run "$(_status DSMODE-1 no yes no "it does" "scripts/x.sh | no such line here")"
-assert_eq "[S11] a quote not in the code: unusable" "unusable" "$_DESIGN_VAL_OUTCOME"
+# Decision: kept unchecked — a status quote is checked in the code now or before, by design's stage file.
+assert_eq "[S11] a quote not in the code: the finding is kept, marked unchecked" "|DSMODE-1" \
+    "$_DESIGN_VAL_OUTCOME|$(jq -r '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "") | .fields.about] | join(" ")' "$REC" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

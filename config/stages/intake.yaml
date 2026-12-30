@@ -39,14 +39,17 @@ records:
         description: "a part of the issue you could read more than one way, with the readings and the one you took"
         raise_when: "never"
         fields: [about, fix, quote]
+        quotes: [issue]
       missing:
         description: "a requirement or limit the issue states that your list misses, quoting the issue's words for it"
         raise_when: "never"
         fields: [about, fix, quote]
+        quotes: [issue]
       misread:
         description: "a requirement on your list that is not the issue's own words, or narrower than them, quoting the issue's words"
         raise_when: "never"
         fields: [about, fix, quote]
+        quotes: [issue]
       not-asked:
         description: "an item on your list that is not a requirement of the issue"
         raise_when: "never"
@@ -56,14 +59,17 @@ records:
         description: "the repository already does what the requirement asks"
         raise_when: "never"
         fields: [about, fix, quote]
+        quotes: [code]
       contradicts-adr:
         description: "a live ADR decided otherwise, and the issue does not say it changes that decision"
         raise_when: "never"
         fields: [about, fix, quote]
+        quotes: [code.adr]
       gone:
         description: "the requirement is about code, a check, an event or a file that was removed or replaced"
         raise_when: "never"
         fields: [about, fix, quote]
+        quotes: [code]
     requirement:
       requirement:
         description: "something the issue asks the change to do"

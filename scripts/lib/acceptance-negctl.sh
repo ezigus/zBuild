@@ -40,6 +40,9 @@ source "$_ACCEPTANCE_NEGCTL_DIR/acceptance-block.sh" || _ZBUILD_CONTRACT_LOAD_ER
 source "$_ACCEPTANCE_NEGCTL_DIR/acceptance-coverage.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-coverage.sh"
 # shellcheck source=./merge-base.sh
 source "$_ACCEPTANCE_NEGCTL_DIR/merge-base.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" merge-base.sh"
+# The one writer of kept output, masked (zb_keep_output, ADR-004 §6).
+# shellcheck source=./secret-patterns.sh
+declare -F zb_keep_output >/dev/null 2>&1 || source "$_ACCEPTANCE_NEGCTL_DIR/secret-patterns.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" secret-patterns.sh"
 # #1644: the sandbox below scrubs runner state via the SAME contract the test
 # stage uses, instead of a second, partial hand-list that keeps falling behind.
 # shellcheck source=env-scrub.sh
@@ -49,17 +52,6 @@ source "$_ACCEPTANCE_NEGCTL_DIR/env-scrub.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+="
 # split out to keep this file under 500 lines (ADR-065).
 # shellcheck source=./acceptance-negctl-paths.sh
 source "$_ACCEPTANCE_NEGCTL_DIR/acceptance-negctl-paths.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-negctl-paths.sh"
-
-# _negctl_bound_log <file> [max_bytes] — keep only the last max_bytes of a log so
-# a runaway test cannot blow up the state dir. Default cap 64 KiB.
-_negctl_bound_log() {
-    local f="$1" cap="${2:-65536}"
-    [[ -n "$f" && -f "$f" ]] || return 0
-    local sz; sz="$(wc -c 2>/dev/null < "$f" || echo 0)"
-    if [[ "$sz" =~ ^[0-9]+$ && "$sz" -gt "$cap" ]]; then
-        tail -c "$cap" "$f" > "$f.tmp" 2>/dev/null && mv "$f.tmp" "$f" 2>/dev/null || true
-    fi
-}
 
 # _negctl_emit_whole_run_skip <design_md> <reason> — #1715: a whole-run skip's
 # reason is run-wide but the roster of unverified SPECs is not, so emit one line
@@ -215,8 +207,7 @@ acceptance_negctl_check() {
         acceptance_spec_run "$wt_dir" "$lx/base" "$logb" "$tsec" "${testfiles[@]}" || rb=$?; pb="$ACC_RUN_PROBLEM"
         acceptance_spec_run "$repo_root" "$lx/head" "$logh" "$tsec" "${testfiles[@]}" || rh=$?; ph="$ACC_RUN_PROBLEM"
         if [[ -n "$logb" ]]; then
-            cat "$lx/base" >> "$logb" 2>/dev/null; cat "$lx/head" >> "$logh" 2>/dev/null
-            _negctl_bound_log "$logb"; _negctl_bound_log "$logh"
+            zb_keep_output "$logb" append 65536 "$lx/base"; zb_keep_output "$logh" append 65536 "$lx/head"
         fi
         if [[ "$rb" -eq 1 || "$rh" -eq 1 ]]; then
             [[ "$rb" -ne 1 ]] || printf 'NEGCTL ERROR results_unusable on the code from before this change: %s\n' "$pb"

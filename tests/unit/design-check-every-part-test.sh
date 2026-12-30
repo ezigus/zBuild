@@ -16,7 +16,7 @@
 # E2 [change] a step that goes against the issue is a finding of the validator
 #             about that step (check: contradicts) (#2678: design's records)
 # E3 [change] a step no requirement needs is a finding about it (not-asked)
-# E4 [change] a step quote that is not the step's words cannot be used
+# E4 [change] a step quote that is not the step's words: the finding is kept, marked unchecked
 # E5 [change] the decisions are judged: a decision that goes against the issue
 #             is a finding about it
 # E6 [change] each decision needs an answer; an answer without one is asked
@@ -24,12 +24,11 @@
 # E7 [change] a step that builds a new owner where one exists is a finding
 #             (new-owner), its quote a line of the existing owner, checked in
 #             the code from before the change only: a file only the working
-#             copy has is refused
+#             copy has is not taken: the finding is kept, marked unchecked
 # E8 [guard]  a design with no decisions is asked about none
 # E9 [change] a decisions-only change asks only about the decision again; the
 #             requirements are not asked again, though they and the issue's
 #             words are shown
-# E11 [change] a quote of a part is at least three of its words
 # P1 [change] (#2472, ADR-067 §6) a bad line costs only its own item: the good
 #             verdicts are kept though the check ends unusable, and the next try
 #             asks only for what is missing
@@ -92,6 +91,7 @@ TERMS='- **Claim coordinator:** the ADR-005 plugin kind. The engine calls its cl
 OK=$'RQCLAM-1: holds — covered by DSCLAI-1\n\nDSCLAI-1: holds — it holds'
 OKS=$'\n\nDSBRDG-1: holds — it holds\n\nDSSHAP-1: holds — it holds'
 _f() { printf '\n\nDSCHCK: open — %s — ACCEPTED IF: it is accepted\ncheck: %s\nabout: %s\nquote: %s' "$1" "$2" "$3" "$4"; }
+_unc() { jq -r '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "") | .fields.about] | join(" ")' "$REC" 2>/dev/null; }
 _fresh() { REC="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$DESIGN${1-$DECI}")"; }
 _run() { : > "$_P_FILE"; _REPLY="$1"; zb_test_design_blocks "$REC" "$RF"; ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "$ISSUE" "" "$TERMS" T2
     FX="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and (.fields.check // "" | startswith("validator:"))) | "\(.fields.about)|\(.fields.check)|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"; }
@@ -115,15 +115,12 @@ assert_contains "[E2] ...a finding about the step" "$FX" "DSBRDG-1|validator:con
 _fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "the step: no requirement asks for shape tests" not-asked DSSHAP-1 "to config/shape-change-paths.txt so future changes")"
 assert_contains "[E3] a step no requirement needs is a finding about it" "$FX" "DSSHAP-1|validator:not-asked|the step: no requirement asks for shape tests"
 _fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "w" not-asked DSSHAP-1 "no such step words")"
-assert_eq "[E4] a step quote not in the step cannot be used" "unusable" "$_DESIGN_VAL_OUTCOME"
-assert_contains "[E4] ...and the re-ask names the quote" "$(cat "$_P_FILE")" "quotes words that are not in DSSHAP-1"
-
-print_test_section "E11: a quote is three words"
-_fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "w" not-asked DSSHAP-1 "the")"
-assert_eq "[E11] a one-word quote cannot be used" "unusable" "$_DESIGN_VAL_OUTCOME"
+# Decision: kept unchecked — the take checks every quote by the places of its type and check; a finding whose quote fails is kept, marked unchecked.
+assert_eq "[E4] a step quote not in the step: the finding is kept, marked unchecked" "|DSSHAP-1" "$_DESIGN_VAL_OUTCOME|$(_unc)"
+assert_contains "[E4] ...and the re-ask names the quote" "$(cat "$_P_FILE")" "quote is not in DSSHAP-1's words"
 
 print_test_section "P1: a bad line costs only its own item"
-_fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "w" not-asked DSSHAP-1 "no such step words")"
+_fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "w" no-such-check DSSHAP-1 "to config/shape-change-paths.txt so future changes")"
 assert_eq "[P1] one bad finding: the check ends unusable" "unusable" "$_DESIGN_VAL_OUTCOME"
 _run $'DSSHAP-1: holds — it holds'
 assert_eq "[P1] the next try asks only for what is missing; its good verdicts were kept" "|DSSHAP-1" \
@@ -143,7 +140,8 @@ _fresh; _run "$OK"$'\n\nDSSHAP-1: holds — it holds\n\nDSDECI-1: holds — it h
 assert_eq "[E7] a new-owner finding quoting the existing owner is taken" "" "$_DESIGN_VAL_OUTCOME"
 assert_contains "[E7] ...a finding about the step" "$FX" "DSBRDG-1|validator:new-owner|the step: the plugin already adds the label"
 _fresh; _run "$OK"$'\n\nDSSHAP-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "the step: core/new.sh already does it" new-owner DSBRDG-1 'core/new.sh | claim_now() { gh issue edit "$1"; }')"
-assert_eq "[E7] ...a quote of a file only the working copy has is refused" "unusable" "$_DESIGN_VAL_OUTCOME"
+# Decision: kept unchecked — a new-owner quote is checked in the code from before the change, by design's stage file.
+assert_eq "[E7] ...a quote of a file only the working copy has is not taken: kept, marked unchecked" "|DSBRDG-1" "$_DESIGN_VAL_OUTCOME|$(_unc)"
 
 print_test_section "E8: no decisions"
 _fresh ""; _run "$OK$OKS"

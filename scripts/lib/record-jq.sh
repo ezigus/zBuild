@@ -17,6 +17,9 @@ _ZB_RECORD_JQ_LOADED=1
 #                     one — its making, a move, a field change, new words (audit
 #                     A2, F3: there are no notes; the library reads it too)
 #   rec_words         its words: the latest its history gives, else its own
+#   rec_said          each of its words in turn, with the quote given with them
+#   rec_quote         the quote of its latest words ("" when none was given)
+#   rec_fields        its fields, its quote that of its latest words
 #   rec_was($by)      (in a view) changed since <by> last answered it: its
 #                     words then ("" unknown); else null (a commit alone is no change)
 #   f_claim           (a finding) the claim it makes (audit A2, F20/D10): its
@@ -107,19 +110,37 @@ def rec_at_commit: . + (($ENV.ZBUILD_BRANCH_COMMIT // "") | if . == "" then "" e
 def rec_current($lm): (.after | tostring) as $a | ($a | index("@")) as $i
   | if $i == null then $a == $lm
     else $a[:$i] == $lm and (($ENV.ZBUILD_BRANCH_COMMIT // "") as $c | $c == "" or $a[$i + 1:] == $c) end;'
+# shellcheck disable=SC2016,SC2034  # jq, not shell; also read alone, with no kinds given
+ZB_REC_SAID_JQ='# A quote belongs to the words it was given with (ADR-077 §9): each note that
+# gives a record words gives their quote, or none; a note with a quote and no
+# words quotes the words it is under. A file saved before keeps the quote in
+# the field: the quote of the words it was saved with.
+def rec_said: (if (.fields | type) == "object" then .fields.quote // "" else "" end | tostring) as $fq
+  | reduce ((.history // [])[] | objects) as $h ([{text: .text, quote: $fq}];
+      if $h.text != null then . + [{text: $h.text, quote: (($h.quote // "") | tostring)}]
+      elif $h.quote != null then .[-1].quote = ($h.quote | tostring)
+      elif $h.field == "quote" then .[-1].quote = $fq else . end);
+def rec_quote: rec_said[-1].quote;
+# A quote without the label of its place (code:, test:, …; ADR-077 §9): <file> | <line> as read.
+def rec_qplain: tostring | sub("^[a-z]+(-[a-z]+)*:\\s+(?=[^|]*[^\\s|]\\s+\\|)"; "");
+# Its fields as they stand: its quote that of its latest words.
+def rec_fields: rec_quote as $q | (.fields | objects) | if $q == "" then del(.quote) else .quote = $q end;
+'
 # shellcheck disable=SC2016,SC2034
-ZB_REC_JQ="$ZB_REC_LASTMOVE_JQ$ZB_REC_NAMES_JQ"'def f_about: [.fields.about | strings | select(. != "")];
+ZB_REC_JQ="$ZB_REC_LASTMOVE_JQ$ZB_REC_NAMES_JQ$ZB_REC_SAID_JQ"'def f_about: [.fields.about | strings | select(. != "")];
 def f_kinds: [.fields.fix | strings | splits(" +") | select(. != "")];
 def rec_qnorm: tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
 # A note is a finding its raiser does not hold against the change (audit C1):
 # the same claim as the finding it was or becomes. A claim is one check:
 # findings of two checks are never one raised again.
-def f_claim: [(.fields.type // "" | if . == "note" then "finding" else . end), (.fields.about // ""), (f_kinds | unique | join(" ")), ((.fields.quote // "") | rec_qnorm), (.fields.check // "")];
+def f_claim: [(.fields.type // "" | if . == "note" then "finding" else . end), (.fields.about // ""), (f_kinds | unique | join(" ")), (rec_quote | rec_qnorm), (.fields.check // "")];
 # A closed finding is never reopened: a problem that comes back is a new
 # record, under a new id (F19; D-3, decided with the user 2026-12-15).
 def f_same($recs): f_claim as $k | first(($recs[]? | objects | select((.fields.about // "") == $k[1] and rec_isfinding and f_claim == $k and rec_live)), null);
 def rec_raise($have): f_same($have) as $r | if $r == null then . else empty end;
 def rec_words: (([.history[]? | .text // empty] | last) // .text);
+# What a quote of the record may copy (ADR-077 §9): its latest words and the words of its fields.
+def rec_qwords: [rec_words, ((.fields // {}) | del(.quote) | [.. | strings][])] | join(" ");
 def rec_was($by): ((.answers // []) | map(select(.by == $by)) | last | .after // null) as $a
   | if $a == null then null else ($a | tostring | split("@")[0]) as $at
     | if $at == rec_lastmove or any((.statuses // [])[]; .by == $by) then null

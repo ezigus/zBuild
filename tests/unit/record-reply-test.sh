@@ -39,8 +39,8 @@
 #             is no code says what a code is, and the lines under it are not
 #             refused one by one; a carried-on line under a one-word field
 #             (type:, kind:) or under nothing says where a record's words go
-# P7 [change] a reply's field fills only an empty one (quote too, when the
-#             kind has it); a take is at most
+# P7 [change] a reply's field fills only an empty one; a quote goes with the
+#             words it is under, never into a field (ADR-077 §9); a take is at most
 #             four programs and the ids alone reach stdout
 set -uo pipefail
 
@@ -441,8 +441,8 @@ _msg3="$(zb_rec_message engine build "$_q1" "" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_msg3" '{"by": "build", "prefix": "BU", "creates": ["change", "finding"], "closes": true}' "$_q1: confirmed — seen it
 quote: a.sh | x=1
 why: the trap is missing"; _rc=$?
-assert_eq "[P7] under a move of one's own record, quote fills the kind's empty quote field; why stays with the move" \
-    '0|{"op":"field","id":"BUQUOT-1","field":"quote","value":"a.sh | x=1","fresh":true}|{"text":"seen it","why":"the trap is missing"}' \
+assert_eq "[P7] under a move of one's own record, quote goes with the move's words, as why does; no field op" \
+    '0||{"text":"seen it","quote":"a.sh | x=1","why":"the trap is missing"}' \
     "$_rc|$(jq -c '.[] | select(.op == "field") | del(.line, .after)' <<< "$_ops")|$(jq -c '.[0].note' <<< "$_ops")"
 _shim="$T/shim"; mkdir -p "$_shim"; : > "$T/execs.log"
 for _b in jq mv mkdir; do

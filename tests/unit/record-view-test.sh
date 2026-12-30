@@ -368,7 +368,7 @@ assert_eq "[V9] its words said again keep it" "held" "$(_held)"
 _note9 "not needed: the tests pass"
 assert_eq "[V9] new words do not" "not" "$(_held)"
 _hold9
-zb_rec_apply "$BU9" build '[{"op":"field","id":"'"$_c9"'","field":"quote","value":"x | y"}]' > /dev/null
+zb_rec_apply "$BU9" build '[{"op":"field","id":"'"$_c9"'","field":"files","value":["x"]}]' > /dev/null
 assert_eq "[V9] ...nor does a field change" "not" "$(_held)"
 
 # ── V10 ──────────────────────────────────────────────────────────────────────

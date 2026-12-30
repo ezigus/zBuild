@@ -45,7 +45,7 @@ assert_contains "[IC28] ...and a citation that does not match is a question for 
 assert_eq "[IC28] an ADR is read as it stands: it holds no amendments to merge (ADR-066 §1)" "no" \
     "$([[ "$_p" == *amendment* ]] && echo yes || echo no)"
 assert_contains_lines "[IC28] ...in the question's form" "$(cat "$_IC_PROMPT")" \
-    $'RQCODE: open — <what the issue cites>; <what the ADR holds instead>; ASSUMED: <the reading you act on>\ntype: question\nquote: <the issue\'s words that cite it, copied as they are>'
+    $'RQCODE: open — <what the issue cites>; <what the ADR holds instead>; ASSUMED: <the reading you act on>\ntype: question\nquote: issue: <the issue\'s words, as they are>'
 assert_eq "[IC28] the question never stops the run: pass, no finding of the check's types, one call" "pass|0|1" "$(_out)|$(_open)|$(_calls)"
 assert_eq "[IC28] it is intake's question, about the issue text it quotes, for the issue's owner" "1|issue-text|yes" \
     "$(_qs)|$(_qs '.[0].fields.fix')|$([[ "$(_qs '.[0].fields.about')" == HY* ]] && echo yes || echo no)"
@@ -78,15 +78,16 @@ _setup ic28e
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"${Q_CITE/quote: See ADR-069 §9 for the rule./quote: HYTEXT-1:2}"
 _IC_ANSWER_2="$_IC_ANSWER"
 _run
-assert_eq "[IC28] a part label is not the issue's words: asked again, then left out" "2|pass|0" "$(_calls)|$(_out)|$(_qs)"
+# Decision: kept unchecked — a question whose quote is not the issue's words is kept, marked unchecked; it fails nothing.
+assert_eq "[IC28] a part label is not the issue's words: asked again, then kept unchecked" "2|pass|1" "$(_calls)|$(_out)|$(_qs)"
 
 _setup ic28b
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"${Q_CITE/quote: See ADR-069 §9 for the rule./quote: See ADR-057 §4 for the rule.}"
 _IC_ANSWER_2="$_IC_ANSWER"
 _run
-assert_eq "[IC28] a question quoting words not in the issue is asked again, then left out; the run goes on" "2|pass|0" "$(_calls)|$(_out)|$(_qs)"
-assert_contains "[IC28] ...the second ask says its quote is not the issue's words" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "quotes words that are not in the issue"
-assert_contains "[IC28] ...and the question left out is noted, never dropped in silence" "${_INTAKE_REPO_NOTES:-}" "quotes words that are not in the issue"
+assert_eq "[IC28] a question quoting words not in the issue is asked again, then kept unchecked; the run goes on" "2|pass|1" "$(_calls)|$(_out)|$(_qs)"
+assert_contains "[IC28] ...the second ask says its quote is not the issue's words" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "quote is not in the issue's words"
+assert_contains "[IC28] ...and the question kept unchecked is noted, never dropped in silence" "${_INTAKE_REPO_NOTES:-}" "quote is not in the issue's words"
 _setup ic28c
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"${Q_CITE/; ASSUMED: the issue\'s own words say what it needs/}"
 _IC_ANSWER_2="$_IC_ANSWER"

@@ -36,6 +36,9 @@
 #              record's line, its quote: under it) counts; one whose quote is
 #              not in the issue leaves the question open and costs the review
 #              nothing
+# LU10 [change] (ADR-068 §6) a question kept unchecked (its quote not found
+#              after the re-ask) is judged by the lens's check like a finding:
+#              confirmed with the issue's words it stands, checked
 # LU9 [change] (#2615, ADR-012) the lens never reads the checkout the suite
 #             runs from: it reads the test's own repository
 set -uo pipefail
@@ -114,7 +117,7 @@ _fresh() { rm -f "$out" "${out%.json}"-*.json; }
 print_test_section "LU1/LU2: a question"
 _fresh; _reset "$(_q)"; _lens
 _p="$(_flat "$_RQ/prompt-1.txt")"
-assert_contains "[LU1] the lens is told the form" "$_p" "type: question quote: <the issue's unclear words, copied as they are>"
+assert_contains "[LU1] the lens is told the form" "$_p" "type: question quote: issue: <the issue's words, as they are>"
 assert_contains "[LU1] ...and to say the reading it judged by" "$_p" "ASSUMED: <the reading you judged by>"
 assert_contains "[LU1] ...that a question is no finding: an issue that could mean two things is not wrong" "$_p" \
     "An issue whose words could mean either of two things is not wrong: it is a question, not a finding about the issue."
@@ -132,7 +135,7 @@ assert_contains "[LU3] ...saying so" "$(_flat "$_RQ/prompt-2.txt")" "has no ASSU
 assert_eq "[LU3] ...and the second answer's question is kept" "$QL" "$(_unc)"
 _fresh; _reset "$(_q "Configs are optional")" "$(_q)"; _lens
 assert_eq "[LU3] a quote not in the issue: asked again" "2" "$(_calls)"
-assert_contains "[LU3] ...saying so" "$(_flat "$_RQ/prompt-2.txt")" "quotes words that are not in the issue"
+assert_contains "[LU3] ...saying so" "$(_flat "$_RQ/prompt-2.txt")" "quote is not in the issue's words"
 
 print_test_section "LU4: an issue that is wrong still fails the lens"
 _fresh
@@ -167,6 +170,13 @@ assert_contains "[LU7] ...and the result notes it" "$(_notes)" "${PX}CNFG is a q
 _fresh; _reset "$(_q "" "")" "not the form at all"; _lens
 assert_eq "[LU7] a re-ask answered worse: the first report stands" "pass" "$(_res .outcome)"
 assert_eq "[LU7] ...after the one re-ask" "2" "$(_calls)"
+
+print_test_section "LU10: a question kept unchecked is judged by the check"
+_fresh; _reset "$(_q "the config is optional")" "$(_q "the config is optional")"
+printf '%s\n' "${PX}CNFG-1: confirmed — the issue leaves it open" "quote: issue: On a missing config file, exit with an error." > "$TEST_TEMP_DIR/check-reply"
+ZB_TEST_LENS_CHECK_REPLY="$TEST_TEMP_DIR/check-reply" _lens
+assert_eq "[LU10] confirmed by the check, the question stands, checked" "confirmed|" \
+    "$(_res '[.records[] | select(.id == "'"${PX}"'CNFG-1")][0] | "\(.state)|\(.fields.unchecked // "")"')"
 
 print_test_section "LU8: a closed question is recorded"
 _fresh; _reset "$(_q)"; _lens

@@ -114,7 +114,7 @@ assert_eq "[R1] its type, as test's manifest declares it (#2677 step 5): a faili
 assert_eq "[R1] its text names the file and the check" "tests/unit/guard-test.sh fails: no forbidden pipe" "$(jq -r '.records[0].text' "$REC")"
 assert_eq "[R1] its fields: the check, the files (the test file and what it points at), its quote (the file and the check), why it failed, the log, the record it is about (no test record holds the file: the change it points at) and both kinds that may fix it" \
     "no forbidden pipe|tests/unit/guard-test.sh,plugins/x/a.sh|tests/unit/guard-test.sh | no forbidden pipe|found 1|$ART/test-output.log|BUWORK-1|test change" \
-    "$(jq -r '.records[0].fields | "\(.check)|\(.files | join(","))|\(.quote)|\(.failure)|\(.log)|\(.about)|\(.fix)"' "$REC")"
+    "$(jq -r '.records[0] | ((.history // [])[0].quote // .fields.quote) as $q | .fields | "\(.check)|\(.files | join(","))|\($q)|\(.failure)|\(.log)|\(.about)|\(.fix)"' "$REC")"
 assert_eq "[R1] no record of its file and nothing it points at: about the issue's text, never no record (D-3, decided with the user 2026-12-15)" "HYTEXT-1|test change" \
     "$(jq -r '.records[2].fields | "\(.about)|\(.fix)"' "$REC")"
 assert_eq "[R1] a file with no failing check: one record for the file, its reason why" "tests/unit/state-test.sh fails|the file|timed out before finishing" \
@@ -311,7 +311,7 @@ export ZBUILD_STAGE_TRY=121
 _test_write_result "$A12b/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true, "checks": [{"check": "k1", "detail": "got 2"}]}]' >/dev/null 2>&1
 _trw test "$A12b" "$A12b/test-output.json"
-_r12() { jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.about) \(.fields.fix) \(.fields.quote) \(.fields.failure)"] | join("|")' "$A12b/test-output.json"; }
+_r12() { jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.about) \(.fields.fix) \(((.history // [])[0].quote // .fields.quote)) \(.fields.failure)"] | join("|")' "$A12b/test-output.json"; }
 assert_eq "[R12] one finding, about the test record of its file (before the change it points at), both kinds to fix, quoting the file and the check, why in its failure" \
     "TEKXX-1 $_t12 test change tests/unit/k-test.sh | k1 got 2" "$(_r12)"
 export ZBUILD_STAGE_TRY=122

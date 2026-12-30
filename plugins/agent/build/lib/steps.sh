@@ -29,6 +29,8 @@ source "${BASH_SOURCE[0]%/*}/reply.sh"
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 # shellcheck source=../../../../scripts/lib/judge.sh
 declare -F judge_quote_check_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge.sh"
+# shellcheck source=../../../../scripts/lib/check-hold.sh
+source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 # shellcheck source=../../../../scripts/lib/json-text.sh
 declare -F zb_json_str_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/json-text.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
@@ -45,7 +47,7 @@ _bstep_find() { _BUILD_STEP_FINDINGS+=("$1"); _BUILD_STEP_ABOUT+=("${2:-}"); }
 # its check call could not run (ADR-067 §6: it fails closed); _BUILD_STEP_RC 130
 # when that call was interrupted.
 _build_steps_check() {
-    local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-output.json" n sid cid st txt q cur base="" qf qt _jqs_path _jqs_txt
+    local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-output.json" n sid cid st txt q cur qf w _jqs_path _jqs_txt
     _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_RAN=1 _BUILD_STEP_VAL=0
     _BUILD_TRACE_PRE="" _BUILD_TRACE_PRE_FOR=""
     local count=${#_BUILD_STEP_DESC[@]} _bsc=""
@@ -77,7 +79,7 @@ _build_steps_check() {
         done < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f]"; " ");
             . as $d
             | (.records[]? | select(.kind == "change" and (.fields.step // "") != "")
-              | ["C", .fields.step, .id, .state, (rec_words | one), (.fields.quote // "" | one),
+              | ["C", .fields.step, .id, .state, (rec_words | one), (rec_quote | one),
                  (if rec_held($d; "validator:") then "1" else "" end)] | join("\u001f")),
             (.records[]? | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings) | "H\u001f\(.)"),
             (.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step") | "R\u001f\([(.fields.about | strings)][0] // "")"),
@@ -87,8 +89,7 @@ _build_steps_check() {
              | "TH\u001f" + (.text | split(" traces to no ")[0] | gsub("[\t\n\u001f]"; " ")))' "$rec" 2>/dev/null)
         _BUILD_TRACE_PRE_FOR="$rec"
     fi
-    zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true
-    : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
+    zb_quote_where repo="$repo"   # its base is the quote check's, resolved once a run
     # Every quoted file's added lines, by one git call (ADR-065).
     local -a qfs=(); local -A qseen=()
     for sid in "${!rq[@]}"; do
@@ -96,7 +97,7 @@ _build_steps_check() {
         qf=""; _judge_quote_split "${rq[$sid]}" && zb_trace_path_v qf "$_jqs_path"
         [[ -n "$qf" && -z "${qseen[$qf]+x}" ]] && { qseen[$qf]=1; qfs+=("$qf"); }
     done
-    _build_steps_added_load "$repo" "$base" ${qfs[@]+"${qfs[@]}"}
+    zb_quote_added_load ${qfs[@]+"${qfs[@]}"}
     local -a judge=(); local -A whole=()
     for (( n = 1; n <= count; n++ )); do
         sid="${_BSL[$n]}"; cid="${rid[$sid]:-}"; st="${rst[$sid]:-}"; txt="${rtx[$sid]:-}"; q="${rq[$sid]:-}"; cur="${rcur[$sid]:-}"
@@ -113,21 +114,16 @@ _build_steps_check() {
                _BUILD_STEP_LINES+=("$sid: $st"); continue ;;
         esac
         if [[ -n "$q" ]]; then
-            qf="" qt=""
-            _judge_quote_split "$q" && { zb_trace_path_v qf "$_jqs_path"; qt="$_jqs_txt"; }
+            qf=""
+            _judge_quote_split "$q" && zb_trace_path_v qf "$_jqs_path"
             if [[ -z "$qf" ]]; then _bstep_find "$cid's quote is not <file> | <line>: quote the line this change added that does step $sid" "$cid"; continue
             elif ! _build_steps_in_area "$qf" "${_BUILD_STEP_AREAS[n-1]}"; then
                 _bstep_find "$cid's quote is in $qf, outside step $sid's areas (${_BUILD_STEP_AREAS[n-1]}): quote the line this change added there that does the step" "$cid"; continue
             fi
-            local _ba=0; _build_steps_added "$repo" "$base" "$qf" "$qt" || _ba=$?
-            if (( _ba == 2 )); then
-                _bstep_find "$cid's quote is part of more than one line this branch added in $qf: $qt — quote the whole line that does step $sid" "$cid"; continue
-            elif (( _ba == 3 )); then
-                _bstep_find "$cid's quote is part of a line that was there before this change: $_BSA_LINE — quote the line you added in $qf that does step $sid, or answer not needed and why" "$cid"; continue
-            elif (( _ba )); then
-                _bstep_find "$cid's quote is in no line of $qf: $qt — quote the line you added that does step $sid, copied as it is, or answer not needed and why" "$cid"; continue
-            fi
-            whole[$n]="$qf | $_BSA_LINE"
+            # The one check every quote takes (ADR-077 §9): a whole line this change added.
+            zb_quote_check_v w "$q" code.added || {
+                _bstep_find "$cid's quote $w (step $sid), or answer not needed and why" "$cid"; continue; }
+            whole[$n]="$qf | $ZB_QUOTE_LINE"
             _BUILD_STEP_LINES+=("$sid: done — $q")
         else
             _BUILD_STEP_LINES+=("$sid: ${txt}")
@@ -145,7 +141,12 @@ _build_steps_check() {
         [[ -z "${_BSI[$sid]+x}" && -n "${refused[${rid[$sid]}]+x}" && -z "${rcur[$sid]:-}" ]] && gone+=" $sid"
     done
     local _bsw=""; for n in "${!whole[@]}"; do _bsw+="$n"$'\x1f'"${whole[$n]}"$'\n'; done   # no subshell (ADR-065)
-    (( ${#judge[@]} )) || [[ -n "$gone" ]] || return 0
+    # A finding of its kept unchecked is judged though no step is (ADR-077 §9);
+    # the file is read only when nothing else is to be judged (no jq, ADR-065).
+    if (( ! ${#judge[@]} )) && [[ -z "$gone" ]]; then
+        [[ -n "$_bsc" || ! -s "$rec" ]] || { IFS= read -r -d '' _bsc < "$rec" || true; }
+        [[ "$_bsc" == *'"unchecked"'* ]] || return 0
+    fi
     _BSJ_WHOLE="${_bsw%$'\n'}" _BSJ_GONE="$gone" \
         _build_steps_judge "$repo" "$ad" "$tier" ${judge[@]+"${judge[@]}"}
     return 0
@@ -153,64 +154,6 @@ _build_steps_check() {
 
 # _build_steps_in_area <file> <areas> — rc 0 when a step's areas hold <file>.
 _build_steps_in_area() { zb_trace_covered "$1" "$2"; }
-
-# _build_steps_added <repo> <base> <file> <text> — rc 0 when <text> is a line
-# this branch added to <file> since <base>, or a piece of exactly one (with no
-# base: a line of the file); _BSA_LINE is that whole line (#2582). A quote is
-# tried as written, then with its escapes read. rc 2 when it is a piece of more
-# than one, rc 3 when it is in a line that was there before (_BSA_LINE that
-# line), rc 1 when it is in no line of the file.
-# _build_steps_added_load <repo> <base> <file…> — the lines this branch added
-# to each <file>, by one git call for them all (ADR-065), for _build_steps_added
-# to read; a file whose name git quotes is left to its own call.
-declare -gA _BSA_ADD=() _BSA_HAVE=()
-_build_steps_added_load() {
-    local repo="$1" base="$2" l cur=""; shift 2
-    _BSA_ADD=(); _BSA_HAVE=()
-    [[ -n "$base" && $# -gt 0 ]] || return 0
-    for l in "$@"; do _BSA_HAVE[$l]=1; done
-    while IFS= read -r l; do
-        if [[ "$l" == '+++ '* ]]; then cur="${l#+++ b/}"; [[ "$l" == '+++ b/'* ]] || cur=""; [[ -n "${_BSA_HAVE[$cur]+x}" ]] || cur=""
-        elif [[ "$l" == 'diff --git '* ]]; then cur=""
-        elif [[ -n "$cur" && "$l" == '+'* ]]; then _BSA_ADD[$cur]+="${l:1}"$'\x1e'
-        fi
-    done < <(GIT_LITERAL_PATHSPECS=1 git -C "$repo" diff -U0 --no-color --no-ext-diff "$base" -- "$@" 2>/dev/null)
-    # A name git quotes (a byte outside printable ASCII, a quote mark or a
-    # backslash) is not read here: its own call reads it.
-    local LC_ALL=C
-    for l in "$@"; do [[ "$l" == *[^\ -~]* || "$l" == *[\"\\]* ]] && unset "_BSA_HAVE[$l]"; done
-    return 0
-}
-
-_build_steps_added() {
-    local repo="$1" base="$2" f="$3" t="$4" l u="" q c
-    local -a add=() hit=()
-    _BSA_LINE="$t"
-    if [[ -z "$base" ]]; then judge_quote_check_v l "$f | $t" "" "$repo"; return; fi
-    if [[ -n "${_BSA_HAVE[$f]+x}" ]]; then
-        c="${_BSA_ADD[$f]:-}"
-        while [[ -n "$c" ]]; do add+=("${c%%$'\x1e'*}"); c="${c#*$'\x1e'}"; done
-    else
-        while IFS= read -r l; do
-            [[ "$l" == '+++ '* || "$l" != '+'* ]] || add+=("${l:1}")
-        done < <(GIT_LITERAL_PATHSPECS=1 git -C "$repo" diff -U0 --no-color --no-ext-diff "$base" -- "$f" 2>/dev/null)
-    fi
-    [[ "$t" == *\\* ]] && _judge_unescape_v u "$t"
-    for q in "$t" ${u:+"$u"}; do
-        hit=()
-        for l in ${add[@]+"${add[@]}"}; do
-            _judge_holds "$l" "$q" || continue
-            _judge_holds "$q" "$l" && { _BSA_LINE="$l"; return 0; }   # the whole line
-            hit+=("$l")
-        done
-        (( ${#hit[@]} == 1 )) && { _BSA_LINE="${hit[0]}"; return 0; }
-    done
-    (( ${#hit[@]} > 1 )) && return 2
-    while IFS= read -r l || [[ -n "$l" ]]; do
-        _judge_holds "$l" "$t" && { _BSA_LINE="$l"; return 3; }
-    done < "$repo/$f"
-    return 1
-}
 
 # _build_change_digests <repo> <records> — each change record's digest field
 # (its design step's version too) set to what its step's files hold now: each
@@ -299,11 +242,13 @@ _build_steps_judge() {
     local repo="$1" ad="${2%/}" tier="$3" rec="${2%/}/build-output.json" n sid ids="" list="" msg framed rc=0 w l
     shift 3
     # One jq (ADR-065): each step's change record, then build's open findings of this check.
-    local -A _bsj_cid=(); local vids="" _k _v
+    # Its findings kept unchecked go to the rules every check holds (scripts/lib/check-hold.sh).
+    local -A _bsj_cid=(); local vids="" unc="" _k _v
     while IFS=$'\x1f' read -r _k _v; do
-        if [[ "$_k" == $'\x1e' ]]; then vids="$_v"; else [[ -n "${_bsj_cid[$_k]+x}" ]] || _bsj_cid[$_k]="$_v"; fi
+        if [[ "$_k" == $'\x1e' ]]; then vids="$_v"; elif [[ "$_k" == $'\x1d' ]]; then unc="$_v"; else [[ -n "${_bsj_cid[$_k]+x}" ]] || _bsj_cid[$_k]="$_v"; fi
     done < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'(.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.fields.step)\u001f\(.id)"),
-        "\u001e\u001f\([.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step") | .id] | join(" "))"' "$rec" 2>/dev/null)
+        "\u001e\u001f\([.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step" and (.fields.unchecked // "") == "") | .id] | join(" "))",
+        "\u001d\u001f\([.records[]? | select(rec_isfinding and rec_live and (.fields.unchecked // "") != "") | .id] | join(" "))"' "$rec" 2>/dev/null)
     for n in "$@"; do
         sid="${_BSL[$n]}"
         ids+=" ${_bsj_cid[$sid]:-}"
@@ -313,7 +258,8 @@ _build_steps_judge() {
         [[ -n "$w" ]] && list+="- the answer quotes the line: $w"$'\n'
     done
     for sid in ${_BSJ_GONE:-}; do ids+=" ${_bsj_cid[$sid]:-}"; done
-    ids="${ids# }"
+    ids="${ids# }"; [[ -n "${ids// }" || -n "$unc" ]] || return 0
+    vids+="${unc:+ $unc}"; vids="${vids# }"
     msg="$(zb_rec_message engine build "$ids${vids:+ $vids}" "" "$rec" 2>/dev/null)" || { _BUILD_STEP_DISP=broken; return 0; }
     # It answers each change record it judges, a done one too, and its own open
     # findings (each with the answer to it, ADR-067 §7): Records draws and marks
@@ -321,25 +267,30 @@ _build_steps_judge() {
     local _own; _own="THE ANSWERS — the change records marked answer this, under Records: each answers the step its step: field names."
     [[ -n "$list" ]] && _own+=$'\n\n'"THE WHOLE LINES — an answer that quotes part of a line is judged as the whole line:"$'\n'"$list"
     [[ -n "${_BSJ_GONE// }" ]] && _own+=$'\n'"$ZB_CHECK_GONE_RULE"
+    if [[ -n "$unc" ]]; then
+        zb_quote_form_v _ZB_CHK_FORM build finding.own-check
+        local _rules=""; zb_check_rules_text_v _rules
+        _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_rules"
+    fi
     framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}" "$(_build_steps_judge_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }
     _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]" _BSJ_LEFT="" _BSJ_REC="$rec"
+    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD=_bsj_hold
     local -x ZBUILD_ROUTE_CALL=check
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
-        _bsj_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
+        zb_check_split_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     # What the kept reply raised and left unanswered (#2775).
     _BSJ_RAISED="$_ZB_REC_HOLD_RAISED" _BSJ_LEFT="$_ZB_REC_HOLD_UNSAID"
     case "$rc" in
-        0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" "${_BSJ_LEFT:-}" \
+        0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" "${_BSJ_LEFT:-}" "$unc" \
                 && zb_stage_validator_judged "$rec" build "validator:step" "$_BSJ_RAISED"; } || _BUILD_STEP_DISP=broken
            # Its good verdicts are kept; an answer still unjudged makes the check
            # unusable, and the next check asks for it (ADR-067 §6).
            [[ -z "${_BSJ_LEFT:-}" || -n "$_BUILD_STEP_DISP" ]] || { _BUILD_STEP_DISP=unusable; _BUILD_STEP_NOTE="not judged: $_BSJ_LEFT"; } ;;
         4) (( _ZB_REC_TAKE_ASK_RC == 130 )) && { _BUILD_STEP_RC=130; return 0; }
-           local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
-           _BUILD_STEP_DISP="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_BUILD_STEP_DISP" ]] || _BUILD_STEP_DISP=unavailable ;;
-        2) _BUILD_STEP_DISP=unusable; _BUILD_STEP_NOTE="${_ZB_REC_TAKE_WHY#unusable: }" ;;
-        *) _BUILD_STEP_DISP=broken; _BUILD_STEP_NOTE="$_ZB_REC_TAKE_WHY" ;;
+           zb_check_call_fail_v _BUILD_STEP_DISP "$rc" ;;
+        # One mapping for every stage's check call (ADR-068 §6).
+        *) zb_check_call_fail_v _BUILD_STEP_DISP "$rc"; _BUILD_STEP_NOTE="${_ZB_REC_TAKE_WHY#unusable: }" ;;
     esac
     # Its open findings keep the try from passing (_BUILD_STEP_VAL): they are
     # records of build's already, kept by the check that raised them.

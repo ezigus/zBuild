@@ -24,9 +24,12 @@
 # IU7 [change] left as it is: the question is kept; closed not needed: it is
 #              dropped, and recorded
 # IU8 [change] a question the check does not close is kept, never lost
-# IU9 [change] an answer whose words are not the issue's is asked again; still
-#              not, that close is left out with a note and the question stays
-#              open, the rest kept (audit E, F14: the one rule)
+# IU9 [change] an answer whose quote is not the issue's words is asked again;
+#              still not, that close is left out with a note and the question
+#              stays open, the rest kept (audit E, F14: the one rule)
+# IU13 [change] (ADR-077 §9) no hold reads a close's words to decide about its
+#              quote: words that are not the issue's, quoting the issue, close
+#              it; not needed, quoting words not in the issue, is asked again
 # IU10 [change] an unchanged issue asks no model, and keeps the questions
 # IU11 [change] a try whose requirement call fails keeps the questions in its
 #              records, for the next try (#2680: no copy in its result)
@@ -114,7 +117,7 @@ print_test_section "IU1/IU2: raised in the one form, kept in the result"
 WRITE_REPLY="$REQS"$'\n\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'
 _intake fresh
 assert_contains "[IU1] the writing call is told the question's record form" "$(_flat "$TEST_TEMP_DIR/write-1")" \
-    "RQASKQ: open — <the readings you see>; ASSUMED: <the reading you act on> kind: finding quote: <the issue's unclear words, copied as they are>"
+    "RQASKQ: open — <the readings you see>; ASSUMED: <the reading you act on> kind: finding quote: issue: <the issue's words, as they are>"
 assert_contains "[IU1] ...and to act on the reading it picks" "$(_flat "$TEST_TEMP_DIR/write-1")" "Pick one reading and act on it"
 assert_eq "[IU2] intake passes" "pass" "$OUTCOME"
 assert_eq "[IU2] the question is in intake's records, open, under its own id" "$QR" "$(_unclear)"
@@ -136,14 +139,16 @@ WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated; ASSUMED: last
 WRITE_REPLY_2="$REQS"$'\n\n'"$Q"
 _intake fresh
 assert_eq "[IU3] a quote not in the issue is asked again" "2" "$WRITES"
-assert_contains "[IU3] ...saying the words are not the issue's" "$(_flat "$TEST_TEMP_DIR/write-2")" "quotes words that are not in the issue: \"Stale items vanish\""
+assert_contains "[IU3] ...saying the words are not the issue's" "$(_flat "$TEST_TEMP_DIR/write-2")" "RQASKQ's quote is not in the issue's words: \"Stale items vanish\""
 
 rm -f "$_RES"
 WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated; ASSUMED: last updated\nkind: finding\nquote: Stale items vanish'
 WRITE_REPLY_2=""
 _intake fresh
 assert_eq "[IU4] still bad after the re-ask: the run is not stopped" "pass" "$OUTCOME"
-assert_eq "[IU4] ...the line is not kept as a question" "" "$(_unclear)"
+# Decision: kept unchecked — the question is kept, marked unchecked, for intake's check to judge.
+assert_contains "[IU4] ...the question is kept" "$(_unclear)" "RQASKQ-1 | \"Stale items vanish\""
+assert_eq "[IU4] ...marked unchecked" "1" "$(jq -r '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "")] | length' "$_REC" 2>/dev/null)"
 assert_contains "[IU4] ...and intake's result notes it" "$(_notes)" "Stale items vanish"
 
 # ── IU5 / IU6 ────────────────────────────────────────────────────────────────
@@ -160,13 +165,16 @@ CHECK_REPLY='RQASKQ-1: closed — answered: an item not updated for a week'
 _intake
 assert_contains "[IU5] the check is shown the carried question, as a record" "$(_flat "$TEST_TEMP_DIR/check-1")" \
     '- RQASKQ-1: a week since opened, or a week since last updated; ASSUMED: a week since last updated'
-assert_contains "[IU5] ...and how to close it" "$(_flat "$TEST_TEMP_DIR/check-1")" "<its id>: closed — answered: <the issue's words that answer it>"
+assert_contains "[IU5] ...and how to close it" "$(_flat "$TEST_TEMP_DIR/check-1")" "<its id>: closed — answered: <how the issue answers it> quote: issue: <the issue's words, as they are>"
 assert_eq "[IU6] intake passes" "pass" "$OUTCOME"
 assert_eq "[IU6] the answered question is no longer open" "" "$(_unclear)"
 assert_eq "[IU6] closed in intake's records, by its id" "RQASKQ-1" "$(_closed '.[0].id')"
 assert_eq "[IU6] ...with how it was retired" "answered" "$(_closed '.[0].verdict')"
 assert_eq "[IU6] ...the issue's words that answer it" "an item not updated for a week" "$(_closed '.[0].why')"
-assert_eq "[IU6] ...the question's own words" "Old items are dropped after a week" "$(_closed '.[0].quote')"
+# A quote belongs to the words it was given with (ADR-077 §9): the question's
+# with the question; the answer gave none.
+assert_contains "[IU6] ...the question's own words, with the question" "$(_closed '.[0].question')" '"Old items are dropped after a week"'
+assert_eq "[IU6] ...the answer quoted nothing" "" "$(_closed '.[0].quote')"
 assert_eq "[IU6] ...and the question it retired" "$QR" "$(_closed '.[0].question')"
 assert_eq "[IU6] ...and intake's result carries no copy" "0" "$(_copies)"
 assert_eq "[IU6] ...once: not again in its notes" "" "$(_notes | grep -F 'RQASKQ-1' || true)"
@@ -199,19 +207,18 @@ _set_gh_mock "Tidy the report" "$BODY2" 0
 WRITE_REPLY='LOOP_COMPLETE'; CHECK_REPLY='LOOP_COMPLETE'
 _intake
 assert_eq "[IU8] a question the check does not close is kept, never lost" "pass|$QR" "$OUTCOME|$(_unclear)"
-CHECK_REPLY='RQASKQ-1: closed — answered: items expire on Sundays'
+CHECK_REPLY=$'RQASKQ-1: closed — answered: they expire weekly\nquote: items expire on Sundays'
 CHECK_REPLY_2='LOOP_COMPLETE'
 _set_gh_mock "Tidy the report" "$BODY"$'\n\nSee the Terms.' 0
 _intake
-assert_eq "[IU9] an answer whose words are not the issue's is asked again" "2" "$CHECKS"
-assert_contains "[IU9] ...saying so" "$(_flat "$TEST_TEMP_DIR/check-2")" "RQASKQ-1 is answered with words that are not in the issue"
+assert_eq "[IU9] an answer whose quote is not the issue's words is asked again" "2" "$CHECKS"
+assert_contains "[IU9] ...saying so" "$(_flat "$TEST_TEMP_DIR/check-2")" "RQASKQ-1's quote is not in the issue's words"
 assert_eq "[IU9] ...and the question is not dropped on it" "$QR" "$(_unclear)"
-CHECK_REPLY='RQASKQ-1: closed — answered: items expire on Sundays'
 CHECK_REPLY_2="$CHECK_REPLY"
 _set_gh_mock "Tidy the report" "$BODY"$'\n\nSee the Terms again.' 0
 _intake
 assert_eq "[IU9] still not the issue's words: that close is left out, the question kept open, intake passes (F14)" "pass|$QR" "$OUTCOME|$(_unclear)"
-assert_contains "[IU9] ...with a note saying why" "$(jq -r '.data.notes // [] | join("|")' "$_RES" 2>/dev/null)" "RQASKQ-1 is answered with words that are not in the issue"
+assert_contains "[IU9] ...with a note saying why: the close is left out" "$(jq -r '.data.notes // [] | join("|")' "$_RES" 2>/dev/null)" "RQASKQ-1's quote is not in the issue's words: \"items expire on Sundays\" — copy the issue's own words — left out"
 
 # ── IU10 / IU11 ──────────────────────────────────────────────────────────────
 print_test_section "IU10/IU11: an unchanged issue, and a failed try"
@@ -236,6 +243,23 @@ unset ZBUILD_ISSUE_ALLOW_PLACEHOLDER
 assert_eq "[IU12] the issue could not be read: a placeholder pass" "pass" "$OUTCOME"
 assert_eq "[IU12] ...which keeps the question for the next try" "$QR" "$(_unclear)"
 _set_gh_mock "Tidy the report" "$BODY" 0
+
+# ── IU13 ─────────────────────────────────────────────────────────────────────
+print_test_section "IU13: a close's words are never read for its quote"
+_set_gh_mock "Tidy the report" "$BODY" 0
+rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
+_intake fresh
+WRITE_REPLY='LOOP_COMPLETE'
+CHECK_REPLY=$'RQASKQ-1: closed — not needed: the moon decides\nquote: items expire on Sundays'
+CHECK_REPLY_2='LOOP_COMPLETE'
+_set_gh_mock "Tidy the report" "$BODY"$'\n\nSee the Terms once more.' 0
+_intake
+assert_contains "[IU13] not needed, quoting words not in the issue: asked again" "$(_flat "$TEST_TEMP_DIR/check-2" 2>/dev/null)" "RQASKQ-1's quote is not in the issue's words"
+assert_eq "[IU13] ...and the question stays open" "$QR" "$(_unclear)"
+CHECK_REPLY=$'RQASKQ-1: closed — answered: the second rule says a week\nquote: Old items are dropped after a week'
+_set_gh_mock "Tidy the report" "$BODY"$'\n\nSee the Terms at last.' 0
+_intake
+assert_eq "[IU13] words that are not the issue's, quoting the issue: closed" "|answered" "$(_unclear)|$(_closed '.[0].verdict')"
 
 cleanup_test_env
 print_test_results

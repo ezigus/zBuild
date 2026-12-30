@@ -38,7 +38,7 @@ cover looks like this:
 DSCOVR: open — <what no SPEC covers> — ACCEPTED IF: <what the SPECs must demand for it to be covered>
 check: uncovered
 about: <the requirement's id>
-quote: <the requirement's own words that no SPEC covers>
+quote: record: <its id> | <words of that record, as they are>, the requirement's own words that no SPEC covers
 When nothing a test could observe would show a requirement met, no SPEC can
 cover it and the issue must be fixed by its owner: check: none, and ACCEPTED IF
 says what the requirement must say for a test to observe it.
@@ -49,7 +49,7 @@ looks like this:
 DSCHCK: open — <the line>: <the problem>: <why> — ACCEPTED IF: <what must be true of it to be accepted>
 check: <the problem>
 about: <its id>
-quote: <words from that line>
+quote: record: <its id> | <words of that record, as they are>, words from that line
 
 <the line> is Title (its words), Given, When, Then, And, or the step or the
 decision itself. <the problem> is one of:
@@ -74,8 +74,8 @@ decision itself. <the problem> is one of:
   doc: <yes or no>
   before: <yes or no>
   work: <yes or no>
-  — say in its words what shows them, and quote the code: <file> | <one line
-  of it> — a line of the code from before this change, or of the document,
+  — say in its words what shows them, and quote the code: code-before: <file> | <a line of the code from before this change>; or
+  code: <file> | <a line of the code as it is now> — a line of the code from before this change, or of the document,
   that shows the fact the tag gets wrong. The status the facts give is
   worked out from them; facts that give the SPEC's own tag cannot be used.
 For untestable or how, ACCEPTED IF is what a test could observe after the When
@@ -86,17 +86,16 @@ For every question under TO JUDGE (a finding of the plan's, its
 assumption after ASSUMED:): confirm it when the issue still leaves it open —
 <its id>: confirmed — <why the issue still leaves it open>
 — or retire it, when the issue answers it, quoting the issue's words that
-answer it, copied as they are (they are checked against the issue) —
-<its id>: closed — <the issue's words that answer it>
+answer it under it —
+<its id>: closed — answered: <how the issue answers it>
+quote: issue: <the issue's words, as they are>
 — or when it is not needed —
 <its id>: closed — not needed: <why>
 
-A quote is copied as it is from what it names, with no quote marks: words of
-the record it is about, of the requirement, or <file> | <one line of it> for
-new-owner and status. It is checked: one that is not there makes the answer
-unusable.
+A finding's quote is record: <its id> | <words of that record, as they are> for the requirement or part it is about, or
+issue: <the issue's words, as they are>; for new-owner, code-before: <file> | <a line of the code from before this change>; for status, as above.
 
-A new record has a code and no number: the number is added for you. A record's words go on its record line. A line starting with "| " carries on the line just above it, so a record's "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record's own line. Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.
+A new record has a code and no number: the number is added for you. A record's words go on its record line. A line starting with "| " carries on the line just above it, so a record's "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record's own line. A quote goes with the words it is under: a record given new words with no quote: line under them has no quote. A quote names its place first, as the quote: line of its form shows. A quote of a file is one whole line of it, copied as it is, with no quote marks: copy one line of it, whole. A quote of the issue or of a record is its words as they are: copy the issue's own words, or copy them from that record. A quote is checked when you give it, in the place it names: one not found is asked about once, and a new record whose quote is still not found is kept, marked unchecked, until a check judges it. Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.
 
 Every assumption the change makes about something outside its own code is
 named and handled: a service, a repository setting (a label, a branch rule, a

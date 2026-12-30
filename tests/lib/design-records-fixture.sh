@@ -39,6 +39,7 @@ zb_test_design() {
       source "$root/scripts/lib/unclear.sh" >/dev/null 2>&1 || exit 1
       source "$root/plugins/agent/design/lib/records.sh" >/dev/null 2>&1 || exit 1
       _DCK_ID_PREFIX=DS _DESIGN_RECF="$dir/design-output.json" _DESIGN_ISSUE="${ZB_TEST_ISSUE:-}"
+      zb_quote_where issue="${ZB_TEST_ISSUE:-}"   # as design's run sets it before its take
       # What a question is about (audit D5/F22): the issue's texts, from
       # hydrate's records beside intake's (in <dir>, or beside
       # ZB_TEST_INTAKE_RECORDS), as zb_test_requirements writes them (audit D2/D3).

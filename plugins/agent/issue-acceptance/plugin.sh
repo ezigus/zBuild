@@ -43,6 +43,8 @@ source "$_IA_ROOT/scripts/lib/judge.sh"
 source "$_IA_ROOT/scripts/lib/outside-assumptions.sh"
 # shellcheck source=./lib/records.sh
 source "${BASH_SOURCE[0]%/*}/lib/records.sh"
+# shellcheck source=./lib/check.sh
+source "${BASH_SOURCE[0]%/*}/lib/check.sh"
 # shellcheck source=../../../scripts/lib/merge-base.sh
 declare -F zbuild_change_files_v >/dev/null 2>&1 || source "$_IA_ROOT/scripts/lib/merge-base.sh"
 # shellcheck source=../../../scripts/lib/router-rc-classify.sh
@@ -80,6 +82,7 @@ below with no about: line. With
 nothing to raise, answer LOOP_COMPLETE alone.
 
 "
+    local _qu="" _qn="" _qq=""; zb_quote_form_v _qu issue-acceptance finding.unmet; zb_quote_form_v _qn issue-acceptance finding.unasked; zb_quote_form_v _qq issue-acceptance finding.question
     cat <<EOF
 You are checking whether a finished CHANGE does what an issue asked for.
 
@@ -101,7 +104,7 @@ ${P}CODE: open — <what the change does not do> — ACCEPTED IF: <the requireme
 type: unmet
 about: <the requirement's id>
 ${_fl}
-quote: <file> | <the line that shows it>
+${_qu}
 
 - unmet — a requirement the change does not meet in full.
 - broken-limit — a LIMIT, something the change must not do, that code the
@@ -117,7 +120,7 @@ Each is a finding of yours, quoting the code that does it; it is taken out of
 the change:
 ${P}CODE: open — <what the change does, and why no requirement asks for it> — ACCEPTED IF: the change without it
 type: unasked
-quote: <file> | <one line of the code that does it>
+${_qn}
 When words of the issue could be read as asking for it, it is not one of these:
 ask about them instead.
 
@@ -125,7 +128,7 @@ Words of the issue that could be read two ways are a question, quoting them;
 judge the requirement by the reading you assumed, and say which in the finding:
 ${P}CODE: open — <the requirement's id>: <the question, and the reading you assumed> — ACCEPTED IF: <what the issue should say>
 type: question
-quote: <the issue's words, as they are>
+${_qq}
 A question is never a verdict: the requirement is still judged.
 A finding raised about one of your records is answered by its id:
 ${_ans}
@@ -136,9 +139,7 @@ unmet: say which assumption in the finding. To see whether one about GitHub
 holds — that a label, a branch or a setting exists — check it, read-only, with
 zbuild-gh-get <endpoint> [jq-filter] rather than guess it.
 
-A QUOTE is <file> | <one line from it, at least three words>, copied as it is,
-with no quote marks around it: it is checked, and a finding whose quote is not
-in that file cannot be checked. A holds needs no quote.
+A holds needs no quote.
 ${_rf}
 
 ## What you judge against
@@ -212,6 +213,7 @@ _ia_finish() {
     local dir="$1" o n=0 names="" body="" q="" nt=""
     # What the take left out or kept unchecked, said with the verdict (F14).
     [[ -z "${_ZB_REC_TAKE_NOTES:-}" ]] || nt="; notes: ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
+    [[ -z "${_IA_CHECK_NOTE:-}" ]] || nt+="; $_IA_CHECK_NOTE"
     o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'
         [.records[]? | select(rec_isfinding and rec_live)] as $open
         | [$open[] | select(.fields.type != "question")] as $p
@@ -297,7 +299,7 @@ issue_acceptance_run() {
     # What a finding the reply names no record for is about (audit D5/F22,
     # never none): the issue's texts, and each changed file's change records.
     local _IA_ART="$art"
-    _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ISSUE="$issue" _IA_REPO="$root"
+    _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ISSUE="$issue" _IA_REPO="$root"; zb_quote_where issue="$issue" repo="$root"
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-acceptance\",\"prefix\":\"${_IA_PREFIX:-IA}\",\"creates\":[\"finding\"]}" \
         _ia_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     case "$rc" in
@@ -318,6 +320,13 @@ issue_acceptance_run() {
     if ! _rm="$(_ia_records_close "$rec" "$req_f" "${_ZB_REC_HOLD_X[0]:-}" 2>&1)"; then
         _ia_write "$art" broken "the records could not be written: ${_rm:-the records write failed}"
         return 1
+    fi
+    # A finding kept unchecked is judged by the check call (ADR-069 §7).
+    _ia_check "$rec" "$tier" "$change"
+    # A check call that did not land ends the stage as every stage's does (ADR-068 §6).
+    if [[ -n "$_IA_CHECK_DISP" ]]; then
+        _ia_write "$art" "$_IA_CHECK_DISP" "the check of its unchecked findings could not be used (${_ZB_REC_TAKE_WHY:-$_IA_CHECK_DISP}) — the change was not judged"
+        [[ "$_IA_CHECK_DISP" == unusable ]]; return
     fi
     _ia_finish "$art"
 }

@@ -158,7 +158,7 @@ _ta_records_set "$ART" add test "the tests share one temp file"
 assert_eq "[TR15] another finding about no record, the same kind to fix, is another record" "2" \
     "$(jq '[.records[] | select(.state == "open" and (.text | startswith("the tests share one")))] | length' "$R")"
 assert_eq "[TR15] ...each quoting what it found" "the tests share one folder|the tests share one temp file" \
-    "$(jq -r '[.records[] | select(.state == "open" and (.text | startswith("the tests share one"))) | .fields.quote] | join("|")' "$R")"
+    "$(jq -r '[.records[] | select(.state == "open" and (.text | startswith("the tests share one"))) | ((.history // [])[0].quote // .fields.quote)] | join("|")' "$R")"
 
 # ── TR11 ─────────────────────────────────────────────────────────────────────
 # #2677 step 7: a test record for each test file of the acceptance contract,

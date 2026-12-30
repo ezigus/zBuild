@@ -90,7 +90,7 @@ print_test_section "DU1/DU2: #1764's carried question"
 _fresh; _run "$OK"$'\n\n'"$ANSWERED"
 _P="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
 assert_contains "[DU1] the check is shown the carried question" "$_P" "- DSASKQ-1 (answer this): a new comment, or the ADR-064 one?; ASSUMED: the ADR-064 one"
-assert_contains "[DU1] ...and the answer forms" "$_P" "<its id>: closed — <the issue's words that answer it>"
+assert_contains "[DU1] ...and the answer forms" "$_P" "<its id>: closed — answered: <how the issue answers it>"
 assert_contains "[DU1] ...and the issue's words to judge it against: its text, under Records" "$_P" "- HYTEXT-1: the issue body: the issue; form: body; parts: [1] the issue [2] The holder is in the run-status comment."
 assert_eq "[DU2] the answer is taken" "" "$_DESIGN_VAL_OUTCOME"
 assert_eq "[DU2] the check retires the question, with the issue's words" "closed|the comment ADR-064 already posts and edits for every run" "$FX"
@@ -112,7 +112,7 @@ print_test_section "DU4: asked again"
 _fresh; _run "$OK"
 assert_eq "[DU4] no answer for the question: it stays open, the check not unusable" ":open:2" "$_DESIGN_VAL_OUTCOME:${FX%%|*}:$(_calls)"
 assert_contains "[DU4] ...asked again, naming it" "$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P_FILE")" "DSASKQ-1"
-_fresh; _run "$OK"$'\n\nDSASKQ-1: closed — a label holds it'
+_fresh; _run "$OK"$'\n\nDSASKQ-1: closed — answered: a label holds it\nquote: a label holds it'
 assert_eq "[DU4] an answer quoting words not in the issue: not used, the question stays open" ":open:2" "$_DESIGN_VAL_OUTCOME:${FX%%|*}:$(_calls)"
 assert_contains "[DU4] ...the re-ask says so" "$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P_FILE")" "not in the issue"
 
@@ -121,6 +121,7 @@ _fresh; _run "$OK"$'\n\nDSCHCK: open — the comment is not named — ACCEPTED I
 _a11="$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P_FILE" | tr -s '[:space:]' ' ')"
 assert_contains "[DU11] asked again in the question's own words: confirmed, or retired" "$_a11" "is about a question: a question is confirmed, or you retire it"
 assert_eq "[DU11] ...never holds, a word the question does not take" "0" "$(grep -c 'a question holds' <<< "$_a11" || true)"
+assert_contains "[DU11] ...retired in the prompt's close form, its quote on a line under it" "$_a11" "<its id>: closed — answered: <how the issue answers it>, with quote: issue: <the issue's words, as they are> on the line under it"
 
 print_test_section "DU5: kept like the other parts"
 _fresh; _run "$OK"$'\n\n'"$ANSWERED"
@@ -135,7 +136,9 @@ assert_eq "[DU6] a question with its assumption, quoting the issue, is kept" "1"
 R6="$(zb_test_design "$TEST_TEMP_DIR/q2" "$(_q "a new one, or the ADR-064 one" "The holder is in the run-status comment.")"$'\n\n'"$DESIGN")"
 assert_eq "[DU6] no assumption: left out" "1" "$(jq '[.records[] | select(.fields.type == "question")] | length' "$R6")"
 R6="$(zb_test_design "$TEST_TEMP_DIR/q3" "$(_q "a or b; ASSUMED: a" "the holder lives in a label")")"
-assert_eq "[DU6] a quote not in the issue: left out" "0" "$(jq '[.records[]? | select(.fields.type == "question")] | length' "$R6" 2>/dev/null || echo 0)"
+# Decision: kept unchecked — the question is kept, marked unchecked, for design's check.
+assert_eq "[DU6] a quote not in the issue: kept, marked unchecked" "1|yes" \
+    "$(jq -r '[.records[]? | select(.fields.type == "question")] | "\(length)|\(if (.[0].fields.unchecked // "") != "" then "yes" else "no" end)"' "$R6" 2>/dev/null)"
 
 # DU10 (audit A2): the same question asked again on the next try is the same
 # claim (f_same, rec_raise), never a second record.

@@ -123,6 +123,23 @@ _ta_drop_stale_tags() {
     return 0
 }
 
+# _ta_done_ends <design> <repo> <art> <n> — #2543 (ADR-069): a [code]
+# requirement the old code already meets, its quote checked in that code, ends
+# the round: no test can fix its status. Rc 0 when it did, its result written,
+# and _TA_DONE_RET the rc the stage returns (1 when its records could not be set).
+_ta_done_ends() {
+    local _TA_DONE_IDS=""; _ta_done_open_v _TA_DONE_IDS "$3"
+    [[ -n "$_TA_DONE_IDS" ]] || return 1
+    declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$3" "$2"
+    _ta_commit_testfiles "$1" "$2" "tests: acceptance assertions for $4 SPEC(s); a requirement the old code already meets"
+    _ta_emit "test_author.already_done" "specs=${_TA_DONE_IDS// /,}"
+    _TA_DONE_RET=1; _ta_records_set "$3" add || { _ta_write_result "$3" broken "$_TA_REC_FAIL" "$4"; return 0; }
+    _TA_DONE_RET=0
+    _ta_write_result "$3" "fail" \
+        "${_TA_DONE_IDS// /, } already met by the code from before this change — its status must change" "$4" ends_round
+    return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
+}
+
 # #2574 (ADR-068 §1): the code its findings' ids take (TAFND).
 _TA_MANIFEST=""; zb_stage_file_v _TA_MANIFEST; _TA_FCODE=""; zb_finding_code_v _TA_FCODE "$_TA_MANIFEST"
 
@@ -321,7 +338,8 @@ EOF
     # #2678: its records, from its reply file, through the one take.
     _TA_TAKE_FAIL="" _TA_TAKE_NOTES=""
     if [[ "$_end" == "done_sentinel" ]]; then
-        local -x _TA_REPLY_FILE="$_ta_reply_file" _TA_BASE="$_ta_base" _TA_SPEC_IDS=" ${_ta_need} " _TA_CODE_IDS=" ${_ta_code} "
+        local -x _TA_REPLY_FILE="$_ta_reply_file" _TA_SPEC_IDS=" ${_ta_need} " _TA_CODE_IDS=" ${_ta_code} "
+        zb_quote_where base_dir="$_ta_base"
         _ta_take "$repo" "$art" "$prompt_file" "$tier" || true
     fi
     unset ZBUILD_ROUTE_BASE_CODE
@@ -371,16 +389,8 @@ EOF
     # quote checked in that code, ends the round: no test can fix its status.
     # #2678: its findings for design (type: already-done), quoted and checked
     # by its take, are its records already; it closes one it no longer finds.
-    local _TA_DONE_IDS=""; _ta_done_open_v _TA_DONE_IDS "$art"
-    if [[ -n "$_TA_DONE_IDS" ]]; then
-        declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s); a requirement the old code already meets"
-        _ta_emit "test_author.already_done" "specs=${_TA_DONE_IDS// /,}"
-        _ta_records_set "$art" add || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
-        _ta_write_result "$art" "fail" \
-            "${_TA_DONE_IDS// /, } already met by the code from before this change — its status must change" "$n" ends_round
-        return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
-    fi
+    # One kept unchecked waits on its check (below, ADR-077 §9).
+    _ta_done_ends "$design" "$repo" "$art" "$n" && return "$_TA_DONE_RET"
 
     # #2174: a [SPEC-n] tag not in THIS contract is stale and would match in
     # place of the authored assertion: drop the tag, keep the assertion.
@@ -395,6 +405,8 @@ EOF
     # its validator — on those it has not judged since their latest change.
     _ta_records_set "$art" add || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
     _ta_check "$design" "$repo" "$tier" "$art"
+    # One its check confirmed ends the round as one checked when given.
+    [[ -n "$_TA_CHECK_OUTCOME" ]] || ! _ta_done_ends "$design" "$repo" "$art" "$n" || return "$_TA_DONE_RET"
     if [[ -n "$_TA_CHECK_OUTCOME" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s), unchecked"

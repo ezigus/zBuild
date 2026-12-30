@@ -91,7 +91,7 @@ zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0;
 _lens() {
     rm -f "$ART"/lens-red-team*.json; _TRY=1
     ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" \
-        _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1
+        zb_test_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1
     OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team-output.json" 2>/dev/null)"
 }
 _recs() { jq -r "$1" "$ART/lens-red-team-output.json" 2>/dev/null; }
@@ -130,7 +130,7 @@ _round() {
     _TRY=$((_TRY + 1))
     ZBUILD_STAGE_TRY="$_TRY" ZBUILD_CURRENT_STAGE=lens-red-team \
         _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" \
-        _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1
+        zb_test_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1
     OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team-output.json" 2>/dev/null)"
 }
 SUS1="$REPLY"
@@ -173,7 +173,8 @@ assert_contains "[S8] ...saying what would confirm it" "$_oq" "what would confir
 REPLY='{"score":9,"findings":[],"unclear":[{"file":"a.sh","quote":"gh label add \"$L\"","suspicion":"the label may be missing","fix":"code"}]}'
 _lens
 assert_eq "[S5] a suspicion with nothing to confirm it is not sent on" "" "$(_texts)"
-assert_contains "[S5] ...a note says why" "$(jq -r '.data.notes // [] | join(" ")' "$ART/lens-red-team-output.json" 2>/dev/null)" \
+# Run as its dispatch runs it (its blocks written), the change it then sees is owed a status the reply never gives: the result's reason carries the note.
+assert_contains "[S5] ...a note says why" "$(jq -r '[.reason] + (.data.notes // []) | join(" ")' "$ART/lens-red-team-output.json" 2>/dev/null)" \
     "is a suspicion that says nothing would confirm it"
 
 print_test_section "S6: the job texts"

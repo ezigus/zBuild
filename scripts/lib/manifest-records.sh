@@ -127,8 +127,9 @@ zb_manifest_readers_v() {
 # creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
-    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _otype _oprim _sid _stop _kf _words _fields _t _f; local -a _fs=()
+    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _otype _oprim _sid _stop _kf _words _fields _t _f _qp; local -a _fs=()
     local -A _dv=() _kfs=() _eng=() _namer=()
+    declare -F zb_quote_place_problem_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/quote-places.sh"
     # A stage's records are in its stage file (ADR-054 §1); a plugin no stage
     # runs keeps its own in its manifest.
     declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
@@ -181,8 +182,8 @@ zb_manifest_records_check() {
                     :   # #2677 step 5: read below (zb_manifest_records_decl_v)
                 elif [[ "$_k" == reader ]]; then
                     :   # read below (zb_manifest_records_reader_v)
-                elif [[ "$_k" != creates && "$_k" != answers && "$_k" != sees && "$_k" != states_itself ]]; then
-                    printf '%s: records: %s is not creates, answers, sees, states_itself, stops_run, kinds, types or reader\n' "$_rel" "$_k"; _bad=1
+                elif [[ "$_k" != creates && "$_k" != answers && "$_k" != sees && "$_k" != states_itself && "$_k" != answer_quotes ]]; then
+                    printf '%s: records: %s is not creates, answers, sees, states_itself, stops_run, kinds, types, reader or answer_quotes\n' "$_rel" "$_k"; _bad=1
                 elif [[ ! "$_l" =~ ^[[:space:]]{2}[a-z_]+:[[:space:]]*\[[^]]*\][[:space:]]*$ ]]; then
                     printf '%s: records: %s is written [kind, kind]\n' "$_rel" "$_k"; _bad=1
                 fi
@@ -295,9 +296,24 @@ zb_manifest_records_check() {
                     _f="${_f%\?}"; _f="${_f%!}"   # field? is optional (audit F16/D11); field! required of new records
                     [[ " $_fields " == *" $_f "* ]] || { printf '%s: records: type %s: %s is not a field of %s\n' "$_rel" "$_t" "$_f" "$_w"; _bad=1; }
                 done
+                # A type that carries a quote lists the places it may name (ADR-077 §9).
+                if [[ " ${_dv[type.$_w.$_t.fields]:-} " =~ \ quote[?!]?\  && -z "${_dv[type.$_w.$_t.quotes]:-}" ]]; then
+                    zb_quote_places_load; printf '%s: records: type %s carries a quote and lists no place it may name: quotes: [place, …], of %s\n' "$_rel" "$_t" "${_ZB_QP_ALL// /, }"; _bad=1
+                fi
+                for _f in ${_dv[type.$_w.$_t.quotes]:-}; do
+                    zb_quote_place_problem_v _qp "$_f"; [[ -z "$_qp" ]] || { printf '%s: records: type %s: %s\n' "$_rel" "$_t" "$_qp"; _bad=1; }
+                done
+            elif [[ "$_k" =~ ^type\.[a-z-]+\.([a-z0-9-]+)\.check_quotes\.([a-z0-9-]+)$ ]]; then
+                _t="${BASH_REMATCH[1]}"; _w="${BASH_REMATCH[2]}"
+                for _f in ${_dv[$_k]}; do
+                    zb_quote_place_problem_v _qp "$_f"; [[ -z "$_qp" ]] || { printf '%s: records: type %s: check %s: %s\n' "$_rel" "$_t" "$_w" "$_qp"; _bad=1; }
+                done
             elif [[ "$_k" =~ ^type\.([a-z-]+)\.([a-z0-9-]+)\.(raise_when|fields)$ && -z "${_dv[type.${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.description]:-}" ]]; then
                 printf '%s: records: type %s has no description\n' "$_rel" "${BASH_REMATCH[2]}"; _bad=1
             fi
+        done
+        for _f in ${_dv[answer_quotes]:-}; do
+            zb_quote_place_problem_v _qp "$_f"; [[ -z "$_qp" ]] || { printf '%s: records: answer_quotes: %s\n' "$_rel" "$_qp"; _bad=1; }
         done
     done
     return "$_bad"
@@ -321,6 +337,9 @@ zb_manifest_records_check() {
 #         description: "…"
 #         raise_when: "…"
 #         fields: [field, field]
+#         quotes: [place, place]
+#         check_quotes:
+#           <check>: [place, place]
 zb_manifest_records_decl_v() {
     local -n _zmd="$1"; local _l _in=0 _sec="" _k="" _t="" _sub="" _key _v; local -a _zmd_f=()
     [[ -r "$2" ]] || return 1
@@ -330,6 +349,7 @@ zb_manifest_records_decl_v() {
         [[ -z "$_l" || "$_l" =~ ^[[:space:]]*# ]] && continue
         [[ "$_l" =~ ^[[:space:]] ]] || break
         if [[ "$_l" =~ ^\ {2}([a-z_]+):[[:space:]]*$ ]]; then _sec="${BASH_REMATCH[1]}"; _k=""; _t=""; _sub=""; continue; fi
+        if [[ "$_l" =~ ^\ {2}answer_quotes:[[:space:]]*\[([^]]*)\] ]]; then _v="${BASH_REMATCH[1]//,/ }"; read -r -a _zmd_f <<< "$_v"; _zmd[answer_quotes]="${_zmd_f[*]}"; _sec=""; continue; fi
         [[ "$_l" =~ ^\ {2}[a-z_]+: ]] && { _sec=""; continue; }
         [[ "$_sec" == kinds || "$_sec" == types ]] || continue
         if [[ "$_l" =~ ^\ {4}([a-z-]+):[[:space:]]*$ ]]; then _k="${BASH_REMATCH[1]}"; _t=""; _sub=""; continue; fi
@@ -340,16 +360,21 @@ zb_manifest_records_decl_v() {
                 [[ "$_key" == words && -z "$_v" ]] && { _sub=words; continue; }
                 _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.$_key]="$_v"
             else
-                _t="$_key"
+                _t="$_key"; _sub=""
             fi
             continue
         fi
+        # A check of the type may narrow its places: check_quotes: <check>: [place, …].
+        if [[ "$_sec" == types && "$_sub" == check_quotes && "$_l" =~ ^\ {10}([a-z0-9-]+):[[:space:]]*\[([^]]*)\] ]]; then
+            _v="${BASH_REMATCH[2]//,/ }"; read -r -a _zmd_f <<< "$_v"; _zmd[type.$_k.$_t.check_quotes.${BASH_REMATCH[1]}]="${_zmd_f[*]}"; continue
+        fi
         if [[ "$_l" =~ ^\ {8}([a-z0-9_-]+):[[:space:]]*(.*)$ ]]; then
             _key="${BASH_REMATCH[1]}"; _v="${BASH_REMATCH[2]}"
+            [[ "$_sec" == types ]] && { _sub=""; [[ "$_key" == check_quotes && -z "$_v" ]] && { _sub=check_quotes; continue; }; }
             if [[ "$_sec" == kinds && "$_sub" == words ]]; then
                 _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.word.$_key]="$_v"; _zmd[kind.$_k.words]+="${_zmd[kind.$_k.words]:+ }$_key"
             elif [[ "$_sec" == types && -n "$_t" ]]; then
-                if [[ "$_key" == fields ]]; then _v="${_v#[}"; _v="${_v%]}"; _v="${_v//,/ }"; read -r -a _zmd_f <<< "$_v"; _v="${_zmd_f[*]}"
+                if [[ "$_key" == fields || "$_key" == quotes ]]; then _v="${_v#[}"; _v="${_v%]}"; _v="${_v//,/ }"; read -r -a _zmd_f <<< "$_v"; _v="${_zmd_f[*]}"
                 else _v="${_v#\"}"; _v="${_v%\"}"; fi
                 _zmd[type.$_k.$_t.$_key]="$_v"
             fi

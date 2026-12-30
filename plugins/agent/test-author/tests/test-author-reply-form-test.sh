@@ -13,8 +13,8 @@
 #              finding of its for design (type: already-done; no check names
 #              it: its model raised it, ADR-077 §5), its quote
 #              checked in that code; one whose quote is not there is asked
-#              again, then left out with a note, the rest of the reply used
-#              (audit E, F14: the one rule; its SPEC's test is still owed)
+#              again, then kept, marked unchecked, the rest of the reply used
+#              (ADR-077 §9: the one rule; its SPEC's test is still owed)
 # TR3 [change] its check call notes each test record it finds right (holds) —
 #              not judged again until its file changes (its digest) — or raises
 #              a finding about it (corresponds, unasked), or about a SPEC no
@@ -23,8 +23,8 @@
 #              proves changes, or a file the design wires changes (#2579 R3,
 #              #2477: the code its test exercises, opened or not)
 # TR5 [change] (#2472, ADR-067 §6) a bad line of its check call costs only its
-#              own item: the good verdicts are kept though the check ends
-#              unusable, and the next check asks only for what is missing
+#              own item: the good verdicts are kept, a finding whose quote is
+#              not found is kept unchecked, and the next check judges it
 # TR6 [change] (#2467 T4) its check may raise a test that is not laid out in its
 #              sections (check: sections), and (#2543 G7) one that leaves
 #              something changed outside its sandbox (check: cleanup)
@@ -44,6 +44,10 @@
 # TR18 [change] (ADR-077 §5) test-author closes its already-done finding once
 #             it no longer finds it, saying why: no longer open, it ends no
 #             round
+# TR20 [change] (ADR-068 §6, ADR-077 §9) a finding of its kept unchecked is
+#             judged by its check call, though no test is: confirmed with a
+#             quote it stands (and ends the round); overturned with one it is
+#             dropped; with none unchecked, no check call is made
 # TR13 [audit A2, F19] a finding its check overturned, raised again, is a new
 #             record; the overturned one stays as it was
 # TR11 [change] (review on #2718) an answer to its check's untestable finding
@@ -113,16 +117,33 @@ _take $'TADONE: open — DSFLAG-1 is met already: it keeps the flag\nkind: findi
 assert_eq "[TR17] the same claim raised again (its quote spaced otherwise, its words new) is the one record (audit A2)" "1" \
     "$(_rec '[.records[] | select(.fields.type == "already-done")] | length')"
 _r="$(_take $'TADONX: open — DSFLAG-1 is already met\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | a line that is not there')"
-assert_eq "[TR2] ...a quote not in the old code: asked again, then that finding left out, the reply used" "0||1|1" \
-    "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.fields.type == "already-done")] | length')"
+# Decision: kept unchecked — the finding is kept, marked unchecked, for its check to judge.
+assert_eq "[TR2] ...a quote not in the old code: asked again, then that finding kept unchecked, the reply used" "0||1|2|1" \
+    "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.fields.type == "already-done")] | length')|$(_rec '[.records[] | select((.fields.unchecked // "") != "")] | length')"
 # Its note reaching the result is shown by a whole run: test-author-already-done D3.
-_tad="$(_rec '[.records[] | select(.fields.type == "already-done")][0].id')"
+_tad="$(_rec '[.records[] | select(.fields.type == "already-done" and (.fields.unchecked // "") == "")][0].id')"
+_tax="$(_rec '[.records[] | select(.fields.type == "already-done" and (.fields.unchecked // "") != "")][0].id')"
 _d18=""; _ta_done_open_v _d18 "$A"
 assert_eq "[TR18] (fixture) its open already-done finding ends the round" "DSFLAG-1" "$_d18"
 _r="$(_take "$_tad: closed — design made DSFLAG-1 ask for a new flag the old code lacks")"
 _d18=""; _ta_done_open_v _d18 "$A"
 assert_eq "[TR18] test-author closes it, saying why: closed, and it ends no round" "0||closed|" \
     "$_r|$(_rec ".records[] | select(.id == \"$_tad\") | .state")|$_d18"
+
+# ── TR20 ─────────────────────────────────────────────────────────────────────
+_route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
+cp "$REC" "$TEST_TEMP_DIR/tr20.saved"
+_JUDGE="$_tax: confirmed — the old code keeps the flag"$'\nquote: code-before: scripts/zbuild | read_flag() { flag="$1"; }'
+: > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"; _d18=""; _ta_done_open_v _d18 "$A"
+assert_eq "[TR20] an unchecked finding of its: its check is called, though no test is judged; confirmed with a quote, it stands and ends the round" "1|confirmed||DSFLAG-1|" \
+    "$(grep -c x "$TEST_TEMP_DIR/judged")|$(_rec ".records[] | select(.id == \"$_tax\") | \"\(.state)|\(.fields.unchecked // \"\")\"")|$_d18|$_TA_CHECK_OUTCOME"
+cp "$TEST_TEMP_DIR/tr20.saved" "$REC"
+_JUDGE="$_tax: overturned — design asks for a new flag the old code lacks"$'\nquote: code-before: scripts/zbuild | read_flag() { flag="$1"; }'
+: > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"; _d18=""; _ta_done_open_v _d18 "$A"
+assert_eq "[TR20] overturned with a quote, it is dropped and ends no round" "1|overturned|" \
+    "$(grep -c x "$TEST_TEMP_DIR/judged")|$(_rec ".records[] | select(.id == \"$_tax\") | .state")|$_d18"
+: > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR20] with no finding unchecked and no test to judge, no check call is made" "0" "$(grep -c x "$TEST_TEMP_DIR/judged")"
 
 # ── TR3 ──────────────────────────────────────────────────────────────────────
 _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
@@ -186,11 +207,19 @@ _t2="$(_rec '[.records[] | select(.kind == "test" and .fields.file == "tests/uni
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
 _JUDGE="$_tid: holds — it holds"$'\n\nTACHCK: open — it checks nothing — ACCEPTED IF: it checks the value\ncheck: corresponds\nabout: '"$_t2"$'\nquote: tests/unit/flag2-test.sh | a line that is not there'
 : > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"
-assert_eq "[TR5] one bad finding (its quote not in the file): the check ends unusable" "unusable" "$_TA_CHECK_OUTCOME"
+# Decision: kept unchecked — the bad finding is kept, marked unchecked; the next check judges it.
+_tu="$(_rec '[.records[] | select(.state == "open" and (.fields.unchecked // "") != "")][0].id')"
+assert_eq "[TR5] one bad finding (its quote not in the file): kept, marked unchecked; the check is used" "|validator:corresponds" \
+    "$_TA_CHECK_OUTCOME|$(_rec ".records[] | select(.id == \"$_tu\") | .fields.check")"
+_JUDGE="$_tu: overturned — it checks the kept value"$'\nquote: test: tests/unit/flag2-test.sh | assert_eq "[DSFLAG-1] the flag is kept twice" 7 "$flag"'
+: > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR5] the next check is shown the unchecked finding, not the good verdict, and judges it" "|1|no|overturned" \
+    "$_TA_CHECK_OUTCOME|$(grep -c x "$TEST_TEMP_DIR/judged")|$(grep -q "^$_tid: written" "$TEST_TEMP_DIR/tp" && echo yes || echo no)|$(_rec ".records[] | select(.id == \"$_tu\") | .state")"
 _JUDGE="$_t2: holds — it holds"
 : > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"
-assert_eq "[TR5] the next check asks only for what is missing; the good verdict was kept" "|1|no" \
-    "$_TA_CHECK_OUTCOME|$(grep -c x "$TEST_TEMP_DIR/judged")|$(grep -q "^$_tid: written" "$TEST_TEMP_DIR/tp" && echo yes || echo no)"
+# Its holds on the test is taken at once: the test was shown (one not shown is refused, and asked again).
+assert_eq "[TR5] ...its finding overturned, the next check judges the test again" "|1" \
+    "$_TA_CHECK_OUTCOME|$(grep -c x "$TEST_TEMP_DIR/judged")"
 
 # ── TR7 ──────────────────────────────────────────────────────────────────────
 _ROUTE_LOOP_LAST_RESPONSE=$'The tests are written.\nLOOP_COMPLETE'

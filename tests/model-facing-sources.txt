@@ -69,6 +69,7 @@ plugins/agent/intake/lib/sanitize.sh
 plugins/agent/intake/lib/unclear.sh
 plugins/agent/intake/plugin.sh
 plugins/agent/issue-acceptance/lib/records.sh
+plugins/agent/issue-acceptance/lib/check.sh
 plugins/agent/review-lens/lenses/tests.md
 plugins/agent/review-lens/lib/check.sh
 plugins/agent/review-lens/lib/reader.sh

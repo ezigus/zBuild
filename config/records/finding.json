@@ -147,7 +147,8 @@
   "every_type": [
     "judged",
     "answered",
-    "raised"
+    "raised",
+    "unchecked"
   ],
   "measured": [
     "failure"

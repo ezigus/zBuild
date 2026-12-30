@@ -42,9 +42,9 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     printf '%s' "$2" > "$_RL_PROMPT"
     if [[ "$2" == *'"security" review lens'* ]]; then
-        zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/y.sh","category":"injection","severity":"CRITICAL","line":10,"message":"shell injection risk"}]}' "$2"
+        zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/y.sh","category":"injection","severity":"CRITICAL","line":10,"message":"shell injection risk"}]}' "$2"
     elif [[ "$2" == *'"performance" review lens'* ]]; then
-        zb_test_lens_lines '{"score":8,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/z.sh","category":"perf","severity":"low","line":3,"message":"repeated read"}]}' "$2"
+        zb_test_lens_lines '{"score":8,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/z.sh","category":"perf","severity":"low","line":3,"message":"repeated read"}]}' "$2"
     else
         zb_test_lens_lines '{"score":10,"findings":[]}' "$2"
     fi
@@ -58,10 +58,10 @@ mkdir -p "$artifact_dir"
 scope_manifest="$TEST_TEMP_DIR/scope-manifest.md"; printf '+ core/\n' > "$scope_manifest"
 evidence="$artifact_dir/diff.patch"
 zb_test_change_record "$artifact_dir" core/x.sh core/a.sh core/b.sh core/c.sh core/y.sh core/z.sh b.sh > /dev/null
-cat > "$evidence" <<'EOF'
-diff --git a/core/y.sh b/core/y.sh
-+ exec user input at line 10
-EOF
+# Each quoted file holds the quoted line, in the patch: no checkout (ADR-067 §7).
+for _f in core/y.sh core/z.sh core/a.sh core/b.sh core/c.sh b.sh; do
+    printf 'diff --git a/%s b/%s\n+ exec user input at line 10\n' "$_f" "$_f"
+done > "$evidence"
 
 # #1840: v2 contract migration — acceptance assertions
 # WIRING: plugins/agent/review-lens/manifest.yaml
@@ -72,7 +72,7 @@ EOF
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     printf '%s' "$2" > "$_RL_PROMPT"
-    zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/a.sh","category":"correctness","severity":"high","line":5,"message":"bug found"}]}' "$2"
+    zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/a.sh","category":"correctness","severity":"high","line":5,"message":"bug found"}]}' "$2"
     return 0
 }
 
@@ -138,7 +138,7 @@ fi
 out_1840_s1="$artifact_dir/lens-1840spec1-output.json"
 : > "$_RL_CALLS"
 set +e
-_review_lens_run_inner "1840spec1" "$scope_manifest" "$evidence" "$out_1840_s1" "$artifact_dir"
+zb_test_lens_run_inner "1840spec1" "$scope_manifest" "$evidence" "$out_1840_s1" "$artifact_dir"
 _1840_s1_rc=$?
 set -e
 assert_eq "[SPEC-1] success path returns 0" "0" "$_1840_s1_rc"
@@ -169,7 +169,7 @@ assert_eq "[SPEC-1] findings[] present and intact (1 finding)" \
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >> "$_RL_CALLS"; return 2; }
 out_1840_s2="$artifact_dir/lens-1840spec2-output.json"
 set +e
-_review_lens_run_inner "1840spec2" "$scope_manifest" "$evidence" "$out_1840_s2" "$artifact_dir"
+zb_test_lens_run_inner "1840spec2" "$scope_manifest" "$evidence" "$out_1840_s2" "$artifact_dir"
 set -e
 assert_file_exists "[SPEC-2] router-failure degrade writes lens file" "$out_1840_s2"
 assert_eq "[SPEC-2] output version is 1 (#2754) on router failure" \
@@ -182,7 +182,7 @@ assert_eq "[SPEC-2] outcome == misconfigured on a router setup failure (rc=2, #2
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >> "$_RL_CALLS"; printf '%s' 'not json at all'; return 0; }
 out_1840_s3="$artifact_dir/lens-1840spec3-output.json"
 set +e
-_review_lens_run_inner "1840spec3" "$scope_manifest" "$evidence" "$out_1840_s3" "$artifact_dir"
+zb_test_lens_run_inner "1840spec3" "$scope_manifest" "$evidence" "$out_1840_s3" "$artifact_dir"
 set -e
 assert_file_exists "[SPEC-3] unparseable degrade writes lens file" "$out_1840_s3"
 assert_eq "[SPEC-3] output version is 1 (#2754) on unparseable reply" \
@@ -200,14 +200,14 @@ _1840_s4_n="$TEST_TEMP_DIR/s4-n"; printf '0' > "$_1840_s4_n"
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     local n; n=$(( $(cat "$_1840_s4_n") + 1 )); printf '%s' "$n" > "$_1840_s4_n"
-    printf '%s' "$(zb_test_lens_lines '{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"b.sh","severity":"low","line":2,"message":"nit"}]}' "$2")"
+    printf '%s' "$(zb_test_lens_lines '{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"b.sh","severity":"low","line":2,"message":"nit"}]}' "$2")"
     (( n > 1 )) || printf '\n\nSome postamble reasoning text here.\nAnd a second line of it.'
     return 0
 }
 out_1840_s4="$artifact_dir/lens-1840spec4-output.json"
 : > "$ZBUILD_EVENTS_JSONL"
 set +e
-_review_lens_run_inner "1840spec4" "$scope_manifest" "$evidence" "$out_1840_s4" "$artifact_dir"
+zb_test_lens_run_inner "1840spec4" "$scope_manifest" "$evidence" "$out_1840_s4" "$artifact_dir"
 _1840_s4_rc=$?
 set -e
 assert_eq "[SPEC-4] schema-gate recovery returns 0" "0" "$_1840_s4_rc"
@@ -241,7 +241,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
 out_1840_s5="$artifact_dir/lens-1840spec5-output.json"
 : > "$_RL_CALLS"
 set +e
-_review_lens_run_inner "1840spec5" "$scope_manifest" "$evidence" "$out_1840_s5" "$artifact_dir"
+zb_test_lens_run_inner "1840spec5" "$scope_manifest" "$evidence" "$out_1840_s5" "$artifact_dir"
 set -e
 _1840_s5_prompt="$(cat "$_RL_PROMPT" 2>/dev/null || true)"
 if grep -qxF "## Rules for this stage" <<< "$_1840_s5_prompt"; then
@@ -304,7 +304,7 @@ out_1840_s8f="$artifact_dir/lens-1840spec8fail-output.json"
 rm -f "$artifact_dir/lens-1840spec8fail-summary.md" 2>/dev/null || true
 : > "$ZBUILD_EVENTS_JSONL"
 set +e
-_review_lens_run_inner "1840spec8fail" "$scope_manifest" "$evidence" "$out_1840_s8f" "$artifact_dir"
+zb_test_lens_run_inner "1840spec8fail" "$scope_manifest" "$evidence" "$out_1840_s8f" "$artifact_dir"
 _1840_s8f_rc=$?
 set -e
 assert_eq "[SPEC-8] router failure rc=0 (advisory never blocks)" "0" "$_1840_s8f_rc"
@@ -327,7 +327,7 @@ out_1840_s8u="$artifact_dir/lens-1840spec8unparse-output.json"
 rm -f "$artifact_dir/lens-1840spec8unparse-summary.md" 2>/dev/null || true
 : > "$ZBUILD_EVENTS_JSONL"
 set +e
-_review_lens_run_inner "1840spec8unparse" "$scope_manifest" "$evidence" "$out_1840_s8u" "$artifact_dir"
+zb_test_lens_run_inner "1840spec8unparse" "$scope_manifest" "$evidence" "$out_1840_s8u" "$artifact_dir"
 _1840_s8u_rc=$?
 set -e
 assert_eq "[SPEC-8] unparseable rc=0 (advisory never blocks)" "0" "$_1840_s8u_rc"
@@ -353,13 +353,13 @@ fi
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     printf '%s' "$2" > "$_RL_PROMPT"
-    zb_test_lens_lines '{"score":6,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/b.sh","category":"correctness","severity":"medium","line":3,"message":"null deref"}]}' "$2"
+    zb_test_lens_lines '{"score":6,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/b.sh","category":"correctness","severity":"medium","line":3,"message":"null deref"}]}' "$2"
     return 0
 }
 out_1840_s9="$artifact_dir/lens-1840spec9-output.json"
 : > "$_RL_CALLS"
 set +e
-_review_lens_run_inner "1840spec9" "$scope_manifest" "$evidence" "$out_1840_s9" "$artifact_dir"
+zb_test_lens_run_inner "1840spec9" "$scope_manifest" "$evidence" "$out_1840_s9" "$artifact_dir"
 _1840_s9_rc=$?
 set -e
 assert_eq "[SPEC-9] success path returns 0" "0" "$_1840_s9_rc"
@@ -425,13 +425,13 @@ fi
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
-    zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/c.sh","category":"injection","severity":"high","line":9,"message":"unquoted eval","introduced":true}]}' "$2"
+    zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/c.sh","category":"injection","severity":"high","line":9,"message":"unquoted eval","introduced":true}]}' "$2"
     return 0
 }
 out_2366_f="$artifact_dir/lens-2366fail-output.json"
 # #2368: the template says when a lens fails (fail_on); give it simple.yaml's.
 set +e; ZBUILD_CURRENT_STAGE=lens-2366fail _TPL_STAGE_FAIL_ON_lens_2366fail="high critical" \
-    _review_lens_run_inner "2366fail" "$scope_manifest" "$evidence" "$out_2366_f" "$artifact_dir"; set -e
+    zb_test_lens_run_inner "2366fail" "$scope_manifest" "$evidence" "$out_2366_f" "$artifact_dir"; set -e
 assert_eq "[#2366] a high problem the change introduced fails the lens" \
     "fail" "$(jq -r '.outcome // empty' "$out_2366_f")"
 assert_eq "[#2366] ...its findings stay where the aggregator reads them" \
@@ -439,17 +439,17 @@ assert_eq "[#2366] ...its findings stay where the aggregator reads them" \
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
-    zb_test_lens_lines '{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/c.sh","category":"injection","severity":"critical","line":9,"message":"old eval","introduced":false}]}' "$2"
+    zb_test_lens_lines '{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input at line 10","file":"core/c.sh","category":"injection","severity":"critical","line":9,"message":"old eval","introduced":false}]}' "$2"
     return 0
 }
 out_2366_p="$artifact_dir/lens-2366pre-output.json"
-set +e; _review_lens_run_inner "2366pre" "$scope_manifest" "$evidence" "$out_2366_p" "$artifact_dir"; set -e
+set +e; zb_test_lens_run_inner "2366pre" "$scope_manifest" "$evidence" "$out_2366_p" "$artifact_dir"; set -e
 assert_eq "[#2366] a critical problem the code already had does not fail the lens" \
     "pass" "$(jq -r '.outcome // empty' "$out_2366_p")"
 
 # ─── D-3 [change] (ADR-054, audit C1): no tier for its call: a result all the same
 out_d3t="$artifact_dir/lens-d3tier-output.json"
-set +e; ( export ZBUILD_REVIEW_LENS_TIER=T9; _review_lens_run_inner "d3tier" "$scope_manifest" "$evidence" "$out_d3t" "$artifact_dir" ) >/dev/null 2>&1; set -e
+set +e; ( export ZBUILD_REVIEW_LENS_TIER=T9; zb_test_lens_run_inner "d3tier" "$scope_manifest" "$evidence" "$out_d3t" "$artifact_dir" ) >/dev/null 2>&1; set -e
 assert_eq "[D-3] no usable tier: the lens writes a result, misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$out_d3t" 2>/dev/null)"
 assert_contains "[D-3] ...and its summary says so (a summary is written on every end)" \
     "$(cat "${out_d3t%-output.json}-summary.md" 2>/dev/null)" "no usable model tier"

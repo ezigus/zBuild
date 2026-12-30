@@ -115,11 +115,11 @@ _told RA4 "$H_E"$'\n\n'"$DONE_S"$'\n\n'"${DONE_S/RQDONE/RQDTWO}" "two findings a
 _told RA4 $'RQCITE: open — the issue cites ADR-069 §9; ASSUMED: its words\ntype: question\nquote: words the issue never wrote\n\n'"$H_E"$'\n\n'"$H_S" \
     "copy the issue's own words"
 _told RA4 "$H_E"$'\n\n'"$H_S"$'\n\n'"$DONE_S" "a finding of yours about it is its answer" RQSKIP-1
-_told RA4 "${DONE_S%%quote: *}"$'\n\n'"$H_E" "quote: <file> | <the line that shows it>"
-_told RA4 "${DONE_S%%quote: *}quote: lib/check.sh | skip"$'\n\n'"$H_E" "QUOTE is <file> | <one line from it, at least three words>"
-_told RA4 "${ADR_E/docs\/adr\/ADR-069.md/lib/check.sh}"$'\n\n'"$H_S" "contradicts-adr quote is an ADR's line, from docs/adr/"
+_told RA4 "${DONE_S%%quote: *}"$'\n\n'"$H_E" "quote: code: <file> | <a line of the code as it is now>"
+_told RA4 "${DONE_S%%quote: *}quote: lib/check.sh | skip"$'\n\n'"$H_E" "copy one line of it, whole"
+_told RA4 "${ADR_E/docs\/adr\/ADR-069.md/lib/check.sh}"$'\n\n'"$H_S" "code: <file> | <a line of an ADR, from docs/adr/>"
 _told RA4 $'RQCITE: open — the issue cites ADR-069 §9; ASSUMED: its words\ntype: question\n\n'"$H_E"$'\n\n'"$H_S" \
-    "quote: <the issue's words that cite it, copied as they are>"
+    "quote: issue: <the issue's words, as they are>"
 _told RA4 $'RQCITE: open — the issue cites ADR-069 §9\ntype: question\nquote: Shape-floor events carry the result\'s reason.\n\n'"$H_E"$'\n\n'"$H_S" \
     "ASSUMED: <the reading you act on>"
 

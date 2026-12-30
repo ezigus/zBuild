@@ -28,7 +28,7 @@ EOF
 }
 
 _ireq_write_own() {
-    local _q="" _a="" _c=""; zb_question_record_rules_v _q "$_IREQ_PX"; zb_question_close_form_v _c
+    local _q="" _a="" _c=""; zb_question_record_rules_v _q "$_IREQ_PX" intake; zb_question_close_form_v _c intake
     zb_record_answer_form_v _a "requirement" "" own "A question of yours is never answered fixed or wrong. When the issue now answers it, or it is not needed, close it. $_c"
     cat <<EOF
 Your job: list every requirement this issue states — each thing the change must
@@ -97,7 +97,8 @@ EOF
 # _ireq_check_own [owed ids] — the check's own part; with ids owed, it asks an answer on each record marked.
 _ireq_check_own() {
     # #2629 (ADR-069 §3): the list traces to the issue, in the rule's words.
-    local _trace="" _rf="" _end _c; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf; zb_question_close_form_v _c
+    local _trace="" _rf="" _end _c; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf; zb_question_close_form_v _c intake
+    local _qm=""; zb_quote_form_v _qm intake finding.missing
     _end="When the list misses nothing and holds nothing that is not a requirement,
 answer only: LOOP_COMPLETE"
     local _ow="${1:-}"; [[ -n "${_ow// }" ]] && _end="Each record marked answer this under Records is owed an answer."
@@ -124,7 +125,7 @@ ${_IREQ_PX}CODE: open — <what is wrong> — ACCEPTED IF: <what would settle it
 kind: finding
 type: <missing, misread or not-asked>
 about: <the requirement's id>
-quote: <the issue's words it is about, copied as they are>
+${_qm}
 
 Its about: a finding of type misread or not-asked is about one requirement in
 the list; what the list misses is about no requirement: no about: line.

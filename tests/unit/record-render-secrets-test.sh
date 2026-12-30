@@ -148,8 +148,8 @@ _J="$T/touch.json"; _JK="$T/touch.keep"
 _new "$_J" finding RLABCD "placeholder"
 cp "$_J" "$_JK"
 _new "$_J" requirement RLFSTG "a new requirement"
-zb_rec_field "$_J" review_lenses RLABCD-1 quote "$(jq -Rn '"a: RLFSTG-1 | b: 見るRLFSTG-1です | d: RLFSTG-1_ | e: _RLFSTG-1_ | f: RLFSTG-1é | g: (RLFSTG-1) | h: xRLFSTG-1 | i: 2RLFSTG-1 | j: ABRLFSTG-1"')"; _rc=$?
-assert_eq "[D34] the field is written" "0" "$_rc"
+zb_rec_apply "$_J" review_lenses "$(jq -cn '[{op: "reword", id: "RLABCD-1", at: "open", note: {text: "placeholder", quote: "a: RLFSTG-1 | b: 見るRLFSTG-1です | d: RLFSTG-1_ | e: _RLFSTG-1_ | f: RLFSTG-1é | g: (RLFSTG-1) | h: xRLFSTG-1 | i: 2RLFSTG-1 | j: ABRLFSTG-1"}}]')" > /dev/null; _rc=$?
+assert_eq "[D34] the quote is written" "0" "$_rc"
 for _w in markdown terminal; do
     _o="$(_ppl "$_J" "$_JK" "$_w")"
     assert_eq "[D34] an unsaved id is hidden whatever touches it ($_w)" "no|yes" \
@@ -210,7 +210,7 @@ assert_eq "[D38] …in a prompt too (U+17B4, U+1D17A, U+007F, U+2069)" "0|4|no" 
 _Y="$T/idinv.json"; _YK="$T/idinv.keep"
 _new "$_Y" finding RLOLDY "placeholder"; cp "$_Y" "$_YK"
 _new "$_Y" finding RLNEWY "new one"
-zb_rec_field "$_Y" review_lenses RLOLDY-1 quote "$(jq -n '"see RLNEWY󠄀-1 and RL᠏NEWY-1"')"; _rc=$?
+zb_rec_apply "$_Y" review_lenses "$(jq -cn '[{op: "reword", id: "RLOLDY-1", at: "open", note: {text: "placeholder", quote: "see RLNEWY󠄀-1 and RL᠏NEWY-1"}}]')" > /dev/null; _rc=$?
 _o="$(_ppl "$_Y" "$_YK" terminal)"
 assert_eq "[D38] an id split by an invisible character is still hidden" "0|no" "$_rc|$([[ "$_o" == *NEWY-1* ]] && echo yes || echo no)"
 _E8="$T/emoji.json"
@@ -270,7 +270,7 @@ assert_eq "[D41] …in a prompt too" "no" "$([[ "$_o" == *QQQQQQ* ]] && echo yes
 _G3="$T/short.json"; _G3K="$T/short.keep"
 _new "$_G3" finding RLOLD "placeholder"; cp "$_G3" "$_G3K"
 _new "$_G3" requirement RLNEW "new"
-zb_rec_field "$_G3" review_lenses RLOLD-1 quote '"see RLNEW-1"'; _rc=$?
+zb_rec_apply "$_G3" review_lenses "$(jq -cn '[{op: "reword", id: "RLOLD-1", at: "open", note: {text: "placeholder", quote: "see RLNEW-1"}}]')" > /dev/null; _rc=$?
 _o="$(_ppl "$_G3" "$_G3K" terminal)"
 assert_eq "[D41] an unsaved id with a 3-character code is hidden" "0|no|yes" "$_rc|$([[ "$_o" == *RLNEW* ]] && echo yes || echo no)|$([[ "$_o" == *RLOLD-1* ]] && echo yes || echo no)"
 shopt -s nocasematch

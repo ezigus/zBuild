@@ -36,6 +36,14 @@
 # M7 [change] `answers: [...]` (the kinds it gives a status on) and `sees:
 #             [...]` (the kinds it only reads) each name a kind once: a kind on
 #             both lists is named
+# M8 [change] (ADR-077 §9) a type that carries a quote lists the places its
+#             quotes may name (quotes: [place, place.narrowing]), each a place of
+#             the engine's closed list (config/quote-places.txt) and a narrowing
+#             that place has; a stage's answers list theirs (answer_quotes:);
+#             the lint names a type that carries a quote and lists none, and a
+#             place or narrowing the engine does not have; a check of the
+#             type may narrow them (check_quotes: <check>: [place, …]), each
+#             place checked the same way
 # M5 [change] (ADR-054 §1) the lint checks a stage file's records: the same
 #             way, its reader a file of the plugin the stage runs
 set -uo pipefail
@@ -86,6 +94,7 @@ _decl=(
   '        description: "a test file far slower than the rest"'
   '        raise_when: "never"'
   '        fields: [check, files, quote]'
+  '        quotes: [code, test]'
 )
 _kdecl=(
   '  kinds:'
@@ -124,7 +133,7 @@ rm -f "$_fx/config/stages/t.yaml" "$_fx/config/stages/t.yaml.bak"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" 'outputs:' "$_out" '    path: ${artifact_dir}/s-output.json   # its records' "$_typ"
 assert_eq "[M2] an unquoted path with a comment after it passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  makes: [finding]'
-assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates, answers, sees, states_itself, stops_run, kinds, types or reader")"
+assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates, answers, sees, states_itself, stops_run, kinds, types, reader or answer_quotes")"
 _lintm 'id: s' 'records:' '  sees:' '    - finding'
 assert_eq "[M2] a list not written [a, b] fails, named" "1|yes" "$_rc|$(_has "$_o" "records: sees is written [kind, kind]")"
 
@@ -203,6 +212,30 @@ _rc4=0; (cd "$TEST_TEMP_DIR/glob4" && _lintm 'id: s' 'id_prefix: SS' 'records:' 
 assert_eq "[M4] ...and where a file the name would match is" "0" "$_rc4"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, colour?]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M4] an optional field its kind lacks fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file: colour is not a field of finding")"
+
+# ── M8 ───────────────────────────────────────────────────────────────────────
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  answer_quotes: [code.added]' "${_decl[@]/#        quotes:*/        quotes: [code.added, code-before, issue, record]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M8] places of the engine's list, and a narrowing code has, pass" "0|" "$_rc|$_o"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        quotes:*/}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M8] a type that carries a quote and lists no place fails, named" "1|yes" \
+    "$_rc|$(_has "$_o" "records: type slow-file carries a quote and lists no place it may name: quotes: [place, …], of code, code-before, test, issue, record")"
+_d8=("${_decl[@]/#        fields:*/        fields: [check, quote?]}"); _d8=("${_d8[@]/#        quotes:*/}")
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_d8[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M8] ...an optional quote too" "1|yes" \
+    "$_rc|$(_has "$_o" "records: type slow-file carries a quote and lists no place it may name")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        quotes:*/        quotes: [code, nowhere]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M8] a place the engine does not have fails, named" "1|yes" \
+    "$_rc|$(_has "$_o" "records: type slow-file: nowhere is no place a quote may name; the places are code, code-before, test, issue, record")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        quotes:*/        quotes: [issue.added]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M8] a narrowing its place does not have fails, named" "1|yes" \
+    "$_rc|$(_has "$_o" "records: type slow-file: issue has no narrowing added")"
+_lintm 'id: s' 'records:' '  answers: [test]' '  answer_quotes: [nowhere]' 'outputs:' '  - id: s_result'
+assert_eq "[M8] an answer place the engine does not have fails, named" "1|yes" \
+    "$_rc|$(_has "$_o" "records: answer_quotes: nowhere is no place a quote may name")"
+_d9=("${_decl[@]}" '        check_quotes:' '          new-owner: [code-before]' '          status: [code, nowhere]')
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_d9[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M8] a check's places are checked the same way: one the engine does not have fails, named" "1|yes" \
+    "$_rc|$(_has "$_o" "records: type slow-file: check status: nowhere is no place a quote may name")"
 
 print_test_results
 exit $((FAIL > 0))

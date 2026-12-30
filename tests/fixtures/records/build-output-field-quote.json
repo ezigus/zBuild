@@ -1,0 +1,109 @@
+{
+  "output": 1,
+  "by": "build",
+  "next": {
+    "BUSTEP": 4
+  },
+  "records": [
+    {
+      "id": "BUSTEP-1",
+      "kind": "change",
+      "text": "do step 1",
+      "by": "build",
+      "state": "done",
+      "fields": {
+        "type": "step-work",
+        "step": "DSSTEP-1",
+        "quote": "a.sh | echo one"
+      },
+      "history": [
+        {
+          "state": "open",
+          "by": "build",
+          "run": "old",
+          "try": 1,
+          "stamp": "1798550708801088.20957.20984.3342687120738.0"
+        },
+        {
+          "state": "done",
+          "by": "build",
+          "run": "old",
+          "try": 1,
+          "stamp": "1798550708845518.20957.21055.24630150881415.0.1",
+          "text": "done, as said"
+        }
+      ],
+      "born": "1798550708801088.20957.20984.3342687120738.0"
+    },
+    {
+      "id": "BUSTEP-2",
+      "kind": "change",
+      "text": "do step 2",
+      "by": "build",
+      "state": "open",
+      "fields": {
+        "type": "step-work",
+        "step": "DSSTEP-2",
+        "quote": "a.sh | echo TWO"
+      },
+      "history": [
+        {
+          "state": "open",
+          "by": "build",
+          "run": "old",
+          "try": 1,
+          "stamp": "1798550708816407.20957.21008.7627230505836.1"
+        },
+        {
+          "state": "open",
+          "by": "build",
+          "run": "old",
+          "try": 1,
+          "stamp": "1798550708858580.20957.21073.178001383921974.1.1",
+          "text": "step 2 again"
+        },
+        {
+          "state": "open",
+          "by": "build",
+          "run": "old",
+          "try": 1,
+          "stamp": "1798550708858580.20957.21073.178001383921974.1.2",
+          "field": "quote"
+        }
+      ],
+      "born": "1798550708816407.20957.21008.7627230505836.1"
+    },
+    {
+      "id": "BUSTEP-3",
+      "kind": "change",
+      "text": "do step 3",
+      "by": "build",
+      "state": "done",
+      "fields": {
+        "type": "step-work",
+        "step": "DSSTEP-3",
+        "quote": "a.sh | echo three"
+      },
+      "history": [
+        {
+          "state": "open",
+          "by": "build",
+          "run": "old",
+          "try": 1,
+          "stamp": "1798550708830568.20957.21033.102342602317185.2"
+        },
+        {
+          "state": "done",
+          "by": "build",
+          "run": "old",
+          "try": 1,
+          "stamp": "1798550708877581.20957.21100.32302700526056.2.1",
+          "text": "not needed: already there"
+        }
+      ],
+      "born": "1798550708830568.20957.21033.102342602317185.2"
+    }
+  ],
+  "answers": [],
+  "asked": "1798550708877581.20957.21100.32302700526056"
+}

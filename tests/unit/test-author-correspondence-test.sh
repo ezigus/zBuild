@@ -84,8 +84,9 @@ assert_contains "[SPEC-3] ...marking the part with why and what to do" "$_f3" "A
 # ── SPEC-8 ───────────────────────────────────────────────────────────────────
 printf 'assert_eq "[DSTHNG-1] thing holds" "" "$(thing --empty)"\n' >> "$R/tests/acc-test.sh"
 _ta_records_set "$A" add > /dev/null 2>&1
-_check "I am afraid I cannot help with that."
+: > "$ZBUILD_EVENTS_JSONL"; _check "I am afraid I cannot help with that."
 assert_eq "[SPEC-8] zero judgments is not a pass: unusable" "unusable" "$_TA_CHECK_OUTCOME"
+assert_eq "[SPEC-8] ...with the one event every stage's failed check sends (ADR-068 §6)" "unusable" "$(jq -r 'select(.type == "stage.call_failed") | .data.disposition' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -n 1)"
 assert_eq "[SPEC-8] ...and the word is on the engine's outcome list" "0" \
     "$( source "$REPO_ROOT/core/pipeline/verdict.sh" >/dev/null 2>&1; outcome_is_valid "$_TA_CHECK_OUTCOME"; echo $?)"
 

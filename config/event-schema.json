@@ -117,6 +117,7 @@
     "plugin.artifact.malformed",
     "plugin.records.put_back",
     "plugin.run.artifact_check_failed",
+    "stage.call_failed",
     "plugin.run.artifact_check_skipped",
     "plugin.tamper.detected",
     "loop.iteration",

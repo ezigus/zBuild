@@ -16,6 +16,10 @@
 # DR4 [change] only design's check retires a question: design cannot close one
 #              (a finding is closed by its stage's validator, ADR-077); the check
 #              closes it, quoting the issue's words that answer it
+# DR6 [change] (ADR-077 §9) no hold reads a retirement's words to decide about
+#              its quote: one said not needed quoting words not in the issue is
+#              left out as any other; one whose words are not the issue's, its
+#              quote under it the issue's, retires it
 # DR5 [change] (audit E, F14) a retirement quoting words not in the issue, still
 #              so after the one re-ask, is left out with a note: the question
 #              stays open, the check is not unusable, and the note reaches
@@ -100,13 +104,13 @@ assert_contains "[DR1] ...against its new words" "$(cat "$_P_FILE")" "edited in 
 print_test_section "DR5: a retirement whose quote is not in the issue"
 # A fresh design: its question has no verdict yet, so it is carried (DR2).
 _REC0="$REC"; REC="$(zb_test_design "$TEST_TEMP_DIR/d5" "$_DTXT")"
-_BADQ=$'DSASKQ-1: closed — the comment the moon posts'
+_BADQ=$'DSASKQ-1: closed — answered: the moon posts it\nquote: the comment the moon posts'
 _run "$OK"$'\n\n'"$_BADQ" "$OK"$'\n\n'"$_BADQ"
 assert_eq "[DR5] left out after the re-ask: the check is not unusable, the question stays open" "|yes" \
     "$_DESIGN_VAL_OUTCOME|$([[ "$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")" != closed ]] && echo yes || echo no)"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; _design_write_outcome "$TEST_TEMP_DIR/dr5" pass design_produced ) 2>/dev/null
 assert_contains "[DR5] ...and the note reaches design's result" "$(jq -r '.data.notes // [] | join("\n")' "$TEST_TEMP_DIR/dr5/design-output.json" 2>/dev/null)" \
-    "DSASKQ-1 is retired quoting words that are not in the issue"
+    "DSASKQ-1's quote is not in the issue's words"
 REC="$_REC0"
 
 print_test_section "DR4: design may close its own question (one rule, #2863)"
@@ -120,8 +124,21 @@ assert_eq "[DR4] design may close its question" "|closed|yes" "$_c|$(jq -r '.rec
 ISSUE='The holder is in the run-status comment, the one ADR-064 already posts.'
 zb_test_issue_texts "$TEST_TEMP_DIR/req/artifacts" "$(jq -nc --arg b "$ISSUE" '{title: "the issue", body: $b}')" > /dev/null \
     || echo "fixture: the texts could not be written" >&2
-_run $'DSASKQ-1: closed — the one ADR-064 already posts' "$OK"$'\n\nDSASKQ-1: closed — the one ADR-064 already posts'
+_A4=$'DSASKQ-1: closed — answered: it is the ADR-064 one\nquote: the one ADR-064 already posts'
+_run "$_A4" "$OK"$'\n\n'"$_A4"
 assert_eq "[DR4] the check retires it, quoting the issue" "closed" "$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")"
+
+print_test_section "DR6: a retirement's words are never read for its quote"
+_st6() { jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC"; }
+REC="$(zb_test_design "$TEST_TEMP_DIR/d6" "$_DTXT")"
+_N6=$'DSASKQ-1: closed — not needed: the moon decides\nquote: the comment the moon posts'
+_run "$OK"$'\n\n'"$_N6" "$OK"$'\n\n'"$_N6"
+assert_eq "[DR6] said not needed, quoting words not in the issue: left out, the question still open" "open" "$(_st6)"
+assert_eq "[DR6] ...the check is not unusable" "" "$_DESIGN_VAL_OUTCOME"
+assert_contains "[DR6] ...the re-ask names its quote" "$(cat "$_P_FILE")" "DSASKQ-1's quote is not in the issue's words"
+REC="$(zb_test_design "$TEST_TEMP_DIR/d6b" "$_DTXT")"
+_run "$_A4" "$OK"$'\n\n'"$_A4"
+assert_eq "[DR6] words that are not the issue's, its quote the issue's: retired" "closed" "$(_st6)"
 
 cleanup_test_env
 print_test_results

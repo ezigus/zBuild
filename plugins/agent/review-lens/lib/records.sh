@@ -60,19 +60,15 @@ _rl_by_v() {
 # change introduced it, its trigger and the one kind that must change (change,
 # test, design-part, or issue-text when the issue itself is wrong); a suspicion says
 # what would confirm it (one that does not is left out, a note saying why,
-# #2584); every finding quotes <file> | <a line> that is in the
-# file now, in it before the change, or in the change's patch — one whose quote
-# is not is asked about again, and then kept marked unchecked, saying why: it
-# costs only itself (#2598 R2). The same claim stands, one closed is
+# #2584); every finding quotes a line of the code now or before the change —
+# the take checks each quote where its type's places say (ADR-077 §9). The same claim stands, one closed is
 # raised anew, one overturned is never raised again (audit A2). A question (#2571, #2679) quotes the issue's words
-# (_RL_ISSUE) and says the reading it judged by (ASSUMED:); one that does not
-# is asked about again, then left out with a note. A question of its own the
-# lens closes quotes the issue's words that answer it; one that does not stays
-# open, a note saying why — the rest of the reply is kept. It closes one by a
+# and says the reading it judged by (ASSUMED:); one that does not is asked
+# about again, then left out with a note. It closes one by a
 # line on it in its state (answered: or not needed:), which this hook makes
 # the close.
 _rl_hold() {
-    local out k f q w old t drop=""
+    local out k f q
     local _src=/dev/null; [[ -s "$_RL_REC" ]] && _src="$_RL_REC"
     # The records files the router read for the lens (the input index's, its
     # own beside them), for what an entry is about: read after the reply by
@@ -81,12 +77,13 @@ _rl_hold() {
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
     # The template's fail_on, for which findings the lens holds (rl_held).
     local _fo="${ZBUILD_CURRENT_STAGE:-}"; _fo="_TPL_STAGE_FAIL_ON_${_fo//[^A-Za-z0-9_]/_}"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --slurpfile f "$_src" --arg on " ${!_fo:-} " --rawfile mraw /dev/fd/4 "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$_RL_HELD_JQ"'
+    local _lqf="" _lqq=""; zb_quote_form_v _lqf "${ZBUILD_CURRENT_STAGE:-}" finding.finding; zb_quote_form_v _lqq "${ZBUILD_CURRENT_STAGE:-}" finding.question
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg lqf "$_lqf" --arg lqq "$_lqq" --slurpfile f "$_src" --arg on " ${!_fo:-} " --rawfile mraw /dev/fd/4 "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$_RL_HELD_JQ"'
         input as $in | ([inputs] | about_map) as $ab | $in
         | ($f[0] // {records: []}) as $doc
         # The one record a finding is about (audit D5/F22, A2): the quoted
         # file: its first change record, else the issue text.
-        | def aboutof($q): (($ab.files[$q | split(" | ")[0]] // [])[0]) // (($ab.itx // [])[0]);
+        | def aboutof($q): (($ab.files[$q | rec_qplain | split(" | ")[0]] // [])[0]) // (($ab.itx // [])[0]);
           [$doc.records[]? | select(rec_isfinding)] as $mine
         | def said: (. // "" | tostring | gsub("^\\s+|\\s+$"; "")) | length > 0;
           def filler: (. // "" | tostring | ascii_downcase | gsub("[[:space:].]"; "")) | test("^(unknown|n/a|na|none|tbd|-+|null)?$");
@@ -96,7 +93,7 @@ _rl_hold() {
               # Its question the issue answers: closed, here, once its words are
               # found in the issue (only a validator closes by its reply, ADR-077).
               | if $o.op == "reword" and ($r.fields.type // "") == "question" and (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i")) then
-                  .ops += [{op: "move", id: $o.id, at: $r.state, to: rec_closeto, note: $o.note, line: $o.line}] | .quotes += [{t: "C", code: $o.id, q: ($o.note.quote // "")}]
+                  .ops += [{op: "move", id: $o.id, at: $r.state, to: rec_closeto, note: $o.note, line: $o.line}]
                 elif ($o.op == "move" or $o.op == "reword") and $r != null then .ops += [$o]
                 # Its status on a record of a kind it sees (#2737, ADR-077 amended):
                 # the reader took only a word the kind answers with.
@@ -106,9 +103,9 @@ _rl_hold() {
               ($o | if (.fields.severity | type) == "string" then .fields.severity |= ascii_downcase else . end) as $o
               | ($o.fields.type // "") as $t | ($o.fields.fix // "") as $fx | ($o.fields.quote // "") as $q
               | if ($t | IN("finding", "suspicion", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a lens reports a finding, a suspicion or a question"]
-                elif $t == "question" and ($q | said | not) then .soft += ["\($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
+                elif $t == "question" and ($q | said | not) then .soft += ["\($o.code) is a question: quote the issue'"'"'s unclear words under it, \($lqq)"]
                 elif $t == "question" and ($o.text | test("ASSUMED:"; "i") | not) then .soft += ["\($o.code) is a question and has no ASSUMED: give the readings you see and the one you judged by, ASSUMED: <the reading>"]
-                elif ($q | said | not) or ($t != "question" and ($q | contains(" | ") | not)) then .hard += ["line \($o.line): \($o.code) has no quote: quote: <file> | <the line that shows it>"]
+                elif ($q | said | not) or ($t != "question" and ($q | contains(" | ") | not)) then .hard += ["line \($o.line): \($o.code) has no quote: \($lqf)"]
                 elif $t != "question" and (($o.fields.severity // "") | IN("low", "medium", "high", "critical") | not) then .hard += ["line \($o.line): \($o.code) has no severity: low, medium, high or critical"]
                 elif $t != "question" and ($o.fields.introduced | type) != "boolean" then .hard += ["line \($o.line): \($o.code) does not say whether the change introduced it: introduced: true or false"]
                 elif $t == "suspicion" and ($o.fields.confirm_by | filler) then .soft += ["\($o.code) is a suspicion that says nothing would confirm it, so it was left out: confirm_by: <what would confirm or rule it out>"]
@@ -125,8 +122,8 @@ _rl_hold() {
                   | (($o.fields + $k + (if $t == "suspicion" then {proven: false} else {} end))
                      | if $acc then . else . + {unchecked: "it does not say what would be accepted"} end
                      # One the lens does not hold against the change is a note (audit C1).
-                     | if $t == "finding" and $acc and (rl_held($on) | not) then . + {type: "note", reason: rl_why($on)} else . end) as $fl
-                  | .quotes += [{t: (if $t == "question" then "Q" else "N" end), code: $o.code, q: $q}]
+                     | if $t == "finding" and $acc and (($o.fields.unchecked // "") == "") and (rl_held($on) | not) then . + {type: "note", reason: rl_why($on)} else . end) as $fl
+                  | if $t == "question" then . else .quotes += [{code: $o.code, q: $q}] end
                   # What the reply says of each record, raised anew or standing.
                   | (if $fl.type == "note" then .notes += [{about: $fl.about, text: $o.text, line: $o.line}]
                      elif $t != "question" then .fsaid += [$fl.about | strings] else . end)
@@ -145,128 +142,31 @@ _rl_hold() {
             | {op: "answer", id: ., kind: $m.kinds[.], state: "holds", seen: $m.seen[.], of: $m.of[.], after: $m.after[.], text: ($n.text | sub(" — ACCEPTED IF:.*$"; "")), note: {}, line: $n.line}]
           | .ops |= (reduce .[] as $x ([]; if $x.op == "answer" and any(.[]; .op == "answer" and .id == $x.id) then . else . + [$x] end))
         | del(.notes, .fsaid)
-        | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 4<<< "${_RL_MSG:-}" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
+        | holdout([([.quotes[] | "\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 4<<< "${_RL_MSG:-}" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
-    # Every quote is checked: in the file now, in it before the change (a line
-    # the change removed), or in the change's patch (#2507, ADR-067 §7). One
-    # that is not there is a soft problem (asked again once) and marks its
-    # finding unchecked, so a reply still wrong keeps the rest.
-    local unc="" tk=""
-    while IFS=$'\x1f' read -r t k q; do
-        [[ -n "$k" ]] || continue
-        # A question's words, and those that close one, are the issue's: checked against it.
-        if [[ "$t" != N ]]; then
-            [[ -n "$q" ]] && _zb_unclear_words_hold "${_RL_ISSUE:-}" "$q" && continue
-            drop+=" $k"
-            if [[ "$t" == Q ]]; then _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"
-            else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k stays open: closing it quotes the issue's words that answer it, and \"${q:0:100}\" are not the issue's"; fi
-            continue
-        fi
-        f="${q%% | *}"; f="${f//[[:space:]]/}"
-        # #2599: a finding about a test file is the tests' to fix, whatever kind it named.
-        [[ -n "$f" ]] && zb_is_test_path "$f" "$_RL_REPO" && tk+=" $k"
-        judge_quote_check_v w "$q" "" "$_RL_REPO" && continue
-        if [[ -n "${_RL_BASE:-}" && -n "$f" ]]; then
-            old="$(git -C "$_RL_REPO" show "$_RL_BASE:$f" 2>/dev/null)" && _judge_holds "$old" "${q#* | }" && continue
-        fi
-        [[ -n "${_RL_PATCH:-}" ]] && _judge_holds "$_RL_PATCH" "${q#* | }" && continue
-        _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $w"
-        unc+="$k"$'\x1f'"its quote $w"$'\n'
+    # The take has checked every quote (ADR-077 §9). #2599: a finding about a
+    # test file is the tests' to fix, whatever kind it named.
+    local tk=""
+    while IFS=$'\x1f' read -r k q; do
+        [[ -n "$k" ]] && judge_quote_path_v f "$q" "$_RL_REPO" && [[ -n "$f" ]] && zb_is_test_path "$f" "$_RL_REPO" && tk+=" $k"
     done <<< "${_ZB_REC_HOLD_X[0]:-}"
-    # Only when one is unchecked, left out or about a test file does a jq change the ops (ADR-065).
-    # One about a test file is raised again as stored (fix: test), so the
-    # next try's is the same claim (audit A2).
-    # The ops change after holdout: the take checks the owed statuses on them.
-    [[ -z "$unc" && -z "$drop" && -z "$tk" ]] || _ZB_REC_HOLD_STALE=1
-    [[ -z "${_ZB_REC_HOLD_STALE:-}" ]] || _ZB_REC_HOLD_OPS="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --slurpfile f "$_src" --arg unc "$unc" --arg d "$drop " --arg tk "$tk " "$ZB_REC_JQ"'
-        ($unc | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
-        | [($f[0] // {}).records[]? | select(rec_isfinding)] as $mine
-        # A note whose quote is unchecked gives no status: it excuses nothing (D-1 review).
-        | [.[] | select(.op == "new" and $u[.code // ""]) | .line] as $ul
-        | map(select(.op != "answer" or (.line as $l | $ul | index([$l]) | not)))
-        | map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not)
-            # Never made a note for it (audit D7): the check judges it.
-            | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code]
-                | if .fields.type == "note" then .fields.type = "finding" | del(.fields.reason) else . end else . end
+    # Only when one is about a test file does a jq change the ops (ADR-065):
+    # raised again as stored (fix: test), so the next try's is the same claim (audit A2).
+    [[ -z "$tk" ]] || _ZB_REC_HOLD_OPS="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --slurpfile f "$_src" --arg tk "$tk " "$ZB_REC_JQ"'
+        [($f[0] // {}).records[]? | select(rec_isfinding)] as $mine
+        | map((.code // .id) as $k
             | if .op == "new" and ($tk | contains(" \($k) ")) then .fields.fix = "test" | .line as $l | rec_raise($mine) | . + {line: $l} else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }
 
-# _rl_check_hold <ops> — the check's rules (the validator's take hook). Reads
-# _RL_REC and _RL_OPEN (the lens's open findings shown, space-separated). Each
-# is answered once, by a line on its own record: confirmed (it can happen),
-# overturned (it cannot, saying why, with quote: <file> | <the line that shows
-# it>) or closed (it no longer happens); a confirmed one confirmed again stays
-# as it is, and one judged wrong is overturned, confirmed before or not: so it
-# is on the stage's judged-wrong list, not taken for fixed (audit F30). An overturn
-# stands only on a quote that is a whole line of the file it names and is not
-# the finding's own line (a fragment such as "return 0" is in every file, and
-# the finding's own line shows only that it is there, #2552); any other leaves
-# the finding standing. One with no quote is asked again.
+# _rl_check_hold <ops> — the check's rules (the validator's take hook): the
+# rules every check holds (zb_check_hold), on _RL_REC and _RL_OPEN (the lens's
+# open findings shown); _RL_KNOCKED counts those it knocks down.
+# shellcheck source=../../../../scripts/lib/check-hold.sh
+declare -F zb_check_hold >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 _rl_check_hold() {
-    local out mv q own k alt
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg open "$_RL_OPEN" --slurpfile f "$_RL_REC" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
-        ($open | split(" ") | map(select(. != ""))) as $shown
-        | ([$f[0].records[]? | {key: .id, value: .}] | from_entries) as $rc
-        # An unchecked one stands only when the check confirms it with a quote
-        # that is a whole line; with none it is overturned: a claim with no
-        # evidence does not stand (audit D7, D-3).
-        | def rl_knock($o; $now): {op: "move", id: $o.id, to: rec_knockedto, at: $now, line: $o.line,
-            note: {text: "confirmed with no line that shows it: a claim with no evidence does not stand"}};
-        def rl_conf($o; $now): if ($o.note.quote // "") == "" then .ops += [rl_knock($o; $now)]
-            else .over += [{m: ((if $now == rec_standsto then [] else [$o | .op = "move" | .to = rec_standsto | .at = $now | .note = {}] end)
-                + [{op: "field", id: $o.id, field: "quote", value: $o.note.quote}, {op: "field", id: $o.id, field: "unchecked", value: null}] | map(tojson) | join(",")),
-              alt: (rl_knock($o; $now) | tojson), q: $o.note.quote, own: "", k: "c"}] end;
-        def rl_unc($o): ($rc[$o.id].fields.unchecked // "") != "";
-        reduce .[] as $o ({ops: [], hard: [], seen: {}, over: []};
-            if ($o.op == "move") and (($shown | index($o.id)) != null) and ($o.to | IN(rec_standsto, rec_knockedto, rec_closeto)) then
-              .seen[$o.id] = true
-              | ($rc[$o.id].state // rec_initial) as $now
-              | if $o.to == rec_standsto and rl_unc($o) then rl_conf($o; $now)
-              elif $o.to == rec_standsto and $now == rec_standsto then .
-                # Dropping one still unchecked needs the proof of an overturn (red-team on D-2).
-                elif ($o.to == rec_knockedto or ($o.to == rec_closeto and ($rc[$o.id].fields.unchecked // "") != "")) and ($o.note.quote // "") == "" then .hard += ["line \($o.line): \($o.id) is \($o.to) with no quote: quote: <file> | <the line that shows it cannot happen>"]
-                elif $o.to == rec_knockedto or ($o.to == rec_closeto and ($rc[$o.id].fields.unchecked // "") != "") then .over += [{m: ($o | .at = $now | .to = rec_knockedto
-                    | .note = {text: "\(.note.text // "it cannot happen") — shown by: \(.note.quote)"}), q: $o.note.quote, own: ($rc[$o.id].fields.quote // "")}]
-                # Confirmed keeps the words of the finding: the reason of the check is not them (K19).
-                else .ops += [$o | .at = $now | if .to == rec_standsto then .note = {} else . end] end
-            # A confirmed one confirmed again reads as its words said again: it stays as it is.
-            elif $o.op == "reword" and (($shown | index($o.id)) != null) and ($rc[$o.id].state // "") == rec_standsto then .seen[$o.id] = true
-              | if rl_unc($o) then rl_conf($o; rec_standsto) else . end
-            else .hard += ["line \($o.line): the check answers each finding it is shown, by its id: \(rec_checkwords)"] end)
-        | . as $s
-        | .hard += [$shown[] | select(($s.seen[.] // false) | not) | "\(.) has no answer: \(rec_checkwords)"]
-        | holdout([([.over[] | "\(if .k == "c" then .m else .m | tojson end)\u001f\(.q | gsub("[\n\u001f]"; " "))\u001f\(.own | gsub("[\n\u001f]"; " "))\u001f\(.k // "o")\u001f\(.alt // "")"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
-    _zb_rec_hold_split "$out"
-    while IFS=$'\x1f' read -r mv q own k alt; do
-        [[ -n "$mv" ]] || continue
-        if ! _rl_quote_whole "$q" "$own"; then
-            # k c: an unchecked one confirmed with no whole line is overturned (audit D7, D-3).
-            [[ "$k" == c ]] || continue
-            mv="$alt"; k=x
-        fi
-        [[ "$k" == c ]] || _RL_KNOCKED=$(( ${_RL_KNOCKED:-0} + 1 ))
-        if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="[$mv]"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},$mv]"; fi
-    done <<< "${_ZB_REC_HOLD_X[0]:-}"
-    return 0
-}
-
-# _rl_quote_whole <quote> <own quote> — rc 0 when <quote> is found, is a whole
-# line of the file it names, and is not the finding's own line (#2552).
-_rl_quote_whole() {
-    local q="$1" own="$2" w qn on qp body line
-    judge_quote_check_v w "$q" "" "$_RL_REPO" || return 1
-    qn="${q#*|}"; qn="${qn#"${qn%%[![:space:]]*}"}"; qn="${qn%"${qn##*[![:space:]]}"}"
-    on="${own#*|}"; on="${on#"${on%%[![:space:]]*}"}"; on="${on%"${on##*[![:space:]]}"}"
-    [[ -n "$on" && ( "$on" == *"$qn"* || "$qn" == *"$on"* ) ]] && return 1
-    judge_quote_path_v qp "$q" "$_RL_REPO"
-    [[ -n "$qp" && -f "$_RL_REPO/$qp" ]] || return 1
-    IFS= read -r -d '' body < "$_RL_REPO/$qp" || true
-    while IFS= read -r line; do
-        line="${line#"${line%%[![:space:]]*}"}"; line="${line%"${line##*[![:space:]]}"}"
-        [[ "$line" == "$qn" ]] && return 0
-    done <<< "$body"
-    return 1
+    _ZB_CHK_REC="$_RL_REC" _ZB_CHK_OPEN="$_RL_OPEN" zb_check_hold "$1" || return
+    _RL_KNOCKED=$(( ${_RL_KNOCKED:-0} + ${_ZB_CHK_KNOCKED:-0} ))
 }
 
 # rl_outcome($on; $now) — the lens's outcome from its records (jq; the

@@ -15,10 +15,13 @@
 
 [[ -n "${_ZBUILD_REVIEW_LENS_CHECK_LOADED:-}" ]] && return 0
 _ZBUILD_REVIEW_LENS_CHECK_LOADED=1
+# shellcheck source=../../../../scripts/lib/check-hold.sh
+source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 
 # _rl_check_prompt <change> — the check's own three parts; the findings are
 # under Records, marked answer this (ADR-067 §2): this text names none.
 _rl_check_prompt() {
+    local _RL_CHK_RULES=""; zb_check_rules_text_v _RL_CHK_RULES
     cat <<EOF
 ## What you own
 Your job: for each finding marked answer this under Records, try to show that it cannot happen. Read the
@@ -27,20 +30,7 @@ can happen unless you can show it cannot on a real run — its trigger never
 occurs, or something already stops it. Judge only these findings: add none of
 your own.
 
-Answer once for each finding, by its id, a line on its record, then a blank line:
-<the finding's id>: confirmed — <why it can happen>
-<the finding's id>: overturned — <why it cannot happen>
-quote: <file> | <the whole line of code that shows it cannot happen>
-<the finding's id>: closed — <what in the change now stops it>
-
-An overturn stands only on a quote that is a whole line of the file it names,
-and not the finding's own line: one that is not leaves the finding standing.
-A finding marked unchecked could not be checked as this lens wrote it (its quote
-is not in the change, or it does not say what would be accepted): confirm it
-only with a quote: line under the confirmed line, as for an overturn, holding
-the whole line of code that shows it can happen; close it, as you overturn it,
-only with a quote: line under the closed line, holding the whole line of code
-that shows it cannot happen.
+${_RL_CHK_RULES}
 
 ## What you judge against
 THE CHANGE — the commit the branch started from and the files it changed; read
@@ -54,22 +44,26 @@ EOF
 }
 
 # _rl_check_v <lens> <records> <change> <prefix> <tier> — the check of the
-# lens's open findings and suspicions, unchecked ones too (audit D7) (#2552,
+# lens's open findings and suspicions, unchecked ones too (audit D7), and its questions kept unchecked (#2552,
 # ADR-069), every round (it keeps
 # no answer, ADR-067 §7), through the call take: each confirmed, overturned or
 # closed on its record. _RL_CHECK_RC is 130 or 10 when the call was cut short;
-# _RL_CHECK_NOTE says when the check could not be used (its findings then
-# stand as they are). It is shown the files in _RL_FILES (the lens's, with
+# _RL_CHECK_DISP is how a check call that did not land ends the lens, as every
+# stage's (zb_check_call_fail_v, ADR-068 §6); _RL_CHECK_NOTE says when its
+# prompt could not be composed (its findings then stand as they are). It is shown the files in _RL_FILES (the lens's, with
 # every answer other stages gave its findings, #2679) — its records file alone
 # when none is set.
 _rl_check_v() {
     local lens="$1" rec="$2" change="$3" px="$4" tier="${5:-T2}" open="" msg="" prompt rc=0
-    _RL_CHECK_RC=0; _RL_CHECK_NOTE=""; _RL_KNOCKED=0
+    _RL_CHECK_RC=0; _RL_CHECK_NOTE=""; _RL_CHECK_DISP=""; _RL_KNOCKED=0
     local by="${by:-}"; [[ -n "$by" ]] || _rl_by_v by "$lens"
     [[ -s "$rec" ]] || return 0
-    open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .fields.type != "question" and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
+    open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and (.fields.type != "question" or (.fields.unchecked // "") != "")) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
     local -a fs=("${_RL_FILES[@]:-$rec}")
+    # The quote: line its rules show and hold, its types' (ADR-077 §9); a question kept unchecked is judged too (ADR-068 §6).
+    local _qf="" _qq=""; zb_quote_form_v _qf "$by" finding.finding; zb_quote_form_v _qq "$by" finding.question
+    _ZB_CHK_FORM="$_qf; or ${_qq#quote: }"
     msg="$(zb_rec_message engine "$by" "$open" "" "${fs[@]}" 2>/dev/null)" || msg=""
     if [[ -z "$msg" ]] || ! prompt="$(stage_prompt_compose_parts --fresh --answers "$open" "$(_rl_check_prompt "$change")")"; then
         _RL_CHECK_NOTE="the check could not be run: its prompt could not be composed"
@@ -86,11 +80,8 @@ _rl_check_v() {
     if [[ "$rc" == 4 && ( "$_ZB_REC_TAKE_ASK_RC" == 130 || "$_ZB_REC_TAKE_ASK_RC" == 10 ) ]]; then
         _RL_CHECK_RC="$_ZB_REC_TAKE_ASK_RC"; return 0
     fi
-    if [[ "$rc" != 0 ]]; then
-        _RL_CHECK_NOTE="the check could not be used (${_ZB_REC_TAKE_WHY:-rc $rc}), so every finding stands"
-        emit_event "review_lens.check_unusable" "lens=$lens" "reason=${_ZB_REC_TAKE_WHY:-rc $rc}"
-        return 0
-    fi
+    # One mapping for every stage's check call (ADR-068 §6).
+    if [[ "$rc" != 0 ]]; then zb_check_call_fail_v _RL_CHECK_DISP "$rc"; return 0; fi
     emit_event "review_lens.checked" "lens=$lens" "knocked_down=${_RL_KNOCKED:-0}"
     return 0
 }
