@@ -1,6 +1,0 @@
-## lens-correctness — fail
-
-- found a low or medium or high or critical problem the change introduced, or raised a suspicion
-
-- LCSINC-1 finding, low: When the publish job's failure report has to open the issue after the release's tag was already made (`gh release create` or the tag push fails and no issue of that title exists), the cutoff is taken from the newest tag, which is this release's own. The new issue then lists almost nothing instead of the issues closed since the previous release. It happens only when preparing left no issue, for example a Release PR opened before this change. The one place is the report script's call to the cutoff; preparing runs before the tag exists. — ACCEPTED IF: the release's issue lists the issues closed since the last release, whenever it is opened
-- LCEVNT-1 finding, low: `release.sh` now loads the event bus, which replaces the earlier do-nothing `emit_event`. Its existing `release.prepared`, `release.tagged` and `release.published` calls, in `release.sh` and twice in `release-ship.sh`, are now written out. None of the three is a known event type, so each prints an "unknown event type" warning and writes to a per-process events folder under the user's zbuild data directory. — ACCEPTED IF: a release run records its events without unknown-type warnings, or records none as it did before
