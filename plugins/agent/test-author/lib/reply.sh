@@ -84,8 +84,8 @@ _ta_msg_v() {
 # answers stand; a finding of its is of the type it says: already-done, a
 # [code] SPEC of the contract the code from before this change already meets
 # (only its test must fail first; its quote is required, and the take checks
-# it, ADR-077 §9); handed (or no type), a problem with a record it was shown
-# (rec_handed_bad). It makes no other record. Reads _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> ") and
+# it, ADR-077 §9); handed, a problem with a record it was shown, judged by the
+# shared reader (rec_handed_bad). It makes no other record. Reads _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> ") and
 # _TA_HOLD_REC (its records file: a finding raised again is the same claim,
 # rec_raise; audit A2).
 _ta_hold() {
@@ -95,10 +95,8 @@ _ta_hold() {
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine
         | reduce .[] as $o ({ops: [], hard: []};
-          if $o.op == "new" and ($o | rec_isfinding) and ($o.fields.type // "handed") == "handed" then
-            ($o | rec_handed_bad(" finding test ")) as $b
-            | if $b != null then .hard += ["line \($o.line): \($b)"]
-              else .ops += [$o | .fields.type = "handed" | .line as $l | rec_raise($mine) | . + {line: $l}] end
+          if $o.op == "new" and ($o | rec_isfinding) and $o.fields.type == "handed" then
+            .ops += [$o | .line as $l | rec_raise($mine) | . + {line: $l}]
           elif $o.op == "new" and ($o | rec_isfinding) then
             ($o | f_about[0] // "") as $a
             | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a | if . == "" then "nothing" else . end): a finding of yours is about a SPEC of the contract: about: <its id>"]

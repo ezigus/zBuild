@@ -28,6 +28,7 @@
 # QC9 [change] that reason costs nothing for a quote that is taken: the file as
 #              last saved is read only once every place the quote may name has
 #              refused it, and once a file for each reply
+set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"

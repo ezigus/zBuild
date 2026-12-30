@@ -351,7 +351,7 @@ zb_manifest_records_check() {
 #         check_quotes:
 #           <check>: [place, place]
 zb_manifest_records_decl_v() {
-    local -n _zmd="$1"; local _l _in=0 _sec="" _k="" _t="" _sub="" _key _v; local -a _zmd_f=()
+    local -n _zmd="$1"; local _l _in=0 _sec="" _k="" _t="" _sub="" _key _v _hf=""; local -a _zmd_f=()
     [[ -r "$2" ]] || return 1
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         if [[ "$_l" == "records:"* ]]; then _in=1; continue; fi
@@ -370,7 +370,7 @@ zb_manifest_records_decl_v() {
                 [[ "$_key" == words && -z "$_v" ]] && { _sub=words; continue; }
                 _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.$_key]="$_v"
             else
-                _t="$_key"; _sub=""
+                _t="$_key"; _sub=""; [[ "$_k" == finding ]] && _hf=1
             fi
             continue
         fi
@@ -390,6 +390,12 @@ zb_manifest_records_decl_v() {
             fi
         fi
     done < "$2"
+    # Every stage that raises findings raises a problem with a record it was
+    # shown in one form, given here, not by its file (ADR-067 §5; rec_handed_bad).
+    if [[ -n "$_hf" ]]; then
+        _zmd[type.finding.handed.description]="a record you were shown that is wrong for what you make of it, and the kind that must change for it"
+        _zmd[type.finding.handed.raise_when]="never" _zmd[type.finding.handed.fields]="about fix" _zmd[type.finding.handed.calls]="main"
+    fi
     return 0
 }
 

@@ -66,13 +66,14 @@ _ia_hold() {
               elif $o.state != "holds" then .hard += ["line \($o.line): \($o.id) is answered \($o.state): a requirement or limit the change meets is holds; one it does not is a finding of yours about it"]
               else .held[$o.id] = true
                 | if any(($doc.answers // [])[]; .id == $o.id and .of == $o.of and .after == $o.after and .state == "holds") then . else .ops += [$o] end end
+            # A problem with a record shown: judged by the shared reader (ADR-067 §5).
+            elif $o.op == "new" and $o.fields.type == "handed" then .ops += [$o]
             elif $o.op == "new" then
               ($o.fields.type // "") as $t | ($o.fields.quote // "") as $q
               | ($am.itx // []) as $it
               # The one requirement or limit it is about (audit A2), and the one kind to fix.
               | ($o | f_about[0] // "") as $ab | ($o.fields.fix // "") as $fx
-              | if $t == "" then .hard += ["line \($o.line): \($o.code) is of type none: a finding of yours is unmet, broken-limit, unasked or question"]
-                elif $q == "" then .hard += ["line \($o.line): \($o.code) has no quote: \(if $t == "question" then $qq else $qu end)"]
+              | if $q == "" then .hard += ["line \($o.line): \($o.code) has no quote: \(if $t == "question" then $qq else $qu end)"]
                 elif ($t | IN("unasked", "question")) and $ab != "" then .hard += ["line \($o.line): \($o.code) is \($t) and about \($ab): \(if $t == "unasked" then "an unasked part is about no requirement" else "a question is about the issue'"'"'s words: name the requirement in its text" end), with no about: line"]
                 elif $t != "unasked" and $t != "question" and ($shown | length) == 0 and ($ab != "" or $t == "broken-limit") then .hard += ["line \($o.line): \($o.code) is about \(if $ab == "" then "a limit" else $ab end): no requirement or limit was shown to you, so a finding is about the issue itself, with no about: line"]
                 elif $t != "unasked" and $t != "question" and ($shown | length) > 0 and ($shown | index($ab)) == null then .hard += ["line \($o.line): \($o.code) is about \(if $ab == "" then "nothing" else $ab end): a finding is about one requirement or limit shown to you: about: <its id>"]

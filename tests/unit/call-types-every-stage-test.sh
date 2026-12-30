@@ -16,6 +16,9 @@
 #     not shown, and may not write, a check's or the repository check's types,
 #     nor one only its code writes; its check writes missing; its repository
 #     check already-true; a lens never writes a note (its code makes one)
+#     ...a type is checked against its own record's kind: a type of another
+#     kind the call writes is refused on a finding; and no type is assumed:
+#     a finding with none is refused, named with the types its call writes
 # CT3 [change] the refusal is the take's own, every stage the same: a reply
 #     whose finding has a type its call does not write costs only that line,
 #     asked about with the types the call does write
@@ -24,11 +27,12 @@
 #     without a quote, never judges the type itself: what it keeps keeps the
 #     type the reply wrote (or one only the stage's code writes), and nothing
 #     it refuses says the record is of another type
-# CT5 [change] design, build and test-author raise a problem with a record they
-#     were shown in one form: a finding of type handed, shown to their main
-#     call, taken by its real hold when it is about a record and names a kind
-#     the stage does not make, and refused when about nothing or naming one
-#     it makes
+# CT5 [change] every stage that raises findings raises a problem with a record
+#     it was shown in one form the engine gives it: a finding of type handed,
+#     shown to its main call and judged once by the shared reader, taken when
+#     about a record the call was shown and naming a kind the stage does not
+#     make, refused when about a record it was not shown, naming one it makes,
+#     or about nothing; its own hold takes what the reader took
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -71,14 +75,26 @@ _shown() {
         elif [[ "$_l" =~ ^\ \ -\ type\ ([a-z0-9-]+): && " $_cr " == *" $_k "* ]]; then printf '%s.%s\n' "$_k" "${BASH_REMATCH[1]}"; fi
     done <<< "$_p"
 }
-# _refused <stage> <call> <kind> <type> — the shared take's refusal of a new
-# record of that type written by the call ("" when taken).
+# Each kind's first state, from its rules, for a new record of it.
+declare -A INIT=(); for _f in "${ZB_REC_RULES_FILES[@]}"; do INIT[$(basename "$_f" .json)]="$(jq -r '.initial // empty' "$_f")"; done
+# _refused <stage> <call> <kind> [type] — the shared take's refusal of a new
+# record of that type (none when not given) written by the call, read off the
+# reply by the shared reader ("" when taken).
 _refused() {
-    local _p="" _n=0 _ops
-    _ops="[{\"op\":\"new\",\"kind\":\"$3\",\"code\":\"XXTYPE\",\"text\":\"a claim\",\"line\":4,\"fields\":{\"type\":\"$4\"}}]"
-    ZBUILD_ROUTE_CALL="$2" zb_rec_call_types_hold _p _n "$_ops" "$1"
+    local _p="" _n=0 _ops="" _rp="" _px _m _cr="" _rf="$TEST_TEMP_DIR/refused/$1-output.json" _msg
+    _inputs_stage_manifest_v _m "$1" "$REPO_ROOT/plugins"; zb_manifest_records_v _cr "$_m" creates
+    _px="$(awk '/^id_prefix:/ { gsub(/"/, "", $2); print $2; exit }' "$_m")"; _cr="${_cr// /\",\"}"
+    mkdir -p "${_rf%/*}"; _msg="$(zb_rec_message engine "$1" "" "" "$_rf")"
+    export ZBUILD_ROUTE_CALL="$2"
+    zb_rec_reply_ops_v _ops _rp "$_rf" "$_msg" "{\"by\":\"$1\",\"prefix\":\"$_px\",\"creates\":[\"$_cr\"]}" \
+        "${_px}TYPE: ${INIT[$3]:-open} — a claim"$'\n'"kind: $3${4:+$'\n'type: $4}" > /dev/null
+    zb_rec_call_types_hold _p _n "$1"
+    TAKEN_TYPE="$(jq -r '.[0].fields.type // ""' <<< "$_ops" 2>/dev/null)"
     printf '%s' "$_p"
 }
+# _taken_type <stage> <call> <kind> — the type the shared reader gives a new
+# record of that kind that names none, and the refusal beside it.
+_taken_type() { _refused "$@" > "$TEST_TEMP_DIR/refused.txt"; printf '%s|%s' "$(cat "$TEST_TEMP_DIR/refused.txt")" "$TAKEN_TYPE"; }
 
 # ── CT1 ──────────────────────────────────────────────────────────────────────
 print_test_section "CT1: every stage, every call: a type shown is taken, one not shown refused"
@@ -120,6 +136,13 @@ assert_eq "[CT2] intake's check writes missing, its repository check already-tru
     "$([[ $'\n'"$_k"$'\n' == *$'\n'finding.missing$'\n'* ]] && echo yes || echo no)|$([[ $'\n'"$_k"$'\n' == *$'\n'finding.already-true$'\n'* ]] && echo yes || echo no)|$([[ $'\n'"$_rp"$'\n' == *$'\n'finding.already-true$'\n'* ]] && echo yes || echo no)|$([[ $'\n'"$_rp"$'\n' == *$'\n'finding.missing$'\n'* ]] && echo yes || echo no)"
 assert_eq "[CT2] a lens writes a finding, never a note" "|yes" \
     "$(_refused lens-correctness main finding finding)|$([[ -n "$(_refused lens-correctness main finding note)" ]] && echo yes || echo no)"
+assert_eq "[CT2] a type of another kind the call writes is refused on a finding" "yes" \
+    "$([[ "$(_refused build main finding step-work)" == *"is of type step-work, which you do not write here: a finding of yours here is of type handed"* ]] && echo yes || echo no)"
+assert_contains "[CT2] a finding with no type is refused, with the types its call writes" "$(_refused intake main finding)" \
+    "names no type: a finding of yours here is of type handed or question"
+assert_eq "[CT2] ...a record of a kind that takes no type from the reply is not" "" "$(_refused intake main requirement)"
+assert_eq "[CT2] ...a finding with no type, on a call that writes one type of finding, is of that type" "|own-check" \
+    "$(_taken_type build check finding)"
 
 # ── CT3 ──────────────────────────────────────────────────────────────────────
 print_test_section "CT3: the take refuses a type its call does not write, costing only its line"
@@ -130,7 +153,7 @@ _msg="$(zb_rec_message engine intake "" "" "$F")"
 _rc=0; ZBUILD_ROUTE_CALL=main zb_rec_reply_take "$F" "$_msg" '{"by":"intake","prefix":"RQ","creates":["requirement","finding"]}' _ask "write the requirements" "" > /dev/null 2>&1 || _rc=$?
 _asked="$(< "$ASKS")"
 assert_contains "[CT3] the writing call is asked again, told the type is not one it writes, and which it writes" "$_asked" \
-    "is of type missing, which you do not write here: a finding of yours here is of type question"
+    "is of type missing, which you do not write here: a finding of yours here is of type handed or question"
 assert_eq "[CT3] ...and no finding of type missing is written" "0" \
     "$( [[ -s "$F" ]] && jq '[.records[]? | select(.fields.type == "missing")] | length' "$F" || echo 0)"
 
@@ -145,7 +168,7 @@ _holds_v() {
         elif [[ -n "$_in" && "$_l" =~ ^[^\ #] ]]; then _in=""; fi
     done < "$2"
 }
-_bad=""; _held=0
+_bad=""; _held=0; _writing=(); : > "$TEST_TEMP_DIR/kept"
 for _s in "${STAGES[@]}"; do
     _m=""; _inputs_stage_manifest_v _m "$_s" "$REPO_ROOT/plugins"
     _cl=""; manifest_calls_v _cl "$_m"; [[ -n "$_cl" ]] || continue
@@ -166,48 +189,70 @@ for _s in "${STAGES[@]}"; do
             while IFS=. read -r _k _t; do
                 [[ -n "$_t" ]] || continue
                 _oth=""; for _key in "${!_d[@]}"; do [[ "$_key" =~ ^type\.$_k\.([a-z0-9-]+)\.description$ && "${BASH_REMATCH[1]}" != "$_t" ]] && _oth+="${_oth:+|}${BASH_REMATCH[1]}"; done
-                for _q in ',"quote":"code: a.sh | x"' ''; do
-                    _ops="[{\"op\":\"new\",\"kind\":\"$_k\",\"code\":\"XXTYPE\",\"text\":\"a claim — ACCEPTED IF: it holds\",\"line\":4,\"fields\":{\"type\":\"$_t\",\"about\":\"XXREF-1\",\"fix\":\"$_fx\"$_q}}]"
+                for _q in ',"quote":"code: a.sh | x"' ',"quote":"issue: a claim"' ''; do
+                    _ops="[{\"op\":\"new\",\"kind\":\"$_k\",\"code\":\"XXTYPE\",\"text\":\"one reading, or another; ASSUMED: one reading — ACCEPTED IF: it holds\",\"line\":4,\"fields\":{\"type\":\"$_t\",\"about\":\"XXREF-1\",\"fix\":\"$_fx\",\"severity\":\"high\",\"introduced\":true,\"outcome\":\"no case of it happens\",\"trigger\":\"a real run\",\"confirm_by\":\"run it\",\"check\":\"$_c\",\"step\":\"DSSTEP-1\"$_q}}]"
                     _ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
                     "${_h#* }" "$_ops" > /dev/null 2>&1 || { echo "$_s $_c: $_k.$_t: its hold could not read it"; continue; }
                     _kt="$(jq -r '.[] | select(.line == 4 and .op == "new") | .fields.type // ""' <<< "$_ZB_REC_HOLD_OPS" 2>/dev/null)"
-                    _code=1; while IFS=' ' read -r _cc _; do zb_call_type_ok "$_s" "$_k" "$_kt" "$_cc" && _code=""; done <<< "$_cl"
+                    _code=1; while IFS=' ' read -r _cc _; do [[ -n "$_cc" ]] && zb_call_type_ok "$_s" "$_k" "$_kt" "$_cc" && _code=""; done <<< "$_cl"
+                    [[ -n "$_kt" ]] && echo "$_s $_c $_k.$_t" >> "$TEST_TEMP_DIR/kept"
                     [[ -z "$_kt" || "$_kt" == "$_t" || -n "$_code" ]] || echo "$_s $_c: $_k.$_t${_q:+ quoted} is kept as $_kt"
                     [[ -n "$_oth" ]] && grep -E "(line 4|XXTYPE).* is (a |an |of type )?($_oth)([^a-z-]|\$)" <<< "$_ZB_REC_HOLD_HARD"$'\n'"$_ZB_REC_HOLD_SOFT" | sed "s/^/$_s $_c: $_k.$_t: /"
                 done
             done <<< "$_sh"
             exit 0
         )"$'\n'
-        (( ++_held ))
+        (( ++_held )); [[ "$_c" == check || "$_c" == coverage ]] || _writing+=("$_s $_c")
     done <<< "$_cl"
     unset _d
 done
 assert_eq "[CT4] every call names its hold, and none judges the type the reply wrote" "" "$(grep -v '^$' <<< "$_bad")"
 assert_eq "[CT4] ...over every call of every stage that makes model calls" "yes" "$( (( _held >= 20 )) && echo yes || echo no)"
+# A hold that refuses a record for another reason never shows what it does to
+# the type: the records above are whole enough that every writing call's hold
+# keeps some (a check call takes only statuses on what it was shown).
+_unkept=""; for _cc in "${_writing[@]}"; do grep -q "^$_cc " "$TEST_TEMP_DIR/kept" 2>/dev/null || _unkept+=" $_cc"; done
+assert_eq "[CT4] ...each writing call's hold keeps records, so what it does to their type is seen" "" "${_unkept# }"
+assert_eq "[CT4] ...most records of the types those calls write are kept" "yes" "$( (( $(sort -u "$TEST_TEMP_DIR/kept" 2>/dev/null | wc -l) >= 40 )) && echo yes || echo no)"
 
 # ── CT5 ──────────────────────────────────────────────────────────────────────
 print_test_section "CT5: one form for a problem with a record shown"
-_got=""
-for _s in design build test-author; do
+D5="$TEST_TEMP_DIR/ct5"; mkdir -p "$D5"
+_dp="" _rq=""
+zb_rec_new_v _dp "$D5/design-output.json" design design-part DSFLAG "read the flag once" '{"type": "decision"}' > /dev/null
+zb_rec_new_v _rq "$D5/intake-output.json" intake requirement RQFLAG "add a --flag option" '{"source": ["HYTEXT-1:2"]}' > /dev/null
+_got="" _want="" _n5=0
+for _s in "${STAGES[@]}"; do
     _m=""; _inputs_stage_manifest_v _m "$_s" "$REPO_ROOT/plugins"
+    _cl=""; manifest_calls_v _cl "$_m"; _cr=""; zb_manifest_records_v _cr "$_m" creates
+    [[ -n "$_cl" && " $_cr " == *" finding "* ]] || continue
+    (( ++_n5 ))
     _hl=""; _holds_v _hl "$_m"; _h="$(awk '$1 == "main" { print $2, $3 }' <<< "$_hl")"
-    _cr=""; zb_manifest_records_v _cr "$_m" creates
+    _px="$(awk '/^id_prefix:/ { gsub(/"/, "", $2); print $2; exit }' "$_m")"
     _fx=""; for _k in design-part requirement change test; do [[ " $_cr " == *" $_k "* ]] || { _fx="$_k"; break; }; done
+    _id="$_dp"; _of="$D5/design-output.json"; [[ "$_s" == design ]] && { _id="$_rq"; _of="$D5/intake-output.json"; }
+    _own="$D5/$_s/$_s-output.json"; mkdir -p "${_own%/*}"
+    _msg="$(zb_rec_message engine "$_s" "$_id" "" "$_own" "$_of")"
+    _st="{\"by\":\"$_s\",\"prefix\":\"$_px\",\"creates\":[\"${_cr// /\",\"}\"]}"
     _sh="$(_shown "$_s" main)"
-    _got+="$_s:$([[ $'\n'"$_sh"$'\n' == *$'\n'finding.handed$'\n'* ]] && printf shown || printf hidden)"
-    _got+="$(
+    _row="$_s:$([[ $'\n'"$_sh"$'\n' == *$'\n'finding.handed$'\n'* ]] && printf shown || printf hidden)"
+    _row+="$(
         set +u; cd "$TEST_TEMP_DIR" || exit 1
         # shellcheck disable=SC1090
         source "$REPO_ROOT/${_h% *}"; export ZBUILD_ROUTE_CALL=main ZBUILD_CURRENT_STAGE="$_s"
-        for _f in "\"about\":\"XXREF-1\",\"fix\":\"$_fx\"" "\"about\":\"XXREF-1\",\"fix\":\"${_cr%% *}\"" "\"fix\":\"$_fx\""; do
+        for _f in "about: $_id"$'\n'"fix: $_fx" "about: ZZNOPE-99"$'\n'"fix: $_fx" "about: $_id"$'\n'"fix: ${_cr%% *}" "fix: $_fx"; do
+            _o="" _p=""
+            zb_rec_reply_ops_v _o _p "$_own" "$_msg" "$_st" "${_px}HAND: open — it is wrong — ACCEPTED IF: it is right"$'\n'"kind: finding"$'\n'"type: handed"$'\n'"$_f"
+            if [[ "$_p" == *"line "* ]]; then printf '|refused'; continue; fi
             _ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
-            "${_h#* }" "[{\"op\":\"new\",\"kind\":\"finding\",\"code\":\"XXHAND\",\"text\":\"it is wrong — ACCEPTED IF: it is right\",\"line\":4,\"fields\":{\"type\":\"handed\",$_f}}]" > /dev/null 2>&1
-            printf '|%s' "$(jq -r '[.[] | select(.line == 4) | .fields.type] | first // "refused"' <<< "$_ZB_REC_HOLD_OPS" 2>/dev/null)"
+            "${_h#* }" "$_o" > /dev/null 2>&1
+            printf '|%s' "$(jq -r '[.[] | select(.op == "new") | .fields.type] | first // "refused by its hold"' <<< "$_ZB_REC_HOLD_OPS" 2>/dev/null)"
         done
-    ) "
+    )"
+    _got+="$_row "; _want+="$_s:shown|handed|refused|refused|refused "
 done
-assert_eq "[CT5] handed is shown; about a record naming another's kind is taken; its own kind or no about refused" \
-    "design:shown|handed|refused|refused build:shown|handed|refused|refused test-author:shown|handed|refused|refused " "$_got"
+assert_eq "[CT5] every stage that raises findings: handed shown, taken about a record shown, refused otherwise" "$_want" "$_got"
+assert_eq "[CT5] ...over every such stage (the lenses, issue-acceptance, intake, design, build, test-author)" "yes" "$( (( _n5 >= 13 )) && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results

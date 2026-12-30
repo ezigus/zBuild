@@ -130,10 +130,12 @@ def rec_fields: rec_quote as $q | (.fields | objects) | if $q == "" then del(.qu
 ZB_REC_JQ="$ZB_REC_LASTMOVE_JQ$ZB_REC_NAMES_JQ$ZB_REC_SAID_JQ"'def f_about: [.fields.about | strings | select(. != "")];
 def f_kinds: [.fields.fix | strings | splits(" +") | select(. != "")];
 # A problem with a record the stage was shown (type handed), judged by what it
-# says, one rule for every stage: about a record, naming a kind the stage does
-# not make (" <kinds> "). Its problem, or null.
-def rec_handed_bad($own): [f_kinds[] | select(. as $k | $own | contains(" \($k) "))] as $m
-  | if (f_about[0] // "") == "" then "\(.code) is about nothing: about: <the id of the record it is about>"
+# says, one rule for every stage, in the shared reader: about a record the call
+# was shown ($shown, or its own, $mine: id -> its record), naming a kind the
+# stage does not make (" <kinds> "). Its problem, or null.
+def rec_handed_bad($own; $shown; $mine): [f_kinds[] | select(. as $k | $own | contains(" \($k) "))] as $m | (f_about[0] // "") as $a
+  | if $a == "" then "\(.code) is about nothing: about: <the id of the record it is about>"
+    elif $shown[$a] == null and $mine[$a] == null then "\(.code) is about \($a), which you were not shown: about: <the id of a record you were shown>"
     elif (f_kinds | length) == 0 then "\(.code) names no kind to change: fix: <the kind that must change>"
     elif ($m | length) > 0 then "\(.code) names \($m | join(", ")), a kind you make: fix your own records yourself, and name on fix: the kind that must change"
     else null end;

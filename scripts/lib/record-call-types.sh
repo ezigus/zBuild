@@ -59,6 +59,20 @@ zb_call_types_list_v() {
     return 0
 }
 
+# zb_call_sole_types_v <var> <by> — JSON {kind: type} of each kind the call
+# (ZBUILD_ROUTE_CALL) writes in one type only: a record of it that names no
+# type is of that one, nothing assumed; with more than one it is refused.
+zb_call_sole_types_v() {
+    local -n _zcs="$1"; local _k _al _j=""; _zcs="{}"
+    [[ -n "$2" ]] || return 0
+    _zb_ct_load "$2"
+    for _k in ${_ZB_CT[$2|kinds]}; do
+        zb_call_types_list_v _al "$2" "$_k" "${ZBUILD_ROUTE_CALL:-main}"
+        [[ -n "$_al" && "$_al" != *[\ ,]* ]] && _j+="${_j:+,}\"$_k\":\"$_al\""
+    done
+    _zcs="{$_j}"
+}
+
 # zb_call_types_text_v <var> <text> <by> <call> — <text> (Records) without the
 # lines that describe a type of <by>'s that <call> does not write. As it is
 # when no type of <by>'s names its calls: no work then.
@@ -77,29 +91,22 @@ zb_call_types_text_v() {
     _zctt="$_out"
 }
 
-# zb_rec_call_types_hold <probs-var> <n-var> <ops> <by> — a new record whose
-# type the reply gives and the call (ZBUILD_ROUTE_CALL) does not write costs
-# its line: a problem on it, named with the types the call writes, and <n-var>
-# set to 1. No process unless the reply names a type the call writes under no
-# kind; then one jq finds each record that does.
+# zb_rec_call_types_hold <probs-var> <n-var> <by> — each new record the reader
+# read (_ZB_REC_REPLY_NEWT) whose type its call (ZBUILD_ROUTE_CALL) does not
+# write for its own kind costs its line: a problem on it, named with the types
+# the call writes, and <n-var> set to 1. No type is assumed: a finding with
+# none is refused the same way. No process of its own.
 zb_rec_call_types_hold() {
-    local -n _zcp="$1" _zcn="$2"; local _ops="$3" _by="$4" _c="${ZBUILD_ROUTE_CALL:-main}" _r _t _k _ok _l _cd _al _w
-    [[ "$_ops" == *'"type":"'* ]] || return 0
+    local -n _zcp="$1" _zcn="$2"; local _by="$3" _c="${ZBUILD_ROUTE_CALL:-main}" _e _l _cd _k _t _f _al _w
+    [[ -n "${_ZB_REC_REPLY_NEWT:-}" ]] || return 0
     _zb_ct_load "$_by"
-    _r="$_ops" _ok=1
-    while [[ "$_r" == *'"type":"'* && -n "$_ok" ]]; do
-        _r="${_r#*'"type":"'}"; _t="${_r%%\"*}"; _ok=""
-        for _k in ${_ZB_CT[$_by|kinds]}; do zb_call_type_ok "$_by" "$_k" "$_t" "$_c" && { _ok=1; break; }; done
-    done
-    [[ -n "$_ok" ]] && return 0
-    _r="$(jq -r '.[] | select(.op == "new" and (.fields.type | type) == "string")
-        | [(.line // "?" | tostring), (.code // .id // ""), (.kind // ""), .fields.type] | map(tostring | gsub("[\n\u001f]"; " ")) | join("\u001f")' <<< "$_ops" 2>/dev/null)" || return 0
-    while IFS=$'\x1f' read -r _l _cd _k _t; do
-        [[ -n "$_l" ]] || continue
-        zb_call_type_ok "$_by" "$_k" "$_t" "$_c" && continue
+    while IFS=$'\x1f' read -r -d $'\x1e' _l _cd _k _t _f; do
+        if [[ -z "$_t" ]]; then [[ -n "$_f" ]] || continue
+        else zb_call_type_ok "$_by" "$_k" "$_t" "$_c" && continue; fi
         zb_call_types_list_v _al "$_by" "$_k" "$_c"
         if [[ -n "$_al" ]]; then _w="a $_k of yours here is of type $_al"; else _w="you write no $_k with a type here"; fi
-        _zcp+="${_zcp:+$'\n'}line $_l: $_cd is of type $_t, which you do not write here: $_w"; _zcn=1
-    done <<< "$_r"
+        if [[ -z "$_t" ]]; then _e="names no type"; else _e="is of type $_t, which you do not write here"; fi
+        _zcp+="${_zcp:+$'\n'}line $_l: $_cd $_e: $_w"; _zcn=1
+    done <<< "$_ZB_REC_REPLY_NEWT"$'\x1e'
     return 0
 }

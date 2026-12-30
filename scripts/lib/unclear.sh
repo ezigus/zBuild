@@ -51,6 +51,7 @@ zb_question_record_rules_v() {
 silence, and do not leave it undecided. Write a question, a record of its own:
 ${2}ASKQ: open — <the readings you see>; ASSUMED: <the reading you act on>
 kind: finding
+type: question
 $_qq
 The quote is the issue's own words: it is checked against the issue. Pick one
 reading and act on it: work as if it were the answer. A question is about what

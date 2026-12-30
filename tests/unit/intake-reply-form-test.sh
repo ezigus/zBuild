@@ -65,7 +65,8 @@
 #              one not in its words (asked again once, then kept); a reworded
 #              requirement is held the same; and once a labelled sentence is
 #              read the run stops whatever else the reply got wrong, asking
-#              nothing again
+#              nothing again; an item's own leading label (R1: ...) names no
+#              other item
 # IR8 [change] nothing builds or reads a list: the summary and what changed
 #              are drawn from the records; the stop word alone changes nothing
 set -uo pipefail
@@ -201,11 +202,11 @@ assert_eq "[IR4] new words for a held requirement are a change, its latest, the 
 
 # ── IR6 / IR7 ────────────────────────────────────────────────────────────────
 A6="$TEST_TEMP_DIR/a6"
-W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.')
+W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\ntype: question\nquote: Add a --flag option.')
 C=($'RQFLAG-1: removed — the check removes it\n\nRQASKQ-1: closed — not needed: the flag takes a number\n\nRQEXTR: open — Print its value when set.\nsource: HYTEXT-1:3'
    $'RQASKQ-1: closed — not needed: the flag takes a number')
 _r="$(_go "$A6")"
-assert_eq "[IR6] a question is a finding: intake fills its type, fix and about; the check closed it" "question|issue-text|HYTEXT-1|closed" \
+assert_eq "[IR6] a question is a finding of type question: intake fills its fix and about; the check closed it" "question|issue-text|HYTEXT-1|closed" \
     "$(_rec '.records[] | select(.id == "RQASKQ-1") | "\(.fields.type)|\(.fields.fix)|\(.fields.about)|\(.state)"' "$A6")"
 _itab() {   # <quote> — it_about over two current issue texts and a superseded one
     ( source "$REPO_ROOT/plugins/agent/intake/lib/reader.sh"
@@ -219,14 +220,14 @@ assert_eq "[IR7] a check that removes a requirement and makes one is asked again
     "$(_rec '.records[] | select(.id == "RQFLAG-1") | .state' "$A6")|$(_rec '.records[] | select(.id == "RQEXTR-1") | .state' "$A6")"
 assert_contains "[IR7] ...told the check never changes the list" "$(cat "$P")" "the check never changes the list"
 A6b="$TEST_TEMP_DIR/a6b"
-W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: words the issue never wrote')
+W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\ntype: question\nquote: words the issue never wrote')
 C=('LOOP_COMPLETE')
 _r="$(_go "$A6b")"
 # Decision: kept unchecked — the question is kept, marked unchecked, and noted.
 assert_eq "[IR6] a question whose quote is not the issue's words: asked again, then kept unchecked and noted; the requirement kept" "0||2|1|yes|RQFLAG-1" \
     "$_r|$(_asks 'Your job: list every requirement')|$(_rec '[.records[] | select(.kind == "finding")] | length' "$A6b")|$(grep -qF "RQASKQ's quote is not in the issue's words" "$TEST_TEMP_DIR/notes" && echo yes || echo no)|$(_rec '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$A6b")"
 A6c="$TEST_TEMP_DIR/a6c"
-W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.')
+W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\ntype: question\nquote: Add a --flag option.')
 C=('LOOP_COMPLETE')
 _go "$A6c" > /dev/null
 W=('RQASKQ-1: closed — not needed: the writer closes it' 'LOOP_COMPLETE')
@@ -242,7 +243,7 @@ assert_eq "[IR13] a requirement with a line the reader cannot use is left out, i
 
 # ── IR14 / IR15 ──────────────────────────────────────────────────────────────
 W=($'RQFLAG: open — Add a --flag option.\nsource: [1] HYTEXT-1:2')
-C=($'RQCKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.')
+C=($'RQCKQ: open — a number or a name; ASSUMED: a number\nkind: finding\ntype: question\nquote: Add a --flag option.')
 A14="$TEST_TEMP_DIR/a14"; _r="$(_go "$A14")"
 assert_contains "[IR14] the check is shown the question form, as its reader holds it" "$(_prompt 2)" "ASKQ: open — <the readings you see>; ASSUMED: <the reading you act on>"
 assert_eq "[IR14] a question the check writes as shown is kept, and intake goes on" "0||question|open" \
@@ -259,6 +260,8 @@ assert_eq "[IR16] a sentence naming an item label ends intake after one writing 
     "${_r%%|*}|$(cut -d'|' -f2 <<< "$_r")|$(_asks 'Your job: list every requirement')|$(_asks 'Your job: check the list')|${_r#*|*|}"
 assert_eq "[IR16] ...intake raises a finding for the issue's author: its words name the sentence and the label" "open|names-item|requirement|HYTEXT-1|$_why16" \
     "$(_rec '[.records[] | select(.fields.type == "names-item")][0] | "\(.state)|\(.fields.type)|\(.fields.fix)|\(.fields.about)|\(.text)"' "$A16")"
+assert_eq "[IR16] ...one finding, and nothing else of that reply is written" "1|0" \
+    "$(_rec '[.records[] | select(.fields.type == "names-item")] | length' "$A16")|$(_rec '[.records[] | select(.kind == "requirement")] | length' "$A16")"
 _au16="$( zb_records_makers_v ZBUILD_RECORDS_MAKERS "$REPO_ROOT/plugins" hydrate intake design; _a=""
     zb_records_author_v _a requirement HYTEXT-1; printf '%s' "$_a" )"
 assert_eq "[IR16] ...its fix is a kind only the author settles (flagged: needs you)" "1" "$_au16"
@@ -294,6 +297,12 @@ C=('LOOP_COMPLETE')
 _r="$(_go "$A17c"; printf '|%s' "${_INTAKE_REQ_LABELLED:-}")"
 assert_eq "[IR17] a labelled sentence beside another problem: the run stops at once, its finding raised, nothing asked again" "$_why16|open|1" \
     "${_r#*|*|}|$(_rec '[.records[] | select(.fields.type == "names-item")][0].state' "$A17c")|$(_asks 'Your job: list every requirement')"
+
+A17d="$TEST_TEMP_DIR/a17d"
+W=($'RQFLAG: open — R1: Add a --flag option.\nsource: HYTEXT-1:2'); C=('LOOP_COMPLETE')
+_r="$(_go "$A17d"; printf '|%s' "${_INTAKE_REQ_LABELLED:-}")"
+assert_eq "[IR17] an item copied with its own leading label names no other item: kept, the run goes on" "|0|1" \
+    "${_r#*|*|}|$(_rec '[.records[] | select(.fields.type == "names-item")] | length' "$A17d")|$(_rec '[.records[] | select(.kind == "requirement")] | length' "$A17d")"
 
 print_test_results
 exit $((FAIL > 0))

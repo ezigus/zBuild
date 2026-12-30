@@ -68,7 +68,7 @@ _design_view_v() {
 # areas and the SPECs it serves; the wiring its files (none for none); a check
 # it supersedes its path and tag. A question quotes the issue's words; design
 # fills its fix and about (the issue text holding its quote). A handed finding
-# is judged by rec_handed_bad. A part removed keeps its why.
+# is the shared reader's to judge (rec_handed_bad). A part removed keeps its why.
 _design_hold() {
     local out
     # A new part is numbered from design's own file only (audit F5): nothing in
@@ -106,8 +106,7 @@ _design_hold() {
             partbad($o.id; $o.after.fields) as $b
             | if $b != null then .hard += ["line \($o.line): \($b)"] else .ops += [$o] end
           elif $o.op == "new" and ($o | rec_isfinding) and $o.fields.type == "handed" then
-            ($o | rec_handed_bad(" design-part finding ")) as $b
-            | if $b != null then .hard += ["line \($o.line): \($b)"] else .ops += [$o] end
+            .ops += [$o]
           elif $o.op == "new" and ($o | rec_isfinding) then
             if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, \($qq)"]
             elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]

@@ -63,6 +63,7 @@ When a step is wrong, or cannot be done as written, say so as a finding about it
 and move its change record to not-mine:
 ${px}FIND: open — <what is wrong with the step, and why>
 kind: finding
+type: handed
 about: <the step's id>
 fix: design-part
 
@@ -93,7 +94,8 @@ _build_msg_v() {
 # _build_hold <ops> — build's rules on its reply (the take's hook). A change
 # record names a design step (step:), one record a step; its quote, when it
 # has one, the step check checks, whatever its words say (ADR-077 §9). A
-# finding of build's is a problem with a record it was shown (rec_handed_bad).
+# finding of build's is a problem with a record it was shown, judged by the
+# shared reader (rec_handed_bad).
 # Reads _BUILD_RECF and _BUILD_STEP_IDS (" <ids> ").
 _build_hold() {
     local out _rf="$_BUILD_RECF" l w
@@ -108,9 +110,6 @@ _build_hold() {
               elif $have[$s] != null then .hard += ["line \($o.line): step \($s) has your change record \($have[$s]): change it by its id"]
               elif .seen[$s] then .hard += ["line \($o.line): step \($s) has two change records in this reply: one a step"]
               else .seen[$s] = true | .ops += [$o | .fields.type = "step-work"] end
-          elif $o.op == "new" and ($o | rec_isfinding) then
-            ($o | rec_handed_bad(" change finding ")) as $b
-            | if $b != null then .hard += ["line \($o.line): \($b)"] else .ops += [$o | .fields.type //= "handed"] end
           else .ops += [$o] end) | holdout([.left | map(gsub("\n"; " ")) | join("\n")])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     while IFS=$'\x1f' read -r l w; do [[ -n "$l" ]] && zb_rec_hold_leave "$l" "line $l: $w"; done <<< "${_ZB_REC_HOLD_X[0]:-}"

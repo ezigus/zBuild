@@ -50,9 +50,9 @@ zb_rec_new_v _f1 "$BU" build finding BUCHCK "step DSSTEP-1 is not done" '{"type"
 WR='{"by":"build","prefix":"BU","creates":["finding","change"],"edits":true}'
 CK='{"by":"build","prefix":"BU","creates":["finding","change"],"closes":true}'
 _ops="" _probs=""
-_rd() {   # <stage> <reply> — the parser's ops and problems for build's file
-    local m; m="$(zb_rec_message engine build "$_c1 $_f1" "" "$BU")"
-    zb_rec_reply_ops_v _ops _probs "$BU" "$m" "$1" "$2"
+_rd() {   # <stage> <reply> — the parser's ops and problems for build's file, read as the call that closes (CK, build's check) or writes (WR)
+    local m c=main; m="$(zb_rec_message engine build "$_c1 $_f1" "" "$BU")"; [[ "$1" == *'"closes":true'* ]] && c=check
+    ZBUILD_ROUTE_CALL="$c" zb_rec_reply_ops_v _ops _probs "$BU" "$m" "$1" "$2"
 }
 
 print_test_section "W1: holds is the check's status"

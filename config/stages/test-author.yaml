@@ -42,11 +42,6 @@ records:
         fields: [about, fix, quote]
         quotes: [code-before]
         calls: [main]
-      handed:
-        description: "a record you were shown (a SPEC, another design part, a requirement) that is wrong for the tests it asks for, and the kind that must change for it"
-        raise_when: "never"
-        fields: [about, fix]
-        calls: [main]
     test:
       test-file:
         description: "one test file, the requirements it proves, and the digest of its content (it moves when the file changes)"

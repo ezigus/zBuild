@@ -22,7 +22,6 @@
 # item; the stop word is the engine's (read as the router reads it); an empty
 # reply is a problem. Anything else, an unknown id, a missed owed answer, or a
 # change the rules refuse is a problem, named by its line; asked again once (ADR-067 §5–§8).
-#
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
 [[ -n "${_ZB_RECORD_REPLY_LOADED:-}" ]] && return 0
@@ -239,7 +238,8 @@ def fieldval($kn; $key; $v0):
               elif $rules[$kn].fields[$f.key].lines == true then .ops[$i].fields[$f.key] = ((.ops[$i].fields[$f.key] // []) + $fv.v)
               else .ops[$i].fields[$f.key] = $fv.v end)
           | .ops[$i].kind = $kn | if isfinding($rules[$kn]) and $S.closes == true then .ops[$i].fields.raised = (.ops[$i].fields.check // "check") else . end end
-      | .ops[$i] |= ({op, kind, code, text, fields, line} + (if .state != $rules[$kn].initial then {to: .state} else {} end)) end)
+      | .ops[$i] |= ({op, kind, code, text, fields, line} + (if .state != $rules[$kn].initial then {to: .state} else {} end)) | if (.ops[$i].fields.type // "") == "" and $sole[$kn] != null then .ops[$i].fields.type = $sole[$kn] else . end
+      | if .ops[$i].fields.type == "handed" then (.ops[$i] | rec_handed_bad(" \($S.creates | join(" ")) "; $m.kinds // {}; $mine)) as $hb | if $hb == null then . else .probs += ["line \($o.line): \($hb)"] end else . end end)
 # A field of the stage'"'"'s own record, typed once its wrapped lines are joined; one owed a move (rejudge) takes anew a field its kind marks anew (#2660).
 | reduce range(0; .ops | length) as $i (.;
     .ops[$i] as $o
@@ -274,7 +274,7 @@ def fieldval($kn; $key; $v0):
 | (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
 | (.probs | map(if length > 200 then .[:199] + "…" else . end)) as $p
 | ($p | length) as $np
-| (.ops | tojson), "BY \($S.by)", ("LINES " + (.ops | map(.line | tostring) | join(" "))), ("ITEMS " + (.items | tojson)), ("QUOTES " + (.ops | zb_rec_quotes($mine; $m))), ("DUE " + (if .defer then "* " else "" end) + ((.due // []) | join(" "))), (if $np > 20 then $p[:20] + ["… and \($np - 20) more"] else $p end)[]
+| (.ops | tojson), "BY \($S.by)", ("LINES " + (.ops | map(.line | tostring) | join(" "))), ("ITEMS " + (.items | tojson)), ("QUOTES " + (.ops | zb_rec_quotes($mine; $m))), ("DUE " + (if .defer then "* " else "" end) + ((.due // []) | join(" "))), ("NEWT " + ([.ops[] | select(.op == "new" and (.kind | type) == "string") | [.line, .code, .kind, (.fields.type // ""), (if isfinding($rules[.kind]) then "f" else "" end)] | map(tostring | gsub("[\n\u001f\u001e]"; " ")) | join("\u001f")] | join("\u001e"))), (if $np > 20 then $p[:20] + ["… and \($np - 20) more"] else $p end)[]
     end
   end'
 
@@ -290,7 +290,7 @@ _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""; _ZB_REC_REPLY_ITEMS="[]"; _ZB_REC_R
 zb_rec_reply_ops_v() {
     local -n _zro_ops="$1" _zro_probs="$2"
     local _file="$3" _raw=/dev/null _absent=true _res _rest
-    _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_ITEMS="[]"; _ZB_REC_REPLY_QUOTES=""; _ZB_REC_REPLY_DUE=""; _ZB_REC_REPLY_DEFER=""; _ZB_REC_REPLY_BY=""; _ZB_REC_LIB_RC=2
+    _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_ITEMS="[]"; _ZB_REC_REPLY_QUOTES=""; _ZB_REC_REPLY_DUE=""; _ZB_REC_REPLY_DEFER=""; _ZB_REC_REPLY_BY=""; _ZB_REC_REPLY_NEWT=""; _ZB_REC_LIB_RC=2
     [[ -d "$_file" ]] && { _zro_probs="$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; }
     [[ -L "$_file" ]] && { _zro_probs="$_file is not a records file (it is a link: a records file is a plain file): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
     [[ -e "$_file" && ! -f "$_file" ]] && { _zro_probs="$_file is not a plain file: move it aside, then $_ZB_REC_FIX"; return 2; }
@@ -299,10 +299,10 @@ zb_rec_reply_ops_v() {
         [[ -s "$_file" ]] || { _zro_probs="$_file is not a records file (it is empty): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
         _raw="$_file"; _absent=false
     fi
-    local -a _rf=("${ZB_REC_RULES_FILES[@]}"); local _fk=""; zb_run_fix_kinds_v _fk
+    local -a _rf=("${ZB_REC_RULES_FILES[@]}"); local _fk="" _sole="{}"; zb_run_fix_kinds_v _fk; [[ "$5" =~ \"by\":\"([a-z0-9-]+)\" ]] && zb_call_sole_types_v _sole "${BASH_REMATCH[1]}"
     [[ -f "${_rf[0]:-}" ]] || { _zro_probs="no record rules in $_ZB_REC_RULES"; _ZB_REC_LIB_RC=3; return 2; }
     _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -r -c --rawfile zbraw "$_raw" --argjson absent "$_absent" --rawfile mraw /dev/fd/4 --arg st "$5" --arg fixk "$_fk" \
-        --arg by "" --arg run "" --argjson try 0 --arg stamp "" --rawfile zbreply /dev/fd/3 \
+        --arg by "" --arg run "" --argjson try 0 --arg stamp "" --argjson sole "$_sole" --rawfile zbreply /dev/fd/3 \
         "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_OWED_JQ $_ZB_REC_QUOTES_JQ $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
         || { _zro_probs="jq: ${_res//$'\n'/ }"; _ZB_REC_LIB_RC=3; return 2; }
     case "$_res" in
@@ -318,7 +318,7 @@ zb_rec_reply_ops_v() {
     IFS= read -r _zro_ops <<< "$_res"
     _rest="${_res:${#_zro_ops}+1}"
     local _k _v
-    for _k in BY LINES ITEMS QUOTES DUE; do
+    for _k in BY LINES ITEMS QUOTES DUE NEWT; do
         IFS= read -r _v <<< "$_rest"; _rest="${_rest:${#_v}+1}"; printf -v "_ZB_REC_REPLY_$_k" '%s' "${_v#"$_k "}"
     done
     _zro_probs="$_rest"; _ZB_REC_REPLY_DEFER=""
@@ -423,7 +423,7 @@ zb_rec_reply_take() {
         # at least one more line.
         while (( ++_pass <= 25 )); do
             zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" "$_txt"; _n=$?
-            _by="$_ZB_REC_REPLY_BY"; (( _n == 2 )) || zb_rec_call_types_hold _probs _n "$_ops" "$_by"   # a type its call does not write (ADR-067 §5)
+            _by="$_ZB_REC_REPLY_BY"; (( _n == 2 )) || zb_rec_call_types_hold _probs _n "$_by"   # a type its call does not write (ADR-067 §5)
             (( _n == 2 )) && { _zb_rec_take_fail "$_probs; the model is not asked again"; return 3; }
             if (( _n == 1 )) && [[ "$_probs" == *"line "[0-9]* ]]; then
                 _zb_rec_take_blank_step; case $? in 0) continue ;; 2) return 3 ;; esac

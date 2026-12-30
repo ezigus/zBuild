@@ -76,11 +76,6 @@ records:
         fields: [about, fix, quote, issue?]
         quotes: [issue]
         calls: [main]
-      handed:
-        description: "a record you were shown (a requirement, a test) that is wrong for the parts it asks for, and the kind that must change for it"
-        raise_when: "never"
-        fields: [about, fix]
-        calls: [main]
 
 config:
   tier_default: T2

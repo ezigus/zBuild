@@ -68,7 +68,7 @@ ZBUILD_RUN_ID=intake-repo-check-3 _run
 assert_eq "[IC28] raised again but refused on both asks: the earlier question is not closed (no false reason)" "2|1" "$(_calls)|$(_qs)"
 
 _setup ic28d
-_intake_reply $'RQAMBG: open — the rule could be the event\'s or the skip\'s; ASSUMED: the event\'s\nkind: finding\nquote: See ADR-069 §9 for the rule.'
+_intake_reply $'RQAMBG: open — the rule could be the event\'s or the skip\'s; ASSUMED: the event\'s\nkind: finding\ntype: question\nquote: See ADR-069 §9 for the rule.'
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"$Q_CITE"
 _run
 assert_eq "[IC28] intake's own question quoting the same words does not swallow it: both stand" "2|1" \
