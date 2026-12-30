@@ -218,11 +218,12 @@ _reset_logs() {
 }
 
 # ── T1: happy path --patch (SPEC-1 through SPEC-9) ────────────────────────────
-# Given: no release issue yet, and checks that pass
+# Given: no release issue yet, checks that pass, and a claim that can be made: NO_GITHUB (set by
+# setup_test_env) would skip it, so it is cleared for this run; the claim is kept in the test's own store
 _reset_logs
 unset MOCK_PR_CHECKS_FAIL 2>/dev/null || true
 # When: ship prepares, merges and publishes
-ship_out="$(ZBUILD_RELEASE_LOCK_HELD=1 bash "$REPO_ROOT/scripts/release.sh" --ship --milestone "Initiative 1.1" 2>&1)" \
+ship_out="$(NO_GITHUB= ZBUILD_RELEASE_LOCK_HELD=1 bash "$REPO_ROOT/scripts/release.sh" --ship --milestone "Initiative 1.1" 2>&1)" \
     || { echo "$ship_out"; assert_fail "[SPEC-1] --ship exits 0"; exit 1; }
 # Then
 assert_pass "[SPEC-1] --ship flag recognized (exits 0, no 'Unknown release flag')"

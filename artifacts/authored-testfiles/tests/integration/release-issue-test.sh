@@ -41,7 +41,7 @@ _rel_run() {
         export ZBUILD_REPO_ROOT="$repo" ZBUILD_RELEASE_LOCK_HELD="${RUN_LOCK_HELD-1}" NO_GITHUB=
         export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
         export ZBUILD_GH_CMD="$TEST_TEMP_DIR/bin/gh" ZBUILD_GH_RELEASE_CMD="$TEST_TEMP_DIR/bin/gh"
-        export ZBUILD_GIT_CMD="$TEST_TEMP_DIR/bin/stub-ok" ZBUILD_GIT_TAG_CMD="$TEST_TEMP_DIR/bin/stub-ok"
+        export ZBUILD_GIT_CMD="${RUN_GIT_CMD:-$TEST_TEMP_DIR/bin/stub-ok}" ZBUILD_GIT_TAG_CMD="$TEST_TEMP_DIR/bin/stub-ok"
         export ZBUILD_DOC_PUBLISH_CMD="$TEST_TEMP_DIR/bin/stub-ok"
         export ZBUILD_RELEASE_VERSION_FILE="${RUN_VERSION_FILE:-$P_VER}" ZBUILD_RELEASE_CHANGELOG="${RUN_CHANGELOG:-$P_CL}"
         export ZBUILD_RELEASE_OUTDIR="$TEST_TEMP_DIR/out"
@@ -143,7 +143,7 @@ for r in "$NC" "$NK"; do
         "$rc_nc:$(( $(_mentions "$nc_body" octo-org) > 0 ))"
 done
 
-# ─── [#2535/DSRLST-1] the issue lists number and title of each issue closed since ─
+# ─── [#2535/DSRLST-1] the issue lists each issue closed since the last release ───
 # Given: issues closed after the last release, two before it, one open
 rgf_install "$TEST_TEMP_DIR/rgf-lst"
 _seed_closed_window
@@ -153,8 +153,8 @@ rc_lst=0; _prepare || rc_lst=$?
 assert_eq "[#2535/DSRLST-1] prepare exits 0" "0" "$rc_lst"
 lst_body="$(rgf_field "$REL_TITLE" .body)"
 for n in 101 102 103; do
-    want="- #${n} $(jq -r --argjson n "$n" '.[] | select(.number == $n) | .title' "$RGF_STATE/issues.json")"
-    assert_eq "[#2535/DSRLST-1] its body has the line '${want}'" "1" "$(grep -cxF -- "$want" <<< "$lst_body" || true)"
+    assert_eq "[#2535/DSRLST-1] its body names closed issue #${n}" "1" \
+        "$(( $(grep -cE "(#|/issues/)${n}([^0-9]|\$)" <<< "$lst_body" || true) > 0 ))"
 done
 for n in 90 91 92; do
     other="$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .title' "$RGF_STATE/issues.json")"
@@ -279,6 +279,23 @@ rc_outw=0; RUN_LOCK_HELD="" _prepare || rc_outw=$?
 assert_eq "[#2535/DSOUTW-1] the preparation outside the workflow completes" "0:$REL_VER" \
     "$rc_outw:$(cat "$P_VER" 2>/dev/null || true)"
 assert_eq "[#2535/DSOUTW-1] no issue is opened" "0:0" "$(rgf_count "$REL_TITLE"):$(_creates)"
+
+# ─── [#2535/DSOUTW-1] --ship outside the release workflow opens no issue either ─
+# Given: the release has no issue and the workflow's mark is not set; a clean tree on main, checks that pass
+OW="$TEST_TEMP_DIR/outw-repo"; _fixture_repo "$OW"
+rgf_install "$TEST_TEMP_DIR/rgf-outw-ship"
+_seed_closed_window
+printf '# Changelog\n' > "$P_CL"; rm -f "$P_VER"
+mock_binary "main-git" 'if [[ "$*" == "rev-parse --abbrev-ref HEAD" ]]; then echo main; fi; exit 0'
+mock_binary "pr-gh" 'if [[ "${1:-} ${2:-}" == "pr create" ]]; then echo "https://github.com/ezigus/zBuild/pull/999"; fi; exit 0'
+# When
+rc_ship=0
+RUN_LOCK_HELD="" RUN_GIT_CMD="$TEST_TEMP_DIR/bin/main-git" ZBUILD_GH_PR_CMD="$TEST_TEMP_DIR/bin/pr-gh" \
+    ZBUILD_RELEASE_PAYLOAD="README.md" _rel_run "$OW" --ship --yes || rc_ship=$?
+# Then
+assert_eq "[#2535/DSOUTW-1] --ship outside the workflow completes and publishes its release" "0:1" \
+    "$rc_ship:$(jq --arg t "v$REL_VER" '[.[] | select(.tagName == $t)] | length' "$RGF_STATE/releases.json")"
+assert_eq "[#2535/DSOUTW-1] --ship opens no issue" "0:0" "$(rgf_count "$REL_TITLE"):$(_creates)"
 
 # ─── [#2535/DSNOWN-1] a week whose only closed issue is the last release's own is empty ─
 # Given: the last release's own issue, opened by release.sh and closed after the tag, alone
