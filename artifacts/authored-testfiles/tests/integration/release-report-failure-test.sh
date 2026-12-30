@@ -183,6 +183,31 @@ assert_eq "[#2535/DSFIND-1] the report exits 0 and opens no second issue" "0:1:1
     "$rc_posf:$(rgf_count "$REL_TITLE"):$(jq 'length' "$RGF_STATE/issues.json")"
 assert_contains "[#2535/DSFIND-1] that issue gets the failure comment" "$(rgf_comments "$REL_TITLE")" "$RUN_LINK"
 
+# ─── [#2535/DSFIND-1] of several issues with the title, the oldest is used ─────
+# Given: two issues have the release's title, the older one closed
+rgf_install "$TEST_TEMP_DIR/rgf-two"
+rgf_seed 400 "$REL_TITLE" CLOSED "2026-01-05T00:00:00Z"
+rgf_seed 500 "$REL_TITLE" OPEN ""
+# When
+rc_two=0; _invoke_failure_script publish || rc_two=$?
+# Then
+assert_eq "[#2535/DSFIND-1] the report exits 0 and opens no third issue" "0:2" "$rc_two:$(jq 'length' "$RGF_STATE/issues.json")"
+assert_eq "[#2535/DSFIND-1] the oldest gets the comment, the newer none" "400:1 500:0" \
+    "$(jq -r '[.[] | "\(.number):\(.comments | length)"] | sort | join(" ")' "$RGF_STATE/issues.json")"
+
+# ─── [#2535/DSCLAM-1] a claim that cannot be made writes nothing ───────────────
+# Given: the release's issue exists and the claim's store cannot be written (not a folder)
+rgf_install "$TEST_TEMP_DIR/rgf-nomake"
+rc_nm_prep=0; rgf_prepare || rc_nm_prep=$?
+: > "$TEST_TEMP_DIR/not-a-folder"
+# When
+rc_nm=0; ZBUILD_CLAIM_STORE="$TEST_TEMP_DIR/not-a-folder" _invoke_failure_script publish || rc_nm=$?
+# Then
+assert_eq "[#2535/DSCLAM-1] the issue exists and the report exits 0" "0:1:0" "$rc_nm_prep:$(rgf_count "$REL_TITLE"):$rc_nm"
+assert_eq "[#2535/DSCLAM-1] no comment is added without a claim" "0" "$(rgf_field "$REL_TITLE" '.comments | length')"
+assert_contains_regex "[#2535/DSCLAM-1] the output says the claim was not made" \
+    "$(cat "$OUT" "$ERR" | tr '[:upper:]' '[:lower:]')" "(no[^.]*claim|claim[^.]*(not|fail|could))"
+
 # ─── [#2535/DSCLAM-1] a claimed release issue is not written ───────────────────
 # Given: another run holds the claim on the release's issue
 rgf_install "$TEST_TEMP_DIR/rgf-clam"
@@ -211,6 +236,82 @@ _invoke_failure_script publish || true
 assert_eq "[#2535/DSCLAR-1] the comment is written while the issue carries the claim" \
     "comment ${n_clar} claimed=yes" "$(rgf_writes)"
 assert_eq "[#2535/DSCLAR-1] the claim is gone afterwards" "no" "$(rgf_claimed "$n_clar")"
+
+# _config_fix <dir> <maintainer> — a fixture checkout whose config names that maintainer
+_config_fix() {
+    mkdir -p "$1/.zbuild"
+    git init -q "$1"
+    git -C "$1" -c user.email=t@t -c user.name=t commit -q --allow-empty -m fixture
+    local d; for d in scripts core config plugins; do ln -s "$REPO_ROOT/$d" "$1/$d"; done
+    printf '%s\n' "$REL_VER" > "$1/VERSION"
+    printf 'release:\n  maintainer: "%s"\n' "$2" > "$1/.zbuild/config.yaml"
+}
+_mention_count() { grep -cE "(^|[^A-Za-z0-9_\`])@$2([^A-Za-z0-9-]|\$)" <<< "$1" || true; }
+
+# ─── [#2535/DSMENT-1] a failure comment mentions the maintainer ───────────────
+# Given: the release's issue was opened by someone else and mentions nobody; no maintainer in config
+rgf_install "$TEST_TEMP_DIR/rgf-ment"
+rgf_seed 999 "$REL_TITLE" OPEN ""
+# When
+_invoke_failure_script publish || true
+# Then
+assert_eq "[#2535/DSMENT-1] with none configured the comment mentions the repository's owner" "1" \
+    "$(( $(_mention_count "$(rgf_comments "$REL_TITLE")" "$MAINT") > 0 ))"
+# Given: the same, with a configured maintainer who is not the owner
+_config_fix "$TEST_TEMP_DIR/ment-fix" hubot-jane
+rgf_install "$TEST_TEMP_DIR/rgf-ment-cf"
+rgf_seed 999 "$REL_TITLE" OPEN ""
+# When
+FIX="$TEST_TEMP_DIR/ment-fix" _invoke_failure_script publish || true
+# Then
+ment_cf="$(rgf_comments "$REL_TITLE")"
+assert_eq "[#2535/DSMENT-1] the comment mentions the configured maintainer, not the owner" "1:0" \
+    "$(( $(_mention_count "$ment_cf" hubot-jane) > 0 )):$(_mention_count "$ment_cf" "$MAINT")"
+
+# ─── [#2535/DSMENF-1] a failure is still reported when nobody can be named ────
+# Given: the release's issue exists and the configured maintainer is not a GitHub login
+_config_fix "$TEST_TEMP_DIR/menf-fix" "jane doe, @all"
+rgf_install "$TEST_TEMP_DIR/rgf-menf"
+rgf_seed 999 "$REL_TITLE" OPEN ""
+# When
+rc_menf=0; FIX="$TEST_TEMP_DIR/menf-fix" _invoke_failure_script publish || rc_menf=$?
+# Then
+menf="$(rgf_comments "$REL_TITLE")"
+assert_eq "[#2535/DSMENF-1] the report exits 0" "0" "$rc_menf"
+assert_contains "[#2535/DSMENF-1] the comment names the job" "$menf" "publish"
+assert_contains "[#2535/DSMENF-1] and links its run" "$menf" "$RUN_LINK"
+assert_eq "[#2535/DSMENF-1] it mentions nobody" "0" "$(grep -c '@' <<< "$menf" || true)"
+assert_contains_regex "[#2535/DSMENF-1] the run says why nobody was mentioned" \
+    "$(cat "$OUT" "$ERR" | tr '[:upper:]' '[:lower:]')" "maintainer"
+
+# ─── [#2535/DSCLSG-1] a release ended by TERM gives up its claim ──────────────
+# Given: the report holds the claim and is inside its comment, where the fake's hook waits
+rgf_install "$TEST_TEMP_DIR/rgf-clsg"
+rgf_seed 999 "$REL_TITLE" OPEN ""
+CLSG="$TEST_TEMP_DIR/clsg"; mkdir -p "$CLSG"
+mkfifo "$CLSG/ready" "$CLSG/hold" "$CLSG/out"
+cat > "$CLSG/hook.sh" <<HOOK
+echo writing > "$CLSG/ready"
+exec 3<> "$CLSG/hold"
+read -r -t 60 -u 3 _ || true
+HOOK
+exec 7<> "$CLSG/ready"
+set -m   # the run gets a process group of its own, as a cancelled job does
+{ RGF_ON_COMMENT="$CLSG/hook.sh" _invoke_failure_script publish; echo exited > "$CLSG/ready"; cat "$OUT" "$ERR"; } > "$CLSG/out" 2>&1 &
+clsg_pid=$!
+set +m
+exec 6< "$CLSG/out"
+clsg_state=""; read -r -t 60 -u 7 clsg_state || true
+clsg_before="$(rgf_claimed 999)"
+# When
+kill -TERM -- "-$clsg_pid" 2>/dev/null || true
+clsg_eof=0; read -r -t 60 -d '' -u 6 _ || clsg_eof=$?   # EOF once every process of the run is gone
+wait "$clsg_pid" 2>/dev/null || true
+exec 6<&- 7<&-
+# Then
+assert_eq "[#2535/DSCLSG-1] the run was writing, holding the claim" "writing:yes" "$clsg_state:$clsg_before"
+assert_eq "[#2535/DSCLSG-1] every process of the run ended" "1" "$clsg_eof"
+assert_eq "[#2535/DSCLSG-1] the issue no longer carries the claim label" "no" "$(rgf_claimed 999)"
 
 # ─── [#2535/DSNOLR-1] reporting creates no lock besides the release lock ───────
 # Given: no issue yet, so the report opens it too

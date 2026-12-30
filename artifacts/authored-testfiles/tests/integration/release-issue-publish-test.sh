@@ -204,28 +204,34 @@ assert_eq "[#2535/DSNOLP-1] publish exits 0" "0" "$rc_nolp"
 assert_eq "[#2535/DSNOLP-1] the only lock ref it creates, if any, is the release lock" "" "$(rgf_extra_locks)"
 
 # ─── [#2535/DSRFRP-1] a later failure comments on the issue prepare opened ────
-# Given: release.sh prepared the release in a job (GITHUB_ENV set); search does not show its issue yet
+# Given: release.sh prepared the release in a job (GITHUB_ENV set); an older issue of the same
+# title then appears, which a lookup by title would pick over the one prepare opened
 rgf_install "$TEST_TEMP_DIR/rgf-fak"
 _seed_closed_window
 FAK_ENV="$TEST_TEMP_DIR/fak-github-env"
 : > "$FAK_ENV"
-rc_fak_prep=0; GITHUB_ENV="$FAK_ENV" RGF_SEARCH_LAG=1 _prepare || rc_fak_prep=$?
+rc_fak_prep=0; GITHUB_ENV="$FAK_ENV" _prepare || rc_fak_prep=$?
+fak_n="$(rgf_field "$REL_TITLE" .number)"
+rgf_seed 50 "$REL_TITLE" OPEN ""
 # When: a later step of the job fails and reports, with what prepare put in GITHUB_ENV
 rc_fak=0
 (
     cd "$REPO_ROOT"
     unset NO_GITHUB
     while IFS= read -r _kv; do [[ "$_kv" == *=* ]] && export "${_kv?}"; done < "$FAK_ENV"
-    export ZBUILD_REPO_ROOT="$REPO_ROOT" ZBUILD_GH_CMD="$TEST_TEMP_DIR/bin/gh" RGF_SEARCH_LAG=1
+    export ZBUILD_REPO_ROOT="$REPO_ROOT" ZBUILD_GH_CMD="$TEST_TEMP_DIR/bin/gh"
     export ZBUILD_RELEASE_VERSION_FILE="$P_VER"
     export GITHUB_SERVER_URL="https://github.example" GITHUB_REPOSITORY="ezigus/zBuild" GITHUB_RUN_ID="4242"
     bash "$REPO_ROOT/scripts/release-report-failure.sh" publish
 ) > "$RUN_OUT" 2> "$RUN_ERR" || rc_fak=$?
 # Then
 assert_eq "[#2535/DSRFRP-1] prepare and the report exit 0" "0:0" "$rc_fak_prep:$rc_fak"
-assert_contains "[#2535/DSRFRP-1] the comment is on the issue prepare opened" "$(rgf_comments "$REL_TITLE")" "https://github.example/ezigus/zBuild/actions/runs/4242"
-assert_contains "[#2535/DSRFRP-1] the comment names the failed job" "$(rgf_comments "$REL_TITLE")" "publish"
-assert_eq "[#2535/DSRFRP-1] no second issue is opened" "1" "$(rgf_count "$REL_TITLE")"
+# _on <number> — that issue's comments
+_on() { jq -r --argjson n "$1" '.[] | select(.number == $n) | .comments[].body' "$RGF_STATE/issues.json"; }
+assert_contains "[#2535/DSRFRP-1] the comment is on the issue prepare opened" "$(_on "${fak_n:-0}")" "https://github.example/ezigus/zBuild/actions/runs/4242"
+assert_contains "[#2535/DSRFRP-1] the comment names the failed job" "$(_on "${fak_n:-0}")" "publish"
+assert_eq "[#2535/DSRFRP-1] the older issue of the title is not written" "" "$(_on 50)"
+assert_eq "[#2535/DSRFRP-1] no further issue is opened" "2" "$(rgf_count "$REL_TITLE")"
 
 # Cleanup — the fake and sandboxes live under $TEST_TEMP_DIR; nothing outside it changed.
 cleanup_test_env

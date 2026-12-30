@@ -177,6 +177,48 @@ assert_eq "[#2535/DSRLST-1] prepare exits 0 and the issue is opened" "0:1" "$rc_
 missing="$(rgf_field "$REL_TITLE" '.body // ""' | jq -Rrs '[scan("#([0-9]+)") | .[0] | tonumber] as $got | [range(300; 600)] - $got | length')"
 assert_eq "[#2535/DSRLST-1] the body names every closed issue by number" "0" "$missing"
 
+# ─── [#2535/DSRLST-1] a listed title mentions nobody ──────────────────────────
+# Given: closed issues whose titles spell an @mention plainly and as character references
+rgf_install "$TEST_TEMP_DIR/rgf-ment"
+rgf_seed 201 "thank @octo-user for the report" CLOSED "2026-07-05T10:00:00Z"
+rgf_seed 202 "decimal &#64;dec-user" CLOSED "2026-07-05T10:00:00Z"
+rgf_seed 203 "hex &#x40;hex-user" CLOSED "2026-07-05T10:00:00Z"
+rgf_seed 204 "named &commat;named-user" CLOSED "2026-07-05T10:00:00Z"
+# When
+rc_ment=0; _prepare || rc_ment=$?
+# Then
+ment_body="$(rgf_field "$REL_TITLE" '.body // ""')"
+assert_eq "[#2535/DSRLST-1] prepare exits 0 with such titles" "0" "$rc_ment"
+for n in 201 202 203 204; do
+    assert_eq "[#2535/DSRLST-1] the body lists #${n}" "1" "$(( $(grep -cE "#${n}([^0-9]|\$)" <<< "$ment_body" || true) > 0 ))"
+done
+assert_eq "[#2535/DSRLST-1] a plain @name in a title mentions nobody" "0" "$(_mentions "$ment_body" octo-user)"
+ment_seen="$(jq -Rrs 'gsub("`[^`\n]*`"; "")' <<< "$ment_body")"   # a code span shows a reference as typed
+for ref in '&#64;dec-user' '&#x40;hex-user' '&commat;named-user'; do
+    assert_eq "[#2535/DSRLST-1] the reference ${ref} is not left to render as a mention" "0" \
+        "$(grep -cF -- "$ref" <<< "$ment_seen" || true)"
+done
+
+# ─── [#2535/DSNTCF-1] a configured maintainer that is no login opens no issue ──
+# Given: the config names something GitHub could not have as a login
+BL="$TEST_TEMP_DIR/bl-repo"; _fixture_repo "$BL"
+printf 'release:\n  maintainer: "jane doe, @all"\n' > "$BL/.zbuild/config.yaml"
+rgf_install "$TEST_TEMP_DIR/rgf-badlogin"
+# When
+_prepare_in "$BL" || true
+# Then
+assert_eq "[#2535/DSNTCF-1] no issue is opened for a maintainer that is no login" "0:0" "$(rgf_count "$REL_TITLE"):$(_creates)"
+assert_contains "[#2535/DSNTCF-1] and the run says the maintainer is why" "$(_said)" "maintainer"
+
+# ─── [#2535/DSNTFD-1] an owner gh cannot name opens no issue ──────────────────
+# Given: no maintainer in config, no owner preset, and gh cannot say who owns the repository
+rgf_install "$TEST_TEMP_DIR/rgf-noowner"
+# When
+RGF_FAIL_REPO_VIEW=1 _prepare_in "$NC" || true
+# Then
+assert_eq "[#2535/DSNTFD-1] no issue is opened when the owner cannot be named" "0:0" "$(rgf_count "$REL_TITLE"):$(_creates)"
+assert_contains_regex "[#2535/DSNTFD-1] and the run says nobody could be named" "$(_said)" "(maintainer|owner)"
+
 # ─── [#2535/DSRRRN-1] a rerun of the same release reuses its issue ────────────
 # Given: the first prepare opened the issue, and more than 1000 newer issues followed
 rgf_install "$TEST_TEMP_DIR/rgf-rrn"
@@ -245,6 +287,37 @@ rgf_seed 500 "$REL_TITLE" OPEN ""
 rc_pose=0; _prepare || rc_pose=$?
 # Then
 assert_eq "prepare exits 0 and opens no second issue" "0:1:0" "$rc_pose:$(rgf_count "$REL_TITLE"):$(_creates)"
+
+# ─── [#2535/DSBODY-1] preparing writes the body of an issue someone else opened ─
+# Given: an issue of the release's name opened by someone else, mentioning nobody, listing nothing
+rgf_install "$TEST_TEMP_DIR/rgf-body"
+_seed_closed_window
+rgf_seed 500 "$REL_TITLE" OPEN ""
+# When
+rc_body=0; _prepare || rc_body=$?
+# Then
+body_now="$(rgf_field "$REL_TITLE" '.body // ""')"
+assert_eq "[#2535/DSBODY-1] its body mentions the maintainer" "0:1" "$rc_body:$(( $(_mentions "$body_now" "$MAINT") > 0 ))"
+for n in 101 102 103; do
+    assert_eq "[#2535/DSBODY-1] and lists closed issue #${n}" "1" \
+        "$(( $(grep -cE "#${n}([^0-9]|\$)" <<< "$body_now" || true) > 0 ))"
+done
+assert_eq "[#2535/DSBODY-1] no second issue is opened and nobody is assigned" "1:0:" \
+    "$(rgf_count "$REL_TITLE"):$(_creates):$(_assignees "$REL_TITLE")"
+
+# ─── [#2535/DSBODF-1] a body that cannot be written is said, and goes on ──────
+# Given: another run holds the claim on an existing issue of the release's name
+rgf_install "$TEST_TEMP_DIR/rgf-bodf"
+_seed_closed_window
+rgf_seed 500 "$REL_TITLE" OPEN ""
+rgf_claim_other 500 || true
+rm -f "$P_VER"
+# When
+rc_bodf=0; _prepare || rc_bodf=$?
+# Then
+assert_contains_regex "[#2535/DSBODF-1] the run says why nothing was written on the issue" "$(_said)" "$CLAIMED_SAID"
+assert_eq "[#2535/DSBODF-1] the body is unchanged" "" "$(rgf_field "$REL_TITLE" '.body')"
+assert_eq "[#2535/DSBODF-1] and the release is prepared" "0:$REL_VER" "$rc_bodf:$(cat "$P_VER" 2>/dev/null || true)"
 
 # ─── preparing holds no other lock while it opens the issue ──
 # Given: the fake records the lock refs held inside `issue create`
