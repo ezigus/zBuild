@@ -135,7 +135,7 @@ _irc_hold() {
                 | .qclaims += [$n | f_claim] | .qs += [$n | rec_raise($mq)] end
             elif $o.op == "new" then
               ($o.fields.type // "") as $t | ($o | f_about) as $ab
-              | if ($t | IN('"$_IRC_TYPES"') | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a requirement that does not hold is already-true, contradicts-adr or gone"]
+              | if $t == "" then .hard += ["line \($o.line): \($o.code) is of type none: a requirement that does not hold is already-true, contradicts-adr or gone"]
                 elif ($ab | length) != 1 or ($shown | index($ab[0])) == null then .hard += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement you were shown: about: <its id>"]
                 else .about[$ab[0]] = (.about[$ab[0]] // 0) + 1
                   | .quotes += [{line: $o.line, code: $o.code, type: $t, about: $ab[0], q: ($o.fields.quote // "")}]
@@ -269,7 +269,8 @@ _intake_repo_check() {
         # repository judged, not in the branch's own earlier work.
         local bdir=""; [[ -n "$base" ]] && { judge_base_dir_v bdir "$root" 2>/dev/null || bdir=""; }
         _IRC_REC="$file" _IRC_SHOWN="$owed" _IRC_REPO="${bdir:-$root}" _IRC_TEXTS="$texts"; _ZB_REC_HOLD_X=(); zb_quote_where repo="${bdir:-$root}"
-        _ZB_CHK_REC="$file" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD=_irc_hold _ZB_CHK_KNOCKED=0 _IRC_UNC="$unc"
+        local _h=""; zb_stage_hold_v _h intake repo || { _INTAKE_REPO_OUTCOME=misconfigured _INTAKE_REPO_REASON="this stage's file names no hold for the repository check"; return 1; }   # the hold its stage file names (ADR-054 §1)
+        _ZB_CHK_REC="$file" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD="$_h" _ZB_CHK_KNOCKED=0 _IRC_UNC="$unc"
         zb_rec_call_take "$file" "$msg" "{\"by\":\"intake\",\"prefix\":\"${_IREQ_PX:-RQ}\",\"creates\":[\"finding\"],\"closes\":true}" \
             zb_check_split_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
         case "$rc" in

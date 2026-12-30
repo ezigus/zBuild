@@ -108,7 +108,7 @@ BODY='## Required behavior
 - **R2.** Old items are dropped after a week.'
 _set_gh_mock "Tidy the report" "$BODY" 0
 REQS=$'RQRPT: open — The report lists every open item.\nsource: HYTEXT-1:3\n\nRQAGE: open — Old items are dropped after a week.\nsource: HYTEXT-1:4'
-Q=$'RQASKQ: open — a week since opened, or a week since last updated; ASSUMED: a week since last updated\nkind: finding\nquote: Old items are dropped after a week'
+Q=$'RQASKQ: open — a week since opened, or a week since last updated; ASSUMED: a week since last updated\nkind: finding\ntype: question\nquote: Old items are dropped after a week'
 # The question as intake keeps it: a finding under its own id (#2678).
 QR='UNCLEAR RQASKQ-1 | "Old items are dropped after a week" | a week since opened, or a week since last updated | ASSUMED: a week since last updated'
 
@@ -117,7 +117,7 @@ print_test_section "IU1/IU2: raised in the one form, kept in the result"
 WRITE_REPLY="$REQS"$'\n\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'
 _intake fresh
 assert_contains "[IU1] the writing call is told the question's record form" "$(_flat "$TEST_TEMP_DIR/write-1")" \
-    "RQASKQ: open — <the readings you see>; ASSUMED: <the reading you act on> kind: finding quote: issue: <the issue's words, as they are>"
+    "RQASKQ: open — <the readings you see>; ASSUMED: <the reading you act on> kind: finding type: question quote: issue: <the issue's words, as they are>"
 assert_contains "[IU1] ...and to act on the reading it picks" "$(_flat "$TEST_TEMP_DIR/write-1")" "Pick one reading and act on it"
 assert_eq "[IU2] intake passes" "pass" "$OUTCOME"
 assert_eq "[IU2] the question is in intake's records, open, under its own id" "$QR" "$(_unclear)"
@@ -127,7 +127,7 @@ assert_eq "[IU2] ...on the first answer" "1" "$WRITES"
 # ── IU3 / IU4 ────────────────────────────────────────────────────────────────
 print_test_section "IU3/IU4: a bad line is asked again"
 rm -f "$_RES"
-WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated\nkind: finding\nquote: Old items are dropped after a week'
+WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated\nkind: finding\ntype: question\nquote: Old items are dropped after a week'
 WRITE_REPLY_2="$REQS"$'\n\n'"$Q"
 _intake fresh
 assert_eq "[IU3] a question with no ASSUMED is asked again" "2" "$WRITES"
@@ -135,14 +135,14 @@ assert_contains "[IU3] ...saying it has no ASSUMED" "$(_flat "$TEST_TEMP_DIR/wri
 assert_eq "[IU3] ...and the good line of the second answer is kept" "$QR" "$(_unclear)"
 
 rm -f "$_RES"
-WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated; ASSUMED: last updated\nkind: finding\nquote: Stale items vanish'
+WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated; ASSUMED: last updated\nkind: finding\ntype: question\nquote: Stale items vanish'
 WRITE_REPLY_2="$REQS"$'\n\n'"$Q"
 _intake fresh
 assert_eq "[IU3] a quote not in the issue is asked again" "2" "$WRITES"
 assert_contains "[IU3] ...saying the words are not the issue's" "$(_flat "$TEST_TEMP_DIR/write-2")" "RQASKQ's quote is not in the issue's words: \"Stale items vanish\""
 
 rm -f "$_RES"
-WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated; ASSUMED: last updated\nkind: finding\nquote: Stale items vanish'
+WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated; ASSUMED: last updated\nkind: finding\ntype: question\nquote: Stale items vanish'
 WRITE_REPLY_2=""
 _intake fresh
 assert_eq "[IU4] still bad after the re-ask: the run is not stopped" "pass" "$OUTCOME"

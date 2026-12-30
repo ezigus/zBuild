@@ -77,6 +77,7 @@ files: none
 
 DSASKQ: open — a new comment, or the ADR-064 one?; ASSUMED: the ADR-064 one
 kind: finding
+type: question
 quote: The holder is in the run-status comment.'
 OK=$'RQHOLD-1: holds — covered by DSHOLD-1\n\nDSHOLD-1: holds — it holds'
 ANSWERED='DSASKQ-1: closed — the comment ADR-064 already posts and edits for every run'
@@ -130,7 +131,7 @@ assert_eq "[DU5] the same design: no call" "0" "$(_calls)"
 assert_eq "[DU5] ...the question stays retired" "closed" "${FX%%|*}"
 
 print_test_section "DU6: design's form rule"
-_q() { printf 'DSASKQ: open — %s\nkind: finding\nquote: %s' "$1" "$2"; }
+_q() { printf 'DSASKQ: open — %s\nkind: finding\ntype: question\nquote: %s' "$1" "$2"; }
 R6="$(zb_test_design "$TEST_TEMP_DIR/q1" "$(_q "a new one, or the ADR-064 one; ASSUMED: the ADR-064 one" "The holder is in the run-status comment.")")"
 assert_eq "[DU6] a question with its assumption, quoting the issue, is kept" "1" "$(jq '[.records[] | select(.fields.type == "question")] | length' "$R6")"
 R6="$(zb_test_design "$TEST_TEMP_DIR/q2" "$(_q "a new one, or the ADR-064 one" "The holder is in the run-status comment.")"$'\n\n'"$DESIGN")"

@@ -158,7 +158,8 @@ _run() {   # <case> <build reply> [reuse] — one build try; reuse keeps the cas
     [[ "${3:-}" == reuse ]] || { rm -rf "$AD"; mkdir -p "$AD"; }
     : > "$CALLS"; rm -f "$JPROMPT"; MOCK_REPLY="$2"   # a first try owes a status on each design part (ADR-067 §2):
     [[ "${3:-}" == reuse ]] || MOCK_REPLY+="$(jq -r '.records[] | select(.kind == "design-part" and .state == "proposed") | "\n\n\(.id): holds — it holds"' "$DESIGN" 2>/dev/null)"
-    ( export ZBUILD_ARTIFACT_DIR="$AD"; zb_test_dispatch_blocks build "$AD" || echo "fixture: no blocks" >&2; _build_stage_run_inner "" "$DESIGN" "$AD/diff.patch" "$AD/build-output.json" "$AD" >"$AD/log" 2>&1 ) || true
+    mkdir -p "$AD/artifacts"; cp "$DESIGN" "$AD/artifacts/design-output.json"   # handed the design's records, as the engine hands them
+    ( export ZBUILD_ARTIFACT_DIR="$AD"; zb_test_index_dir "$AD/artifacts" || echo "fixture: no index" >&2; zb_test_dispatch_blocks build "$AD" || echo "fixture: no blocks" >&2; _build_stage_run_inner "" "$DESIGN" "$AD/diff.patch" "$AD/build-output.json" "$AD" >"$AD/log" 2>&1 ) || true
 }
 _outcome() { jq -r '.outcome // "none"' "$AD/build-output.json" 2>/dev/null || echo none; }
 # Build's open findings: "<about>|<text>", one a line.
@@ -443,13 +444,13 @@ print_test_section "BS30: the quoted files' added lines, read once"
 _b30="$(git -C "$R9" rev-parse HEAD)"
 printf 'a\nadded_a() { :; }\n' > "$R9/a.sh"; printf 't\nadded_t() { :; }\n' > "$R9/top.sh"
 : > "$TEST_TEMP_DIR/gitn"
-_r30="$( git() { printf x >> "$TEST_TEMP_DIR/gitn"; command git "$@"; }
+_r30="$( git() { [[ " $* " == *" show HEAD:"* ]] && printf s >> "$TEST_TEMP_DIR/gitn" || printf x >> "$TEST_TEMP_DIR/gitn"; command git "$@"; }
     zb_quote_where repo="$R9" base_commit="$_b30"; zb_quote_added_load a.sh top.sh
     zb_quote_check_v _w 'a.sh | added_a() { :; }' code.added; printf '%s ' "$?"
     zb_quote_check_v _w 'top.sh | added_t() { :; }' code.added; printf '%s ' "$?"
     zb_quote_check_v _w 'top.sh | added_a() { :; }' code.added; printf '%s' "$?" )"
-_n30="$(cat "$TEST_TEMP_DIR/gitn")"
-assert_eq "[BS30] two quotes in two files: one git call; each found in its own file, never in another" "0 0 1|1" "$_r30|${#_n30}"
+_n30="$(< "$TEST_TEMP_DIR/gitn")"; _s30="${_n30//x/}"; _n30="${_n30//s/}"
+assert_eq "[BS30] two quotes in two files: one git call; each found in its own file, never in another; the refused one reads its file as saved once (QC8)" "0 0 1|1|1" "$_r30|${#_n30}|${#_s30}"
 
 # ── BS9: no design steps ─────────────────────────────────────────────────────
 print_test_section "BS9: no design steps"
@@ -494,7 +495,6 @@ _lacks "[BS10] ...which cannot edit files" "$_w" "edit-files"
 _lacks "[BS10] ...or run commands" "$_w" "run-commands"
 _pp=""; manifest_call_persona_v _pp "$_MF" check
 assert_eq "[BS10] ...and runs as quality-assurance" "quality-assurance" "$_pp"
-
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

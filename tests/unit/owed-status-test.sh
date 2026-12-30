@@ -98,7 +98,8 @@ _hout() { _zb_rec_hold_split "$(jq -r "$_ZB_REC_HOLD_JQ"'{ops: .} | holdout([])'
 _hold() { _hout "$(jq -c --arg a "$_HOLD_ABOUT" 'map(if .op == "new" then .fields.about = $a else . end)' <<< "$1")"; }
 # Decision: every quote is checked when it is given (ADR-077 §9); these replies quote nothing, so a quote of no file costs no re-ask here.
 _ask() { printf x >> "$T/calls"; printf 'BUFLAG: open — the part reads it twice\ntype: own-check\nfix: design-part\ncheck: the step\n\n%s: holds — -h prints it' "$_rq"; }
-_take() { : > "$T/calls"; zb_rec_reply_take "$A/build-output.json" "$_msg" "$ST" _ask "the prompt" _hold > /dev/null 2>&1; _tk="$?|$(wc -c < "$T/calls" | tr -d ' ')"; }
+# Its check call, whose finding (own-check) the hold gives its about; a handed finding names its own (ADR-067 §5).
+_take() { : > "$T/calls"; ZBUILD_ROUTE_CALL=check zb_rec_reply_take "$A/build-output.json" "$_msg" "$ST" _ask "the prompt" _hold > /dev/null 2>&1; _tk="$?|$(wc -c < "$T/calls" | tr -d ' ')"; }
 _HOLD_ABOUT="$_dp"; _take; _o5="$_tk"
 assert_eq "[OS5] the hold names the part: written, asked once" "0|1" "$_o5"
 assert_eq "[OS5] ...the finding is about the part" "$_dp" "$(jq -r '[.records[] | select(.kind == "finding")][0].fields.about' "$A/build-output.json")"

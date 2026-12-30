@@ -43,7 +43,7 @@ mkdir -p "$(dirname "$ZBUILD_EVENTS_JSONL")"; : > "$ZBUILD_EVENTS_JSONL"
 
 A="$TEST_TEMP_DIR/art"; mkdir -p "$A"; REC="$A/design-output.json"; RF="$TEST_TEMP_DIR/reply.txt"
 # Design is the caller that passes a reply file and an answers file.
-ST='{"by":"design","prefix":"DS","creates":["finding"]}'
+ST='{"by":"design","prefix":"DS","creates":["design-part","finding"]}'
 MSG="$(zb_rec_message engine design "" "" "$REC")"
 _FILE_REPLY="" _ANSWER="" _CALL_RC=0
 # The model, at its wrapper: it may write the reply file, then answers.
@@ -51,14 +51,14 @@ _route_call_claude() { [[ -n "$_FILE_REPLY" ]] && printf '%s\n' "$_FILE_REPLY" >
 _texts() { jq -r '[.records[]? | .text] | join("|")' "$REC" 2>/dev/null; }
 
 print_test_section "C1–C3: where the reply is"
-_FILE_REPLY=$'DSFILE: open — from the reply file' _ANSWER=$'DSANSW: open — from the final answer'
+_FILE_REPLY=$'DSFILE: proposed — from the reply file\nkind: design-part\ntype: decision' _ANSWER=$'DSANSW: proposed — from the final answer\nkind: design-part\ntype: decision'
 zb_rec_call_take "$REC" "$MSG" "$ST" "" "the prompt" T1 "$RF" > /dev/null 2>&1; _rc=$?
 assert_eq "[C1] the reply file the call wrote is the reply" "0|from the reply file" "$_rc|$(_texts)"
 assert_eq "[C1] ...and the call's rc is kept beside it" "0" "$(cat "$RF.rc" 2>/dev/null)"
-_FILE_REPLY="" _ANSWER=$'DSEMPT: open — the answer when the file is empty'
+_FILE_REPLY="" _ANSWER=$'DSEMPT: proposed — the answer when the file is empty\nkind: design-part\ntype: decision'
 zb_rec_call_take "$REC" "$(zb_rec_message engine design "" "" "$REC")" "$ST" "" "the prompt" T1 "$RF" > /dev/null 2>&1; _rc=$?
 assert_eq "[C2] a reply file left empty: the final answer is the reply" "0|from the reply file|the answer when the file is empty" "$_rc|$(_texts)"
-_ANSWER=$'DSNOFL: open — the answer with no reply file'
+_ANSWER=$'DSNOFL: proposed — the answer with no reply file\nkind: design-part\ntype: decision'
 zb_rec_call_take "$REC" "$(zb_rec_message engine design "" "" "$REC")" "$ST" "" "the prompt" T1 > /dev/null 2>&1; _rc=$?
 assert_contains "[C3] with no reply file, the final answer is the reply" "$_rc|$(_texts)" "the answer with no reply file"
 
@@ -73,7 +73,7 @@ source "$REPO_ROOT/scripts/lib/record-file.sh"
 LREC="$A/lens-correctness-output.json"; _jid=""
 zb_rec_new_v _jid "$LREC" lens-correctness finding LCCONF 'a missing config file is skipped — ACCEPTED IF: it is refused' \
     '{"type":"finding","severity":"high","introduced":true,"about": "DSSTEP-1", "fix": "design-part", "outcome": "no case of it happens","quote":"core/x.sh | x=1"}' > /dev/null
-_FILE_REPLY="" _ANSWER="$_jid: fixed — the config is read now"$'\n\nDSANS5: open — a finding of its own'
+_FILE_REPLY="" _ANSWER="$_jid: fixed — the config is read now"$'\n\nDSANS5: proposed — a finding of its own\nkind: design-part\ntype: decision'
 zb_rec_call_take "$REC" "$(zb_rec_message engine design "$_jid" "$_jid" "$REC" "$LREC")" "$ST" "" "the prompt" T1 "$RF" > /dev/null 2>&1; _rc=$?
 assert_eq "[C5] the answer is on the lens's record, in the stage's own records file; its own record is written" "0|fixed|yes" \
     "$_rc|$(jq -r --arg i "$_jid" '[.answers[]? | select(.id == $i and .by == "design") | .state] | last // ""' "$REC")|$([[ "$(_texts)" == *"a finding of its own"* ]] && echo yes || echo no)"
@@ -105,7 +105,7 @@ print_test_section "C7: a re-ask answered worse leaves the first reply"
 _c7_hold() { _ZB_REC_HOLD_OPS="$1"; _ZB_REC_HOLD_HARD=""; _ZB_REC_HOLD_SOFT="DSSOFT is soft: say more"; }
 _n7="$TEST_TEMP_DIR/n7"; printf '0' > "$_n7"
 _route_call_claude() { local n; n=$(( $(cat "$_n7") + 1 )); printf '%s' "$n" > "$_n7"
-    if (( n == 1 )); then _ROUTE_RESPONSE=$'DSSOFT: open — the first reply'; else _ROUTE_RESPONSE="prose, not the form"; fi; return 0; }
+    if (( n == 1 )); then _ROUTE_RESPONSE=$'DSSOFT: proposed — the first reply\nkind: design-part\ntype: decision'; else _ROUTE_RESPONSE="prose, not the form"; fi; return 0; }
 REC7="$A/c7-output.json"
 zb_rec_call_take "$REC7" "$(zb_rec_message engine design "" "" "$REC7")" "$ST" _c7_hold "the prompt" T1 > /dev/null 2>&1; _rc=$?
 assert_eq "[C7] asked again once" "2" "$(cat "$_n7")"

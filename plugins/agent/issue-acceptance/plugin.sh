@@ -300,8 +300,9 @@ issue_acceptance_run() {
     # never none): the issue's texts, and each changed file's change records.
     local _IA_ART="$art"
     _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ISSUE="$issue" _IA_REPO="$root"; zb_quote_where issue="$issue" repo="$root"
+    local _h=""; zb_stage_hold_v _h issue-acceptance main || { _ia_write "$art" misconfigured "this stage's file names no hold for its call; the change was not judged"; return 1; }   # the hold its stage file names (ADR-054 §1)
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-acceptance\",\"prefix\":\"${_IA_PREFIX:-IA}\",\"creates\":[\"finding\"]}" \
-        _ia_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
+        "$_h" "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     case "$rc" in
         0) ;;
         4)  local _v="" _reason="" _disp="broken"

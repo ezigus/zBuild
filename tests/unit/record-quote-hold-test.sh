@@ -206,13 +206,14 @@ assert_eq "[QH9] the answer stands, with no quote" "holds|" \
     "$(jq -r --arg i "$_c9" '[.answers[]? | select(.id == $i)][0] | "\(.state // .to // "")|\(.note.quote // .quote // "")"' "$LU9" 2>/dev/null)"
 assert_contains "[QH9] ...the quote left out, with a note" "$_ZB_REC_TAKE_NOTES" "$_c9's quote cannot be given"
 
+DS9="$A/design9-output.json"; _s9=""; zb_rec_new_v _s9 "$DS9" design design-part DSSTEP "add the line" '{"type":"decision"}'
 REPLY1="BUHAND: open — the step cannot be done as written
 kind: finding
-about: DSSTEP-1
+about: $_s9
 fix: design-part
 type: handed
 quote: code: a.sh | new_line = 3"; REPLY2=""
-_take "$BU9" "$SBU" build "" "" "$BU9"
+_take "$BU9" "$SBU" build "$_s9" "" "$BU9" "$DS9"
 assert_contains "[QH9] a type with no quote: the note names the type, said once" "$_ZB_REC_TAKE_NOTES" \
     "BUHAND's quote cannot be given: a handed has no field quote — the quote is left out"
 

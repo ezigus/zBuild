@@ -58,6 +58,11 @@
 #             the same finding again: the one finding stays open, never a second
 # TR14 [change] (audit B) another stage's records file test-author cannot
 #             read stops its take, naming that file
+# TR21 [change] a problem with a record it was shown (a SPEC that does not ask
+#             for what its decision speaks of) is a finding of its, judged by
+#             what it says: kept for the kind it names to fix, never refused
+#             as an already-met finding with no quote; one whose fix is its own
+#             tests is refused, saying so; its prompt shows that form
 # TR4 [change] (#2679) a lens's finding, in its records, is answered by its id
 #              like any other: the answer is in test-author's records, where
 #              the lens's check reads it
@@ -110,13 +115,13 @@ _take 'LOOP_COMPLETE' 'BUOWED-1: fixed — it reads the kept value' > /dev/null
 assert_contains "[TR1] a finding raised for it and left unanswered is asked for, naming it" "$(cat "$TEST_TEMP_DIR/ta-prompt-2" 2>/dev/null)" "BUOWED-1 is owed an answer and has none"
 
 # ── TR2 ──────────────────────────────────────────────────────────────────────
-_r="$(_take $'TADONE: open — DSFLAG-1 is already met by the code from before this change: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; }')"
+_r="$(_take $'TADONE: open — DSFLAG-1 is already met by the code from before this change: it keeps the flag\nkind: finding\ntype: already-done\nabout: DSFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; }')"
 assert_eq "[TR2] a SPEC already met: a finding of its, fixed in the design, its quote checked in the old code" "0||already-done||design-part|DSFLAG-1" \
     "$_r|$(_rec '[.records[] | select(.fields.type == "already-done")][0] | "\(.fields.type)|\(.fields.check // "")|\(.fields.fix)|\(.fields.about)"')"
-_take $'TADONE: open — DSFLAG-1 is met already: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild |  read_flag() { flag="$1"; }' > /dev/null
+_take $'TADONE: open — DSFLAG-1 is met already: it keeps the flag\nkind: finding\ntype: already-done\nabout: DSFLAG-1\nquote: scripts/zbuild |  read_flag() { flag="$1"; }' > /dev/null
 assert_eq "[TR17] the same claim raised again (its quote spaced otherwise, its words new) is the one record (audit A2)" "1" \
     "$(_rec '[.records[] | select(.fields.type == "already-done")] | length')"
-_r="$(_take $'TADONX: open — DSFLAG-1 is already met\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | a line that is not there')"
+_r="$(_take $'TADONX: open — DSFLAG-1 is already met\nkind: finding\ntype: already-done\nabout: DSFLAG-1\nquote: scripts/zbuild | a line that is not there')"
 # Decision: kept unchecked — the finding is kept, marked unchecked, for its check to judge.
 assert_eq "[TR2] ...a quote not in the old code: asked again, then that finding kept unchecked, the reply used" "0||1|2|1" \
     "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.fields.type == "already-done")] | length')|$(_rec '[.records[] | select((.fields.unchecked // "") != "")] | length')"
@@ -129,6 +134,17 @@ _r="$(_take "$_tad: closed — design made DSFLAG-1 ask for a new flag the old c
 _d18=""; _ta_done_open_v _d18 "$A"
 assert_eq "[TR18] test-author closes it, saying why: closed, and it ends no round" "0||closed|" \
     "$_r|$(_rec ".records[] | select(.id == \"$_tad\") | .state")|$_d18"
+
+# ── TR21 ─────────────────────────────────────────────────────────────────────
+_r="$(_take $'TAHAND: open — DSFLAG-1 does not ask that the flag is checked, though its decision speaks of it\nkind: finding\ntype: handed\nabout: DSFLAG-1\nfix: design-part')"
+assert_eq "[TR21] a problem with a SPEC it was shown is kept, for the plan to change, asked nothing again" "0||0|handed|design-part|DSFLAG-1" \
+    "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.fields.type == "handed")][0] | "\(.fields.type)|\(.fields.fix)|\(.fields.about)"')"
+_take $'TAHANX: open — DSFLAG-1 is worded badly\nkind: finding\ntype: handed\nabout: DSFLAG-1\nfix: test' > /dev/null
+assert_contains "[TR21] ...one whose fix is its own tests is refused, saying so" "$(cat "$TEST_TEMP_DIR/ta-prompt-2" 2>/dev/null)" \
+    "TAHANX names test, a kind you make: fix your own records yourself, and name on fix: the kind that must change"
+_i21=""; _ta_records_instructions_v _i21 "$RF"
+_w21=$'TAHAND: open — <what is wrong with it>\nkind: finding\ntype: handed\nabout: <its id>\nfix: <the kind that must change'
+assert_eq "[TR21] its prompt shows the form of a problem with a record it was shown" "yes" "$([[ "$_i21" == *"$_w21"* ]] && echo yes || echo no)"
 
 # ── TR20 ─────────────────────────────────────────────────────────────────────
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }

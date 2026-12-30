@@ -32,6 +32,10 @@ calls:
   main: [read-files, read-git, web-search, subagents, read-github]
   # #2552: a second call tries to knock each of the lens's findings down.
   check: [read-files, read-git, web-search, subagents, read-github]
+# ADR-067 §5: the hold that reads each call's reply, after the shared take.
+holds:
+  main: plugins/agent/review-lens/lib/records.sh _rl_hold
+  check: plugins/agent/review-lens/lib/records.sh _rl_check_hold
 # ADR-054 §8: the persona each call runs as: the lens's own call as this
 # lens's persona; the check is not run as it.
 personas:
@@ -54,21 +58,25 @@ records:
         raise_when: "never"
         fields: [severity, introduced, about, fix, outcome!, same_as?, category?, trigger?, quote?, unchecked?]
         quotes: [code, code-before]
+        calls: [main]
       suspicion:
         description: "a problem you suspect and could not confirm (proven false), with what would confirm it or rule it out (confirm_by)"
         raise_when: "never"
         fields: [severity, introduced, about, fix, outcome!, same_as?, category?, trigger?, quote?, unchecked?, proven?, confirm_by?]
         quotes: [code, code-before]
+        calls: [main]
       note:
         description: "a problem you do not hold against the change: the code before the change already did it, or it is below the severity this run fails on; it waits on nothing, and a person reads it"
         raise_when: "never"
         fields: [severity, introduced, about, fix, outcome!, same_as?, category?, trigger?, quote?, unchecked?, reason?]
         quotes: [code, code-before]
+        calls: []
       question:
         description: "words of the issue that could be read two ways, with the reading you assumed"
         raise_when: "never"
         fields: [about, fix, quote, unchecked?]
         quotes: [issue]
+        calls: [main]
 
 outputs:
   # #2754 (ADR-054 §5, ADR-077, ADR-054): the stage's one output file —

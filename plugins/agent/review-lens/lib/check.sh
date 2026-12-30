@@ -65,16 +65,19 @@ _rl_check_v() {
     local _qf="" _qq=""; zb_quote_form_v _qf "$by" finding.finding; zb_quote_form_v _qq "$by" finding.question
     _ZB_CHK_FORM="$_qf; or ${_qq#quote: }"
     msg="$(zb_rec_message engine "$by" "$open" "" "${fs[@]}" 2>/dev/null)" || msg=""
+    # ADR-054 §8: the call the manifest names `check`, as its persona; set
+    # before the prompt, whose Records shows the call its types (ADR-067 §5).
+    local -x ZBUILD_ROUTE_CALL=check
     if [[ -z "$msg" ]] || ! prompt="$(stage_prompt_compose_parts --fresh --answers "$open" "$(_rl_check_prompt "$change")")"; then
         _RL_CHECK_NOTE="the check could not be run: its prompt could not be composed"
         emit_event "review_lens.check_unusable" "lens=$lens" "reason=compose_failed"
         return 0
     fi
+    local _h=""; zb_stage_hold_v _h "$by" check || { _RL_CHECK_NOTE="the check could not be run: this stage's file names no hold"; return 0; }   # the hold its stage file names (ADR-054 §1)
     stage_signal_begin _review_lens_interrupt_handler
-    # ADR-054 §8: the call the manifest names `check`, as its persona.
     _RL_REC="$rec" _RL_OPEN="$open"
-    ZBUILD_ROUTE_CALL=check zb_rec_call_take "$rec" "$msg" "{\"by\":\"$by\",\"prefix\":\"$px\",\"creates\":[\"finding\"],\"closes\":true}" \
-        _rl_check_hold "$prompt" "${_RL_CHECK_TIER:-$tier}" > /dev/null 2>&1 || rc=$?
+    zb_rec_call_take "$rec" "$msg" "{\"by\":\"$by\",\"prefix\":\"$px\",\"creates\":[\"finding\"],\"closes\":true}" \
+        "$_h" "$prompt" "${_RL_CHECK_TIER:-$tier}" > /dev/null 2>&1 || rc=$?
     stage_signal_end
     if [[ "${_rl_interrupted:-0}" == 1 ]]; then _RL_CHECK_RC=130; return 0; fi
     if [[ "$rc" == 4 && ( "$_ZB_REC_TAKE_ASK_RC" == 130 || "$_ZB_REC_TAKE_ASK_RC" == 10 ) ]]; then

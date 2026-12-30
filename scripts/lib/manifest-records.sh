@@ -127,7 +127,7 @@ zb_manifest_readers_v() {
 # creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
-    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _otype _oprim _sid _stop _kf _words _fields _t _f _qp; local -a _fs=()
+    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _otype _oprim _sid _stop _kf _words _fields _t _f _qp _calls _cl; local -a _fs=()
     local -A _dv=() _kfs=() _eng=() _namer=()
     declare -F zb_quote_place_problem_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/quote-places.sh"
     # A stage's records are in its stage file (ADR-054 §1); a plugin no stage
@@ -287,6 +287,7 @@ zb_manifest_records_check() {
                     || { printf '%s: records: %s: %s is not a word of the kind\n' "$_rel" "$_w" "$_t"; _bad=1; }
             elif [[ "$_k" =~ ^type\.([a-z-]+)\.([a-z0-9-]+)\.description$ ]]; then
                 _w="${BASH_REMATCH[1]}"; _t="${BASH_REMATCH[2]}"; _kf="${_kfs[$_w]:-}"
+                [[ "$_t" == handed ]] && grep -qE '^ {6}handed:' "$_m" && { printf '%s: records: type handed is the engine'"'"'s: a stage file never declares it\n' "$_rel"; _bad=1; continue; }
                 [[ " $_cr " == *" $_w "* && -n "$_kf" ]] || { printf '%s: records: type %s is of %s, which it does not create\n' "$_rel" "$_t" "$_w"; _bad=1; continue; }
                 [[ -n "${_dv[type.$_w.$_t.raise_when]:-}" ]] || { printf '%s: records: type %s has no raise_when\n' "$_rel" "$_t"; _bad=1; }
                 [[ -n "${_dv[type.$_w.$_t.fields]+x}" ]] || { printf '%s: records: type %s has no fields\n' "$_rel" "$_t"; _bad=1; }
@@ -299,6 +300,15 @@ zb_manifest_records_check() {
                 # A type that carries a quote lists the places it may name (ADR-077 §9).
                 if [[ " ${_dv[type.$_w.$_t.fields]:-} " =~ \ quote[?!]?\  && -z "${_dv[type.$_w.$_t.quotes]:-}" ]]; then
                     zb_quote_places_load; printf '%s: records: type %s carries a quote and lists no place it may name: quotes: [place, …], of %s\n' "$_rel" "$_t" "${_ZB_QP_ALL// /, }"; _bad=1
+                fi
+                # The calls that write it are calls the stage makes (ADR-067 §5).
+                if [[ -n "${_dv[type.$_w.$_t.calls]:-}" ]]; then
+                    declare -F manifest_calls_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-calls.sh"
+                    _calls="main"; manifest_calls_v _cl "$_m"
+                    while IFS=' ' read -r _f _; do [[ -n "$_f" && "$_f" != main ]] && _calls+=", $_f"; done <<< "$_cl"
+                    for _f in ${_dv[type.$_w.$_t.calls]}; do
+                        [[ ", $_calls, " == *", $_f, "* ]] || { printf '%s: records: type %s: %s is no call of the stage; its calls are %s\n' "$_rel" "$_t" "$_f" "$_calls"; _bad=1; }
+                    done
                 fi
                 for _f in ${_dv[type.$_w.$_t.quotes]:-}; do
                     zb_quote_place_problem_v _qp "$_f"; [[ -z "$_qp" ]] || { printf '%s: records: type %s: %s\n' "$_rel" "$_t" "$_qp"; _bad=1; }
@@ -338,10 +348,11 @@ zb_manifest_records_check() {
 #         raise_when: "…"
 #         fields: [field, field]
 #         quotes: [place, place]
+#         calls: [call, call]   # the calls that write it; [] only its code; none, every call
 #         check_quotes:
 #           <check>: [place, place]
 zb_manifest_records_decl_v() {
-    local -n _zmd="$1"; local _l _in=0 _sec="" _k="" _t="" _sub="" _key _v; local -a _zmd_f=()
+    local -n _zmd="$1"; local _l _in=0 _sec="" _k="" _t="" _sub="" _key _v _hf=""; local -a _zmd_f=()
     [[ -r "$2" ]] || return 1
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         if [[ "$_l" == "records:"* ]]; then _in=1; continue; fi
@@ -360,7 +371,7 @@ zb_manifest_records_decl_v() {
                 [[ "$_key" == words && -z "$_v" ]] && { _sub=words; continue; }
                 _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.$_key]="$_v"
             else
-                _t="$_key"; _sub=""
+                _t="$_key"; _sub=""; [[ "$_k" == finding ]] && _hf=1
             fi
             continue
         fi
@@ -374,12 +385,18 @@ zb_manifest_records_decl_v() {
             if [[ "$_sec" == kinds && "$_sub" == words ]]; then
                 _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.word.$_key]="$_v"; _zmd[kind.$_k.words]+="${_zmd[kind.$_k.words]:+ }$_key"
             elif [[ "$_sec" == types && -n "$_t" ]]; then
-                if [[ "$_key" == fields || "$_key" == quotes ]]; then _v="${_v#[}"; _v="${_v%]}"; _v="${_v//,/ }"; read -r -a _zmd_f <<< "$_v"; _v="${_zmd_f[*]}"
+                if [[ "$_key" == fields || "$_key" == quotes || "$_key" == calls ]]; then _v="${_v#[}"; _v="${_v%]}"; _v="${_v//,/ }"; read -r -a _zmd_f <<< "$_v"; _v="${_zmd_f[*]}"
                 else _v="${_v#\"}"; _v="${_v%\"}"; fi
                 _zmd[type.$_k.$_t.$_key]="$_v"
             fi
         fi
     done < "$2"
+    # Every stage that raises findings raises a problem with a record it was
+    # shown in one form, given here, not by its file (ADR-067 §5; rec_handed_bad).
+    if [[ -n "$_hf" ]]; then
+        _zmd[type.finding.handed.description]="a record you were shown that is wrong for what you make of it, and the kind that must change for it"
+        _zmd[type.finding.handed.raise_when]="never" _zmd[type.finding.handed.fields]="about fix" _zmd[type.finding.handed.calls]="main"
+    fi
     return 0
 }
 

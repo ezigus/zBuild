@@ -54,10 +54,8 @@ When the issue says not to do something, decide which it is:
 Copy each requirement from the issue as it is written, whole sentences, never
 a paraphrase or a part of a sentence.
 
-When a requirement refers to another of the issue's items by the issue's own
-name for it (R1, R1–R5), write the id of the requirement it means instead, for
-each one it means: the records are read on their own, without the issue's
-names.
+When a sentence refers to another of the issue's items by the issue's own name
+for it (R1, R1–R5), copy it as written all the same: no requirement names the issue's items, so it is raised for the issue's author to reword, and the run stops.
 
 Your records from earlier runs are under Records. They are a
 starting point, not the whole issue: read the whole issue for every requirement
@@ -97,7 +95,7 @@ EOF
 _ireq_check_own() {
     # #2629 (ADR-069 §3): the list traces to the issue, in the rule's words.
     local _trace="" _rf="" _end _c; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf; zb_question_close_form_v _c intake
-    local _qm=""; zb_quote_form_v _qm intake finding.missing
+    local _qm="" _q=""; zb_quote_form_v _qm intake finding.missing; zb_question_record_rules_v _q "$_IREQ_PX" intake
     _end="When the list misses nothing and holds nothing that is not a requirement,
 answer only: LOOP_COMPLETE"
     local _ow="${1:-}"; [[ -n "${_ow// }" ]] && _end="Each record marked answer this under Records is owed an answer."
@@ -148,8 +146,7 @@ Each question asked about the issue is shown too. When the issue now
 answers it, or it is not needed, close it. $_c
 Leave it as it is while it stands.
 
-A requirement that names another of the issue's items by the issue's own name
-for it (R1, R1–R5), not by the ids of the requirements it means, is misread.
+${_q}
 
 Read the issue literally, not charitably: a listed requirement narrower than the issue's words —
 fewer of its cases, a weaker condition, some of its files — misses the rest. Name what it misses as

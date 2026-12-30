@@ -272,11 +272,12 @@ _build_steps_judge() {
         local _rules=""; zb_check_rules_text_v _rules
         _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_rules"
     fi
+    local -x ZBUILD_ROUTE_CALL=check   # before the prompt: Records shows the call its types (ADR-067 §5)
     framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}" "$(_build_steps_judge_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }
     _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]" _BSJ_LEFT="" _BSJ_REC="$rec"
-    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD=_bsj_hold
-    local -x ZBUILD_ROUTE_CALL=check
+    local _h=""; zb_stage_hold_v _h build check || { _BUILD_STEP_DISP=misconfigured; return 0; }   # the hold its stage file names (ADR-054 §1)
+    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD="$_h"
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
         zb_check_split_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     # What the kept reply raised and left unanswered (#2775).

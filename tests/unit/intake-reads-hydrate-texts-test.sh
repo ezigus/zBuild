@@ -21,6 +21,8 @@
 # I6 [change] a --goal run: hydrate keeps the goal as the run's text; intake
 #    states holds on it (so the loop does not wait on intake again) and writes
 #    no list, as on a goal run before
+# I8 [guard] a sentence naming another item ends intake's run with that reason
+#    (ADR-069 §2): the run's own wiring, not the result's writer alone
 # I7 [guard] (D-3, audit D2) in the loop, the engine's own skip check: with the
 #    issue's text unchanged nothing waits on intake; an edit (hydrate's new
 #    text) wakes it
@@ -103,6 +105,16 @@ mv "$ARTIFACT_DIR/hydrate-output.json" "$TEST_TEMP_DIR/hr5.json" 2>/dev/null; rm
 ( export ZBUILD_ISSUE=0 ZBUILD_GOAL="Print each line once."; _hydrate; _intake; printf '%s' "$IN_RC" > "$TEST_TEMP_DIR/i6rc" )
 assert_eq "[I6] intake passes on the goal, writes no list, and holds the goal's text" "0|true|0|HYTEXT-1" \
     "$(cat "$TEST_TEMP_DIR/i6rc")|$(jq -r '.data.no_requirements' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)|$(jq '[.records[]? | select(.kind == "requirement")] | length' "$IR" 2>/dev/null || echo 0)|$(_holds)"
+
+print_test_section "I8: a sentence naming another item ends intake's run with that reason"
+mv "$ARTIFACT_DIR/hydrate-output.json" "$TEST_TEMP_DIR/hr6.json" 2>/dev/null; rm -f "$IR" "$ARTIFACT_DIR/hydrate-output.json"
+# The issue's sentence names its item R1, its title the same words; the model
+# (intake-test-lib's) copies the title as its requirement.
+_set_gh_mock "See R1 above." $'- R1: Add a --flag option.\n\nSee R1 above.' 0
+_hydrate
+_intake
+assert_eq "[I8] intake ends the run failed, saying the sentence names another item" "fail|yes" \
+    "$(jq -r '.outcome' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)|$(grep -qF 'names another item by its label (R1)' <<< "$(jq -r '.reason' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results

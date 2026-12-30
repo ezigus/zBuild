@@ -70,6 +70,7 @@ type: wiring
 files: none'
 DQ='DSASKQ: open — on the README <b>page</b>, or in --help?; ASSUMED: in --help
 kind: finding
+type: question
 quote: The flag is documented where users look.'
 DQMD='- DSASKQ-1: "The flag is documented where users look." — on the README <b>page</b>, or in --help? — assumed: in --help'
 S="$TEST_TEMP_DIR/s"; mkdir -p "$S/artifacts"

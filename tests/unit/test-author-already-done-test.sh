@@ -114,7 +114,7 @@ _run() {
 }
 
 # _already_met_finding <SPEC> <quote> — test-author's finding for design: the SPEC is already met.
-_already_met_finding() { printf 'TADONE: open — %s is already met by the code from before this change: when the first stat form fails it runs the other\nkind: finding\nabout: %s\nquote: scripts/x.sh | %s' "$1" "$1" "$2"; }
+_already_met_finding() { printf 'TADONE: open — %s is already met by the code from before this change: when the first stat form fails it runs the other\nkind: finding\ntype: already-done\nabout: %s\nquote: scripts/x.sh | %s' "$1" "$1" "$2"; }
 REPORT_OK="$(_already_met_finding DSMODE-1 'mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }')"
 REPORT_NEW="$(_already_met_finding DSMODE-1 'added_by_this_branch=1')"
 
@@ -122,6 +122,7 @@ print_test_section "D1/D5: the prompt says how to report it"
 REPLY_LINES="" _run
 _AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
 assert_contains "[D1] the prompt gives the report's form" "$_AP" "DONE: open — <the SPEC's id> is already met by the code from before this change: <how>"
+assert_contains "[D1] ...and its type, which its reader takes as written" "$_AP" "kind: finding type: already-done"
 assert_contains "[D1] ...says not to write a test for it" "$_AP" "do not write a test for it"
 assert_contains "[D1] ...and that the quote is checked in the code from before this change" "$_AP" "The quote is checked in that code"
 assert_contains "[D5] a reported requirement counts as handled for ending the call" "$_AP" "has its assertion written to disk or a finding of yours says the code already meets it"

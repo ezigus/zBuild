@@ -7,9 +7,11 @@
 # hold them, and intake's own open records drawn by the shared renderer. Its
 # reply is read by the shared parser and written by zb_rec_reply_take; intake's
 # rules are its hook (_ireq_hold), the same for both calls:
-#   - a new requirement names parts the issue has (source), none names one of
-#     the issue's own items (R1); not the issue's own words, a limit as any
-#     other, is asked again once, then kept and noted;
+#   - a new requirement names parts the issue has (source); not the issue's
+#     own words, a limit as any other, is asked again once, then kept and
+#     noted; one that names one of the issue's own items (R1) is no
+#     requirement: intake raises a finding for the issue's author instead
+#     (names-item, fix: requirement), and the run stops (ADR-068 §6);
 #   - a question is a finding with the issue's words quoted (quote:) and the
 #     reading it took (ASSUMED:); intake fills its type, fix and about; one
 #     in the wrong form is asked again once, then left out and noted;
@@ -95,6 +97,9 @@ _ireq_take() {
     st+='}'
     _ireq_view_v msg view "$file" owes "$call" || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="its own records could not be read"; return 1; }
     if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own "$owes")"; fi
+    # Set before the prompt: Records shows the call the types it writes (ADR-067 §5).
+    local -x ZBUILD_ROUTE_CALL=main
+    [[ "$call" == check ]] && ZBUILD_ROUTE_CALL=check
     if [[ -n "${_IREQ_UNC:-}" ]]; then
         local _ZB_CHK_FORM _r; zb_quote_form_v _ZB_CHK_FORM intake finding.misread; zb_check_rules_text_v _r
         own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_r"
@@ -104,12 +109,11 @@ _ireq_take() {
     prompt="$(stage_prompt_compose_text --fresh ${cf:+"$cf"} --answers "$owes" "$own" \
         "THE ISSUE and the requirements taken from it: their records under Records${view:+, yours among them}." "$(_ireq_limits)")" \
         || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }
-    _IREQ_CALL="$call" _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""; zb_quote_where issue="$issue"
+    _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""; zb_quote_where issue="$issue"
     _ireq_issue_labels_v _IREQ_LABELS "$issue"
-    local -x ZBUILD_ROUTE_CALL=main
-    [[ "$call" == check ]] && ZBUILD_ROUTE_CALL=check
     local _itier=""; _ireq_tier_v _itier
-    _ZB_CHK_REC="$file" _ZB_CHK_OPEN="${_IREQ_UNC:-}" _ZB_CHK_STAGE_HOLD=_ireq_hold _ZB_CHK_KNOCKED=0
+    local _h=""; zb_stage_hold_v _h intake "$ZBUILD_ROUTE_CALL" || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }   # the hold its stage file names (ADR-054 §1)
+    _ZB_CHK_REC="$file" _ZB_CHK_OPEN="${_IREQ_UNC:-}" _ZB_CHK_STAGE_HOLD="$_h" _ZB_CHK_KNOCKED=0
     zb_rec_call_take "$file" "$msg" "$st" zb_check_split_hold "$prompt" "$_itier" > /dev/null 2> "${_IREQ_ERR:-/dev/null}" || rc=$?
     local _n
     # A requirement not in the issue's words is kept; a question in the wrong
@@ -145,29 +149,33 @@ _ireq_take() {
 
 # _ireq_hold <ops> — intake's rules on a reply's changes (the take's hook): the
 # changes to write in _ZB_REC_HOLD_OPS, hard and soft problems one a line.
-# Reads _IREQ_CALL, _IREQ_FILE, _IREQ_TEXTS (the issue's texts, hydrate's
-# records), _IREQ_ISSUE and _IREQ_LABELS. rc 2 when
-# intake's own records cannot be read.
+# Reads ZBUILD_ROUTE_CALL (check, or the writing call), _IREQ_FILE,
+# _IREQ_TEXTS (the issue's texts, hydrate's records), _IREQ_ISSUE and
+# _IREQ_LABELS. rc 2 when intake's own records cannot be read.
 _ireq_hold() {
     local out code text q l
     # One jq (ADR-065): its ops and problems, then its questions (JSON) and, a
     # line each, each limit's words, each requirement's words and each check
     # finding's quote. The take has checked every quote (ADR-077 §9).
-    local _qq="" _qm=""; zb_quote_form_v _qq intake finding.question; zb_quote_form_v _qm intake finding.missing
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "$_IREQ_FILE" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg call "$_IREQ_CALL" --arg qq "$_qq" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
+    local _qq="" _qm="" _ic=write; zb_quote_form_v _qq intake finding.question; zb_quote_form_v _qm intake finding.missing
+    [[ "${ZBUILD_ROUTE_CALL:-main}" == check ]] && _ic=check
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "${_IREQ_FILE:-/dev/null}" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg call "$_ic" --arg qq "$_qq" --arg labels "${_IREQ_LABELS:-}" --arg px "${_IREQ_PX:-RQ}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
         [$f[0].records[]? | objects] as $recs
         | ($recs | map({key: .id, value: .}) | from_entries) as $by
         | ([$tf[0].records[]? | objects | select(it_current)]) as $tx
         | ([$tx[] | . as $t | range(0; $t.fields.parts | length) | "\($t.id):\(. + 1)"]) as $refs
         | ($labels | split(" ") | map(select(. != ""))) as $labs
-        | def named($t): [$labs[] as $v | select($t | test("(^|[^A-Za-z0-9])" + $v + "([^A-Za-z0-9]|$)")) | $v];
+        # An item'"'"'s own leading label (R1: ..., **R1.** ...) names no other item.
+        | def named($t): ($t | reduce $labs[] as $v (.; sub("^[\\s>*_#-]*" + $v + "[*_]*[.:)][*_]*\\s*"; ""))) as $b
+            | [$labs[] as $v | select($b | test("(^|[^A-Za-z0-9])" + $v + "([^A-Za-z0-9]|$)")) | $v];
           def words($r): ($r | rec_words);
+          def named_add($l; $c; $t): (named($t) | join(", ")) as $n | if $n == "" then . else .named += ["\($l)\u001f\($c)\u001f\($n)\u001f\($t | gsub("[\n\u001f]"; " "))"] end;
           def ctype: (.fields.type // "") | IN("missing", "misread", "not-asked");
           # The repository check'"'"'s findings are answered as the check'"'"'s are (ADR-068 §4).
           def answerable: ctype or ((.fields.type // "") | IN('"$_IRC_TYPES"'));
         ([$recs[] | select(rec_isfinding and ctype)]) as $mine
         | "the check never changes the list: say what is wrong as a finding of type missing, misread or not-asked" as $never
-        | reduce .[] as $o ({ops: [], hard: [], words: [], qs: [], qsoft: [], cq: [], claims: []};
+        | reduce .[] as $o ({ops: [], hard: [], words: [], qs: [], qsoft: [], cq: [], claims: [], named: []};
           ($by[$o.id // ""] // null) as $r
           # F15: the writing call answers its check'"'"'s findings; the check may
           # state holds on a requirement. Each is the take'"'"'s answer op.
@@ -185,16 +193,15 @@ _ireq_hold() {
                   | .claims += [$n | f_claim]
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}]
                   | .cq += [{line: $o.line, code: $o.code, t: $t, q: $q, u: ($o.fields.unchecked // "")}] end
-            elif $call == "check" and $o.op == "new" and ($o | rec_isfinding) and (($o.fields.type // "question") | IN("question") | not) then
-              .hard += ["line \($o.line): \($o.code) is of type \($o.fields.type): say what is wrong as a finding of type missing, misread or not-asked"]
-            elif $o.op == "new" and ($o | rec_isfinding) and (($o.fields.type // "question") | IN("question") | not) then
-              .hard += ["line \($o.line): \($o.code): a finding of type \($o.fields.type) is a check'"'"'s; the writing call answers it by its id"]
+            # A type its call does not write never reaches here: the take refuses it (ADR-067 §5).
             elif $o.op == "new" and $o.kind == "requirement" then
               ($o.fields.source // []) as $src
               | if ($src | length) == 0 then .hard += ["line \($o.line): \($o.code) does not say which part of the issue it came from: source: <each part it came from, as labelled, comma separated>"]
                 elif any($src[]; . as $s | $refs | index($s) | not) then .hard += ["line \($o.line): \($o.code) names \([$src[] | select(. as $s | $refs | index($s) | not)] | join(", ")), which the issue does not have: a source names only parts the issue has"]
-                elif (named($o.text) | length) > 0 then .hard += ["line \($o.line): \($o.code) writes \(named($o.text) | join(", ")), the issue'"'"'s own name for one of its items: write the id of the requirement it means instead"]
-                else .ops += [$o] | .words += [{code: $o.code, text: $o.text}] end
+                # One naming an item label is judged in the shell: the issue'"'"'s own sentence stops the run (ADR-068 §6).
+                else .ops += [$o] | .words += [{code: $o.code, text: $o.text}] | named_add($o.line; $o.code; $o.text) end
+            # A problem with a record shown: judged by the shared reader (ADR-067 §5).
+            elif $o.op == "new" and $o.fields.type == "handed" then .ops += [$o]
             # A question in the wrong form is left out, and asked again once
             # (soft): a bad question never stops intake (#2571).
             elif $o.op == "new" and ($o | rec_isfinding) then
@@ -215,6 +222,7 @@ _ireq_hold() {
             # (ADR-077; audit A2: a rewording is a change of its own); the
             # same words change nothing.
             elif $call == "write" and $o.op == "reword" and $r != null and $r.kind == "requirement" then .ops += [$o]
+              | ($o.note.text // "") as $t | if (named($t) | length) > 0 then .words += [{code: $o.id, text: $t}] | named_add($o.line; $o.id; $t) else . end
             # Either call closes a finding of its own (ADR-077 §5: one rule), in the one form.
             elif $o.op == "move" and $r != null and ($r | rec_isfinding) and $o.to == rec_closeto then
               if (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i") | not) then
@@ -229,7 +237,7 @@ _ireq_hold() {
             ([(.limits // [])[] | "\(.id)\u001f\(.text | one)"] | join("\n")),
             ([.words[] | "\(.code)\u001f\(.text | one)"] | join("\n")),
             ([.cq[] | "\(.line)\u001f\(.code)\u001f\(.t)\u001f\(.u | one)\u001f\(.q | one)"] | join("\n")),
-            ({claims, open: ([$mine[] | select(rec_live)] | length)} | tojson)])' <<< "$1" 2>/dev/null)" || return 2
+            ({claims, open: ([$mine[] | select(rec_live)] | length)} | tojson), "", (.named | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
     # The questions join the ops, in the shell.
@@ -263,7 +271,37 @@ _ireq_hold() {
     # F14, F15: a finding of the check's left out or kept unchecked is not
     # judged: the try cannot pass, and closes nothing (kept with the reply, [5]).
     _ZB_REC_HOLD_X[5]="$left"
+    _ireq_named_hold || return 2
     return 0
+}
+
+# _ireq_named_hold — a requirement, new or reworded, that is the issue's own
+# sentence naming another item by its label (_ZB_REC_HOLD_X[6], from the hold's
+# jq) is no requirement: intake writes only a finding for the issue's author,
+# one a sentence, nothing else of the reply, asks nothing again, and the run
+# stops (ADR-068 §6; its reasons in _IREQ_NAMED_WHY). Words the issue never
+# wrote stay a requirement not in its words. One jq, only when such a sentence
+# is read.
+_ireq_named_hold() {
+    local l code labs text lines="" w; local -a args=()
+    while IFS=$'\x1f' read -r l code labs text; do
+        [[ -n "$code" ]] || continue
+        [[ -n "$_IREQ_NI" ]] || _ireq_issue_norm_v _IREQ_NI "$_IREQ_ISSUE"
+        _ireq_in_norm "$text" "$_IREQ_NI" || continue
+        w="the issue's sentence \"$text\" names another item by its label ($labs): reword it to say what it means"
+        lines+=" $l"; args+=("$l" "$text" "$w")
+        [[ $'\n'"$_IREQ_NAMED_WHY"$'\n' == *$'\n'"$w"$'\n'* ]] || _IREQ_NAMED_WHY+="${_IREQ_NAMED_WHY:+$'\n'}$w"
+    done <<< "${_ZB_REC_HOLD_X[6]:-}"
+    _ZB_REC_HOLD_X[6]=""
+    [[ -n "$lines" ]] || return 0
+    _ZB_REC_HOLD_OPS="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -c --slurpfile f "${_IREQ_FILE:-/dev/null}" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg px "${_IREQ_PX:-RQ}" \
+        "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ"'
+        ([$f[0].records[]? | objects | select(rec_isfinding)]) as $mine | ([$tf[0].records[]? | objects | select(it_current)]) as $tx
+        | [$ARGS.positional | range(0; length; 3) as $i | {l: (.[$i] | tonumber), t: .[$i + 1], w: .[$i + 2]}] | unique_by(.t)
+        | map(. as $x | {op: "new", kind: rec_findkind, code: "\($px)NAME", text: $x.w, line: $x.l,
+               fields: {type: "names-item", fix: "requirement", quote: $x.t, about: (($tx | it_about($x.t)) // ($tx[0].id // ""))}}
+            | .line as $l | rec_raise($mine) | . + {line: $l})' --args "${args[@]}" 2>/dev/null)" || return 1
+    _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_END=1
 }
 
 # _ireq_issue_labels_v <var> <issue> — the issue's own names for its items: a
@@ -278,6 +316,21 @@ _ireq_issue_labels_v() {
     done <<< "$2"
     [[ "$_iil" == " " ]] && _iil=""
     return 0
+}
+
+# _ireq_labels_close <file> <issue> — each open names-item finding whose
+# sentence the issue no longer holds is closed; no process when it has none.
+_ireq_labels_close() {
+    local c="" ops="" _ni="" id st to q
+    [[ -s "$1" ]] && { IFS= read -r -d '' c < "$1" || true; }
+    [[ "$c" == *'"names-item"'* ]] || return 0
+    _ireq_issue_norm_v _ni "$2"
+    while IFS=$'\x1f' read -r id st to q; do
+        [[ -n "$id" ]] && ! _ireq_in_norm "$q" "$_ni" || continue
+        ops+="${ops:+,}{\"op\":\"move\",\"id\":\"$id\",\"to\":\"$to\",\"at\":\"$st\",\"note\":{\"text\":\"the issue no longer says it\"}}"
+    done < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(rec_isfinding and rec_live and .fields.type == "names-item")
+        | "\(.id)\u001f\(.state)\u001f\(rec_closeto)\u001f\(rec_quote | gsub("[\n\u001f]"; " "))"' "$1" 2>/dev/null)
+    [[ -z "$ops" ]] || _ireq_records_apply "$1" "[$ops]"
 }
 
 # _ireq_check_close <file> — after the check's take (audit E, F15): each open

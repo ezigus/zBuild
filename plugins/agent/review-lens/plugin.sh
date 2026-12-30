@@ -190,6 +190,7 @@ _review_lens_run_inner() {
         _review_lens_write_result "$out" misconfigured "no usable model tier, so nothing was reviewed"
         return 1
     fi
+    local _h=""; zb_stage_hold_v _h "$by" main || { _review_lens_write_result "$out" misconfigured "this stage's file names no hold for its call, so nothing was reviewed"; return 1; }   # the hold its stage file names (ADR-054 §1)
     _rl_out_ref="$out"; _rl_interrupted=0
     stage_signal_begin _review_lens_interrupt_handler
     # It fills in what each entry is about from the quote (audit D5/F22).
@@ -200,7 +201,7 @@ _review_lens_run_inner() {
     local _prev_artifact_env="${ZBUILD_ROUTER_ARTIFACT_ID-__UNSET__}"
     export ZBUILD_ROUTER_ARTIFACT_ID="review-lens"
     _RL_MSG="$msg"   # its hold writes a note as its status, by the message (2026-12-14)
-    zb_rec_call_take "$rec" "$msg" "$st" _rl_hold "$_composed" "$tier" > /dev/null 2>&1 || rc=$?
+    zb_rec_call_take "$rec" "$msg" "$st" "$_h" "$_composed" "$tier" > /dev/null 2>&1 || rc=$?
     if [[ "$_prev_artifact_env" == "__UNSET__" ]]; then
         unset ZBUILD_ROUTER_ARTIFACT_ID
     else

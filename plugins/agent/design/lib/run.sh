@@ -81,7 +81,8 @@ _design_stage_run_inner() {
     # The issue's texts as they stand (hydrate's records, audit D2/D3): what a
     # question of design's is about (audit D5/F22). Read in its hook's own jq (ADR-065).
     _DESIGN_TEXTSF="$(earlier_issue_texts_file "$artifact_dir" "${state_dir:-}" 2>/dev/null)" || _DESIGN_TEXTSF=""
-    zb_rec_call_take "$rec" "$msg" "$(_design_stage_json)" _design_hold "$_composed" "${_DESIGN_TIER:-T2}" "$reply_copy" > /dev/null 2> "${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-take.err" || rc=$?
+    local _h=""; zb_stage_hold_v _h design main || { _design_write_outcome "$artifact_dir" misconfigured "no_hold"; return 1; }   # the hold its stage file names (ADR-054 §1)
+    zb_rec_call_take "$rec" "$msg" "$(_design_stage_json)" "$_h" "$_composed" "${_DESIGN_TIER:-T2}" "$reply_copy" > /dev/null 2> "${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-take.err" || rc=$?
     # What the reader left out reaches design's result (#2887): the check's take clears these notes.
     _DESIGN_TAKE_NOTES="${_ZB_REC_TAKE_NOTES:-}"
     if (( rc == 4 )); then

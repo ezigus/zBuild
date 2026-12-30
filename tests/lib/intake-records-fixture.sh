@@ -33,7 +33,7 @@ zb_test_requirements() {
           | "\(.value.id | sub("-[0-9]+$"; "")): open — \(.value.text | gsub("[\r\n]+"; " "))\nsource: \($tx):\(.key + 2)"
             + (if .value.limit == true then "\nlimit: true" else "" end) + "\n"' <<< "$list")"
       _zt_rm="$(jq -r '(.removed // [])[] | "\(.id): removed — \(.reason // "removed")\n"' <<< "$list")"
-      _IREQ_CALL=write _IREQ_FILE="$dir/intake-output.json" _IREQ_TEXTS="$dir/hydrate-output.json" _IREQ_ISSUE="$(_ireq_issue_text "$_zt_issue")" _IREQ_NI="" _IREQ_LABELS=""
+      export ZBUILD_ROUTE_CALL=main; _IREQ_FILE="$dir/intake-output.json" _IREQ_TEXTS="$dir/hydrate-output.json" _IREQ_ISSUE="$(_ireq_issue_text "$_zt_issue")" _IREQ_NI="" _IREQ_LABELS=""
       _zt_st="{\"by\":\"intake\",\"prefix\":\"${_IREQ_PX:-RQ}\",\"creates\":[\"requirement\",\"finding\"]}"
       _zt_ask() { printf '%s\n' "$_zt_now"; }
       for _zt_now in "$_zt_reply" "$_zt_rm"; do

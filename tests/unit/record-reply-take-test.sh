@@ -33,7 +33,8 @@
 #             fills an empty one
 # P12 [change] under a not-mine answer, fix: names the kinds that must
 #             change (a kind of the rules), kept with the answer: it re-points
-#             it; the kinds: list line is gone (audit A2)
+#             it; a list with commas between is a list; the kinds: list line
+#             is gone (audit A2)
 # P13 [change] a new record may name a state its kind's first state moves to:
 #             made in its first state and moved, in one write
 # P14 [change] (audit A2, 2026-12-11) a finding is written with an about:
@@ -52,6 +53,8 @@
 #              note, and alone is never asked again (#2887); a status still
 #              owed is unusable, but what read is held and written first; the
 #              hook's own hard problem writes nothing
+# P20 [change] a hold may end the take: what it keeps is written, nothing
+#    asked again, whatever problem it or the reader found
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -158,7 +161,7 @@ fix: nonsense"; _rc=$?
 assert_eq "[P12] ...a kind the rules lack is a problem" "1|yes" "$_rc|$(_yes grep -qF "line 2: each word of an answer's fix is one of the run's kinds" <<< "$_probs")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
 fix: test, change"; _rc=$?
-assert_eq "[P12] ...and so are kinds set apart by anything but spaces" "1|yes" "$_rc|$(_yes grep -qF "line 2: each word of an answer's fix is one of the run's kinds" <<< "$_probs")"
+assert_eq "[P12] ...kinds set apart by commas are a list, kept as words" '0|"test change"' "$_rc|$(jq -c '.[0].note.fix' <<< "$_ops")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
 kinds: test"; _rc=$?
 assert_eq "[P12] ...and the kinds: list line is gone" "1|yes" "$_rc|$(_yes grep -qF "line 2: under an answer to a record you did not make, only why, accepted if, quote and fix" <<< "$_probs")"
@@ -183,7 +186,7 @@ assert_eq "[P14] about: names the record, fix: the kind that must change" '0|"TS
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nabout: TSLOCK-2, CHLOCK-3\nfix: test'; _rc=$?
 assert_eq "[P14] two records on the about: line is a problem on its line: each is its own finding" "1|yes" "$_rc|$(_yes grep -qF "line 3: a finding's about is the id of one record" <<< "$_probs")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nabout: CHLOCK-3\nfix: code'; _rc=$?
-assert_eq "[P14] a fix naming no kind of the rules is a problem" "1|yes" "$_rc|$(_yes grep -qF "line 4: a finding's fix names kinds of the rules" <<< "$_probs")"
+assert_eq "[P14] a fix naming no kind of the rules is a problem" "1|yes" "$_rc|$(_yes grep -qF "line 4: each word of a finding's fix is one of the run's kinds" <<< "$_probs")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nkinds: test TSLOCK-2 — x'; _rc=$?
 assert_eq "[P14] the kinds: list line is gone" "1|yes" "$_rc|$(_yes grep -qF "line 3: a finding has no field kinds" <<< "$_probs")"
 
@@ -251,6 +254,13 @@ for _bad18 in $'BUBAD: open — a change with a bad field\nnokey: x|line 6: a ch
     assert_eq "[P18] a new record left out (${_bad18%%:*}): asked again once, naming it" "0|2|yes|1|fixed" \
         "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')|$(_yes grep -qF "$_why18" "$T/p18-prompt")|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")|$(jq -r '.answers[-1].state' "$_B17")"
 done
+# P20: a hold that ends the take ends it, a problem of its own beside: what
+# it keeps is written, and nothing is asked again.
+_hold20() { _ZB_REC_HOLD_OPS="$1" _ZB_REC_HOLD_HARD="line 3: a problem of the hold's" _ZB_REC_HOLD_END=1; }
+_ask20() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$_f1: fixed — done" "" "BUGOOD: open — a change that reads"; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask20 "p20" _hold20 > /dev/null 2>&1; _rc=$?
+assert_eq "[P20] a hold that ends the take, a problem of its own beside: written, asked once" "0|1|1" \
+    "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")"
 # A left-out line never pays what it owed (red-team review): an owed answer on
 # a bad line, or with a bad line under it, is still owed.
 _ask17o() { printf '%s\n' "$_f1: bogus — not a state it takes" "" "BUGOOD: open — a change that reads"; }

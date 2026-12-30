@@ -102,7 +102,8 @@ _rl_hold() {
             else
               ($o | if (.fields.severity | type) == "string" then .fields.severity |= ascii_downcase else . end) as $o
               | ($o.fields.type // "") as $t | ($o.fields.fix // "") as $fx | ($o.fields.quote // "") as $q
-              | if ($t | IN("finding", "suspicion", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a lens reports a finding, a suspicion or a question"]
+              # A problem with a record shown: judged by the shared reader (ADR-067 §5).
+              | if $t == "handed" then .ops += [$o]
                 elif $t == "question" and ($q | said | not) then .soft += ["\($o.code) is a question: quote the issue'"'"'s unclear words under it, \($lqq)"]
                 elif $t == "question" and ($o.text | test("ASSUMED:"; "i") | not) then .soft += ["\($o.code) is a question and has no ASSUMED: give the readings you see and the one you judged by, ASSUMED: <the reading>"]
                 elif ($q | said | not) or ($t != "question" and ($q | contains(" | ") | not)) then .hard += ["line \($o.line): \($o.code) has no quote: \($lqf)"]

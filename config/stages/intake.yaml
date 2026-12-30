@@ -33,6 +33,8 @@ records:
         removed: "taken out: the issue no longer asks for it"
         rejudge: "the issue's words for it changed: it must be judged again"
         holds: "checked and found right as it stands"
+  # A type's calls: the calls that write it ([] only this stage's code); a
+  # type with none is written by every call (ADR-067 §5).
   types:
     finding:
       question:
@@ -40,36 +42,48 @@ records:
         raise_when: "never"
         fields: [about, fix, quote]
         quotes: [issue]
+      names-item:
+        description: "a sentence of the issue that names another of its items by its label, which no requirement can copy: its author must reword it"
+        raise_when: "never"
+        fields: [about, fix, quote]
+        quotes: [issue]
+        calls: []
       missing:
         description: "a requirement or limit the issue states that your list misses, quoting the issue's words for it"
         raise_when: "never"
         fields: [about, fix, quote]
         quotes: [issue]
+        calls: [check]
       misread:
         description: "a requirement on your list that is not the issue's own words, or narrower than them, quoting the issue's words"
         raise_when: "never"
         fields: [about, fix, quote]
         quotes: [issue]
+        calls: [check]
       not-asked:
         description: "an item on your list that is not a requirement of the issue"
         raise_when: "never"
         fields: [about, fix]
+        calls: [check]
       # Audit E: the repository check's (ADR-069), moved here from issue-check.
       already-true:
         description: "the repository already does what the requirement asks"
         raise_when: "never"
         fields: [about, fix, quote]
         quotes: [code]
+        calls: [repo]
       contradicts-adr:
         description: "a live ADR decided otherwise, and the issue does not say it changes that decision"
         raise_when: "never"
         fields: [about, fix, quote]
         quotes: [code.adr]
+        calls: [repo]
       gone:
         description: "the requirement is about code, a check, an event or a file that was removed or replaced"
         raise_when: "never"
         fields: [about, fix, quote]
         quotes: [code]
+        calls: [repo]
     requirement:
       requirement:
         description: "something the issue asks the change to do"
@@ -89,6 +103,11 @@ calls:
   main: []
   check: []
   repo: [read-files, read-git]
+# ADR-067 §5: the hold that reads each call's reply, after the shared take.
+holds:
+  main: plugins/agent/intake/lib/reply.sh _ireq_hold
+  check: plugins/agent/intake/lib/reply.sh _ireq_hold
+  repo: plugins/agent/intake/lib/repo-check.sh _irc_hold
 # ADR-054 §8: the persona each call runs as — a call that judges work is
 # not run as the persona that wrote it; the architect knows the repository.
 personas:

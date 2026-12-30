@@ -41,7 +41,7 @@ _ta_px() { printf '%s' "${_TA_PX:-TA}"; }
 _ta_records_instructions_v() {
     local -n _tri="$1"; local px _rf="" _tans="" _tqd=""; px="$(_ta_px)"; zb_record_form_v _rf
     zb_quote_form_v _tqd test-author finding.already-done
-    zb_record_answer_form_v _tans "test finding"
+    zb_record_answer_form_v _tans "test finding"; local _tfx=""; zb_run_fix_kinds_v _tfx _tfx
     _tri="Write your records to this file as you go — a record line, its fields, a
 blank line after each; it is your answer, and what it holds when your time
 runs out still counts:
@@ -55,9 +55,21 @@ no test can fail first: say so, as a finding about the SPEC, quoting the line of
 the code from before this change that already does it:
 ${px}DONE: open — <the SPEC's id> is already met by the code from before this change: <how>
 kind: finding
+type: already-done
 about: <the SPEC's id>
 ${_tqd}
-The quote is checked in that code. ${_rf}"
+The quote is checked in that code.
+
+When a record you were shown (a SPEC, another design part, a requirement) is
+wrong for the tests it asks for, raise a finding about it, for the kind that
+must change:
+${px}HAND: open — <what is wrong with it>
+kind: finding
+type: handed
+about: <its id>
+${_tfx}
+
+${_rf}"
 }
 
 # _ta_msg_v <msg-var> <art> — the message test-author's take reads its reply
@@ -69,27 +81,28 @@ _ta_msg_v() {
 }
 
 # _ta_hold <ops> — test-author's rules on its call's reply (the take's hook): its
-# answers stand; a finding of its is about a SPEC of the contract that the code
-# from before this change already meets — a [code] one: only its test must fail
-# first — quoting that code (the take checks the quote, ADR-077 §9); it makes
-# no other record. Reads _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> ") and
+# answers stand; a finding of its is of the type it says: already-done, a
+# [code] SPEC of the contract the code from before this change already meets
+# (only its test must fail first; its quote is required, and the take checks
+# it, ADR-077 §9); handed, a problem with a record it was shown, judged by the
+# shared reader (rec_handed_bad). It makes no other record. Reads _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> ") and
 # _TA_HOLD_REC (its records file: a finding raised again is the same claim,
 # rec_raise; audit A2).
 _ta_hold() {
     local out
     # One jq (ADR-065): its ops and problems.
     local _own=/dev/null; [[ -s "${_TA_HOLD_REC:-}" ]] && _own="$_TA_HOLD_REC"
-    local _tqd=""; zb_quote_form_v _tqd test-author finding.already-done
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg tqd "$_tqd" --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine
         | reduce .[] as $o ({ops: [], hard: []};
-          if $o.op == "new" and ($o | rec_isfinding) then
+          if $o.op == "new" and ($o | rec_isfinding) and $o.fields.type == "handed" then
+            .ops += [$o | .line as $l | rec_raise($mine) | . + {line: $l}]
+          elif $o.op == "new" and ($o | rec_isfinding) then
             ($o | f_about[0] // "") as $a
             | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a | if . == "" then "nothing" else . end): a finding of yours is about a SPEC of the contract: about: <its id>"]
               elif ($code | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a), which is no [code] SPEC: only a [code] SPEC'"'"'s test must fail on the code from before this change, so only it can be already met — write its test"]
-              elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: \($tqd)"]
-              else .ops += [$o | .fields = (.fields + {type: "already-done", fix: "design-part"}) | .line as $l | rec_raise($mine) | . + {line: $l}] end
-          elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings about a SPEC already met"]
+              else .ops += [$o | .fields = (.fields + {fix: "design-part"}) | .line as $l | rec_raise($mine) | . + {line: $l}] end
+          elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings"]
           else .ops += [$o] end)
         | holdout([])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
@@ -104,8 +117,9 @@ _ta_take() {
     _ZB_ABOUT_WHY=""
     _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="the records shown could not be read: ${_ZB_ABOUT_WHY:-$art/test-author-output.json}"; return 1; }
     _TA_HOLD_REC="$art/test-author-output.json"
+    local _h=""; zb_stage_hold_v _h test-author main || { _TA_TAKE_FAIL=misconfigured; _TA_TAKE_WHY="this stage's file names no hold for its call"; return 1; }   # the hold its stage file names (ADR-054 §1)
     zb_rec_loop_take "$art/test-author-output.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
-        _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && { _TA_TAKE_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"; return 0; }
+        "$_h" "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && { _TA_TAKE_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"; return 0; }
     _TA_TAKE_FAIL="$_ZB_LOOP_TAKE_FAIL" _TA_TAKE_WHY="$_ZB_LOOP_TAKE_WHY"
     return 1
 }
@@ -177,12 +191,13 @@ _ta_check() {
         _own+=$'\n\n'"YOUR FINDINGS MARKED UNCHECKED, under Records:"$'\n'"$_rules"
     fi
     msg="$(zb_rec_message engine test-author "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "" "$rec" "$design" 2>/dev/null)" || { _TA_CHECK_OUTCOME=broken; return 0; }
+    local -x ZBUILD_ROUTE_CALL=check   # before the prompt: Records shows the call its types (ADR-067 §5)
     framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "$(_ta_check_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
     _TCK_IDS=" $ids${aspecs:+ $aspecs} " _TCK_SPECS=" ${_ZBD_SPECS[*]-}${gspecs:+ $gspecs} " _TCK_DOCS="$docs" _TCK_TIER="$tier" _TCK_LEFT="" _TCK_REC="$rec"
-    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD=_tck_hold
+    local _h=""; zb_stage_hold_v _h test-author check || { _TA_CHECK_OUTCOME=misconfigured; return 0; }   # the hold its stage file names (ADR-054 §1)
+    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD="$_h"
     zb_quote_where repo="$repo"
-    local -x ZBUILD_ROUTE_CALL=check
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"],\"closes\":true}" \
         zb_check_split_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     # What the kept reply raised and left unanswered (#2775).

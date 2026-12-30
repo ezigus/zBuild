@@ -40,10 +40,7 @@ records:
         raise_when: "never"
         fields: [about, fix, check, quote?]
         quotes: [code, test]
-      handed:
-        description: "a step (a design part) you cannot do as written, and what must change in the design parts for it"
-        raise_when: "never"
-        fields: [about, fix]
+        calls: [check]
     change:
       step-work:
         description: "the answer to one step (a design part): done, quoting the line this change added that does it (or saying why it is not needed), or not-mine"
@@ -70,6 +67,10 @@ calls:
   # #2565: a second call says whether each line build quoted for a design step
   # does what the step says. It reads, and changes nothing.
   check: [read-files, read-git]
+# ADR-067 §5: the hold that reads each call's reply, after the shared take.
+holds:
+  main: plugins/agent/build/lib/reply.sh _build_hold
+  check: plugins/agent/build/lib/steps.sh _bsj_hold
 # ADR-054 §8: the persona each call runs as — a call that judges work is
 # not run as the persona that wrote it.
 personas:
