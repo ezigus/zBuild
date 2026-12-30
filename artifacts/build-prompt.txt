@@ -65,7 +65,7 @@ plan's steps below decide. You have Read, Edit, Write, and Bash tools available.
   when its fix needs another file, raise a finding (fix: design-part) asking
   for a step whose areas hold it.
 - An answer fixed to a finding names a file you changed for it, under it:
-  quote: <file> | <a line you added>.
+  quote: code: <file> | <a line this change added>.
 - When a step is gone from the plan, undo what you changed for it, unless the
   plan's current steps now name it: the branch's change holds only what the
   current steps and tests ask for.
@@ -197,7 +197,7 @@ Answer every step of the plan with a change record of yours, by the step's id:
 
 BUSTEP: done — <what you did>
 step: <the step's id>
-quote: <file> | <a line this change added that does the step>
+quote: code: <file> | <a line this change added>
 
 BUSTEP: done — not needed: <why, in terms the code shows: the file and what in it already does the step>
 step: <the step's id>
@@ -221,9 +221,9 @@ fix: design-part
 
 Answer each finding shown under FINDINGS FOR YOU, by its id:
 <its id>: fixed — <what you changed>
-quote: <file> | <a line you added for it>
+quote: code: <file> | <a line this change added>
 <its id>: wrong — <why it does not hold>
-What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's.
+What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's. A finding that names an outcome is fixed only when every case of it is: not only the one it quotes.
 Answer fixed for what you changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. A finding whose change is of your kind is yours, even when it needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.
 A finding for a kind you make may also be answered:
 <its id>: not-mine — <why your job cannot fix it>
@@ -241,7 +241,7 @@ An answer to a finding of yours has no fix: line. While you still find it, leave
 A test that cannot pass on code that already does what its requirement says is
 not yours to change: answer not-mine, fix: test, saying why. A finding with no
 answer stays open, and is shown to you again.
-A new record has a code and no number: the number is added for you. A record's words go on its record line. A line starting with "| " carries on the line just above it, so a record's "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record's own line. Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.
+A new record has a code and no number: the number is added for you. A record's words go on its record line. A line starting with "| " carries on the line just above it, so a record's "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record's own line. A quote goes with the words it is under: a record given new words with no quote: line under them has no quote. A quote names its place first, as the quote: line of its form shows. A quote of a file is one whole line of it, copied as it is, with no quote marks: copy one line of it, whole. A quote of the issue or of a record is its words as they are: copy the issue's own words, or copy them from that record. A quote is checked when you give it, in the place it names: one not found is asked about once, and a new record whose quote is still not found is kept, marked unchecked, until a check judges it. Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.
 
 
 ## What you judge against
@@ -288,7 +288,7 @@ Answer each record shown in full by its id, with an answer word its section name
 
 ### design-part: how the change is made: each decision, each SPEC (a behaviour a test must show), each step of the work, the wiring, the checks it supersedes, and its title
 Answer each by its id: holds, or raise a finding about it
-- DSTITL-1: Fence a stage's file reads to its places and mask secrets in what they return; type: title; answered holds: it names the fence and the masking the change makes; answered holds: names the fence and the masking the issue asks for; answered holds: names the fence and the masking the tests cover
+- DSTITL-1: Fence a stage's file reads to its places and mask secrets in what they return; type: title; answered holds: the diff fences Read, Grep and Glob to the call's places and masks secrets in their results; answered holds: names the fence and the masking the issue asks for; answered holds: names the fence and the masking the tests cover
   · DSDECI-1 (design-part, decision): The fence belongs in the call's existing PreToolUse hook (core/router/tool-hook.sh), which already r…
   · DSDECI-2 (design-part, decision): The old copy is a place for every call with read-files in a run that has one, as the issue now says.…
   · DSDECI-3 (design-part, decision): A read result is redacted, not refused. Context: a PreToolUse refusal would have to scan every file …
