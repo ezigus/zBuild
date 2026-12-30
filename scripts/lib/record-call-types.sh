@@ -59,6 +59,26 @@ zb_call_types_list_v() {
     return 0
 }
 
+# zb_stage_hold_v <var> <by> <call> — the hold the stage file names for the
+# call (holds:, ADR-054 §1), its file loaded when its function is not yet:
+# the one place a stage's hold is named. rc 1 when it names none.
+zb_stage_hold_v() {
+    local -n _zsh="$1"; local _m="" _l _in=""; _zsh=""
+    declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
+    _inputs_stage_manifest_v _m "$2" 2>/dev/null || return 1
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        if [[ "$_l" == "holds:" ]]; then _in=1
+        elif [[ -n "$_in" && "$_l" =~ ^\ \ $3:\ +([^ ]+)\ +([A-Za-z_]+) ]]; then
+            local _hf="${BASH_REMATCH[1]}" _hn="${BASH_REMATCH[2]}"
+            declare -F "$_hn" >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../$_hf" || return 1
+            declare -F "$_hn" >/dev/null 2>&1 || return 1
+            _zsh="$_hn"; return 0
+        elif [[ -n "$_in" && "$_l" =~ ^[^\ #] ]]; then break; fi
+    done < "$_m"
+    return 1
+}
+
 # zb_call_sole_types_v <var> <by> — JSON {kind: type} of each kind the call
 # (ZBUILD_ROUTE_CALL) writes in one type only: a record of it that names no
 # type is of that one, nothing assumed; with more than one it is refused.

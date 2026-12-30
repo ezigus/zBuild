@@ -72,6 +72,7 @@ files: none
 
 DSASKQ: open — a new comment, or the ADR-064 one?; ASSUMED: the ADR-064 one
 kind: finding
+type: question
 quote: The holder is in the run-status comment.'
 REC="$(zb_test_design "$TEST_TEMP_DIR/d" "$_DTXT")"
 OK=$'RQHOLD-1: holds — covered by DSHOLD-1\n\nDSHOLD-1: holds — it holds'

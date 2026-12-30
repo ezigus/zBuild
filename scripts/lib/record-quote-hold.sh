@@ -25,7 +25,7 @@ _ZB_REC_QUOTES_JQ='def zb_rec_qflat: tostring | gsub("[\n\r\u001e\u001f]"; " ");
 def zb_rec_quotes($mine; $m):
   [.[] | (if .op == "new" then .fields.quote else .note.quote end // "" | tostring) as $q
    | select($q != "" and (.op | IN("new", "move", "reword", "answer")))
-   | (if .op == "new" then {t: "\(.kind).\(.fields.type // "")\(if (.fields.type // "") == "" and (.fields.check // "") != "" then "own-check:\(.fields.check)" else "" end)", ab: (.fields.about // ""), own: ""}
+   | (if .op == "new" then {t: "\(.kind).\(if (.fields.type // "" | IN("", "own-check")) and (.fields.check // "") != "" then "own-check:\(.fields.check)" else .fields.type // "" end)", ab: (.fields.about // ""), own: ""}
       elif .op == "answer" then {t: "", ab: .id, own: ($m.said[.id].q // "")}
       else $mine[.id] as $r | {t: "\($r.kind).\($r.fields.type // "")", ab: ($r.fields.about // ""),
         own: (if .op == "move" and (.to == rec_standsto or .to == rec_knockedto) then ($r.fields.quote // "") else "" end)} end) as $x

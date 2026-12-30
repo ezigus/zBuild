@@ -33,6 +33,10 @@
 #     about a record the call was shown and naming a kind the stage does not
 #     make, refused when about a record it was not shown, naming one it makes,
 #     or about nothing; its own hold takes what the reader took
+# CT6 [change] a stage's hold is named in one place, its stage file: the
+#     library finds each call's hold from it (loading its file), and no
+#     plugin's code names a stage's hold, so the hold a stage runs is the one
+#     its stage file names
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -253,6 +257,28 @@ for _s in "${STAGES[@]}"; do
 done
 assert_eq "[CT5] every stage that raises findings: handed shown, taken about a record shown, refused otherwise" "$_want" "$_got"
 assert_eq "[CT5] ...over every such stage (the lenses, issue-acceptance, intake, design, build, test-author)" "yes" "$( (( _n5 >= 13 )) && echo yes || echo no)"
+
+# ── CT6 ──────────────────────────────────────────────────────────────────────
+print_test_section "CT6: a stage's hold is named only by its stage file"
+_found=""; _named=""; _defs=""
+for _s in "${STAGES[@]}"; do
+    _m=""; _inputs_stage_manifest_v _m "$_s" "$REPO_ROOT/plugins"; _hl=""; _holds_v _hl "$_m"
+    while IFS=' ' read -r _c _f _fn; do
+        [[ -n "$_fn" ]] || continue
+        [[ "$_f" == plugins/* ]] && _defs+=" $_fn"
+        _got="$( (cd "$TEST_TEMP_DIR" || exit 1; _h=""; zb_stage_hold_v _h "$_s" "$_c" 2>/dev/null; declare -F "$_h" > /dev/null && printf '%s' "$_h") )"
+        [[ "$_got" == "$_fn" ]] || _found+=" $_s/$_c:${_got:-none}"
+    done <<< "$_hl"
+done
+assert_eq "[CT6] each call's hold is found from its stage file, loaded" "" "${_found# }"
+for _fn in $(tr ' ' '\n' <<< "$_defs" | sort -u); do
+    while IFS= read -r _l; do
+        [[ -n "$_l" ]] || continue
+        _code="${_l#*:*:}"; [[ "$_code" =~ ^[[:space:]]*# || "$_code" =~ ^[[:space:]]*$_fn\(\) ]] && continue
+        _named+=" ${_l%%:*}:$_fn"
+    done <<< "$(grep -rnw --include='*.sh' -e "$_fn" "$REPO_ROOT/plugins" | grep -v '/tests/')"
+done
+assert_eq "[CT6] ...and no plugin's code names a stage's hold" "" "${_named# }"
 
 cleanup_test_env
 print_test_results

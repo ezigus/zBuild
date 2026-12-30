@@ -281,7 +281,8 @@ _design_validate() {
         "$_own" \
         "- Do not suggest SPEC text, and do not rewrite the plan."$'\n'"- Answer only, in the form above.")" \
         || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }
-    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD=_dval_hold _DVAL_UNC="$unc"
+    local _h=""; zb_stage_hold_v _h design coverage || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }   # the hold its stage file names (ADR-054 §1)
+    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD="$_h" _DVAL_UNC="$unc"
     zb_rec_call_take "$rec" "$msg" "$(_design_stage_json validator)" zb_check_split_hold "$framed" "${_DVAL_TIER:-T2}" > /dev/null 2>&1 || rc=$?
     # What the kept reply raised and left unanswered (#2775).
     _DVAL_RAISED="$_ZB_REC_HOLD_RAISED" _DVAL_LEFT="$_ZB_REC_HOLD_UNSAID"

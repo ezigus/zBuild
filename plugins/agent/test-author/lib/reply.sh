@@ -117,8 +117,9 @@ _ta_take() {
     _ZB_ABOUT_WHY=""
     _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="the records shown could not be read: ${_ZB_ABOUT_WHY:-$art/test-author-output.json}"; return 1; }
     _TA_HOLD_REC="$art/test-author-output.json"
+    local _h=""; zb_stage_hold_v _h test-author main || { _TA_TAKE_FAIL=misconfigured; _TA_TAKE_WHY="its stage file names no hold for its call"; return 1; }   # the hold its stage file names (ADR-054 §1)
     zb_rec_loop_take "$art/test-author-output.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
-        _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && { _TA_TAKE_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"; return 0; }
+        "$_h" "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && { _TA_TAKE_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"; return 0; }
     _TA_TAKE_FAIL="$_ZB_LOOP_TAKE_FAIL" _TA_TAKE_WHY="$_ZB_LOOP_TAKE_WHY"
     return 1
 }
@@ -194,7 +195,8 @@ _ta_check() {
     framed="$(stage_prompt_compose_text --check --answers "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "$(_ta_check_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
     _TCK_IDS=" $ids${aspecs:+ $aspecs} " _TCK_SPECS=" ${_ZBD_SPECS[*]-}${gspecs:+ $gspecs} " _TCK_DOCS="$docs" _TCK_TIER="$tier" _TCK_LEFT="" _TCK_REC="$rec"
-    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD=_tck_hold
+    local _h=""; zb_stage_hold_v _h test-author check || { _TA_CHECK_OUTCOME=misconfigured; return 0; }   # the hold its stage file names (ADR-054 §1)
+    _ZB_CHK_REC="$rec" _ZB_CHK_OPEN="$unc" _ZB_CHK_STAGE_HOLD="$_h"
     zb_quote_where repo="$repo"
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"],\"closes\":true}" \
         zb_check_split_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?

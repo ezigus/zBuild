@@ -112,7 +112,8 @@ _ireq_take() {
     _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""; zb_quote_where issue="$issue"
     _ireq_issue_labels_v _IREQ_LABELS "$issue"
     local _itier=""; _ireq_tier_v _itier
-    _ZB_CHK_REC="$file" _ZB_CHK_OPEN="${_IREQ_UNC:-}" _ZB_CHK_STAGE_HOLD=_ireq_hold _ZB_CHK_KNOCKED=0
+    local _h=""; zb_stage_hold_v _h intake "$ZBUILD_ROUTE_CALL" || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }   # the hold its stage file names (ADR-054 §1)
+    _ZB_CHK_REC="$file" _ZB_CHK_OPEN="${_IREQ_UNC:-}" _ZB_CHK_STAGE_HOLD="$_h" _ZB_CHK_KNOCKED=0
     zb_rec_call_take "$file" "$msg" "$st" zb_check_split_hold "$prompt" "$_itier" > /dev/null 2> "${_IREQ_ERR:-/dev/null}" || rc=$?
     local _n
     # A requirement not in the issue's words is kept; a question in the wrong
