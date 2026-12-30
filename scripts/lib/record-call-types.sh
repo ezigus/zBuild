@@ -64,6 +64,7 @@ zb_call_types_list_v() {
 # the one place a stage's hold is named. rc 1 when it names none.
 zb_stage_hold_v() {
     local -n _zsh="$1"; local _m="" _l _in=""; _zsh=""
+    [[ "$3" =~ ^[a-z][a-z0-9-]*$ ]] || return 1   # a call's name, as stage files write it: matched as itself below
     declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
         || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
     _inputs_stage_manifest_v _m "$2" 2>/dev/null || return 1

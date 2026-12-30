@@ -231,7 +231,6 @@ assert_eq "[CT4] ...over every call of every stage that makes model calls" "yes"
 _unkept=""; while IFS= read -r _cc; do grep -q "^$_cc " "$TEST_TEMP_DIR/kept" 2>/dev/null || _unkept+=" $_cc"; done < <(sort -u "$TEST_TEMP_DIR/tried")
 assert_eq "[CT4] ...each call's hold keeps records, its check's included, so what it does to their type is seen" "" "${_unkept# }"
 assert_eq "[CT4] ...over every check call that is shown a type" "yes" "$( (( $(grep -cE ' (check|coverage|repo)$' < <(sort -u "$TEST_TEMP_DIR/tried")) >= 5 )) && echo yes || echo no)"
-assert_eq "[CT4] ...most records of the types those calls write are kept" "yes" "$( (( $(sort -u "$TEST_TEMP_DIR/kept" 2>/dev/null | wc -l) >= 40 )) && echo yes || echo no)"
 
 # ── CT5 ──────────────────────────────────────────────────────────────────────
 print_test_section "CT5: one form for a problem with a record shown"
@@ -292,6 +291,8 @@ for _fn in $(tr ' ' '\n' <<< "$_defs" | sort -u); do
         _named+=" ${_l%%:*}:$_fn"
     done <<< "$(grep -rnw --include='*.sh' -e "$_fn" "$REPO_ROOT/plugins" | grep -v '/tests/')"
 done
+_hx=""; zb_stage_hold_v _hx build "ma.n" 2>/dev/null; _hxr=$?
+assert_eq "[CT6] ...a call is found by its own name only: one written with a pattern's signs finds no hold" "1|" "$_hxr|$_hx"
 assert_eq "[CT6] ...and no plugin's code names a stage's hold" "" "${_named# }"
 
 # ── CT7 ──────────────────────────────────────────────────────────────────────

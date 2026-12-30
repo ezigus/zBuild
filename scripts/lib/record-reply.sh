@@ -435,7 +435,7 @@ zb_rec_reply_take() {
                 _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
                 _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID="" _ZB_REC_HOLD_END=""
                 ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "this stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
-                [[ -z "$_ZB_REC_HOLD_END" ]] || _probs="" _soft="" _n=0; _ops="$_ZB_REC_HOLD_OPS"; _zb_rec_lines_union _probs "$_ZB_REC_HOLD_HARD"; _held=1
+                [[ -z "$_ZB_REC_HOLD_END" ]] || { _probs="" _soft="" _n=0; }; _ops="$_ZB_REC_HOLD_OPS"; _zb_rec_lines_union _probs "$_ZB_REC_HOLD_HARD"; _held=1
                 _zb_rec_lines_union _soft "$_ZB_REC_HOLD_SOFT"
                 [[ -n "$_probs" ]] && _n=1
             fi
