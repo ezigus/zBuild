@@ -36,6 +36,9 @@
 #               at the point under test, with a timeout, then signal. A poll
 #               loop (the sleep inside a loop), a background sleeper
 #               (`sleep 30 &`) and `kill -0` (a liveness check) are not this.
+#   unwaited    a file that sends a signal (any but 0) and never calls
+#               wait_for_exit, which waits for the whole run it started; the
+#               finding names its first signal.
 # Signals sent to the engine's own processes stay real: signal handling is our
 # code under test, and only the sleep that times them is refused.
 #
@@ -308,6 +311,9 @@ tag == "K" {
         }
     }
     if (mark[f ":" l] != "ok" && c ~ /([$][{]?SECONDS([^A-Za-z0-9_]|$)|[(][(]([^)]*[^A-Za-z0-9_)])?SECONDS([^A-Za-z0-9_]|$)|date([ \t]+-[A-Za-z]+)*[ \t]+["'"'"']?[+]%s)/) bad(f, l, "clock|reads the clock to time something")
+    d = c; gsub(/kill[ \t]+(-0|-s[ \t]+0)([ \t;]|$)/, " ", d)
+    if (mark[f ":" l] != "ok" && !(f in sig) && at(d, "kill")) sig[f] = l
+    if (c ~ /(^|[^A-Za-z0-9_])wait_for_exit([^A-Za-z0-9_]|$)/) waited[f] = 1
     loop = (c ~ /(^|[;&| \t])done([ \t;|&)]|$)/)
     if (left > 0) {
         if (loop) left = 0
@@ -324,7 +330,8 @@ tag == "K" {
             if (mark[f ":" l] != "ok") bad(f, l, "sleep-kill|a signal timed by a sleep")
         } else { left = 3; sl = l }
     }
-}' < <(
+}
+END { for (f in sig) if (!(f in waited)) bad(f, sig[f], "unwaited|signals a process and never waits for it with wait_for_exit") }' < <(
     [[ -n "$marks" ]] && sed 's/^/M /' <<< "$marks"
     [[ -n "$mocks" ]] && sed 's/^/K /' <<< "$mocks"
     (( ${#prod[@]} > 0 )) && printf 'P %s\n' "${prod[@]}"
@@ -361,7 +368,7 @@ done
 
 if [[ -n "$out" ]]; then
     printf '%s' "$out" >&2
-    echo "lint-test-determinism: mock the remote service (mock_binary <cmd>), or wait for a marker the process writes before signalling it; a line that must stay may be marked '# determinism-ok: <reason>' (ADR-012)" >&2
+    echo "lint-test-determinism: mock the remote service (mock_binary <cmd>), wait for a marker the process writes before signalling it, and for the whole run with wait_for_exit after; a line that must stay may be marked '# determinism-ok: <reason>' (ADR-012)" >&2
     exit 1
 fi
 exit 0
