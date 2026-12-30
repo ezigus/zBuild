@@ -13,7 +13,7 @@
 # NK2 (#2858) every prompt that offers fix: says, when it cannot tell which
 #     kind, to name each it could be and say so, in the finding's words
 # NK3 a list of kinds on fix: is a list however it is written: with spaces,
-#     commas or "or" between, under an answer and on a new finding; a word
+#     commas, "or" or "and" between (as the prompt and the refusal say), under an answer and on a new finding; a word
 #     that is not a kind is still refused, the refusal saying how a list is written
 set -uo pipefail
 
@@ -142,7 +142,7 @@ assert_contains "[#2858/NK2] ...issue-acceptance's prompt" \
 _all="$_a$(_rl_build_lens_prompt correctness "diff" RL "a shown record")$(source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null; _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)"
 _n3=""; zb_rec_new_v _n3 "$TE" test finding TENKN3 "it fails, cause unclear"
 _m="$(zb_rec_message engine build "$_n3" "" "$TE" "$BU")"
-for _w in "test, change" "test or change" "test, or change"; do
+for _w in "test, change" "test or change" "test, or change" "test and change"; do
     assert_eq "[NK3] a not-mine whose fix is \"$_w\" is kept, with both kinds" "0|test change" "$(_take "$_n3: not-mine — cannot tell which
 fix: $_w" > "$T/nk.rc"; printf '%s|%s' "$(cat "$T/nk.rc")" "$(jq -r '.[0].note.fix // empty' <<< "$_ops")")"
     _take "BUNEW3: open — x
@@ -157,7 +157,9 @@ kind: finding
 about: $_c
 fix: change or test, I cannot tell which" > /dev/null
 assert_contains "[NK3] a word that is not a kind is still refused, saying how a list is written" "$_probs" \
-    "line 4: each word of a finding's fix is one of the run's kinds: change, design-part, requirement, test (a list: words, commas or \"or\" between); say why in your words"
+    "line 4: each word of a finding's fix is one of the run's kinds: change, design-part, requirement, test (a list: words, commas, \"or\" or \"and\" between); say why in your words"
+assert_contains "[NK3] every prompt's fix: line says how a list is written" "$_a" "fix: <the kind that must change: "
+assert_contains "[NK3] ...spaces, commas, \"or\" or \"and\" between" "$_a" 'not on this line; a list has spaces, commas, "or" or "and" between>'
 assert_eq "[#2858/NK2] ...and no prompt says fix names one kind" "no" "$([[ "$_all" == *"the one kind"* ]] && echo yes || echo no)"
 
 print_test_results

@@ -53,7 +53,7 @@ def isfinding($K): ($K.fields.about.holds // null) == "id";
 def fixkinds: [$fixk | splits(" +") | select(. != "")]; # what fix: may name (ADR-068 §4)
 # A list of kinds is a list however it is written: spaces, commas or "or" between.
 def kindlist: gsub("[\\s,]+((or|and)\\s+)?"; " ") | ws;
-def fixsay: "\(fixkinds | sort | join(", ")) (a list: words, commas or \"or\" between); say why in your words";
+def fixsay: "\(fixkinds | sort | join(", ")) (a list: words, commas, \"or\" or \"and\" between); say why in your words";
 # A field value checked as its kind types it: a problem, or {v}.
 def fieldval($kn; $key; $v0):
   (if $key == "fix" and isfinding($rules[$kn]) then $v0 | kindlist else $v0 end) as $val | $rules[$kn].fields[$key] as $spec
