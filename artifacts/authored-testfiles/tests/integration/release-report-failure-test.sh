@@ -129,17 +129,17 @@ for near in 999 1000; do
     assert_eq "[#2535/DSSRFR-1] $near results: the release's issue is opened" "1" "$(rgf_count "$REL_TITLE")"
 done
 
-# ─── [#2535/DSRRRN-1] its own issue is found among 1000 others ────────────────
-# Given: the release's own issue (opened by release.sh) and 1000 newer issues of the maintainer's
+# ─── [#2535/DSRRRN-1] its own issue is found among more than 1000 others ────────────────
+# Given: the release's own issue (opened by release.sh) and 1001 newer issues of the maintainer's
 rgf_install "$TEST_TEMP_DIR/rgf-many"
 rc_many_prep=0; rgf_prepare || rc_many_prep=$?
-rgf_seed_near 1000 "$REL_TITLE"
+rgf_seed_near 1001 "$REL_TITLE"
 # When
 rc_many=0; _invoke_failure_script publish || rc_many=$?
 # Then
 assert_eq "[#2535/DSRRRN-1] the release was prepared and the report exits 0" "0:0" "$rc_many_prep:$rc_many"
 assert_contains "[#2535/DSRRRN-1] the existing issue gets the failure comment" "$(rgf_comments "$REL_TITLE")" "$RUN_LINK"
-assert_eq "[#2535/DSRRRN-1] no second issue is opened" "1:1001" "$(rgf_count "$REL_TITLE"):$(jq 'length' "$RGF_STATE/issues.json")"
+assert_eq "[#2535/DSRRRN-1] no second issue is opened" "1:1002" "$(rgf_count "$REL_TITLE"):$(jq 'length' "$RGF_STATE/issues.json")"
 
 # ─── [#2535/DSFIND-1] an old closed issue with the exact title gets the comment ─
 # Given: the release's own issue closed long ago, 150 newer issues, and a near title
@@ -283,8 +283,11 @@ assert_eq "[#2535/DSMENF-1] the report exits 0" "0" "$rc_menf"
 assert_contains "[#2535/DSMENF-1] the comment names the job" "$menf" "publish"
 assert_contains "[#2535/DSMENF-1] and links its run" "$menf" "$RUN_LINK"
 assert_eq "[#2535/DSMENF-1] it mentions nobody" "0" "$(grep -c '@' <<< "$menf" || true)"
-assert_contains_regex "[#2535/DSMENF-1] the run says why nobody was mentioned" \
-    "$(cat "$OUT" "$ERR" | tr '[:upper:]' '[:lower:]')" "maintainer"
+menf_said="$(cat "$OUT" "$ERR" | tr '[:upper:]' '[:lower:]')"
+assert_contains_regex "[#2535/DSMENF-1] the run says nobody is mentioned" \
+    "$menf_said" "(no maintainer to mention|nobody (is |was )?mentioned|without (a |the )?mention)"
+assert_contains_regex "[#2535/DSMENF-1] and why: the configured maintainer is not a GitHub login" \
+    "$menf_said" "(release\.maintainer.*not a github login|not a github login.*release\.maintainer)"
 
 # ─── [#2535/DSCLSG-1] a release ended by TERM gives up its claim ──────────────
 # Given: the report holds the claim and is inside its comment, where the fake's hook waits
@@ -300,7 +303,7 @@ HOOK
 exec 7<> "$CLSG/ready"
 set -m   # the run gets a process group of its own, as a cancelled job does
 # fd 8 is the pipe itself, held by every process of the run: the report's own output goes to files
-{ RGF_ON_COMMENT="$CLSG/hook.sh" _invoke_failure_script publish 8>&1; echo exited > "$CLSG/ready"; cat "$OUT" "$ERR"; } > "$CLSG/out" 2>&1 &
+{ set +e; RGF_ON_COMMENT="$CLSG/hook.sh" _invoke_failure_script publish 8>&1; echo exited > "$CLSG/ready"; cat "$OUT" "$ERR"; } > "$CLSG/out" 2>&1 &
 clsg_pid=$!
 set +m
 exec 6< "$CLSG/out"
