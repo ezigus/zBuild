@@ -1,0 +1,34 @@
+## design — pass
+
+- 30 SPEC(s): DSRISU-1, DSFIND-1, DSRRRN-1, DSRLST-1, DSRFRP-1, DSCVER-1, DSRFRO-1, DSNORN-1, DSRCLS-1, DSSRFR-1, DSRFRX-1, DSSCHD-1, DSHAND-1, DSNTCF-1, DSNTFD-1, DSNTFY-1, DSNLIS-1, DSDCNT-1, DSNOWN-1, DSUNCP-1, DSCLAM-1, DSCLAR-1, DSNOLK-1, DSADRA-1, DSADRE-1, DSOUTW-1, DSPUBV-1, DSCLAP-1, DSNOLR-1, DSNOLP-1
+
+- DSRISU-1 (covers RQONE-1, RQTEST-1, RQFAKE-1): Preparing a release in the release workflow opens one issue named as the release names itself
+- DSFIND-1 (covers RQFND-1, RQTEST-1, RQFAKE-1): The release's issue is recognised by its title alone, open or closed
+- DSRRRN-1 (covers RQRUN-1, RQTEST-1, RQFAKE-1): Running the same release again uses its issue, however old it is
+- DSRLST-1 (covers RQLST-1, RQTEST-1): The release's issue lists the issues closed since the last release
+- DSRFRP-1 (covers RQFAIL-1, RQTEST-1, RQFAKE-1): A failed release job is named on the release's issue with a link to its run
+- DSCVER-1 (covers RQFAIL-1, RQTEST-1): A failure is reported under the version the prepare job computed, not a recount
+- DSRFRO-1 (covers RQPRE-1, RQTEST-1): A failure that comes before the issue exists opens it first
+- DSNORN-1 (covers RQNOT-1): A run that loses its runner before any step runs writes on no issue
+- DSRCLS-1 (covers RQCLS-1, RQTEST-1, RQFAKE-1): Publishing the release closes its issue with a link to the release
+- DSSRFR-1 (covers RQSRCH-1, RQTEST-1): A release that cannot search GitHub for its issue opens none and says why
+- DSRFRX-1 (covers RQSAFE-1, RQTEST-1): A report that cannot reach GitHub leaves the job failing for its real reason
+- DSSCHD-1 (covers RQKIND-1, RQKIND-2, RQTEST-1): A scheduled release gets an issue
+- DSHAND-1 (covers RQKIND-1, RQKIND-2, RQTEST-1): A release started by hand gets an issue
+- DSNTCF-1 (covers RQNTF-1, RQTEST-1): The maintainer named in config is the one mentioned
+- DSNTFD-1 (covers RQNTF-1, RQTEST-1): With no maintainer in config the repository's owner is mentioned
+- DSNTFY-1 (covers RQNTF-2, RQTEST-1): The maintainer is notified by the mention, never by assignment
+- DSNLIS-1 (covers RQWORK-1, RQTEST-1): A release issue is never listed in a release
+- DSDCNT-1 (covers RQWORK-1, RQTEST-1): A release issue never counts toward a release's size
+- DSNOWN-1 (covers RQWORK-1, RQTEST-1): A week whose only closed issue is a release's own is empty
+- DSUNCP-1 (covers RQAMB-1, RQTEST-1): A release that cannot tell release issues apart stops and says why
+- DSCLAM-1 (covers RQLOCK-1, RQTEST-1, RQFAKE-1): A release issue another run has claimed is not written
+- DSCLAR-1 (covers RQLOCK-1, RQTEST-1, RQFAKE-1): A release holds the issue's claim while it writes and releases it after
+- DSNOLK-1 (covers RQLOCK-2): Preparing a release creates no lock besides the release lock
+- DSADRA-1 (covers RQADR-1): ADR-048 tells a reader that each release run by the release workflow has its own issue, its title, what it lists, who is mentioned, that only a run of the release workflow opens it, that the claim guards writes to it, when it is closed, how failures are reported on it, and that such issues are not work.
+- DSADRE-1 (covers RQADR-2): ADR-048's Enforced by section names the tests of the release-issue statements.
+- DSOUTW-1 (covers RQKIND-1, RQRUN-1): The release script run outside the release workflow opens no issue
+- DSPUBV-1 (covers RQFAIL-1, RQTEST-1): A failure while publishing a merged release is reported under the version the prepare job computed, not a recount
+- DSCLAP-1 (covers RQLOCK-1, RQTEST-1, RQFAKE-1): Publishing does not write on a release issue another run has claimed
+- DSNOLR-1 (covers RQLOCK-2): Reporting a failure creates no lock besides the release lock
+- DSNOLP-1 (covers RQLOCK-2): Publishing a release creates no lock besides the release lock
