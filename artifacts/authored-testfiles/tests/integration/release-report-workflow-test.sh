@@ -358,9 +358,9 @@ assert_contains "[#2535/DSCVER-1] and it holds the failure comment" "$(rgf_comme
 # Cleanup
 printf '%s\n' "$REL_VER" > "$FIX/VERSION"
 
-# _release_run <cadence> <skip> — the preparing job's own lock and prepare steps, as GitHub runs
+# _run_prepare_steps <cadence> <skip> — the preparing job's own lock and prepare steps, as GitHub runs
 # them: each step's run text, its env filled in, GITHUB_ENV handed from one to the next.
-_release_run() {
+_run_prepare_steps() {
     local cadence="$1" skip="$2" env_file="$TEST_TEMP_DIR/run-github-env" step run k v line
     : > "$env_file"; : > "$TEST_TEMP_DIR/run-github-output"
     printf '# Changelog\n' > "$TEST_TEMP_DIR/run-CHANGELOG.md"
@@ -393,7 +393,7 @@ sched_cad="$(jq -r '[.jobs[] | select(.uses == "./.github/workflows/release.yml"
 sched_skip="$(jq -r '[.jobs[] | select(.uses == "./.github/workflows/release.yml") | .with.skip_if_no_issues][0]' "$WEEKLY_JSON")"
 rgf_seed 101 "add scheduled release workflow" CLOSED "2026-07-05T10:00:00Z"
 # When
-rc_schd=0; _release_run "$sched_cad" "$sched_skip" || rc_schd=$?
+rc_schd=0; _run_prepare_steps "$sched_cad" "$sched_skip" || rc_schd=$?
 # Then
 assert_eq "[#2535/DSSCHD-1] the run succeeds and the release has its issue" "0:1" "$rc_schd:$(rgf_count "$REL_TITLE")"
 
@@ -403,7 +403,7 @@ rgf_install "$TEST_TEMP_DIR/rgf-hand"
 hand_cad="$(jq -r '(.on // .["true"]).workflow_dispatch.inputs.cadence.default' "$WF_JSON")"
 rgf_seed 101 "add scheduled release workflow" CLOSED "2026-07-05T10:00:00Z"
 # When
-rc_hand=0; _release_run "$hand_cad" false || rc_hand=$?
+rc_hand=0; _run_prepare_steps "$hand_cad" false || rc_hand=$?
 # Then: the minor default from anchor 1.0 names 1.1.0.0
 assert_eq "[#2535/DSHAND-1] the run succeeds and the release has its issue" "0:zbuild v1.1.0.0" \
     "$rc_hand:$(jq -r '[.[].title | select(startswith("zbuild v"))] | join(",")' "$RGF_STATE/issues.json")"
