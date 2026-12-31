@@ -195,7 +195,7 @@ VERDICT=""; EXTRA='assert_eq "unanswered" x x'; _run
 assert_eq "[A8] asked again, then the try does not pass" "2|no" "$(_calls)|$([[ "$OUTCOME" == pass ]] && echo yes || echo no)"
 
 print_test_section "A9/A10/AG1: the steps, helpers and setup guards"
-STEPS=$'\n\nDSSTEP: proposed — rename the claim reader\ntype: step\nareas: scripts/lib/claim.sh\nserves: DSEMPT-1'
+STEPS=$'\n\nDSSTEP: proposed — rename the claim reader\ntype: step\nareas: scripts/lib/claim.sh\nserves: DSEMPT-1\nwork: the change — serves DSEMPT-1'
 VERDICT=holds; EXTRA='assert_eq "reads the renamed claim reader" x x'; _run
 _up="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/unasked-prompt" 2>/dev/null)"
 assert_contains "[A9] the check is shown the design's steps" "$_up" "rename the claim reader"

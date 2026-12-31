@@ -69,7 +69,7 @@ R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$R/scripts"
   printf 'main() { :; }\n' > scripts/zbuild && git add -A && git commit -q -m base
   git checkout -q -b feature && printf 'main() { :; }\nflag="$1"\n' > scripts/zbuild && printf 'x=1\n' > scripts/other.sh ) >/dev/null 2>&1
 ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse main)"; export ZBUILD_REPO_ROOT="$R" ZBUILD_RUN_START_COMMIT
-D="$(zb_test_design "$A" $'DSFLAG: proposed — the flag is read\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept\n\nDSSTEP: proposed — read --flag in the argument loop\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1\n\nDSWIRE: proposed — the CLI\ntype: wiring\nfiles: scripts/zbuild')"
+D="$(zb_test_design "$A" $'DSFLAG: proposed — the flag is read\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept\n\nDSSTEP: proposed — read --flag in the argument loop\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1\nwork: the change — serves DSFLAG-1\n\nDSWIRE: proposed — the CLI\ntype: wiring\nfiles: scripts/zbuild')"
 REC="$A/build-output.json"; RF="$TEST_TEMP_DIR/build-reply.txt"; PF="$TEST_TEMP_DIR/prompt.txt"
 # test-author raises a finding for build, by its own writer.
 _tf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/test-author-output.json" test-author finding TAFAIL "the flag test fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null )
@@ -138,7 +138,7 @@ _JUDGE=$'BUCHCK: open — the line keeps the flag but the step reads it in the a
 _build_steps_check "$R" "$A" T2
 assert_eq "[BR4] the check call's finding about it keeps the try from passing" "1|open|validator:step|BUSTEP-1" \
     "$_BUILD_STEP_VAL|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "validator:step")][0] | "\(.state)|\(.fields.check)|\(.fields.about)"')"
-D2="$(zb_test_design "$A" $'DSSEC: proposed — print it\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1')"
+D2="$(zb_test_design "$A" $'DSSEC: proposed — print it\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1\nwork: the change — serves DSFLAG-1')"
 _build_steps_load "$D2"; _build_steps_check "$R" "$A" T2
 assert_contains "[BR4] a step with no change record of build's is a finding" "${_BUILD_STEP_FINDINGS[*]:-}" "step DSSEC-1 has no change record of yours"
 
@@ -166,7 +166,7 @@ _route_call_claude() {
 _br6() {   # <label> <area>… — design with one step per area; build says each not needed
     local a i=0 _L=ABCDEFGH r=$'DSFLAG: proposed — the flag is read\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept'
     local d; d="$(mktemp -d "$TEST_TEMP_DIR/br6.XXXXXX")/state/artifacts"; mkdir -p "$d"; B6="$d"; shift
-    for a in "$@"; do i=$((i + 1)); r+=$'\n\n'"DSSTP${_L:i-1:1}: proposed — step $i"$'\n'"type: step"$'\n'"areas: $a"$'\n'"serves: DSFLAG-1"; done
+    for a in "$@"; do i=$((i + 1)); r+=$'\n\n'"DSSTP${_L:i-1:1}: proposed — step $i"$'\n'"type: step"$'\n'"areas: $a"$'\n'"serves: DSFLAG-1"$'\n'"work: the change — serves DSFLAG-1"; done
     _build_steps_load "$(zb_test_design "$d" "$r")"
     local reply="" n
     for (( n = 1; n <= $#; n++ )); do reply+="BUSTP${n}: done — not needed: the old code does it"$'\n'"step: ${_BSL[$n]}"$'\n\n'; done

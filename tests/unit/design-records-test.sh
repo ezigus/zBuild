@@ -109,7 +109,7 @@ _prompt() { awk -v n="$1" 'BEGIN{RS="\x1e\n"} NR==n' "$P"; }
 _rec() { jq -r "$1" "$REC" 2>/dev/null; }
 
 SPECS=$'DSFLAG: proposed — the --flag option is read and kept\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: Given: the CLI, in a shell\nparts: When: the CLI is run with --flag 7\nparts: Then: the value 7 is kept'
-STEPS=$'DSSTEP: proposed — read --flag in the argument loop\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1\n\nDSWIRE: proposed — the CLI reads it\ntype: wiring\nfiles: scripts/zbuild\n\nDSTITL: proposed — Add a flag that prints its value\ntype: title\n\nDSDECI: proposed — the flag is read once, in the argument loop\ntype: decision'
+STEPS=$'DSSTEP: proposed — read --flag in the argument loop\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1\nwork: read --flag into FLAG — serves DSFLAG-1\n\nDSWIRE: proposed — the CLI reads it\ntype: wiring\nfiles: scripts/zbuild\n\nDSTITL: proposed — Add a flag that prints its value\ntype: title\n\nDSDECI: proposed — the flag is read once, in the argument loop\ntype: decision'
 PRNT=$'DSPRNT: proposed — the kept value is printed\ntype: spec\ntag: code\nrequirements: RQPRNT-1\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed'
 
 # ── DR1 / DR4 ────────────────────────────────────────────────────────────────
@@ -155,6 +155,9 @@ assert_contains "[DR3] a SPEC with no status is asked again, naming it" "$(_prom
 assert_contains "[DR3] ...a step with no areas or serves too" "$(_prompt 2)" "DSNSTP is a step: areas:"
 assert_eq "[DR3] ...still wrong after the one re-ask: unusable, nothing of it written" "unusable|0" "$_o|$(_rec '[.records[] | select(.id | startswith("DSNEWS"))] | length')"
 
+W=($'DSNWRK: proposed — a step\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1')
+_o="$(_design)"
+assert_contains "[#2918] [DR3] ...a step naming no piece of work too" "$(_prompt 2)" "DSNWRK is a step: work: <each piece of code it adds or changes> — serves <the SPECs it serves>"
 W=($'DSFLAG-1: proposed — the code already does it\ntag: [done]\nevidence: a.sh | x' $'DSFLAG-1: proposed — the code already does it\ntype: nonsense')
 _o="$(_design)"
 assert_contains "[DR10] a SPEC's tag edited to no status is asked again, naming it" "$(_prompt 2)" "DSFLAG-1 is a SPEC with no status"

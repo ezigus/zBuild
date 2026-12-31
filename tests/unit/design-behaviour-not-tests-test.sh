@@ -81,6 +81,7 @@ DSGARD: proposed — Add a guard test that scans core/, plugins/ and scripts/ fo
 type: step
 areas: scripts/lib/compat.sh
 serves: DSPLAT-1
+work: the change — serves DSPLAT-1
 
 DSWIRE: proposed — none
 type: wiring

@@ -84,7 +84,7 @@ apply_scope_redaction() {
 # Design's records (#2678): its title, a SPEC and a step, by design's own reply path.
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
-ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-cmi}" ZBUILD_STAGE_TRY=1 zb_test_design "$ART" $'DSTITL: proposed — cumulative inner-loop commit message test\ntype: title\n\nDSTGT: proposed — the target file is written\ntype: spec\ntag: code\nrequirements: RQTGT-1\nparts: When: build runs\nparts: Then: the target file is written\n\nDSSTEP: proposed — write the target file\ntype: step\nareas: target-file.txt\nserves: DSTGT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
+ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-cmi}" ZBUILD_STAGE_TRY=1 zb_test_design "$ART" $'DSTITL: proposed — cumulative inner-loop commit message test\ntype: title\n\nDSTGT: proposed — the target file is written\ntype: spec\ntag: code\nrequirements: RQTGT-1\nparts: When: build runs\nparts: Then: the target file is written\n\nDSSTEP: proposed — write the target file\ntype: step\nareas: target-file.txt\nserves: DSTGT-1\nwork: the change — serves DSTGT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 
 SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
 printf '+ target-file.txt\n' > "$SCOPE_MANIFEST"

@@ -194,7 +194,7 @@ L7A="$TEST_TEMP_DIR/l7/artifacts"; mkdir -p "$L7A"
     # The judging call's prompt needs the engine's blocks, present and not empty.
     export ZBUILD_STAGE_BLOCKS="$TEST_TEMP_DIR/l7/blocks"; mkdir -p "$ZBUILD_STAGE_BLOCKS"
     for _b in from-repo previous-work-fresh rules-fresh; do printf '# %s\n' "$_b" > "$ZBUILD_STAGE_BLOCKS/$_b.md"; done
-    _build_steps_load "$(zb_test_design "$TEST_TEMP_DIR/l7/design" $'DSCLAI: proposed — a claimed issue has zbuild:claimed\ntype: spec\ntag: code\nrequirements: RQCLAI-1\nparts: When: an issue is claimed\nparts: Then: it has the label\n\nDSAMND: proposed — amend plugin.sh to use zbuild:claimed\ntype: step\nareas: plugins/x/plugin.sh\nserves: DSCLAI-1')"
+    _build_steps_load "$(zb_test_design "$TEST_TEMP_DIR/l7/design" $'DSCLAI: proposed — a claimed issue has zbuild:claimed\ntype: spec\ntag: code\nrequirements: RQCLAI-1\nparts: When: an issue is claimed\nparts: Then: it has the label\n\nDSAMND: proposed — amend plugin.sh to use zbuild:claimed\ntype: step\nareas: plugins/x/plugin.sh\nserves: DSCLAI-1\nwork: the change — serves DSCLAI-1')"
     printf 'BUAMND: done — not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim\nstep: DSAMND-1\n' > "$L7A/r.txt"; printf 'p\n' > "$L7A/p.txt"
     _BUILD_REPLY_FILE="$L7A/r.txt" _build_take "$TEST_TEMP_DIR/l7" "$L7A" "$L7A/p.txt" T2 >/dev/null 2>&1
     # shellcheck disable=SC2034  # read by _build_write_build_summary, in its scope

@@ -49,7 +49,7 @@ fi
 jq -n "{result: \"done\nLOOP_COMPLETE\", usage: {input_tokens: 5, output_tokens: 5}}"'
 export PATH="$TEST_TEMP_DIR/bin:$PATH"
 
-DESIGN=$'DSPRNT: proposed — the tool prints its name\ntype: spec\ntag: code\nrequirements: RQPRNT-1\nparts: When: the tool runs\nparts: Then: it prints its name\n\nDSSTEP: proposed — print the name in name()\ntype: step\nareas: core/name.sh\nserves: DSPRNT-1'
+DESIGN=$'DSPRNT: proposed — the tool prints its name\ntype: spec\ntag: code\nrequirements: RQPRNT-1\nparts: When: the tool runs\nparts: Then: it prints its name\n\nDSSTEP: proposed — print the name in name()\ntype: step\nareas: core/name.sh\nserves: DSPRNT-1\nwork: the change — serves DSPRNT-1'
 # _run <name> — a fresh repository and artifacts; $1's setup runs before build.
 _run() {
     R="$TEST_TEMP_DIR/$1/repo"; AD="$TEST_TEMP_DIR/$1/artifacts"; mkdir -p "$R/core" "$R/tests" "$AD"

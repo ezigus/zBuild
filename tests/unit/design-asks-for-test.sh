@@ -37,7 +37,7 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 print_test_header "whether a design names a file (#2575)"
 setup_test_env "design-asks-for"
 
-_S=""; _step() { _S+="DSSTEP: proposed — $1"$'\n'"type: step"$'\n'"areas: $2"$'\n'"serves: DSXXXX-1"$'\n\n'; }
+_S=""; _step() { _S+="DSSTEP: proposed — $1"$'\n'"type: step"$'\n'"areas: $2"$'\n'"serves: DSXXXX-1"$'\n'"work: the change — serves DSXXXX-1"$'\n\n'; }
 _step "Add the record reader" "scripts/lib/stage-notes-version.sh, scripts/lib/wrapped.sh"
 _step "Wire it into the block" "the Previous-work block (stage-previous-work.sh:_stage_block_previous_work)"
 _step "Teach build" "build/lib/prompt.sh"

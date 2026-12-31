@@ -62,7 +62,7 @@ requirements: RQWORK-1
 DSWIRE: proposed — none
 type: wiring
 files: none'
-    for w in "$@"; do r+=$'\n\n'"DSSTEP: proposed — ${w%%|*}"$'\n'"type: step"$'\n'"areas: ${w#*|}"$'\n'"serves: DSWORK-1"; done
+    for w in "$@"; do r+=$'\n\n'"DSSTEP: proposed — ${w%%|*}"$'\n'"type: step"$'\n'"areas: ${w#*|}"$'\n'"serves: DSWORK-1"$'\n'"work: the change — serves DSWORK-1"; done
     zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$r"
 }
 _has_step_is_test() {   # <area> — 0 when a STEP_IS_TEST violation names it
@@ -98,11 +98,13 @@ DSGARD: proposed — guard the read in a.sh
 type: step
 areas: core/a.sh
 serves: DSWORK-1
+work: the change — serves DSWORK-1
 
 DSEXPO: proposed — export the flag and check it
 type: step
 areas: core/b.sh
 serves: DSWORK-1
+work: the change — serves DSWORK-1
 
 DSWIRE: proposed — none
 type: wiring

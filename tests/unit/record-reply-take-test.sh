@@ -132,6 +132,10 @@ assert_eq "[P10] a lines field: each line one item, in order, a comma kept" '0|[
     "$_rc|$(jq -c '.[0].fields.parts' <<< "$_ops")"
 zb_rec_reply_ops_v _ops _probs "$DS" "$_md" "$SD" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntype: step'; _rc=$?
 assert_eq "[P10] ...any other field given twice is still a problem" "1|yes" "$_rc|$(_yes grep -qF 'type of DSFLAG is given twice' <<< "$_probs")"
+# A field is a lines field by its own record's kind: another kind's lines field of the same name is not.
+_mf="$(zb_rec_message engine design "" "" "$T/records-design-f.json")"
+zb_rec_reply_ops_v _ops _probs "$T/records-design-f.json" "$_mf" '{"by": "design", "prefix": "DS", "creates": ["finding", "design-part"], "edits": true, "closes": true}' $'DSSTAT: open — the status is unclear — ACCEPTED IF: it is settled\ntype: status\nwork: no\nwork: yes'; _rc=$?
+assert_eq "[#2918] [P10] ...a finding's work given twice is a problem, though another kind's work is a lines field" "1|yes" "$_rc|$(_yes grep -qF 'work of DSSTAT is given twice' <<< "$_probs")"
 _ask10() { printf '%s\n' $'DSFLAG: proposed — the flag is kept\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: Given: a shell\nparts: Then: the value is kept'; }
 zb_rec_reply_take "$DS" "$_md" "$SD" _ask10 p > /dev/null 2>&1
 _md2="$(zb_rec_message engine design "DSFLAG-1" "" "$DS")"

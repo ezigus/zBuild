@@ -156,11 +156,10 @@ if [[ "${1:-}" == "--files" ]]; then
     ) &
     _tf_inflight=$((_tf_inflight + 1))
     if [[ "$_tf_inflight" -ge "$_tf_jobs" ]]; then
-      wait -n 2>/dev/null || true
-      _tf_inflight=$((_tf_inflight - 1))
+      _rt_wait_one && _tf_inflight=$((_tf_inflight - 1)) || _tf_inflight=0
     fi
   done
-  wait 2>/dev/null || true
+  _rt_wait_all
   for (( _tf_i = 1; _tf_i <= _tf_slot; _tf_i++ )); do
     _tf_rc="$(cat "$_tf_job_dir/$_tf_i.rc" 2>/dev/null || printf '1')"
     _tf="$(cat "$_tf_job_dir/$_tf_i.file" 2>/dev/null || printf 'unknown')"
@@ -387,7 +386,7 @@ case "$tier" in
         if run_lint_tier; then rc=0; else rc=$?; fi
         echo "lint $rc" >> "$rc_file"
       ) > "$buf_dir/lint.out" 2> "$buf_dir/lint.err" &
-      wait
+      _rt_wait_all
       # Presence check (#1662). A tier subshell killed before writing its rc line
       # contributes 0 to both accumulators, so `total_passed -ne $total_count`
       # stays false and the run exits 0 with a silently smaller M.

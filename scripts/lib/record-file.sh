@@ -111,6 +111,18 @@ def fixnext: reduce ([.records[].id | split("-") | select(length == 2)] | group_
 # A value sits a few levels deeper in a file than on its own; jq reads no JSON
 # past 256 levels, so a value is kept far below that.
 def deep($v): ([$v | paths | length] | max // 0) > 64;
+# A list field marked within <field> holds pieces of work, each written
+# "<what it does> — serves <ids>", every id one the record holds in <field> (a list, or one id)
+# (ADR-077 §2): a piece nothing serves, or one that serves another record, is refused.
+def recids: [scan("(?<![A-Za-z0-9-])[A-Z]{2}[A-Z][A-Z0-9]{2,3}(?:-[0-9]+)?(?![A-Za-z0-9-])")];
+def withinerr($K; $fl):
+  first(($K.fields // {}) | to_entries[] | select(.value.within != null) | .value.within as $w
+    | ([$fl[$w] // [] | if type == "array" then .[] else . end | tostring] | join(" ") | recids) as $sv
+    | ($fl[.key] // []) | to_entries[] | (.key + 1) as $n | (.value | tostring) as $p
+    | ((($p | capture("^(?<does>.*?\\S)\\s*(?:—|–|--?)\\s*serves:?\\s+(?<ids>.+)$"; "i")) // null)) as $c
+    | if $c == null or ($c.ids | recids | length) == 0 then "piece \($n) (\($p)) serves nothing: write it <what it does> — serves <the records it serves, from \($w)>"
+      else [$c.ids | recids[] | . as $i | select($sv | any(. as $s | $s == $i or ($s | startswith($i + "-"))) | not)] as $out
+        | if ($out | length) > 0 then "piece \($n) (\($c.does)) serves \($out | join(", ")), which the record does not serve: its \($w) are \($sv | join(", "))" else empty end end) // null;
 def fielderr($K; $kname; $f; $v):
   $K.fields[$f] as $spec
   | if $K == null then "the rules have no kind \($kname)"
@@ -158,7 +170,7 @@ def new($k; $code; $text; $fields; $num):
     elif $fp != null and $code[0:2] != $fp then {error: "\($code): this file'"'"'s records start with \($fp)"}
     elif $text == "" then {error: "a record needs its text"}
     elif ($fields | type) != "object" then {error: "fields must be an object"}
-    else ([$fields | to_entries[] | fielderr($K; $k; .key; .value) | select(. != null)][0]) as $e
+    else (([$fields | to_entries[] | fielderr($K; $k; .key; .value) | select(. != null)][0]) // withinerr($K; $fields)) as $e
       | if $e != null then {error: $e}
         # Never an id the file holds an answer to (a file put back from an older copy).
         else ([.next[$code] // 1, ([.answers[].id | select(startswith($code + "-")) | ltrimstr($code + "-") | tonumber? | select(. == floor)] | max // 0) + 1] | max) as $nx
@@ -272,7 +284,11 @@ def changes($ops):
           and .id == $ops[$n].id and .to == $ops[$n].to and .at == $ops[$n].at) then .
       else (.store | change($ops[$n])) as $r
         | if $r.error then {error: "change \($n + 1): \($r.error)"} else {store: $r.store, outs: (.outs + [$r.out])} end end)
-    | if .error then . else {store, out: (.outs | join(" "))} end end;
+    | if .error then . else .store as $st
+      # Named by the first change that set a field of the record, as every refused change is, so a take asks again.
+      | (first([range(0; $ops | length) as $n | $ops[$n] | objects | select(.op == "field") | {id, n: ($n + 1)}] | unique_by(.id)[] as $c
+          | $st.records[] | select(.id == $c.id) | withinerr(kind(.kind); .fields) // empty | "change \($c.n): \($c.id): \(.)") // null) as $we
+      | if $we != null then {error: $we} else {store, out: (.outs | join(" "))} end end end;
 '
 
 # _zb_rec_update <file> <by> <program> [jq args…] — run <program> (a change: it

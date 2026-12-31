@@ -49,11 +49,13 @@ DSADDF: proposed — add the flag to foo.sh
 type: step
 areas: foo.sh
 serves: DSWORK-1
+work: the change — serves DSWORK-1
 
 DSREFU: proposed — refuse a missing config
 type: step
 areas: bar.sh
 serves: DSWORK-1
+work: the change — serves DSWORK-1
 
 DSWIRE: proposed — none
 type: wiring

@@ -208,7 +208,7 @@ print_test_section "T6: test-folder edit → scope_violation=true, empty diff.pa
 ARTIFACT_DIR_T6="$TEST_TEMP_DIR/artifacts_t6"
 mkdir -p "$ARTIFACT_DIR_T6"
 # The design build works from, as design writes it: a put-back edit is about its step (audit D5/F22).
-PLAN_JSON_T6="$(zb_test_design "$ARTIFACT_DIR_T6" $'DSSAFE: proposed — core/safe.sh is changed\ntype: spec\ntag: code\nrequirements: RQSAFE-1\nparts: When: build runs\nparts: Then: core/safe.sh changes\n\nDSSTEP: proposed — change core/safe.sh\ntype: step\nareas: core/safe.sh\nserves: DSSAFE-1')"
+PLAN_JSON_T6="$(zb_test_design "$ARTIFACT_DIR_T6" $'DSSAFE: proposed — core/safe.sh is changed\ntype: spec\ntag: code\nrequirements: RQSAFE-1\nparts: When: build runs\nparts: Then: core/safe.sh changes\n\nDSSTEP: proposed — change core/safe.sh\ntype: step\nareas: core/safe.sh\nserves: DSSAFE-1\nwork: the change — serves DSSAFE-1')"
 OUT_DIFF_T6="$ARTIFACT_DIR_T6/diff.patch"
 OUT_SUMMARY_T6="$ARTIFACT_DIR_T6/build-output.json"
 

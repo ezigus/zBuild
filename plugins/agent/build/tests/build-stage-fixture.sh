@@ -108,7 +108,7 @@ ARTIFACT_DIR_PROMPT="$TEST_TEMP_DIR/artifacts_prompt"
 mkdir -p "$ARTIFACT_DIR_PROMPT"
 
 # #2678: design's step, as its record.
-PLAN_JSON_PROMPT="$(zb_test_design "$TEST_TEMP_DIR/design_prompt" $'DSFIXT: proposed — the fixture exists\ntype: spec\ntag: code\nrequirements: RQFIXT-1\nparts: When: the build runs\nparts: Then: the fixture is there\n\nDSDUMM: proposed — create the fixture\ntype: step\nareas: fixtures/build-test-dummy.txt\nserves: DSFIXT-1')"
+PLAN_JSON_PROMPT="$(zb_test_design "$TEST_TEMP_DIR/design_prompt" $'DSFIXT: proposed — the fixture exists\ntype: spec\ntag: code\nrequirements: RQFIXT-1\nparts: When: the build runs\nparts: Then: the fixture is there\n\nDSDUMM: proposed — create the fixture\ntype: step\nareas: fixtures/build-test-dummy.txt\nserves: DSFIXT-1\nwork: the change — serves DSFIXT-1')"
 # Build answers it in its reply file; its check notes each answer holds.
 MOCK_LOOP_REPLY=""
 _route_call_claude() { _ROUTE_RESPONSE="$(zb_test_marked_holds "$2" change)"; return 0; }

@@ -645,7 +645,6 @@ unwaited|tests/unit/run-status-comment-heartbeat-test.sh|kill "$sidecar_pid" 2>/
 unwaited|tests/unit/run-status-comment-loop-test.sh|kill -KILL "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
 unwaited|tests/unit/run-status-comment-quiet-test.sh|kill -TERM "$SIDECAR" 2>/dev/null; wait "$SIDECAR" 2>/dev/null
 unwaited|tests/unit/run-watchdog-clean-exit-test.sh|for _sp in $(pgrep -f "^sleep $_LIM\$" 2>/dev/null); do kill -KILL "$_sp" 2>/dev/null || true; done
-unwaited|tests/unit/runner-status-comment-hook-test.sh|assert_fail "[SPEC-4] the sidecar is gone after the reap" "pid $spawned alive"; kill -KILL "$spawned" 2>/dev/null
 unwaited|tests/unit/stage-signal-test.sh|kill -TERM "$BASHPID"
 unwaited|tests/unit/stage-stop-on-signal-test.sh|kill -TERM "$sh" 2>/dev/null || true
 unwaited|tests/unit/write-boundary-sweep-test.sh|kill "$_ext_pid" 2>/dev/null || true

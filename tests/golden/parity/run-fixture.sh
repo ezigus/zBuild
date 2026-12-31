@@ -85,7 +85,7 @@ elif grep -q "You are checking whether a PLAN" <<< "$prompt"; then
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "Your job: write the plan" <<< "$prompt"; then
     # design (#2678): its records, in the record form, as its reply.
-    jq -n --arg r $'DSADDF: proposed — Add the fixture file.\ntype: decision\n\nDSFIXT: proposed — the build adds the parity fixture\ntype: spec\ntag: no-code\nrequirements: RQPRTY-1\nparts: When: the build runs\nparts: Then: the parity fixture file is in fixtures\n\nDSSTEP: proposed — add the parity fixture file\ntype: step\nareas: fixtures/parity-fixture.txt\nserves: DSFIXT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' \
+    jq -n --arg r $'DSADDF: proposed — Add the fixture file.\ntype: decision\n\nDSFIXT: proposed — the build adds the parity fixture\ntype: spec\ntag: no-code\nrequirements: RQPRTY-1\nparts: When: the build runs\nparts: Then: the parity fixture file is in fixtures\n\nDSSTEP: proposed — add the parity fixture file\ntype: step\nareas: fixtures/parity-fixture.txt\nserves: DSFIXT-1\nwork: the change — serves DSFIXT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "THE REPOSITORY —" <<< "$prompt"; then
     # intake's repository check (audit E): the requirement is still needed.

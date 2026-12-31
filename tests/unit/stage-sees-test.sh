@@ -78,7 +78,7 @@ export ZBUILD_STATE_DIR="$STATE" ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_RUN_ID=run-1 
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 zb_test_stages_root >/dev/null 2>&1
 # Design's step, held by every stage that answers the plan's parts.
-_s=""; zb_rec_new_v _s "$ART/design-output.json" design design-part DSSTEP "add the flag --keep" '{"type":"step","areas":["cli.sh"],"serves":["DSPRNT-1"]}' >/dev/null
+_s=""; zb_rec_new_v _s "$ART/design-output.json" design design-part DSSTEP "add the flag --keep" '{"type":"step","areas":["cli.sh"],"serves":["DSPRNT-1"],"work":["add --keep — serves DSPRNT-1"]}' >/dev/null
 for _st in test-author build lens-scope; do
     zb_rec_answer "$ART/$_st-output.json" "$_st" "$(zb_rec_message engine "$_st" "$_s" "" "$ART/design-output.json")" "$_s" holds "it holds" '{}' >/dev/null 2>&1
 done

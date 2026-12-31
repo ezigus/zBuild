@@ -108,10 +108,9 @@ orch_spawn "$pool"
 unit_long="$(_make_unit "t4-long" 'sleep 60; echo "should-not-appear"')"
 orch_dispatch "$pool" "$unit_long" >/dev/null
 
-# Give dispatch time to write PID files and start the inner process
-sleep 0.3
-
 pool_dir="$(_orch_hive_pool_dir "$pool")"   # #2004: derive, never hardcode
+# The inner process is up once its pid is written: waited for, with a limit.
+for (( _i = 0; _i < 600; _i++ )); do compgen -G "${pool_dir}/results/*.inner_pid" >/dev/null && break; sleep 0.05; done
 
 # Collect worker PIDs before shutdown removes the files
 _t4_pids=()
@@ -227,10 +226,9 @@ orch_spawn "$pool"
 
 unit_inf="$(_make_unit "t9-inf" 'sleep 60')"
 orch_dispatch "$pool" "$unit_inf" >/dev/null
-# Give dispatch time to write PID files and launch inner process
-sleep 0.3
-
 pool_dir="$(_orch_hive_pool_dir "$pool")"   # #2004: derive, never hardcode
+# The inner process is up once its pid is written: waited for, with a limit.
+for (( _i = 0; _i < 600; _i++ )); do compgen -G "${pool_dir}/results/*.inner_pid" >/dev/null && break; sleep 0.05; done
 
 # Collect all tracked PIDs before shutdown removes the files
 _t9_pids=()
@@ -246,11 +244,8 @@ fi
 
 orch_shutdown "$pool"
 
-# Give signals time to propagate
-sleep 0.3
-
 for _pid in "${_t9_pids[@]}"; do
-    if kill -0 "$_pid" 2>/dev/null; then
+    if ! wait_for_gone "$_pid"; then
         assert_fail "worker PID ${_pid} terminated after shutdown" "process still alive"
         kill -KILL "$_pid" 2>/dev/null || true
     else

@@ -47,7 +47,7 @@ _l() {   # the first line labelled <label>, compared as text (a label may hold .
 _SPEC=$'DSCLAI: proposed — only the actor\'s comments are read\ntype: spec\ntag: code\nrequirements: RQCLAI-1\nparts: When: a holder comment by another user is listed\nparts: Then: it is not read\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 _draft() {   # <areas>… — design's records, one step per areas value; prints the file
     local a r="$_SPEC"
-    for a in "$@"; do r+=$'\n\n'"DSSTEP: proposed — filter first"$'\n'"type: step"$'\n'"areas: $a"$'\n'"serves: DSCLAI-1"; done
+    for a in "$@"; do r+=$'\n\n'"DSSTEP: proposed — filter first"$'\n'"type: step"$'\n'"areas: $a"$'\n'"serves: DSCLAI-1"$'\n'"work: the change — serves DSCLAI-1"; done
     zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$r"
 }
 _viols() {   # <areas> — the step violations design's check gives it, codes only
@@ -59,9 +59,9 @@ _viols() {   # <areas> — the step violations design's check gives it, codes on
 }
 
 print_test_section "OF1: no area"
-_r1="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$_SPEC"$'\n\nDSSTEP: proposed — filter first\ntype: step\narea: core/a.sh\nserves: DSCLAI-1' 2>&1)"
+_r1="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$_SPEC"$'\n\nDSSTEP: proposed — filter first\ntype: step\narea: core/a.sh\nserves: DSCLAI-1\nwork: the change — serves DSCLAI-1' 2>&1)"
 assert_contains "[OF1] a misspelled areas field is refused when design writes it" "$_r1" "refused"
-_r1="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$_SPEC"$'\n\nDSSTEP: proposed — filter first\ntype: step\nserves: DSCLAI-1' 2>&1)"
+_r1="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$_SPEC"$'\n\nDSSTEP: proposed — filter first\ntype: step\nserves: DSCLAI-1\nwork: the change — serves DSCLAI-1' 2>&1)"
 assert_contains "[OF1] ...and a step with no areas, saying it needs one" "$_r1" "DSSTEP is a step: areas: <the one file it changes>"
 assert_contains "[OF1] an area of empty quotes names no file" "$(_viols '""')" "STEP_NO_AREA"
 

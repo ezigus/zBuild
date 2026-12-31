@@ -215,7 +215,7 @@ run_tier() {
     # file never starts last.
     local _job_dir
     _job_dir="$(mktemp -d -t "zbuild-par-$name.XXXXXX")"
-    local _slot=0 _inflight=0 _i _done_pid=""
+    local _slot=0 _inflight=0 _i
     local -a _serial_slots=() _parallel_slots=()
     for f in "${files[@]}"; do
       _slot=$((_slot + 1))
@@ -241,13 +241,12 @@ run_tier() {
       _inflight=$((_inflight + 1))
       while [[ "$_inflight" -ge "$_par_jobs" ]]; do
         # The lane is not a pool slot: its exit must not free one.
-        _done_pid=""
-        wait -n -p _done_pid 2>/dev/null || true
-        [[ -n "$_done_pid" && "$_done_pid" == "$_lane_pid" ]] && { _lane_pid=""; continue; }
+        _rt_wait_one || { _inflight=0; break; }
+        [[ "$_RT_DONE" == "$_lane_pid" ]] && { _lane_pid=""; continue; }
         _inflight=$((_inflight - 1))
       done
     done
-    wait 2>/dev/null || true
+    _rt_wait_all
     for _i in $(seq 1 $_slot); do
       total=$((total + 1))
       local _rc _file

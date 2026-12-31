@@ -65,7 +65,7 @@ _design_view_v() {
 # hook). Reads _DESIGN_ISSUE (the issue's words), _DESIGN_RECF (its records).
 # A new part has a type design makes, and the fields its type needs: a SPEC its
 # tag (code, no-code, doc, done) and the requirements it covers; a step its
-# areas and the SPECs it serves; the wiring its files (none for none); a check
+# areas, the SPECs it serves and its pieces of work; the wiring its files (none for none); a check
 # it supersedes its path and tag. A question quotes the issue's words; design
 # fills its fix and about (the issue text holding its quote). A handed finding
 # is the shared reader's to judge (rec_handed_bad). A part removed keeps its why.
@@ -93,6 +93,8 @@ _design_hold() {
               "\($c) is a SPEC that covers no requirement: requirements: <the ids of the requirements it covers>"
             elif $t == "step" and ((($f.areas // []) | length) == 0 or (($f.serves // []) | length) == 0) then
               "\($c) is a step: areas: <the one file it changes> and serves: <the SPECs it does part of>"
+            elif $t == "step" and (($f.work // []) | length) == 0 then
+              "\($c) is a step: work: <each piece of code it adds or changes> — serves <the SPECs it serves>"
             elif $t == "wiring" and (($f.files // []) | length) == 0 then
               "\($c) is the wiring: files: <the files where the new code joins the system>, or none"
             elif $t == "supersedes" and ((($f.path // "") == "") or (($f.tag // "") == "")) then

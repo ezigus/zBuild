@@ -10,6 +10,18 @@ wait_for_file() {
     return 1
 }
 
+# wait_for_gone <pid> [max_iters=600] [interval=0.05] — 0 once <pid> is gone, 1
+# if it is still there at the bound. For a process the test did not start (it
+# cannot `wait` for it): a kill lands when it lands, so its end is waited for,
+# never sampled the instant after.
+wait_for_gone() {
+    local i
+    # 0, 1 or no number names no process: 0 is the caller's own group, always there.
+    [[ "${1:-}" =~ ^[0-9]+$ ]] && (( $1 > 1 )) || return 2
+    for (( i = 0; i < ${2:-600}; i++ )); do kill -0 "$1" 2>/dev/null || return 0; sleep "${3:-0.05}"; done
+    return 1
+}
+
 # The engine's one timer (scripts/lib/timeout-cmd.sh, ADR-012 §3): a test sets
 # _ZB_TEST_TIMER_DIR, waits for <dir>/<name>.armed, and fires the limit named
 # <name> at once. zb_test_timer_fire <name>... fires each.

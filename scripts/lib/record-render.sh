@@ -249,9 +249,7 @@ zb_rec_render_sections_v() {
           + (if $q != "" and ($q | word) != ($r.text | word) then " — \($q | word | cleanc)" else "" end)
           + ($r | failtail)
           + (if ($r.fields.type // "") != "" then "; type: \($r.fields.type | word | cleanc)" else "" end)
-          # The record it is about and the kind that must change (audit A2).
-          + ([$r | f_about[] | "; about \(tostring | word | cleanc)"] | join(""))
-          + ([$r | f_kinds[] | "; \(tostring | word | cleanc) must change"] | join(""))
+          + ([$r | f_about[] | "; about \(tostring | word | cleanc)"] | join("")) + ([$r | f_kinds[] | "; \(tostring | word | cleanc) must change"] | join(""))   # what it is about, the kind that must change (audit A2)
           # Every other field its kind declares (ADR-067 §4); never who raised it (§3), nor a file where an output is (§1).
           + ([($rules[$r.kind].fields // {}) | keys_unsorted[] | select(IN("quote", "failure", "type", "about", "fix", "raised", "log", "same_as") | not) as $k
               | ($r.fields | objects | .[$k]) | select(. != null and . != false and . != "" and . != [])
@@ -285,6 +283,8 @@ zb_rec_render_sections_v() {
             | ($desc[$g] // "") as $dd
             | "### \($g): \($dd)"
               + (if ($sees | kindlist(1) | index([$g])) != null then "\nYou read these: give them no answer" elif any(($fu + $ix)[]; .by != $by) then "\n" + answerline($g) else "" end)
+              + ((first(($rules[$g].fields // {}) | to_entries[] | select(.value.within != null) | .key) // null) as $pk   # pieces: judged, said once (ADR-077 §2)
+                  | if $pk != null and ($fu | length) > 0 then "\nJudge each piece of work each of these names (its \($pk) lines, or its words when it has none) against the records it names; a piece, or any part of one, that none of them needs is a finding naming that piece" else "" end)
               + ($fu | map("\n" + fullline($am; $m)) | join(""))
               + ($ix | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
               # Its own closed records (audit F30): each list 40 at most, then how many more.

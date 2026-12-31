@@ -115,7 +115,7 @@ STAGE_INPUTS_DRIVER="$TEST_TEMP_DIR/stage-inputs-driver.json"
 # what build's put-back finding is about (audit D5/F22).
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
-ZBUILD_RUN_ID=d ZBUILD_STAGE_TRY=1 zb_test_design "$STATE_DIR/artifacts" $'DSAPP: proposed — the app greets\ntype: spec\ntag: code\nrequirements: RQAPP-1\nparts: When: the app runs\nparts: Then: it greets\n\nDSSTEP: proposed — change the app\ntype: step\nareas: src/app.sh\nserves: DSAPP-1' > /dev/null
+ZBUILD_RUN_ID=d ZBUILD_STAGE_TRY=1 zb_test_design "$STATE_DIR/artifacts" $'DSAPP: proposed — the app greets\ntype: spec\ntag: code\nrequirements: RQAPP-1\nparts: When: the app runs\nparts: Then: it greets\n\nDSSTEP: proposed — change the app\ntype: step\nareas: src/app.sh\nserves: DSAPP-1\nwork: the change — serves DSAPP-1' > /dev/null
 
 # test-author's finding for build, by its own writer: build answers it.
 _fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-output.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )

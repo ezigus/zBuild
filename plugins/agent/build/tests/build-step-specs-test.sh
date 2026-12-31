@@ -59,7 +59,8 @@ parts: Then: the holder is unchanged
 DSSTEP: proposed — scan the comments for the holder
 type: step
 areas: core/holder.sh
-serves: DSCLAI-1")"
+serves: DSCLAI-1
+work: the change — serves DSCLAI-1")"
 RF="$TEST_TEMP_DIR/reply.txt"; PF="$TEST_TEMP_DIR/p.txt"; printf 'p\n' > "$PF"
 : > "$TEST_TEMP_DIR/judged"
 route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf 'BUSTEP-1: holds — it holds\n'; }

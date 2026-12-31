@@ -120,11 +120,9 @@ export ZBUILD_STATUS_COMMENT_REAP_TIMEOUT=600
 _r5() { : > "$TEST_TEMP_DIR/reap-started"; _runner_status_comment_reap; }
 rc=0; zb_test_run_firing "$TEST_TEMP_DIR/reap-started" reap _r5 || rc=$?
 assert_eq "[SPEC-5] reap of a TERM-ignoring child returns 0 once its limit runs out (not the test's bound 124, nor a missed fire 125)" "0" "$rc"
-if kill -0 "$stubborn" 2>/dev/null; then
-    assert_fail "[SPEC-5] the stubborn child was KILLed" "alive"; kill -KILL "$stubborn" 2>/dev/null
-else
-    assert_pass "[SPEC-5] the stubborn child was KILLed"
-fi
+# The KILL lands when it lands: the child is waited for, with a limit, and its end read.
+_c5=0; wait_for_exit "$stubborn" 200 || _c5=$?
+assert_eq "[SPEC-5] the stubborn child was KILLed (137), not left running (124)" "137" "$_c5"
 
 # ─── SPEC-6: the trap's rc is never the reap's ─────────────────────────────
 # `set -e` is on inside the trap; every reap line must be `|| true`-safe.

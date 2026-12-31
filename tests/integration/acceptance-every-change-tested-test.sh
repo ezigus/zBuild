@@ -183,7 +183,7 @@ echo "  ✗ [DSSPEC-1] the limit is 2"; exit 1
 TESTEOF
     "$GIT" add -A && "$GIT" commit -q -m "feat: limit 2"
 ) >/dev/null 2>&1
-_records "$R2" $'DSSPEC: proposed — the limit is 2\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: limit is called\nparts: Then: it gives 2\n\nDSSPEC: proposed — named.sh says n when called\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSRAIS: proposed — raise the limit\ntype: step\nareas: lib.sh\nserves: DSSPEC-1\n\nDSTIDY: proposed — tidy the tools\ntype: step\nareas: tools/\nserves: DSSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+_records "$R2" $'DSSPEC: proposed — the limit is 2\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: limit is called\nparts: Then: it gives 2\n\nDSSPEC: proposed — named.sh says n when called\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSRAIS: proposed — raise the limit\ntype: step\nareas: lib.sh\nserves: DSSPEC-1\nwork: the change — serves DSSPEC-1\n\nDSTIDY: proposed — tidy the tools\ntype: step\nareas: tools/\nserves: DSSPEC-1\nwork: the change — serves DSSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 _out6="$( unset _ACCEPTANCE_REACHABILITY_LOADED _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED _ZBUILD_DESIGN_STEPS_LOADED
     cd "$R2" && source "$REPO_ROOT/scripts/lib/acceptance-reachability.sh" \
         && acceptance_reachability_check "$TEST_TEMP_DIR/designs/${R2##*/}/design-output.json" "$R2" 2>/dev/null || true )"
@@ -235,7 +235,7 @@ echo "  ✗ [DSSPEC-1] the limit is 2"; exit 1
 TESTEOF
     "$GIT" add -A && "$GIT" commit -q -m change
 ) >/dev/null 2>&1
-_records "$R3" $'DSSPEC: proposed — a.sh\'s limit is 2\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: limit is called\nparts: Then: it gives 2\n\nDSRAIS: proposed — raise the limit\ntype: step\nareas: a.sh\nserves: DSSPEC-1\n\nDSTIDB: proposed — tidy b\ntype: step\nareas: b.sh\nserves: DSSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+_records "$R3" $'DSSPEC: proposed — a.sh\'s limit is 2\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: limit is called\nparts: Then: it gives 2\n\nDSRAIS: proposed — raise the limit\ntype: step\nareas: a.sh\nserves: DSSPEC-1\nwork: the change — serves DSSPEC-1\n\nDSTIDB: proposed — tidy b\ntype: step\nareas: b.sh\nserves: DSSPEC-1\nwork: the change — serves DSSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 REPO="$R3"
 _run_gate
 _A9="$R3/.zbuild-state/artifacts"

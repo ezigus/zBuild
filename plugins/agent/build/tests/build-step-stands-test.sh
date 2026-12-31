@@ -67,11 +67,13 @@ DSCODE: proposed — add the label in claim()
 type: step
 areas: lib/claim.sh
 serves: DSCLM-1
+work: the change — serves DSCLM-1
 
 DSREAD: proposed — say so in the README
 type: step
 areas: README.md
-serves: DSDOCS-1')"
+serves: DSDOCS-1
+work: the change — serves DSDOCS-1')"
 
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1

@@ -85,7 +85,7 @@ assert_eq "[SPEC-4] TC-11: absent WIRING produces empty output" "" "$tc11_out"
 
 # ── TC-12: the wiring is read whatever else the design holds ─────────────────
 # (#2678: no TESTFILES list exists to come before it; a step and a decision do.)
-tc12_file="$(_d "$(_spec "something new" code)"$'\nparts: When: it runs\nparts: Then: it holds\n\nDSSTEP: proposed — change it\ntype: step\nareas: scripts/x.sh\nserves: DSSPEC-1\n\nDSDECI: proposed — one way\ntype: decision'"$(_wire plugins/agent/acceptance-gate/plugin.sh)")"
+tc12_file="$(_d "$(_spec "something new" code)"$'\nparts: When: it runs\nparts: Then: it holds\n\nDSSTEP: proposed — change it\ntype: step\nareas: scripts/x.sh\nserves: DSSPEC-1\nwork: the change — serves DSSPEC-1\n\nDSDECI: proposed — one way\ntype: decision'"$(_wire plugins/agent/acceptance-gate/plugin.sh)")"
 set +e
 tc12_wiring="$(acceptance_list_wiring "$tc12_file")"; tc12_wiring_rc=$?
 set -e
@@ -120,7 +120,7 @@ printf 'assert "[DSSPEC-1] a" ; assert "[DSSPEC-2] b"\n' > "$TAGREPO/tests/unit/
 printf '[DSSPEC-1] in a document\n' > "$TAGREPO/docs/notes.md"
 printf 'assert "untagged"\n' > "$TAGREPO/tests/unit/listed-test.sh"
 # The design names tests/unit/listed-test.sh, in a step's areas — not by a tag.
-tc14_file="$(_d "$(_spec "per-SPEC feature")"$'\n\n'"$(_spec "other feature")"$'\n\nDSSTEP: proposed — change the listed test\ntype: step\nareas: tests/unit/listed-test.sh\nserves: DSSPEC-1'"$(_wire none)")"
+tc14_file="$(_d "$(_spec "per-SPEC feature")"$'\n\n'"$(_spec "other feature")"$'\n\nDSSTEP: proposed — change the listed test\ntype: step\nareas: tests/unit/listed-test.sh\nserves: DSSPEC-1\nwork: the change — serves DSSPEC-1'"$(_wire none)")"
 set +e
 tc14_s1="$(ZBUILD_ISSUE='' acceptance_list_testfiles_for_spec "$tc14_file" "DSSPEC-1" "$TAGREPO" | tr '\n' ' ')"
 tc14_s2="$(ZBUILD_ISSUE='' acceptance_list_testfiles_for_spec "$tc14_file" "DSSPEC-2" "$TAGREPO" | tr '\n' ' ')"

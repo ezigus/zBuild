@@ -25,10 +25,16 @@ _ZBUILD_TIMEOUT_CMD_LOADED=1
 # The name is not a ZBUILD_* one, so a fresh shell's scrub keeps it.
 # A limit runs on real time: `command -p` takes the system's sleep, never a
 # stand-in first on PATH (one that moves a simulated clock).
+# The armed mark is written aside and moved into place, so it is never seen empty:
+# a limit ended the moment after it is marked leaves its mark whole.
+# <pid>: the waiter's, when another shell marks it for the waiter.
+_zb_timer_mark() {
+    printf '%s %s' "${3:-$BASHPID}" "$2" > "$1.$BASHPID" 2>/dev/null && mv -f "$1.$BASHPID" "$1" 2>/dev/null || true
+}
 zb_timer_wait() {
     [[ -n "${_ZB_TEST_TIMER_DIR:-}" ]] || { command -p sleep "$1"; return; }
     local d="$_ZB_TEST_TIMER_DIR" n="${2:-limit}" i=0 max=$(( ${1%%.*} * 20 ))
-    printf '%s %s' "$BASHPID" "$1" > "$d/$n.armed" 2>/dev/null || true
+    [[ -n "${_zb_timer_marked:-}" ]] || _zb_timer_mark "$d/$n.armed" "$1"
     while [[ ! -e "$d/$n" ]] && (( i++ < max )); do sleep 0.05; done
     # A fire is used up by the limit it reaches: the next of that name waits.
     [[ ! -e "$d/$n" ]] || rm -f "$d/$n" "$d/$n.armed"
@@ -38,13 +44,17 @@ zb_timer_start() {
     local -n _zts="$1"
     # Holding none of the caller's fds: a `$(...)` around the caller never waits on it.
     # shellcheck disable=SC2217  # the redirects close the caller's fds, not feed sleep
-    if [[ -n "${_ZB_TEST_TIMER_DIR:-}" ]]; then zb_timer_wait "$2" "${3:-limit}" </dev/null >/dev/null 2>&1 &
+    # A test's limit is marked armed here, before it returns: never left to a
+    # waiter a loaded host has not run yet, which its caller may stop first.
+    if [[ -n "${_ZB_TEST_TIMER_DIR:-}" ]]; then
+        _zb_timer_marked=1 zb_timer_wait "$2" "${3:-limit}" </dev/null >/dev/null 2>&1 &
+        _zb_timer_mark "$_ZB_TEST_TIMER_DIR/${3:-limit}.armed" "$2" "$!"
     else command -p sleep "$2" </dev/null >/dev/null 2>&1 & fi
     _zts=$!
 }
 zb_timer_deadline_v() {
     local -n _ztd="$1"
-    [[ -z "${_ZB_TEST_TIMER_DIR:-}" ]] || printf '%s %s' "$BASHPID" "$2" > "$_ZB_TEST_TIMER_DIR/${3:-limit}.armed" 2>/dev/null || true
+    [[ -z "${_ZB_TEST_TIMER_DIR:-}" ]] || _zb_timer_mark "$_ZB_TEST_TIMER_DIR/${3:-limit}.armed" "$2"
     _ztd=$(( EPOCHSECONDS + ${2%%.*} + (${2%%.*} > 0) ))   # whole seconds: one more, so never shorter
 }
 # zb_timer_due <deadline-var> [name] — a fire is used up here too: it sets the

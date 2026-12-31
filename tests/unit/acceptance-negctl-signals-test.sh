@@ -78,7 +78,7 @@ assert_eq "[SPEC-2] a run that ignores SIGTERM is stopped: interrupted (rc 2; no
 # that ignored SIGTERM is not left running.
 _tp="$(cat "$REPO_P/.trap-test.pid" 2>/dev/null || true)"
 assert_eq "[SPEC-2] ...and the test that ignored SIGTERM is not left running" "gone" \
-    "$([[ -n "$_tp" ]] && ! kill -0 "$_tp" 2>/dev/null && echo gone || echo "running:${_tp:-no pid}")"
+    "$([[ -n "$_tp" ]] && wait_for_gone "$_tp" && echo gone || echo "running:${_tp:-no pid}")"
 
 # ── NC-P2: the kill grace is operator-tunable, not a hardcoded literal ────────
 # _acceptance_timeout_prefix is the single place both acceptance gates build

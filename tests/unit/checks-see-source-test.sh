@@ -86,6 +86,7 @@ DSSTEP: proposed — filter by the actor before scanning
 type: step
 areas: h.sh
 serves: DSCLA-1
+work: the change — serves DSCLA-1
 
 DSWIRE: proposed — none
 type: wiring

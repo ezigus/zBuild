@@ -51,7 +51,7 @@ zb_test_stages_root >/dev/null 2>&1
 
 # The plan's step and a SPEC with its parts, as design writes them; then
 # build's dispatch: the engine's blocks.
-_s=""; zb_rec_new_v _s "$ART/design-output.json" design design-part DSSTEP "add the flag --keep" '{"type":"step","areas":["cli.sh"],"serves":["DSPRNT-1"]}' >/dev/null
+_s=""; zb_rec_new_v _s "$ART/design-output.json" design design-part DSSTEP "add the flag --keep" '{"type":"step","areas":["cli.sh"],"serves":["DSPRNT-1"],"work":["add --keep — serves DSPRNT-1"]}' >/dev/null
 _p=""; zb_rec_new_v _p "$ART/design-output.json" design design-part DSPRNT "the tool prints its name" '{"type":"spec","tag":"code","requirements":["RQPRNT-1"],"parts":["When: the tool runs","Then: it prints its name"]}' >/dev/null
 _update_stage_status "$STATE/pipeline-state.json" design complete
 _records() {   # build's Records, drawn as a dispatch draws it

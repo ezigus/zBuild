@@ -67,7 +67,7 @@ printf '#!/usr/bin/env bash\n# [#%s/DSPRNT-1] the tool prints its name\nexit 1\n
 ( cd "$R" && git init -q && git config user.email t@zbuild && git config user.name t && git add -A && git commit -q -m seed ) >/dev/null 2>&1
 ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse HEAD)"; export ZBUILD_REPO_ROOT="$R" ZBUILD_RUN_START_COMMIT
 
-DESIGN=$'DSPRNT: proposed — the tool prints its name\ntype: spec\ntag: code\nrequirements: RQPRNT-1\nparts: When: the tool runs\nparts: Then: it prints its name\n\nDSEXIT: proposed — the tool exits 0\ntype: spec\ntag: done\nrequirements: RQPRNT-1\nevidence: core/name.sh | name() { :; }\nparts: When: the tool runs\nparts: Then: it exits 0\n\nDSSTEP: proposed — print the name in name()\ntype: step\nareas: core/name.sh\nserves: DSPRNT-1 DSEXIT-1'
+DESIGN=$'DSPRNT: proposed — the tool prints its name\ntype: spec\ntag: code\nrequirements: RQPRNT-1\nparts: When: the tool runs\nparts: Then: it prints its name\n\nDSEXIT: proposed — the tool exits 0\ntype: spec\ntag: done\nrequirements: RQPRNT-1\nevidence: core/name.sh | name() { :; }\nparts: When: the tool runs\nparts: Then: it exits 0\n\nDSSTEP: proposed — print the name in name()\ntype: step\nareas: core/name.sh\nserves: DSPRNT-1 DSEXIT-1\nwork: the change — serves DSPRNT-1 DSEXIT-1'
 STEP_NOT_NEEDED=$'BUSTEP: done — not needed: name() already prints the name\nstep: DSSTEP-1'
 # <dir> — a run's artifacts folder: design's records, and test-author's finding
 # about its red test (the test TT, the finding TF), as each stage's own writer makes them.

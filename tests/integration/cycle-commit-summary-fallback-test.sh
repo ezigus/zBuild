@@ -73,7 +73,7 @@ mkdir -p "$STATE_DIR/artifacts"
 # Design's records (#2678): its title, a SPEC and a step, by design's own reply path.
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
-ZBUILD_RUN_ID=fb608 ZBUILD_STAGE_TRY=1 zb_test_design "$STATE_DIR/artifacts" $'DSTITL: proposed — wave7 608 plan title\ntype: title\n\nDSFBK: proposed — the fixture is written\ntype: spec\ntag: code\nrequirements: RQFBK-1\nparts: When: build runs\nparts: Then: the fixture is written\n\nDSSTEP: proposed — d\ntype: step\nareas: fixtures/build-608-fb.txt\nserves: DSFBK-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
+ZBUILD_RUN_ID=fb608 ZBUILD_STAGE_TRY=1 zb_test_design "$STATE_DIR/artifacts" $'DSTITL: proposed — wave7 608 plan title\ntype: title\n\nDSFBK: proposed — the fixture is written\ntype: spec\ntag: code\nrequirements: RQFBK-1\nparts: When: build runs\nparts: Then: the fixture is written\n\nDSSTEP: proposed — d\ntype: step\nareas: fixtures/build-608-fb.txt\nserves: DSFBK-1\nwork: the change — serves DSFBK-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 cat > "$STATE_DIR/scope-manifest.md" <<'EOF'
 + fixtures/
 EOF
