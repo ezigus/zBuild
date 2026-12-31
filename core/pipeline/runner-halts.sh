@@ -188,17 +188,9 @@ _runner_snapshot_artifacts() {
     # the CI pipeline sets it). A plain local run — and every test — pushes
     # nothing here: tests have left state branches in real checkouts, and
     # this would put them on origin. The persist stage still pushes at the end.
+    # The push scans what it pushes and leaves out a file holding a secret,
+    # naming it (ADR-021 §7): the rest is saved.
     [[ -n "${ZBUILD_WORKSPACE_BRANCH:-}" ]] || return 0
-    local _leak=""
-    if _leak="$(_artifact_persist_find_secret "$_snap_state_dir/artifacts")"; then
-        _ARTIFACT_PERSIST_LAST_STATUS="failed"
-        _ARTIFACT_PERSIST_LAST_REASON="refusing to push — artifact looks like it carries a credential (${_leak})"
-        _runner_note_push_failure "$_snap_stage"
-        # The scan covers the artifact area, not the working tree: the run's
-        # code commits still go to the work branch.
-        _runner_push_work_branch "$_snap_state_dir" "$_snap_stage"
-        return 0
-    fi
     if [[ "${_ARTIFACT_PERSIST_LAST_STATUS:-}" == "saved" ]]; then
         _artifact_persist_push "$_runner_issue" "${ZBUILD_REPO_ROOT:-}" || true
         _runner_note_push_failure "$_snap_stage"

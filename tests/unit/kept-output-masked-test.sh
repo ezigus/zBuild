@@ -93,7 +93,7 @@ assert_eq "[KO2] ...and keep the result line" "yes" "$(grep -q '\[DSSPEC-1\]' "$
 _rl=("$ZBUILD_NEGCTL_ARTIFACT_DIR"/reachability/*.log)
 assert_eq "[setup] a reachability log is written" "yes" "$([[ -s "${_rl[0]}" ]] && echo yes || echo no)"
 assert_eq "[KO2] the reachability logs hold no token" "no" "$(_has_token "${_rl[@]}")"
-_f=""; _f="$(_artifact_persist_find_secret "$ZBUILD_NEGCTL_ARTIFACT_DIR" "$REPO")"; _rc=$?
+_f=""; _f="$(zb_test_persist_scan "$ZBUILD_NEGCTL_ARTIFACT_DIR" "$REPO")"; _rc=$?
 assert_eq "[KO2] the persist scan finds nothing in the kept logs" "1|" "$_rc|$_f"
 
 # ── KO3 ──────────────────────────────────────────────────────────────────────

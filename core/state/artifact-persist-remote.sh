@@ -119,30 +119,100 @@ _artifact_persist_push() {
     fi
 
     local branch; _artifact_persist_branch_v branch "$issue"
-    if ! GIT_DIR="$_gd" git rev-parse -q --verify "refs/heads/$branch" >/dev/null 2>&1; then
+    # The tip's tree, origin's tip, the tip and its parent, in one call:
+    # "<name> missing" for none.
+    local tip_tree parent tip tip_parent
+    { IFS= read -r tip_tree; IFS= read -r parent; IFS= read -r tip; IFS= read -r tip_parent; } \
+        < <(GIT_DIR="$_gd" git cat-file --batch-check='%(objectname)' 2>/dev/null \
+        <<< "refs/heads/$branch^{tree}"$'\n'"refs/remotes/origin/$branch"$'\n'"refs/heads/$branch"$'\n'"refs/heads/$branch^")
+    [[ "$parent" =~ ^[0-9a-f]{40,64}$ ]] || parent=""
+    [[ "$tip_parent" =~ ^[0-9a-f]{40,64}$ ]] || tip_parent=""
+    if ! [[ "$tip_tree" =~ ^[0-9a-f]{40,64}$ ]]; then
         _ARTIFACT_PERSIST_LAST_STATUS="empty"
         _ARTIFACT_PERSIST_LAST_REASON="no local branch $branch to push (nothing was snapshotted)"
         return 0
     fi
+    # ADR-021 §7: what is pushed is scanned first, as it is pushed — the tip's
+    # tree. A file the scan refuses is left out of the pushed commit, and
+    # named; the rest is saved. A tip that is one commit on origin's own tip
+    # goes as it is; any other is a new commit on origin's tip, so a local
+    # snapshot never leaves unscanned, and the local branch moves to it.
+    local commit found="" lo="" f rule _sc=0 out_f=""
+    found="$(_artifact_persist_find_secret "$_gd" "$tip_tree" "$repo_root")" || _sc=$?
+    if (( _sc > 1 )); then
+        _ARTIFACT_PERSIST_LAST_STATUS="failed"
+        _ARTIFACT_PERSIST_LAST_REASON="the secret scan could not run on $branch: nothing was pushed"
+        return 1
+    fi
+    while IFS= read -r f; do
+        [[ -n "$f" ]] || continue
+        rule="${f##*:}"; f="${f%:*}"; out_f+="$f"$'\n'
+        lo+="${lo:+, }$f ($rule)"
+    done <<< "$found"
+    commit=""
+    [[ -z "$out_f" && "$tip_parent" == "$parent" ]] && commit="$tip"
+    [[ -n "$commit" || -z "$out_f" ]] || _artifact_persist_tree_without_v tip_tree "$_gd" "$tip_tree" "$out_f" || {
+        _ARTIFACT_PERSIST_LAST_STATUS="failed"
+        _ARTIFACT_PERSIST_LAST_REASON="the files to leave out of $branch could not be taken out: nothing was pushed"
+        return 1
+    }
+    [[ -n "$commit" ]] || commit="$(GIT_DIR="$_gd" git commit-tree "$tip_tree" ${parent:+-p "$parent"} \
+        -m "zbuild: persist artifacts for #$issue [skip ci]" 2>/dev/null)" || commit=""
+    if [[ -z "$commit" ]]; then
+        _ARTIFACT_PERSIST_LAST_STATUS="failed"
+        _ARTIFACT_PERSIST_LAST_REASON="git commit-tree failed for $branch: nothing was pushed"
+        return 1
+    fi
+    local _p_err; _artifact_persist_tmp_name_v _p_err zbuild-push-err || _p_err=""
+    if GIT_DIR="$_gd" git push --force origin \
+            "$commit:refs/heads/$branch" 2>"${_p_err:-/dev/null}"; then
+        # Named once the push saved the rest: a failed push left nothing out.
+        _ARTIFACT_PERSIST_LEFT_OUT="$found"
+        while IFS= read -r f; do
+            [[ -n "$f" ]] && emit_event "artifact.save.left_out" "issue=$issue" "file=${f%:*}" "reason=${f##*:}" 2>/dev/null || true
+        done <<< "$found"
+        # The local branch becomes the commit origin holds: the CI hand-off
+        # counts the state as on origin only when the two are one commit, so a
+        # branch that cannot be moved is a failed save, in git's words.
+        local uerr=""
+        if [[ "$commit" != "$tip" ]] && ! GIT_DIR="$_gd" git update-ref "refs/heads/$branch" "$commit" 2>"${_p_err:-/dev/null}"; then
+            [[ -n "$_p_err" ]] && { IFS= read -r uerr < "$_p_err" || true; }
+            [[ -n "$_p_err" ]] && rm -f "$_p_err"
+            _ARTIFACT_PERSIST_LAST_STATUS="failed"
+            _ARTIFACT_PERSIST_LAST_REASON="pushed $branch to origin, but the local $branch could not be moved to it: ${uerr:-git update-ref failed}"
+            return 1
+        fi
+        [[ -n "$_p_err" ]] && rm -f "$_p_err"
+        _ARTIFACT_PERSIST_LAST_STATUS="saved"
+        _ARTIFACT_PERSIST_LAST_REASON="pushed $branch to origin${lo:+; left out, holding what looks like a secret: $lo}"
+        return 0
+    fi
+    local err=""; [[ -n "$_p_err" ]] && _artifact_persist_push_reason_v err "$_p_err"
+    [[ -n "$_p_err" ]] && rm -f "$_p_err"
+    # Asked only once a push fails: a repository with no origin has nowhere to push.
     if ! GIT_DIR="$_gd" git remote get-url origin >/dev/null 2>&1; then
         _ARTIFACT_PERSIST_LAST_STATUS="empty"
         _ARTIFACT_PERSIST_LAST_REASON="no origin remote configured"
         return 0
     fi
-
-    local _p_err; _p_err="$(mktemp "$(zbuild_engine_tmpdir)/zbuild-push-err.XXXXXX" 2>/dev/null || printf '')"
-    if GIT_DIR="$_gd" git push --force origin \
-            "refs/heads/$branch:refs/heads/$branch" 2>"${_p_err:-/dev/null}"; then
-        _ARTIFACT_PERSIST_LAST_STATUS="saved"
-        _ARTIFACT_PERSIST_LAST_REASON="pushed $branch to origin"
-        [[ -n "$_p_err" ]] && rm -f "$_p_err"
-        return 0
-    fi
-    local err=""; [[ -n "$_p_err" ]] && _artifact_persist_push_reason_v err "$_p_err"
-    [[ -n "$_p_err" ]] && rm -f "$_p_err"
     _ARTIFACT_PERSIST_LAST_STATUS="failed"
     _ARTIFACT_PERSIST_LAST_REASON="git push $branch failed: ${err:-<no stderr>}"
     return 1
+}
+
+# _artifact_persist_tree_without_v <var> <git_dir> <tree> <paths> — <tree>
+# without each path of <paths> (a line each), in a throwaway index.
+_artifact_persist_tree_without_v() {
+    local -n _aptw="$1"; local _gd="$2" idx f t
+    local -a rm=()
+    while IFS= read -r f; do [[ -n "$f" ]] && rm+=("$f"); done <<< "$4"
+    _artifact_persist_tmp_name_v idx zbuild-push-idx || return 1
+    GIT_INDEX_FILE="$idx" GIT_DIR="$_gd" git read-tree "$3" 2>/dev/null \
+        && GIT_INDEX_FILE="$idx" GIT_DIR="$_gd" git -c core.precomposeunicode=false update-index --force-remove -- "${rm[@]}" 2>/dev/null \
+        && t="$(GIT_INDEX_FILE="$idx" GIT_DIR="$_gd" git write-tree 2>/dev/null)" || t=""
+    rm -f "$idx"
+    [[ -n "$t" ]] || return 1
+    _aptw="$t"
 }
 
 # ─── _artifact_persist_restore <issue> <restored_dir> [repo_root] ───────────

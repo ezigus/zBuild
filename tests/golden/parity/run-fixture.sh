@@ -185,7 +185,7 @@ case "${1:-}" in
     # its snapshot with it (GIT_DIR=…, no -C). Answering "" made every mocked
     # snapshot fail, so the run's persist cost was the mock's, not the engine's.
     # Network commands (push, fetch, ls-remote) stay mocked.
-    hash-object|update-index|write-tree|commit-tree|update-ref|ls-tree|cat-file|show-ref|for-each-ref|rev-list|merge-base)
+    hash-object|update-index|write-tree|commit-tree|update-ref|ls-tree|cat-file|show-ref|for-each-ref|rev-list|merge-base|read-tree|grep)
         [[ -n "$_real_git" ]] && exec "$_real_git" "$@"
         exit 1 ;;
     apply)    exit 0 ;;

@@ -20,6 +20,5 @@ provides:
     - persist.start
     - persist.complete
     - persist.push.failed
-    - persist.push.refused
     - persist.snapshot.failed
     - persist.result.write_failed

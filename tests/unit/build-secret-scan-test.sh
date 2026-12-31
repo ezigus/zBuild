@@ -25,7 +25,7 @@ GIT="$(command -v git)"
 
 # Fragments → fixtures (kept out of this file as contiguous literals).
 AWS_KEY="AKIA""IOSFODNN7EXAMPLE"                       # AKIA + 16 = AWS doc example
-CRED_VAL="aabbccddeeff112233"                          # 18-char quoted value
+CRED_VAL="q7Xk2mPz9LwR4tBn5Hc"                         # 19-char random-looking value
 PEM_HDR="$(printf -- '-----%s RSA %s-----' 'BEGIN' 'PRIVATE KEY')"
 
 # run_scan <repo> [allowlist_file] → echoes the scan as JSON: the outcome (fail
@@ -274,19 +274,16 @@ assert_json_key "[#2875/C26] a secret in a file build may change is found" "$OUT
 assert_json_key "[#2875/C26] ...and one in a test folder is not build's" "$OUT26" '.data.finding_count' "1"
 
 # ── Documented limitation, pinned so a future change has to notice it ────────
-# Prose whose word right after the delimiter is >=8 characters still matches.
-# It is NOT fixable by rejecting all-alphabetic values: that would also stop
-# flagging `password=correcthorsebattery` (secret-scan:allow — prose, not a cred),
-# and a false negative in a gate has no
-# escape hatch while a false positive has the inline `secret-scan:allow` pragma.
-# If this ever starts returning empty, the calibration moved — re-check that
-# hand-written alphabetic passwords are still caught before accepting it.
+# An unquoted value counts when it looks random (its entropy), as the industry's
+# scanners judge it: a line of code reading a value (`token = response.json_value`)
+# and prose after a delimiter are not flagged, and neither is an unquoted
+# password made of words — quoted, it still is.
 set +e; RULE16="$(_ss_scan_content "Rotate the token: instructions are in the runbook.")"; set -e  # secret-scan:allow
-assert_eq "C16: known limitation — long prose word after the delimiter is flagged" \
-    "credential_assignment" "$RULE16"
-set +e; RULE17="$(_ss_scan_content "password=correcthorsebattery")"; set -e  # secret-scan:allow
-assert_eq "C17: the reason for C16 — an all-alphabetic password is still caught" \
-    "credential_assignment" "$RULE17"
+assert_eq "C16: prose after the delimiter is not flagged" "" "$RULE16"
+# C17 removed: an unquoted password of words (password=correcthorsebattery) is
+# no longer caught — the entropy rule's accepted limit (ADR-004 §6).
+set +e; RULE27="$(_ss_scan_content "token = response.json_value")"; set -e
+assert_eq "C27: a line of code reading a value is not flagged" "" "$RULE27"
 
 # A corpus that silently emptied (bad path, comment-prefix change) would make
 # every SPEC-3/SPEC-4 assertion vacuously true, so assert it was actually read.

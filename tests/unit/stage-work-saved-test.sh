@@ -13,8 +13,8 @@
 # SPEC-3 [change]: …and pushes the run's commits to that work branch.
 # SPEC-4 [guard] : a run that declares no work branch (every test, a plain local
 #   run) pushes nothing at a stage end — the persist stage still does at the end.
-# SPEC-5 [change]: a snapshot whose artifacts look like they carry a credential is
-#   not pushed (the persist stage's refusal, now on every push path).
+# SPEC-5 [change]: an artifact that looks like it carries a credential is not
+#   pushed: the push leaves that file out and saves the rest (every push path).
 # SPEC-6 [change]: …but the run's code commits still go to the work branch — the
 #   scan covers artifacts, not the working tree.
 # SPEC-7 [change]: a credential scan that cannot load refuses the push.
@@ -44,6 +44,8 @@ export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
 
 # shellcheck source=../../core/pipeline/runner.sh
 source "$REPO_ROOT/core/pipeline/runner.sh"
+# shellcheck source=../../scripts/lib/run-status-render.sh
+source "$REPO_ROOT/scripts/lib/run-status-render.sh"
 set +e   # runner.sh turns errexit on; assertions must all run
 
 _ID="$(zb_test_issue)"
@@ -104,32 +106,45 @@ assert_eq "[SPEC-4] the state branch on origin did not move" "$_state_before" "$
 assert_eq "[SPEC-4] …but the snapshot was still taken locally" "0" \
     "$(git -C "$REPO" diff --quiet "refs/heads/$STATE_BRANCH" "$_state_before" -- 2>/dev/null && echo 1 || echo 0)"
 
-# ─── SPEC-5: a credential-looking artifact blocks the push ───────────────────
-print_test_section "SPEC-5: a snapshot that looks like it carries a credential is not pushed"
-_state_before="$(_on_origin "$STATE_BRANCH")"
+# ─── SPEC-5: a credential-looking artifact is not pushed ─────────────────────
+print_test_section "SPEC-5: an artifact that looks like it carries a credential is not pushed"
 printf 'token=ghp_%s\n' "abcdefghijklmnopqrstuvwxyz0123456789" > "$STATE/artifacts/leak.txt"
+# A line no earlier step wrote, so "the rest saved" is this push's own.
+printf 'spec5\n' >> "$STATE/artifacts/test-author-output.json"
 ( cd "$REPO" && ZBUILD_WORKSPACE_BRANCH="zbuild/issue-$_ID-ci" _runner_snapshot_artifacts "$STATE" "build" ) >/dev/null 2>&1
-assert_eq "[SPEC-5] the state branch on origin did not move" "$_state_before" "$(_on_origin "$STATE_BRANCH")"
+git -C "$REPO" fetch -q origin "$STATE_BRANCH" 2>/dev/null
+assert_eq "[SPEC-5] origin's state branch holds no leak.txt, and does hold the rest saved" "no|yes" \
+    "$(git -C "$REPO" cat-file -e FETCH_HEAD:artifacts/leak.txt 2>/dev/null && echo yes || echo no)|$([[ "$(git -C "$REPO" show FETCH_HEAD:artifacts/test-author-output.json 2>/dev/null)" == *spec5 ]] && echo yes || echo no)"
 # SPEC-6: the scan covers artifacts only — the run's code commits still go out.
 ( cd "$REPO" && echo more > w2.txt && git add w2.txt && git commit -q -m "more work" ) >/dev/null 2>&1
 ( cd "$REPO" && ZBUILD_WORKSPACE_BRANCH="zbuild/issue-$_ID-ci" _runner_snapshot_artifacts "$STATE" "build" ) >/dev/null 2>&1
 assert_eq "[SPEC-6] a credential in artifacts does not hold back the run's commits" \
     "$(git -C "$REPO" rev-parse HEAD)" "$(_on_origin "zbuild/issue-$_ID-ci")"
+assert_contains "[SPEC-5] the run's status names the file left out" \
+    "$(rsc_render_body "$ZBUILD_EVENTS_JSONL" "$STATE" 2>/dev/null)" "artifacts/leak.txt (github_token)"
 rm -f "$STATE/artifacts/leak.txt"
+# The next stage end saves with the file gone: the status names only what the latest push left out.
+printf 'spec5b\n' >> "$STATE/artifacts/test-author-output.json"
+( cd "$REPO" && ZBUILD_WORKSPACE_BRANCH="zbuild/issue-$_ID-ci" _runner_snapshot_artifacts "$STATE" "build" ) >/dev/null 2>&1
+assert_eq "[SPEC-5] a later stage end that saves clears the file from the status" "0" \
+    "$(rsc_render_body "$ZBUILD_EVENTS_JSONL" "$STATE" 2>/dev/null | /usr/bin/grep -c 'leak.txt' || true)"
 
 # ─── SPEC-7: a scanner that cannot load refuses, it does not pass ────────────
 print_test_section "SPEC-7: the credential scan fails closed"
 _iso="$TEST_TEMP_DIR/iso/core/state"; mkdir -p "$_iso"
 cp "$REPO_ROOT/core/state/artifact-persist.sh" "$_iso/"
 mkdir -p "$TEST_TEMP_DIR/clean-art"; printf 'nothing secret\n' > "$TEST_TEMP_DIR/clean-art/a.txt"
-_s7="$(
-    unset -f zbuild_scan_secret_content
+# _s7 <gone|here> <lib>: the scan of a clean tree, with the scanner unloaded or not.
+_s7() { (
+    [[ "$1" == gone ]] && unset -f zbuild_secret_rule_v zbuild_scan_secret_content
     unset _ZBUILD_ARTIFACT_PERSIST_LOADED
     # shellcheck source=/dev/null
-    source "$_iso/artifact-persist.sh" 2>/dev/null
-    _artifact_persist_find_secret "$TEST_TEMP_DIR/clean-art" && echo "REFUSED" || echo "PASSED"
-)"
-assert_contains "[SPEC-7] with no scanner available the push is refused" "$_s7" "REFUSED"
+    source "$2" 2>/dev/null
+    _artifact_persist_find_secret "$(git -C "$REPO" rev-parse --absolute-git-dir)" "$(git -C "$REPO" mktree < /dev/null)"
+    [[ $? -eq 1 ]] && echo "PASSED" || echo "REFUSED"
+) }
+assert_eq "[SPEC-7] with no scanner available the push is refused" "REFUSED" "$(_s7 gone "$_iso/artifact-persist.sh")"
+assert_eq "[SPEC-7] ...while with it the same clean tree passes" "PASSED" "$(_s7 here "$REPO_ROOT/core/state/artifact-persist.sh")"
 
 # ─── control: the harness snapshots a PASSING member (so SPEC-1 tests rc, not setup)
 ( cd "$REPO" && _CYCLE_TRAP_CYCLE_ID=c _CYCLE_TRAP_ITER=1 \

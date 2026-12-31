@@ -105,6 +105,7 @@
     "state.recover",
     "artifact.snapshot.saved",
     "artifact.snapshot.failed",
+    "artifact.save.left_out",
     "pipeline.head.reattached",
     "pipeline.head.diverged",
     "artifact.restore.applied",

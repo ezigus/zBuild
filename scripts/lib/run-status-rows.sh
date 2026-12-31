@@ -137,6 +137,12 @@ rsc_rows_json() {
             .terminal += {ended: true, status: ($d.status // "ended"), end_reason: ($d.reason // "")}
           elif $t == "pipeline.abort" then
             .terminal += {abort_trap: true, status: (.terminal.status // "interrupted")}
+          elif $t == "artifact.save.left_out" and ($d.file // "") != "" then
+            # ADR-021 §7: a file left out of the saved work, and why, as the
+            # latest push left it out: each snapshot starts the set again.
+            .left_out[$d.file] = ($d.reason // "")
+          elif $t == "artifact.snapshot.saved" or $t == "persist.start" then
+            .left_out = {}
           elif $t == "pipeline.claim.held_for_delivery" then
             .terminal += {delivering: true}
           elif $t == "plugin.result" and ((if ($e.plugin // "") != "" then $e.plugin else ($d.plugin // "") end) == "pr-open") and ($d.pr_url // "") != "" then

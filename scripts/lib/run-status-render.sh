@@ -282,16 +282,17 @@ rsc_render_row() {
 # ─── rsc_render_header <model_json> <state_dir> [status_override] ───────────
 rsc_render_header() {
     local model="$1" state_dir="$2" override="${3:-}"
-    local run_id issue sha branch started status reason detail pr current updated end_reason holder delivering
+    local run_id issue sha branch started status reason detail pr current updated end_reason holder delivering left_out
     # One jq for the whole header (ADR-065 §5); see rsc_render_row for the join.
     local _f
     _f="$(jq -r '. as $m | [.header.run_id, .header.issue, .header.engine_sha, .header.engine_branch,
                   .header.started, .terminal.status, .terminal.reason, .terminal.detail,
                   .terminal.end_reason, .pr.url, .header.holder, .terminal.delivering,
+                  ((.left_out // {}) | to_entries | map("\(.key) (\(.value))") | join(", ")),
                   ([$m.order[]? | $m.rows[. | tostring] | select(. != null and .verdict == null)]
                    | last | if . == null then "" else "\(.seq) \(.stage)" end)]
                  | map(. // "" | tostring) | join("\u001f")' <<< "$model")"
-    IFS=$'\x1f' read -r -d '' run_id issue sha branch started status reason detail end_reason pr holder delivering current <<< "$_f" || true
+    IFS=$'\x1f' read -r -d '' run_id issue sha branch started status reason detail end_reason pr holder delivering left_out current <<< "$_f" || true
     current="${current%$'\n'}"
     sha="${sha:0:7}"
     started="${started%%.*}"; [[ -n "$started" ]] && started="${started%Z}Z"
@@ -390,6 +391,7 @@ rsc_render_header() {
         [[ -n "$_bl" ]] && meta+=" — blocked by ${_bl}"
     fi
     printf '%s\n' "$meta"
+    [[ -z "$left_out" ]] || printf 'Left out of the saved work, holding what looks like a secret: %s\n' "$left_out"
     # #2630 (ADR-067 §2): a repository with no rules of its own (no file, an
     # empty one, or a link, which load_repo_rules does not follow) is told so —
     # every stage was given zBuild's defaults. Read by the shell, no process.

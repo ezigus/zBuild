@@ -20,7 +20,8 @@ source "${BASH_SOURCE[0]%/*}/record-file.sh"
 # shellcheck source=./secret-patterns.sh
 source "${BASH_SOURCE[0]%/*}/secret-patterns.sh"
 
-_ZB_REC_RENDER_JQ='
+# The rule for a credential's value is secret-patterns.sh's (credvalue).
+_ZB_REC_RENDER_JQ="$_ZB_SECRET_CRED_JQ"'
 # Secrets are masked with the scan patterns themselves, before any escaping
 # (an escape would hide a secret from them); a private key goes whole, from its
 # header to its end line, or to the end of the text. Control characters but tab and
@@ -42,11 +43,10 @@ def ctl: . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
   or . == 8206 or . == 8207 or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297)
   or (. >= 1536 and . <= 1541) or . == 1757 or . == 1807 or . == 2192 or . == 2193 or . == 2274
   or (. >= 65529 and . <= 65531) or . == 69821 or . == 69837 or (. >= 78896 and . <= 78911);
-def pats: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
-# Escaping only lengthens a value, so markdown is looked at again once drawn: a
-# short value grown past the minimum of the credential pattern is masked.
-def patsmd: if test("api|secret|token|passw|gh[pousr]_|github_pat|akia|private"; "i")
-  then reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "&lt;secret&gt;"; "i")) else . end;
+def masks($m): gsub($spemblk; $m; "i") | credmask($m; $scred; $sgh; $saws)
+  | reduce ($sgh, $saws, $spem) as $re (.; gsub($re; $m; "i")); def pats: masks("<secret>");
+# Markdown is masked again once drawn: escaping can lengthen a short value past the credential minimum.
+def patsmd: if test("api|secret|token|passw|gh[pousr]_|github_pat|akia|private"; "i") then masks("&lt;secret&gt;") else . end;
 # Secrets are looked for with every invisible and control character taken out,
 # so none can split one. With none found the text keeps its marks (cleanc
 # shows them); with one found, the stripped text is drawn, masked.
@@ -137,7 +137,7 @@ def onmd: cleanc | split("\n") | map(onmdline) | join(" <br> ");
 # The secret patterns every draw masks with.
 _zb_rec_render_pats() {
     _ZB_REC_PATS=(--arg sgh "$_ZB_SECRET_GH_RE" --arg saws "$_ZB_SECRET_AWS_RE" --arg spem "$_ZB_SECRET_PEM_RE"
-        --arg scred "$_ZB_SECRET_CRED_RE" --arg spemblk "${_ZB_SECRET_PEM_RE}[\\s\\S]*?(-----END [A-Z0-9 ]*PRIVATE KEY-----|\\z)")
+        --arg scred "(?<k>$_ZB_SECRET_CRED_KEY)(?<v>$_ZB_SECRET_CRED_VAL)" --arg spemblk "${_ZB_SECRET_PEM_RE}[\\s\\S]*?(-----END [A-Z0-9 ]*PRIVATE KEY-----|\\z)")
 }
 
 # zb_rec_render_prompt <message> <file…> — what the message shows, drawn in the
