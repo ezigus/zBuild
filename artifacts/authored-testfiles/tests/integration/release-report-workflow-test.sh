@@ -73,11 +73,15 @@ writes="$(rr_issue_writes)"
 # the same run of a job whose failure steps do write, so the check above can fail
 rr_new drybad; real="$RR_WF"; RR_WF="$TEST_TEMP_DIR/drybad.json"
 jq -n '{jobs: {"open-release-pr": {steps: [{if: "failure()", run: "gh issue comment 1 --body red"},
+    {if: "failure()", run: "gh api repos/a/b/issues/1/comments -f body=red || true"},
+    {if: "failure()", run: "gh api --method POST repos/a/b/issues || true"},
+    {if: "failure()", run: "curl -d red https://api.github.example/repos/a/b/issues"},
+    {if: "failure()", run: "gh api repos/a/b/issues || true"},
     {if: "always()", name: "script", uses: "actions/github-script@v7", with: {script: "github.rest.issues.create()"}}]}}}' > "$RR_WF"
 rr_dry_fail success "$WRITES"; RR_WF="$real"
 # Then
 assert_eq "[#2535/DSDRYF-1] no step of the failed dry run opens or comments on an issue" "0:" "$writes:$uses"
-assert_eq "[#2535/DSDRYF-1] a failure step that writes in any way would be seen" "1:script " "$(rr_issue_writes):$RR_USES"
+assert_eq "[#2535/DSDRYF-1] a failure step that writes in any way would be seen" "4:script " "$(rr_issue_writes):$RR_USES"
 
 # Cleanup — everything lives under $TEST_TEMP_DIR.
 cleanup_test_env
