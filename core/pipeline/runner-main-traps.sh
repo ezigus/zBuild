@@ -73,7 +73,8 @@ _runner_main_define_exit() {
             # router's model spawn does, #2056) makes each job a process-group
             # leader, so zbuild_pg_kill reaches the whole tree — TERM then KILL
             # after a grace for a hook that traps TERM. The watchdog gets its own
-            # group too, so cancelling it leaves no `sleep` behind. (#1801)
+            # group too, so cancelling it leaves no `sleep` behind. (#1801) It
+            # waits on the engine's one timer, named for the stage (ADR-012 §3).
             (
                 # INT and TERM stay ignored here, as in this trap (#2493), so a
                 # signal to the run's group (`timeout` sends its TERM there a
@@ -84,7 +85,7 @@ _runner_main_define_exit() {
                 # own group: until then, a TERM to the run's group reaches it.
                 { trap - INT TERM; plugin_hook_call "$_ar_dir" run "$_ar_stage" "$_runner_state_file"; } &
                 _ar_pid=$!
-                ( set +m; sleep "$_ar_to"; zbuild_pg_kill "$_ar_pid" ) &
+                ( set +m; zb_timer_wait "$_ar_to" "stage-$_ar_stage"; zbuild_pg_kill "$_ar_pid" ) &
                 _wd_pid=$!
                 set +m
                 while kill -0 "$_ar_pid" 2>/dev/null; do wait "$_ar_pid" 2>/dev/null || true; done
@@ -330,7 +331,7 @@ _runner_main_define_signal() {
                 kill -TERM -- "-$_pgid" 2>/dev/null || true
             done
             if [[ -n "$_pgids_snapshot" ]]; then
-                ( sleep 1
+                ( zb_timer_wait 1 grace
                   local _pg
                   for _pg in $_pgids_snapshot; do
                       kill -KILL -- "-$_pg" 2>/dev/null || true

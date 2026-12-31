@@ -56,74 +56,36 @@ assert_eq "[SPEC-1] a run killed by SIGKILL (137) is interrupted (rc 2), not a r
 assert_contains "[SPEC-1] ...saying how it exited" "$ACC_RUN_PROBLEM" "exited 137"
 
 # ── NC-P: [SPEC-2] a run whose test ignores SIGTERM is still stopped ──────────
-# The loop traps SIGTERM (ignores it) and runs 30 sleep-1 iterations: with a
-# 1 s bound the run is stopped, and the loop with it. (That the bound carries
-# -k <grace> is NC-P2 here and S6 in timeout-cmd-sites-test.sh.)
-# The guard must mirror what _acceptance_timeout_prefix actually resolves —
-# gtimeout OR timeout.
-if command -v gtimeout >/dev/null 2>&1 || command -v timeout >/dev/null 2>&1; then
-    REPO_P="$(setup_git_temp_repo negctl-repo-p)"
-    zb_fixture_repo_tests "$REPO_P"   # its test commands (ADR-078 §5)
-    mkdir -p "$REPO_P/tests"
-    cat > "$REPO_P/tests/trap-test.sh" <<'TEOF'
+# The loop traps SIGTERM (ignores it) and runs on: its limit (`acceptance`) is
+# fired, TERM ends the run's leader, and the loop goes with the run's group,
+# killed on return. (That the bound carries its grace is NC-P2 here.)
+REPO_P="$(setup_git_temp_repo negctl-repo-p)"
+zb_fixture_repo_tests "$REPO_P"   # its test commands (ADR-078 §5)
+mkdir -p "$REPO_P/tests"
+cat > "$REPO_P/tests/trap-test.sh" <<TEOF
 #!/usr/bin/env bash
 # [DSSPEC-1] ignores SIGTERM
-printf '%s' "$$" > .trap-test.pid
+printf '%s' "\$\$" > .trap-test.pid
 trap "" SIGTERM
-for _i in {1..30}; do sleep 1 || true; done
+: > "$TEST_TEMP_DIR/p-started"
+for _i in {1..600}; do sleep 1 || true; done
 TEOF
-    zb_repo_tests_load "$REPO_P"
-    _rc_spec2=0
-    ZBUILD_NEGCTL_KILL_GRACE=1 acceptance_spec_run "$REPO_P" "$TEST_TEMP_DIR/p.lines" "" 1 tests/trap-test.sh 2>/dev/null || _rc_spec2=$?
-    assert_eq "[SPEC-2] a run that ignores SIGTERM is stopped: interrupted (rc 2)" "2" "$_rc_spec2"
-    # The run's process group is killed after it (zb_timeout_run): the test
-    # that ignored SIGTERM is not left running.
-    _tp="$(cat "$REPO_P/.trap-test.pid" 2>/dev/null || true)"
-    assert_eq "[SPEC-2] ...and the test that ignored SIGTERM is not left running" "gone" \
-        "$([[ -n "$_tp" ]] && ! kill -0 "$_tp" 2>/dev/null && echo gone || echo "running:${_tp:-no pid}")"
-else
-    assert_pass "[SPEC-2] skipped — neither gtimeout nor timeout available"
-fi
+zb_repo_tests_load "$REPO_P"
+_p() { ZBUILD_NEGCTL_KILL_GRACE=600 acceptance_spec_run "$REPO_P" "$TEST_TEMP_DIR/p.lines" "" 600 tests/trap-test.sh 2>/dev/null; }
+_rc_spec2=0; zb_test_run_firing "$TEST_TEMP_DIR/p-started" acceptance _p || _rc_spec2=$?
+assert_eq "[SPEC-2] a run that ignores SIGTERM is stopped: interrupted (rc 2; not the test's bound 124, nor a missed fire 125)" "2" "$_rc_spec2"
+# The run's process group is killed after it (zb_timeout_run): the test
+# that ignored SIGTERM is not left running.
+_tp="$(cat "$REPO_P/.trap-test.pid" 2>/dev/null || true)"
+assert_eq "[SPEC-2] ...and the test that ignored SIGTERM is not left running" "gone" \
+    "$([[ -n "$_tp" ]] && ! kill -0 "$_tp" 2>/dev/null && echo gone || echo "running:${_tp:-no pid}")"
 
 # ── NC-P2: the kill grace is operator-tunable, not a hardcoded literal ────────
 # _acceptance_timeout_prefix is the single place both acceptance gates build
-# their bound, so assert the built argv directly — no process needs to be run.
-ZBUILD_NEGCTL_KILL_GRACE=7 _acceptance_timeout_prefix 33
-_TOUT_JOINED="${_ACCEPTANCE_TOUT[*]}"
-if [[ "${_ACCEPTANCE_TIMEOUT_KILL_OK:-}" == "yes" ]]; then
-    assert_eq "NC-P2: ZBUILD_NEGCTL_KILL_GRACE feeds -k in the built bound" \
-        "-k 7 33" "${_TOUT_JOINED#* }"
-else
-    assert_pass "NC-P2: skipped — host timeout does not support -k"
-fi
-
-# ── NC-P3: a `timeout` without -k support degrades instead of failing every run
-# A timeout binary lacking -k exits 125 on the unknown flag. 125 is not a
-# timeout rc, so every bounded run would fall through to the ordinary control
-# comparison and be reported as tautology/not_passing_at_head — silently
-# condemning correct changes. The probe must catch that and drop back to the
-# plain TERM-only bound.
-_FAKE_BIN="$TEST_TEMP_DIR/fakebin"
-mkdir -p "$_FAKE_BIN"
-# Shadow BOTH names: the helper resolves gtimeout first, so stubbing only
-# `timeout` would leave a coreutils host running the real gtimeout.
-cat > "$_FAKE_BIN/gtimeout" <<'FEOF'
-#!/usr/bin/env bash
-[[ "$1" == "-k" ]] && { echo "timeout: invalid option -- 'k'" >&2; exit 125; }
-exit 0
-FEOF
-chmod +x "$_FAKE_BIN/gtimeout"
-cp "$_FAKE_BIN/gtimeout" "$_FAKE_BIN/timeout"
-(
-    PATH="$_FAKE_BIN:$PATH"
-    unset _ACCEPTANCE_TIMEOUT_KILL_OK
-    _acceptance_timeout_prefix 33
-    # Only the flags matter here; the binary name varies by host.
-    _joined="${_ACCEPTANCE_TOUT[*]}"
-    printf '%s\n' "${_joined#* }" > "$TEST_TEMP_DIR/nok.out"
-)
-assert_eq "NC-P3: timeout without -k support → TERM-only bound, no -k in argv" \
-    "33" "$(cat "$TEST_TEMP_DIR/nok.out")"
+# their bound, so assert the built bound directly — no process needs to be run.
+ZBUILD_NEGCTL_KILL_GRACE=70 _acceptance_timeout_prefix 330
+assert_eq "NC-P2: ZBUILD_NEGCTL_KILL_GRACE is the grace in the built bound" \
+    "330 70" "${_ACCEPTANCE_TOUT[0]} ${_ACCEPTANCE_TOUT[1]}"
 
 # ── NC-Q: [SPEC-4] a run killed by SIGKILL → NEGCTL ERROR interrupted, not
 # not_passing_at_head (end-to-end through acceptance_negctl_check) ─────────────

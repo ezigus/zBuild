@@ -11,7 +11,8 @@
 # of key=value pairs joined by & (keys [A-Za-z0-9._-] not starting with -,
 # values [A-Za-z0-9._,:%+*-]). Anything else is refused before gh runs.
 #
-# gh runs under a watchdog (ZB_GH_GET_TIMEOUT, default 30 s: rc 124), with the
+# gh runs under a watchdog (ZB_GH_GET_TIMEOUT, default 30 s, on the engine's
+# timer, named `gh`: rc 124), with the
 # token from ZB_GH_TOKEN_FILE when the call was given one — the model's own
 # environment holds none (core/router/call-tools.sh). Its reply is redacted
 # (apply_scope_redaction, then the secret mask, and the token itself) and cut at
@@ -60,7 +61,10 @@ else
     GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 gh "${argv[@]}" > "$out" 2> "$err" < /dev/null &
 fi
 pid=$!
-( sleep "$secs"; : > "$out.fired"; kill -TERM "$pid" 2>/dev/null || true ) > /dev/null 2>&1 < /dev/null &
+_root="${BASH_SOURCE[0]%/*}/../.."
+# shellcheck source=../../scripts/lib/timeout-cmd.sh
+source "$_root/scripts/lib/timeout-cmd.sh" 2>/dev/null || { kill -TERM "$pid" 2>/dev/null; echo "zbuild-gh-get: the time limit could not be loaded" >&2; exit 1; }
+( zb_timer_wait "$secs" gh; : > "$out.fired"; kill -TERM "$pid" 2>/dev/null || true ) > /dev/null 2>&1 < /dev/null &
 wd=$!
 rc=0; wait "$pid" 2>/dev/null || rc=$?
 kill -TERM "$wd" 2>/dev/null || true
@@ -73,7 +77,6 @@ if (( rc == 143 )) && [[ -e "$out.fired" ]]; then
 fi
 
 # What leaves gh reaches the model: redacted, masked, capped.
-_root="${BASH_SOURCE[0]%/*}/../.."
 # shellcheck source=../redaction/scope-redaction.sh
 source "$_root/core/redaction/scope-redaction.sh" 2>/dev/null || { echo "zbuild-gh-get: the redaction could not be loaded; nothing is shown" >&2; exit 1; }
 # shellcheck source=../../scripts/lib/secret-patterns.sh

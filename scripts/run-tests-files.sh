@@ -261,6 +261,8 @@ _rt_keep_tail() {
 }
 
 _rt_run_inner() {
+  # Each file's limit is named for it, so a test fires the one it means (ADR-012 §3).
+  _rt_tout[2]="test-file-${1##*/}"
   # #1058 Phase A: per-test-file wall-clock instrumentation. Entirely gated on
   # ZBUILD_TEST_TIMING_FILE being set+non-empty — when unset this function's
   # behavior + output is byte-identical to the pre-#1058 version (the parallel

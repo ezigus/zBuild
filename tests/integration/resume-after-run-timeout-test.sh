@@ -117,11 +117,13 @@ stages:
       tail_lines: 50
 EOF
 
-# Slow plugin for P4: sleeps longer than the tight max_run_s
+# Slow plugin for P4: marks that it started, then holds until it is stopped
+SLOW_RESUME_STARTED="$TEST_TEMP_DIR/slow-resume-started"
 mock_plugin_factory "slow-resume-stage" "agent" 0 >/dev/null
 cat > "$TEST_TEMP_DIR/plugins/agent/slow-resume-stage/plugin.sh" <<PLUG
 slow_resume_stage_run() {
-    sleep 30
+    : > "${SLOW_RESUME_STARTED}"
+    sleep 600
     $(mock_result_line slow-resume-stage)
     return 0
 }
@@ -156,19 +158,19 @@ jq -n \
 
 export ZBUILD_STATE_FILE="$RESUME_STATE_FILE"
 
-# max_run_s=30: the quick stage completes in < 5s, well within the limit.
+# max_run_s=600: the quick stage completes well within the limit.
 # A watchdog that fires immediately (stale from original run) would produce
 # timed_out status even though the stage finished quickly. A watchdog armed
-# from the resumed run's start gives 30s — more than enough.
+# from the resumed run's start gives 600s — more than enough.
 _p3_rc=0
-( cd "$RESUME_OVERLAY" && ZBUILD_MAX_RUN_S=30 bash "$RUNNER" \
+( cd "$RESUME_OVERLAY" && ZBUILD_MAX_RUN_S=600 bash "$RUNNER" \
     --template resume-timeout --goal "resume-after-timeout test p3" \
     --resume --force ) \
     >"$TEST_TEMP_DIR/p3.stdout" 2>"$TEST_TEMP_DIR/p3.stderr" \
     || _p3_rc=$?
 
 # The resumed run must NOT end with timed_out — the fresh watchdog has
-# 30 s, and the stage completes in < 5 s.
+# 600 s, and the stage completes at once.
 if [[ -f "$RESUME_STATE_FILE" ]]; then
     _p3_status="$(jq -r '.status // empty' "$RESUME_STATE_FILE" 2>/dev/null || true)"
     if [[ "$_p3_status" == "timed_out" ]]; then
@@ -193,10 +195,10 @@ fi
 
 # ─── P4: resumed run with tight limit and slow stage DOES time out ────────────
 # Proves the watchdog is ARMED on the resumed run, not absent or disarmed.
-# Without a watchdog: slow stage runs until the outer timeout 25s kills it
-# (rc=137), not rc=1 from a clean watchdog-driven timed_out exit.
-# With a watchdog armed from the resumed run's start (max_run_s=2): the run
-# ends with status=timed_out and rc=1 before the outer timeout fires.
+# The run's limit is fired once the slow stage has started (ADR-012 §3).
+# Without a watchdog the fire reaches nothing and the test's bounded wait gives
+# up (rc 124); with one armed from the resumed run's start, the run ends with
+# status=timed_out and rc=1.
 print_test_section "[#1944/SPEC-4] P4: resumed run with tight limit times out — watchdog is armed"
 
 # Fresh state and events for P4
@@ -216,17 +218,15 @@ jq -n \
 
 export ZBUILD_STATE_FILE="$RESUME_STATE_P4"
 
-# max_run_s=2, slow stage sleeps 30s → watchdog fires at 2s if armed correctly
-# Outer timeout 25s as safety net; rc=1 proves watchdog (not rc=137 from outer timeout)
 _p4_rc=0
-( cd "$RESUME_OVERLAY" && ZBUILD_MAX_RUN_S=2 timeout 25 bash "$RUNNER" \
+( cd "$RESUME_OVERLAY" && ZBUILD_MAX_RUN_S=600 zb_test_run_firing "$SLOW_RESUME_STARTED" run bash "$RUNNER" \
     --template resume-timeout-slow --goal "resume-after-timeout test p4" \
     --resume --force ) \
     >"$TEST_TEMP_DIR/p4.stdout" 2>"$TEST_TEMP_DIR/p4.stderr" \
     || _p4_rc=$?
 
-# rc=1 means the watchdog fired cleanly (not rc=137 from outer timeout)
-assert_eq "[#1944/SPEC-4] P4: resumed run exits 1 (watchdog fired, not outer timeout)" \
+# rc=1 means the watchdog fired cleanly (not 124 from the bounded wait)
+assert_eq "[#1944/SPEC-4] P4: resumed run exits 1 (watchdog fired, not the bounded wait)" \
     "1" "$_p4_rc"
 
 if [[ -f "$RESUME_STATE_P4" ]]; then

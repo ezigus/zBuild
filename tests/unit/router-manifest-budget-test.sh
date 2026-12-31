@@ -199,7 +199,7 @@ assert_eq "a comment BETWEEN knobs does not drop the ones after it" \
 print_test_section "[SPEC-3] the operator env knob still wins over the manifest"
 
 assert_eq "ZBUILD_ROUTER_TIMEOUT beats manifest timeout_s" \
-    "42" "$(ZBUILD_CURRENT_STAGE=declares ZBUILD_ROUTER_TIMEOUT=42 _route_resolve_timeout)"
+    "420" "$(ZBUILD_CURRENT_STAGE=declares ZBUILD_ROUTER_TIMEOUT=420 _route_resolve_timeout)"
 assert_eq "ZBUILD_ROUTER_MAX_TURNS beats manifest max_turns" \
     "7" "$(ZBUILD_CURRENT_STAGE=declares ZBUILD_ROUTER_MAX_TURNS=7 _route_resolve_max_turns)"
 

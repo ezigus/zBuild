@@ -58,7 +58,7 @@ fi
 
 # ── the reader (gh backend) ──────────────────────────────────────────────────
 export ZBUILD_CLAIM_BACKEND="gh" GITHUB_REPOSITORY="testowner/testrepo"
-export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=5
+export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=600
 GHS="$TEST_TEMP_DIR/gh"; claim_gh_mock_install "$GHS"
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/claim-coordinator/github-labels/plugin.sh"

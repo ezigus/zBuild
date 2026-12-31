@@ -16,6 +16,8 @@ source "$_ZBUILD_ROOT/scripts/lib/vision.sh"
 # proc-group.sh supplies zbuild_pg_kill for the always-run watchdog (#1801).
 # shellcheck source=../../scripts/lib/proc-group.sh
 source "$_ZBUILD_ROOT/scripts/lib/proc-group.sh"
+# shellcheck source=../../scripts/lib/timeout-cmd.sh
+source "$_ZBUILD_ROOT/scripts/lib/timeout-cmd.sh"   # zb_timer_wait: the run's limit (ADR-012 §3)
 # ADR-021 (Wave 15-B #684) abort-propagation helpers — sourced before any
 # dispatch site can call them; idempotent source guard inside.
 source "$_ZBUILD_ROOT/scripts/lib/abort-propagation.sh"

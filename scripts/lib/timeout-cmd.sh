@@ -3,10 +3,9 @@
 # Every timeout bound in core/, scripts/ and plugins/ is built here; a bare
 # `timeout` call or a hand-written probe elsewhere fails scripts/lib/lint-bare-timeout.sh.
 #
-# Why a helper at all: macOS has no `timeout` — Homebrew's coreutils installs it
-# as `gtimeout` only (install.sh). Six sites each hand-copied the "gtimeout, else
-# timeout" probe, and a seventh that called `timeout` bare ran its command
-# unbounded on macOS (#2113).
+# Why a helper at all: six sites each hand-copied a "gtimeout, else timeout"
+# probe, and a seventh that called `timeout` bare ran its command unbounded on
+# macOS (#2113). Every bound is now the engine's own timer, below: no program.
 #
 # Source-only, no side effects on load. Sources nothing, so it can sit in the
 # contract-lib closure (acceptance-block.sh loads it) without pulling more in.
@@ -14,51 +13,108 @@
 [[ -n "${_ZBUILD_TIMEOUT_CMD_LOADED:-}" ]] && return 0
 _ZBUILD_TIMEOUT_CMD_LOADED=1
 
-# _acceptance_timeout_prefix <timeout_s> [kill_grace|none]  (#1660, shared #1752)
-# Fills the global array _ACCEPTANCE_TOUT with the prefix tokens that bound one
-# command: `<bin> [-k <grace>] <timeout_s>`. Always returns 0. rc of the bounded command is untouched: 124 = timed out,
-# 137 = killed (ADR-021 R2, ADR-069 "a signal is not a timeout").
-#
-# kill_grace: the `-k` grace in seconds; omitted → ZBUILD_NEGCTL_KILL_GRACE
-# (default 10), the acceptance gates' contract. `none` → TERM-only, no `-k`
-# (the router keeps the bound it always had).
-#
-# Sets a global rather than printing because the probe below is memoized, and a
-# `$(...)`/`< <(...)` caller would run it in a subshell where the memo dies.
-#
-# `-k` is what makes the bound real: plain `timeout` sends TERM only, so a child
-# that traps or ignores TERM runs unbounded — the 9h22m hang in #1611.
-#
-# `-k` is probed, not assumed, once per process (_ACCEPTANCE_TIMEOUT_KILL_OK). A
-# `timeout` lacking it exits 125 on the unknown flag, and 125 is not a timeout
-# rc — every bounded run would fail for the wrong reason. A binary without it
-# degrades to the TERM-only bound instead.
-_acceptance_timeout_prefix() {
-    local timeout_s="$1"
-    local kill_grace="${ZBUILD_NEGCTL_KILL_GRACE:-10}"
-    [[ $# -ge 2 ]] && kill_grace="$2"
-    _ACCEPTANCE_TOUT=()
-    # One of timeout|gtimeout is installed: zbuild checks at start (ADR-023 §3).
-    # gtimeout first: where both exist gtimeout is unambiguously GNU, while
-    # `timeout` may be a thinner platform build.
-    local bin="timeout"
-    command -v gtimeout >/dev/null 2>&1 && bin="gtimeout"  # required-software-ok: picks which of timeout|gtimeout is here (ADR-011 §4)
-    _ACCEPTANCE_TOUT=("$bin")
-    if [[ "$kill_grace" != "none" ]]; then
-        if [[ -z "${_ACCEPTANCE_TIMEOUT_KILL_OK:-}" ]]; then
-            if "$bin" -k 1 1 true >/dev/null 2>&1; then
-                _ACCEPTANCE_TIMEOUT_KILL_OK=yes
-            else
-                _ACCEPTANCE_TIMEOUT_KILL_OK=no
-            fi
-        fi
-        [[ "$_ACCEPTANCE_TIMEOUT_KILL_OK" == "yes" ]] && _ACCEPTANCE_TOUT+=("-k" "$kill_grace")
+# ─── The engine's one timer (ADR-012 §3) ────────────────────────────────────
+# Every limit waits on these, in one of three forms: zb_timer_wait blocks until
+# the limit; zb_timer_start runs it as a process of its own, to wait on beside a
+# command; zb_timer_deadline_v + zb_timer_due test it, with no process, in a
+# loop that polls anyway. Each limit has a name. A test sets
+# _ZB_TEST_TIMER_DIR: a limit then marks <dir>/<name>.armed and is reached as
+# soon as <dir>/<name> exists — or at the limit, if the test never fires it.
+# The armed mark holds the pid of the shell that waits on the limit and its seconds.
+# A fire is used up by the limit it reaches.
+# The name is not a ZBUILD_* one, so a fresh shell's scrub keeps it.
+# A limit runs on real time: `command -p` takes the system's sleep, never a
+# stand-in first on PATH (one that moves a simulated clock).
+zb_timer_wait() {
+    [[ -n "${_ZB_TEST_TIMER_DIR:-}" ]] || { command -p sleep "$1"; return; }
+    local d="$_ZB_TEST_TIMER_DIR" n="${2:-limit}" i=0 max=$(( ${1%%.*} * 20 ))
+    printf '%s %s' "$BASHPID" "$1" > "$d/$n.armed" 2>/dev/null || true
+    while [[ ! -e "$d/$n" ]] && (( i++ < max )); do sleep 0.05; done
+    # A fire is used up by the limit it reaches: the next of that name waits.
+    [[ ! -e "$d/$n" ]] || rm -f "$d/$n" "$d/$n.armed"
+    return 0
+}
+zb_timer_start() {
+    local -n _zts="$1"
+    # Holding none of the caller's fds: a `$(...)` around the caller never waits on it.
+    # shellcheck disable=SC2217  # the redirects close the caller's fds, not feed sleep
+    if [[ -n "${_ZB_TEST_TIMER_DIR:-}" ]]; then zb_timer_wait "$2" "${3:-limit}" </dev/null >/dev/null 2>&1 &
+    else command -p sleep "$2" </dev/null >/dev/null 2>&1 & fi
+    _zts=$!
+}
+zb_timer_deadline_v() {
+    local -n _ztd="$1"
+    [[ -z "${_ZB_TEST_TIMER_DIR:-}" ]] || printf '%s %s' "$BASHPID" "$2" > "$_ZB_TEST_TIMER_DIR/${3:-limit}.armed" 2>/dev/null || true
+    _ztd=$(( EPOCHSECONDS + ${2%%.*} + (${2%%.*} > 0) ))   # whole seconds: one more, so never shorter
+}
+# zb_timer_due <deadline-var> [name] — a fire is used up here too: it sets the
+# deadline to 0, so the limit stays reached for every later check.
+zb_timer_due() {
+    local -n _ztu="$1"
+    local f="${_ZB_TEST_TIMER_DIR:-}/${2:-limit}"
+    if [[ -n "${_ZB_TEST_TIMER_DIR:-}" && -e "$f" ]]; then
+        rm -f "$f" "$f.armed"; _ztu=0
     fi
-    _ACCEPTANCE_TOUT+=("$timeout_s")
+    (( EPOCHSECONDS >= _ztu ))
+}
+
+# _acceptance_timeout_prefix <timeout_s> [kill_grace|none] [name]
+# Fills the global array _ACCEPTANCE_TOUT with the bound zb_timeout_run puts on
+# one command: (<timeout_s> <kill_grace|none> <name>). Always returns 0.
+# At the limit the command's group gets TERM and the run ends 124; a grace after
+# that, KILL, and the run ends 137 (ADR-021 R2, ADR-069 "a signal is not a
+# timeout"). kill_grace omitted → ZBUILD_NEGCTL_KILL_GRACE (default 10), the
+# acceptance gates' contract; `none` → TERM only (the router's bound). The name
+# is the limit's, as a test fires it (ADR-012 §3).
+#
+# The grace is what makes the bound real: TERM alone leaves a command that
+# traps or ignores it running unbounded — the 9h22m hang in #1611.
+_acceptance_timeout_prefix() {
+    local kill_grace="${ZBUILD_NEGCTL_KILL_GRACE:-10}"
+    [[ $# -ge 2 && -n "$2" ]] && kill_grace="$2"
+    _ACCEPTANCE_TOUT=("$1" "$kill_grace" "${3:-limit}")
     return 0
 }
 
+# zb_bound_wait <prefix-array-name> <pid> — waits for <pid>, the leader of its
+# own group, under the bound; sets _ZB_BOUND_RC to its status, or 124 when the
+# limit stopped it, 137 when the grace killed it. The limit is a process of its
+# own, in a group of its own, waited on beside the command: one process, as the
+# `timeout` it replaces was. A caller's signal flag (_ztr_sig) ends the wait.
+zb_bound_wait() {
+    local -n _zbw_t="$1"; local _zbw_pg="$2" _zbw_tm="" _zbw_w="" _zbw_f="" _zbw_rc=0 _zbw_m=""
+    [[ $- == *m* ]] && _zbw_m=1
+    _zbw_start() { set -m; zb_timer_start _zbw_tm "$1" "$2"; [[ -n "$_zbw_m" ]] || set +m; }
+    # A limit or grace of 0 is none, as `timeout 0` and `-k 0` were.
+    [[ "${_zbw_t[0]:-0}" == 0 ]] || _zbw_start "${_zbw_t[0]}" "${_zbw_t[2]:-limit}"
+    while :; do
+        [[ -z "${_ztr_sig:-}" ]] || break
+        _zbw_rc=0
+        if [[ -n "$_zbw_tm" ]]; then
+            _zbw_w=""; wait -n -p _zbw_w "$_zbw_pg" "$_zbw_tm" 2>/dev/null || _zbw_rc=$?
+            if [[ "$_zbw_w" == "$_zbw_tm" ]]; then
+                # The limit is reached: TERM, then the grace's own limit; at that, KILL.
+                _zbw_tm=""
+                if [[ -z "$_zbw_f" ]]; then
+                    _zbw_f=124; kill -TERM -- "-$_zbw_pg" 2>/dev/null || true
+                    [[ "${_zbw_t[1]:-none}" == none || "${_zbw_t[1]}" == 0 ]] || _zbw_start "${_zbw_t[1]}" grace
+                else
+                    _zbw_f=137; kill -KILL -- "-$_zbw_pg" 2>/dev/null || true
+                fi
+                continue
+            fi
+        else
+            wait "$_zbw_pg" 2>/dev/null || _zbw_rc=$?
+        fi
+        [[ -n "${_ztr_sig:-}" ]] || (( _zbw_rc <= 128 )) || ! kill -0 "$_zbw_pg" 2>/dev/null || continue
+        break
+    done
+    [[ -z "$_zbw_tm" ]] || { kill -KILL -- "-$_zbw_tm" 2>/dev/null || kill -KILL "$_zbw_tm" 2>/dev/null; wait "$_zbw_tm" 2>/dev/null; } || true
+    _ZB_BOUND_RC="${_zbw_f:-$_zbw_rc}"
+}
+
 # zb_timeout_run <prefix-array-name> <cmd...> — <cmd> (a program) in a group of its own, the group gone on return, a TERM/INT passed on (ADR-059, ADR-078 §5).
+# _ZB_TOUT_PRE=<function> runs it in <cmd>'s own process just before <cmd> starts.
 zb_timeout_run() {
     local -n _ztr_t="$1"; shift
     local _ztr_pg="" _ztr_rc=0 _ztr_m="" _ztr_sig="" _ztr_term _ztr_int
@@ -76,22 +132,16 @@ zb_timeout_run() {
     [[ "$_ztr_term" == "trap -- '' SIGTERM" ]] || trap '_ztr_sig=TERM; [[ -z "$_ztr_pg" ]] || kill -TERM -- "-$_ztr_pg" 2>/dev/null' TERM
     [[ "$_ztr_int" == "trap -- '' SIGINT" ]] || trap '_ztr_sig=INT; [[ -z "$_ztr_pg" ]] || kill -TERM -- "-$_ztr_pg" 2>/dev/null' INT
     set -m
-    ( eval "${_ztr_term:-trap - TERM}"; eval "${_ztr_int:-trap - INT}"; exec ${_ztr_t[@]+"${_ztr_t[@]}"} "$@" ) &
+    ( eval "${_ztr_term:-trap - TERM}"; eval "${_ztr_int:-trap - INT}"; ${_ZB_TOUT_PRE:+"$_ZB_TOUT_PRE"}; exec "$@" ) &
     _ztr_pg=$!
     [[ -n "$_ztr_m" ]] || set +m
     if [[ -n "${_ZB_TEST_HOLD_BEFORE_WAIT:-}" ]]; then   # tests only: hold before the wait
         : > "$_ZB_TEST_HOLD_BEFORE_WAIT.at"; local _ztr_h=0
         while [[ ! -e "$_ZB_TEST_HOLD_BEFORE_WAIT" ]] && (( _ztr_h++ < 400 )); do sleep 0.05; done
     fi
-    while :; do
-        [[ -z "$_ztr_sig" ]] || break
-        _ztr_rc=0; wait "$_ztr_pg" || _ztr_rc=$?
-        [[ -n "$_ztr_sig" ]] || (( _ztr_rc <= 128 )) || ! kill -0 "$_ztr_pg" 2>/dev/null || continue
-        break
-    done
-    # Not every `timeout` signals more than its child (Ubuntu 26.04's does
-    # not): what is left gets TERM first, so a shell in it can stop what it
-    # started in groups of its own; then, at most 2 s on, KILL.
+    zb_bound_wait _ztr_t "$_ztr_pg"; _ztr_rc="$_ZB_BOUND_RC"
+    # What is left of the command's group gets TERM first, so a shell in it can
+    # stop what it started in groups of its own; then, at most 2 s on, KILL.
     if kill -TERM -- "-$_ztr_pg" 2>/dev/null; then
         local _ztr_i
         for (( _ztr_i = 0; _ztr_i < 40; _ztr_i++ )); do

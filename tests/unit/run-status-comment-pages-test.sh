@@ -138,7 +138,7 @@ esac
 exit 1
 MOCK
 chmod +x "$TEST_TEMP_DIR/bin/gh"
-export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=5
+export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=600
 F="$TEST_TEMP_DIR/flush"; cp -R "$B" "$F"; rm -f "$F"/status-comment*.json
 rsc_flush "$F/events.jsonl" "$F" testuser/testrepo 90000042 r-pg
 _posts="$(grep -c -E '^api repos/testuser/testrepo/issues/90000042/comments -F' "$GH_LOG" || true)"

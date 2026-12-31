@@ -28,12 +28,12 @@ outcome:
     destinations: [file]
     tail_lines: 50
 
-# timeout_s is deliberately small so the watchdog case does not stretch the
-# suite's wall clock. The bound itself is what SPEC-5 asserts.
+# The bound is what SPEC-5 asserts: the test fires it (ADR-012 §3), so it is
+# never waited out, and router.timeout_s differs so the one read is told apart.
 release:
-  timeout_s: 2
+  timeout_s: 600
   router:
-    timeout_s: 2
+    timeout_s: 1200
   io:
     destinations: [file]
     tail_lines: 50

@@ -9,9 +9,9 @@
 #
 # S1 [change] a stage past its limit is stopped, with everything it started,
 #             and its outcome is timed_out. It reads no clock (#2525): its stage
-#             waits on something that never comes, so only the limit can end it,
-#             and a busy machine cannot fail it (#1805 run 43093018140: a 15 s
-#             bound read 16 s)
+#             waits on something that never comes, so only the limit can end it;
+#             the limit, on the engine's timer and named `time-limit`, is fired
+#             (ADR-012 §3), so no real limit runs out
 # S2 [guard]  a stage inside its limit runs as before: no time-limit record
 # S3 [change] the limit is the stage's `timeout_s:`, or 900 seconds when unset
 # S4 [change] the shipped templates give the long stages room: build 3600,
@@ -54,7 +54,7 @@ flow:
   - slow
   - quick
 slow:
-  timeout_s: 2
+  timeout_s: 600
 quick:
 YAML
 load_template "$TPL" >/dev/null 2>&1
@@ -97,7 +97,12 @@ printf '{"schema_version":1}' > "$S/pipeline-state.json"
 export ZBUILD_STATE_DIR="$S"
 
 # ── S1 ───────────────────────────────────────────────────────────────────────
-BLOCK=1 plugin_hook_call "$P" run slow "$S/pipeline-state.json" >/dev/null 2>&1; _rc=$?
+# Each try (the stage has one retry) is stopped at its limit; the stage ends on
+# the TERM, so its grace is never reached.
+_rc=0; BLOCK=1 zb_test_run_firing "$S/artifacts/child.pid" time-limit,time-limit \
+    plugin_hook_call "$P" run slow "$S/pipeline-state.json" >/dev/null 2>&1 || _rc=$?
+assert_eq "[S1] the limit, fired, stops the stage (not the test's bound, 124, nor a missed fire, 125)" "yes" \
+    "$([[ $_rc -ne 124 && $_rc -ne 125 ]] && echo yes || echo "no: $_rc")"
 assert_eq "[S1] the dispatch does not report success" "yes" "$([[ $_rc -ne 0 ]] && echo yes || echo no)"
 _child="$(cat "$S/artifacts/child.pid" 2>/dev/null)"
 assert_eq "[S1] what the stage started is stopped too" "gone" \
@@ -116,7 +121,7 @@ assert_eq "[S2] a stage that hit its limit before runs clean the next time" "com
     "$(runner_read_stage_disposition "$S" "$P/manifest.yaml" slow "$_rc" 2>/dev/null)"
 
 # ── S3 ───────────────────────────────────────────────────────────────────────
-assert_eq "[S3] the limit is the stage's timeout_s" "2" "$(template_stage_time_limit slow)"
+assert_eq "[S3] the limit is the stage's timeout_s" "600" "$(template_stage_time_limit slow)"
 assert_eq "[S3] ...or 900 seconds when unset" "900" "$(template_stage_time_limit quick)"
 
 # ── S4 ───────────────────────────────────────────────────────────────────────
@@ -132,7 +137,7 @@ done
 # ── S5 ───────────────────────────────────────────────────────────────────────
 load_template "$TPL" >/dev/null 2>&1
 assert_contains "[S5] the stage is told its whole-stage limit" \
-    "$(_stage_block_rules slow "$S" "$P/manifest.yaml")" "The whole stage has 2 seconds."
+    "$(_stage_block_rules slow "$S" "$P/manifest.yaml")" "The whole stage has 600 seconds."
 assert_contains "[S5] ...the default too" \
     "$(_stage_block_rules quick "$S" "$P/manifest.yaml")" "The whole stage has 900 seconds."
 

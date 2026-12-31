@@ -41,9 +41,10 @@ if [[ -f "$LIST" ]]; then
     done < "$LIST"
 fi
 assert_eq "[R1] every line is: program, why, macOS install, Linux install (tab-separated)" "" "$_bad"
-for _need in bash git jq gh rsync flock 'timeout|gtimeout'; do
+for _need in bash git jq gh rsync flock; do
     assert_contains "[R1] it lists $_need" "$_names " " $_need "
 done
+assert_eq "[R1] it does not list timeout: every limit is the engine's own timer (ADR-011 §4)" "" "$([[ "$_names" == *timeout* ]] && echo listed)"
 
 # _path_without <program|alts> — a PATH holding every program the system has
 # except the named ones: links to /bin and /usr/bin, and to each listed program.
@@ -84,7 +85,8 @@ _field() { local IFS=$'\t'; local -a a; read -r -a a <<< "$1"; printf '%s' "${a[
 # ─── R2 ──────────────────────────────────────────────────────────────────────
 print_test_section "R2: zbuild checks the list at start"
 if [[ -f "$LIST" ]]; then
-    for _hide in flock 'timeout|gtimeout'; do
+    _hide=flock
+    {
         _pw="$(_path_without "$_hide")"
         _home="$TEST_TEMP_DIR/home-${_hide//|/-}"; mkdir -p "$_home"
         _out="$(cd "$TEST_TEMP_DIR" && env -i HOME="$_home" PATH="$_pw" "$_real_bash" "$REPO_ROOT/scripts/zbuild" pipeline start --issue 90000001 2>&1)"; _rc=$?
@@ -94,7 +96,7 @@ if [[ -f "$LIST" ]]; then
         assert_contains "[R2] ...why it is needed" "$_out" "$(_field "$_line" 2)"
         assert_contains "[R2] ...and how to install it on this OS" "$_out" "$(_field "$_line" "$_os_col")"
         assert_file_not_exists "[R2] ...before any work: nothing written under ~/.zbuild" "$_home/.zbuild"
-    done
+    }
     _pw="$(_path_without 'flock|jq')"
     _out="$(cd "$TEST_TEMP_DIR" && env -i HOME="$TEST_TEMP_DIR/home-two" PATH="$_pw" "$_real_bash" "$REPO_ROOT/scripts/zbuild" pipeline start --issue 90000001 2>&1)"
     assert_contains "[R2] every missing program is named: flock" "$_out" "flock"
@@ -104,9 +106,9 @@ if [[ -f "$LIST" ]]; then
     assert_contains "[R2] ...naming jq and how to install it" "$_out" "$(_field "$(_line_of jq)" "$_os_col")"
     _out="$(env -i HOME="$TEST_TEMP_DIR" PATH="$(_path_without flock)" "$_real_bash" "$REPO_ROOT/scripts/zbuild" --version 2>&1)"; _rc=$?
     assert_eq "[R2] --version still answers without it" "0" "$_rc"
-    _out="$(cd "$REPO_ROOT" && env -i HOME="$TEST_TEMP_DIR" PATH="$(_path_without 'timeout|gtimeout')" "$_real_bash" scripts/run-tests.sh --unit 2>&1)"; _rc=$?
-    assert_eq "[R2] the test runner without timeout stops too (rc 1)" "1" "$_rc"
-    assert_contains "[R2] ...naming it and how to install it" "$_out" "$(_field "$(_line_of 'timeout|gtimeout')" "$_os_col")"
+    _out="$(cd "$REPO_ROOT" && env -i HOME="$TEST_TEMP_DIR" PATH="$(_path_without flock)" "$_real_bash" scripts/run-tests.sh --unit 2>&1)"; _rc=$?
+    assert_eq "[R2] the test runner without flock stops too (rc 1)" "1" "$_rc"
+    assert_contains "[R2] ...naming it and how to install it" "$_out" "$(_field "$(_line_of flock)" "$_os_col")"
     # The list cannot be read: the check fails, never passes on nothing.
     _fx2="$TEST_TEMP_DIR/nolist/scripts/lib"; mkdir -p "$_fx2"; cp "$REPO_ROOT/scripts/lib/required-software.sh" "$_fx2/"
     _out="$(cd "$_fx2" && "$_real_bash" required-software.sh 2>&1)"; _rc=$?
@@ -167,6 +169,7 @@ if [[ -f "$_lint" ]]; then
     printf 'f() {\n    if command -v flock >/dev/null 2>&1; then flock 9; else :; fi\n}\n' > "$_fx/core/a.sh"
     bash "$_lint" "$_fx" >/dev/null 2>&1; _rc=$?
     assert_eq "[R4] a branch on whether flock is installed fails the lint" "1" "$_rc"
+    printf 'timeout|gtimeout\tw\tm\tl\n' >> "$_fx/config/required-software.txt"
     printf 'f() {\n    command -v gtimeout >/dev/null 2>&1 && bin=gtimeout\n}\n' > "$_fx/core/a.sh"
     bash "$_lint" "$_fx" >/dev/null 2>&1; _rc=$?
     assert_eq "[R4] ...and one on an alternative (gtimeout)" "1" "$_rc"

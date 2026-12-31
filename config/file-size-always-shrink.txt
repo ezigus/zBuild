@@ -5,11 +5,11 @@
 #   - nothing is ever added, and no count rises.
 # `own-lint`: a list another lint already shrinks; editing it does not have to
 # bring it under 500 (ADR-065 §6).
-924|config/test-determinism-baseline.txt|own-lint
+651|config/test-determinism-baseline.txt|own-lint
 673|core/pipeline/verdict.sh
-1347|core/router/route.sh
+1333|core/router/route.sh
 557|scripts/lib/artifact-render.sh
-601|scripts/run-mutation.sh
+599|scripts/run-mutation.sh
 706|tests/integration/core-pipeline-runner-test.sh
 580|tests/integration/core-plugin-registry-test.sh
 519|tests/integration/core-router-route-test.sh

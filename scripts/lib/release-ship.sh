@@ -234,8 +234,7 @@ _release_ship() {
     fi
 
     # ── Step 4/7: checks-wait (bounded by ZBUILD_SHIP_CHECKS_TIMEOUT) ─────────
-    # timeout strips the bound in the test mock; in production it kills the
-    # gh process if checks don't complete within the deadline.
+    # The engine's timer (`checks`) stops gh if the checks don't finish in time.
     info "release --ship: [4/7] checks-wait: PR #${pr_ref} (timeout ${checks_timeout}s)"
     # `--required` scopes the wait to the repo's REQUIRED status checks only
     # (branch protection), matching what actually blocks a merge. Without it,
@@ -251,20 +250,21 @@ _release_ship() {
     # real wait. Bounded by ZBUILD_SHIP_CHECKS_REGISTER_GRACE (default 60s);
     # after it elapses with still no checks, fall through to --watch
     # --fail-fast, which fails exactly as before (no behavior change if checks
-    # genuinely never register).
+    # genuinely never register). The grace is a limit on the timer (`register`).
     local _register_grace="${ZBUILD_SHIP_CHECKS_REGISTER_GRACE:-60}"
     local _register_interval="${ZBUILD_SHIP_CHECKS_REGISTER_INTERVAL:-5}"
-    local _waited=0 _probe
+    local _rg_due=0 _probe
+    [[ "$_register_grace" =~ ^[0-9]+$ ]] || _register_grace=60
+    zb_timer_deadline_v _rg_due "$_register_grace" register
     while :; do
         _probe="$("$gh_pr_cmd" pr checks "$pr_ref" --required 2>&1 || true)"
         grep -q 'no checks reported' <<< "$_probe" || break
-        (( _waited >= _register_grace )) && break
+        zb_timer_due _rg_due register && break
         sleep "$_register_interval"
-        _waited=$(( _waited + _register_interval ))
     done
-    # #1752 left this call as it is: release tooling (Initiative 1.1), and moving
-    # it to the shared helper changes how --ship behaves on macOS — its own issue.
-    if ! timeout "$checks_timeout" "$gh_pr_cmd" pr checks "$pr_ref" --watch --fail-fast --required; then # lint-bare-timeout:allow: release tooling; changing its behaviour is outside #1752
+    _acceptance_timeout_prefix "$checks_timeout" none checks
+    local -a _checks_tout=("${_ACCEPTANCE_TOUT[@]}")
+    if ! zb_timeout_run _checks_tout "$gh_pr_cmd" pr checks "$pr_ref" --watch --fail-fast --required; then
         error "release --ship: PR #${pr_ref} required checks failed or timed out (${checks_timeout}s) — NOT merging or publishing (PR left open)"
         exit 1
     fi

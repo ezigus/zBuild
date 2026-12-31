@@ -113,26 +113,31 @@ _LOOP_PROMPT="$TEST_TEMP_DIR/loop-prompt.txt"
 printf 'do the thing\n' > "$_LOOP_PROMPT"
 _LOOP_REPO="$(setup_git_temp_repo looprl)"
 
-# Mock: emit the 429 envelope IMMEDIATELY, then hang so gtimeout returns 124 —
-# exactly the shape observed in production.
+# Mock: emit the 429 envelope IMMEDIATELY, then hang until the call's limit
+# stops it (rc 124) — exactly the shape observed in production. The limit is
+# fired once the call hangs (ADR-012 §3), never waited out.
 cat > "$TEST_TEMP_DIR/bin/claude" <<MOCK
 #!/usr/bin/env bash
 printf 'x\n' >> "$_CALL_COUNT_FILE"
 cat <<'JSON'
 $RL_JSON
 JSON
-sleep 30
+: > "$TEST_TEMP_DIR/hung"
+sleep 600
 MOCK
 chmod +x "$TEST_TEMP_DIR/bin/claude"
 
 : > "$_CALL_COUNT_FILE"
 : > "$ZBUILD_EVENTS_JSONL"
-export ZBUILD_ROUTER_TIMEOUT=1     # force the timeout fast
+export ZBUILD_ROUTER_TIMEOUT=600   # fired below, never reached
 export ZBUILD_ROUTER_RETRIES=2     # retries available, so a retry WOULD happen
+export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer"; mkdir -p "$_ZB_TEST_TIMER_DIR"
 set +e
-( cd "$_LOOP_REPO" && route_to_model_loop T2 "$_LOOP_PROMPT" "$_LOOP_REPO" ) >/dev/null 2>&1
+( cd "$_LOOP_REPO" && route_to_model_loop T2 "$_LOOP_PROMPT" "$_LOOP_REPO" ) >/dev/null 2>&1 & _rl_p=$!
+wait_for_file "$TEST_TEMP_DIR/hung" && wait_for_file "$_ZB_TEST_TIMER_DIR/call.armed" && zb_test_timer_fire call
+wait_for_exit "$_rl_p" 400 >/dev/null 2>&1
 set -e
-unset ZBUILD_ROUTER_TIMEOUT ZBUILD_ROUTER_RETRIES
+unset ZBUILD_ROUTER_TIMEOUT ZBUILD_ROUTER_RETRIES _ZB_TEST_TIMER_DIR
 
 _loop_calls=0
 if [[ -s "$_CALL_COUNT_FILE" ]]; then

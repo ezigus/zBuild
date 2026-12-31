@@ -34,7 +34,7 @@ source "$SCRIPT_DIR/lib/required-software.sh"; zb_required_software_check || exi
 source "$SCRIPT_DIR/lib/timeout-cmd.sh"
 _rt_tout=()
 if [[ "$_RT_FILE_TIMEOUT" != "0" ]]; then
-  _acceptance_timeout_prefix "$_RT_FILE_TIMEOUT" "$_RT_KILL_GRACE"
+  _acceptance_timeout_prefix "$_RT_FILE_TIMEOUT" "$_RT_KILL_GRACE" test-file
   _rt_tout=(${_ACCEPTANCE_TOUT[@]+"${_ACCEPTANCE_TOUT[@]}"})
 fi
 

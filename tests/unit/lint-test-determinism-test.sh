@@ -41,6 +41,9 @@
 #   T16 (ADR-012 §3) a test that signals a process (any signal but 0) and
 #       never calls wait_for_exit fails, naming its first signal; one that calls
 #       it passes. The baseline holds such files from before the rule
+#   T17 (ADR-012 §3) a test that sets a real time limit — under a minute — so it
+#       runs out fails, naming its line: a test fires the limit it needs. A
+#       limit no run reaches, 0 (no limit), text and a marked line pass
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -328,6 +331,23 @@ assert_eq "[#2903/SPEC-3] a kill in a comment or a string is none" "rc=0" "$(_rc
 assert_eq "[#2903/SPEC-3] a marked signal passes" "rc=0" "$(_rc "$U" $'kill -TERM "$pid"  # determinism-ok: the process is not ours to reap')"
 assert_eq "[#2903/SPEC-3] a listed one passes" "rc=0" \
     "$(_rc "$U" $'kill -TERM "$pid"' 'unwaited|tests/unit/x-test.sh|kill -TERM "$pid"')"
+
+print_test_section "T17: a test fires a limit; it never sets a real one to run out"
+_t17="$(_lint "$U" 'ZBUILD_MAX_RUN_S=2 bash "$RUNNER"')"
+assert_eq "[T17] a 2 s run limit set in a test fails" "rc=1" "${_t17%%$'\n'*}"
+assert_contains "[T17] the failure names the file and line" "$_t17" "tests/unit/x-test.sh:2"
+assert_contains "[T17] ...and what it is" "$_t17" "limit"
+assert_eq "[T17] a TIMEOUT of 1 s fails" "rc=1" "$(_rc "$U" 'export ZBUILD_NEGCTL_TIMEOUT=1')"
+assert_eq "[T17] a grace of 1 s fails" "rc=1" "$(_rc "$U" 'ZBUILD_MUTATION_KILL_GRACE=1 bash x')"
+assert_eq "[T17] --timeout 1 fails" "rc=1" "$(_rc "$U" 'orch_collect "$pool" --timeout 1')"
+assert_eq "[T17] a bound built with a 1 s limit fails" "rc=1" "$(_rc "$U" '_acceptance_timeout_prefix 1 1')"
+assert_eq "[T17] a limit no run reaches, which the test fires, passes" "rc=0" \
+    "$(_rc "$U" 'ZBUILD_MAX_RUN_S=600 zb_test_run_firing "$m" run bash "$RUNNER"')"
+assert_eq "[T17] a limit of 0 (none) passes" "rc=0" "$(_rc "$U" 'export ZBUILD_CALL_GRACE_S=0')"
+assert_eq "[T17] a limit in a comment or a heredoc passes" "rc=0" \
+    "$(_rc "$U" $'# ZBUILD_MAX_RUN_S=2\ncat > f <<EOF\nZBUILD_MAX_RUN_S=2\nEOF')"
+assert_eq "[T17] a marked line passes" "rc=0" \
+    "$(_rc "$U" 'ZBUILD_MAX_RUN_S=30 bash x  # determinism-ok: the stage ends at once')"
 
 print_test_section "T10: the real tree"
 assert_contains "[T10] npm run lint runs it" \

@@ -124,7 +124,7 @@ _MUT_KILL_GRACE="${ZBUILD_MUTATION_KILL_GRACE:-10}"
 source "$SCRIPT_DIR/lib/timeout-cmd.sh"
 _mut_tout=()
 if [[ "$_MUT_TEST_TIMEOUT" != "0" ]]; then
-    _acceptance_timeout_prefix "$_MUT_TEST_TIMEOUT" "$_MUT_KILL_GRACE"
+    _acceptance_timeout_prefix "$_MUT_TEST_TIMEOUT" "$_MUT_KILL_GRACE" mutant
     _mut_tout=(${_ACCEPTANCE_TOUT[@]+"${_ACCEPTANCE_TOUT[@]}"})
 fi
 
@@ -341,13 +341,11 @@ _run_one_mutant_in_worktree() {
 
     # Run targeted test; expect NON-ZERO (caught). stdin from /dev/null so a
     # `read`-blocked test gets EOF; fd3→/dev/null mirrors the #586 stage-io guard.
-    # #2563 (ADR-059): the test runs in a process group of its own (set -m,
-    # #2056), and whatever the timeout left in it is killed once it returns —
-    # a `timeout` that signals only its direct child (Ubuntu 26.04's) would
-    # otherwise leave a grandchild that ignores TERM running.
+    # #2563 (ADR-059): the test runs in a process group of its own, killed whole
+    # once it returns. Its limit is named for its spec, as a test fires it.
     local test_rc
     set +e
-    ( cd "$wt" && zb_timeout_run _mut_tout bash -c "$test_code" ) </dev/null >/dev/null 2>&1 3>/dev/null
+    ( cd "$wt" && _mut_tout[2]="mutant-$name" && zb_timeout_run _mut_tout bash -c "$test_code" ) </dev/null >/dev/null 2>&1 3>/dev/null
     test_rc=$?
     set -e
 

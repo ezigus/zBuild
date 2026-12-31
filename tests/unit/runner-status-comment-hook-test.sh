@@ -99,7 +99,7 @@ else
     assert_fail "[SPEC-4] all gates open → sidecar spawned" "pid='$_RUNNER_STATUS_COMMENT_PID' log: $(cat "$STATE/status-comment.log" 2>/dev/null)"
 fi
 spawned="$_RUNNER_STATUS_COMMENT_PID"
-export ZBUILD_STATUS_COMMENT_REAP_TIMEOUT=5
+export ZBUILD_STATUS_COMMENT_REAP_TIMEOUT=600
 _runner_status_comment_reap; rc=$?
 assert_eq "[SPEC-4] reap returns 0" "0" "$rc"
 assert_eq "[SPEC-4] reap clears the pid" "" "$_RUNNER_STATUS_COMMENT_PID"
@@ -115,16 +115,11 @@ assert_eq "[SPEC-4] a second reap is a no-op returning 0" "0" "$rc"
 bash -c 'trap "" TERM; while :; do sleep 0.1; done' &
 _RUNNER_STATUS_COMMENT_PID=$!
 stubborn=$_RUNNER_STATUS_COMMENT_PID
-export ZBUILD_STATUS_COMMENT_REAP_TIMEOUT=1
-t0=$(date +%s)
-_runner_status_comment_reap; rc=$?
-t1=$(date +%s)
-assert_eq "[SPEC-5] reap of a TERM-ignoring child returns 0" "0" "$rc"
-if [[ $(( t1 - t0 )) -le 4 ]]; then
-    assert_pass "[SPEC-5] reap returned within the bound ($(( t1 - t0 ))s)"
-else
-    assert_fail "[SPEC-5] reap returned within the bound" "took $(( t1 - t0 ))s"
-fi
+# The reap's limit (`reap`) is fired: the reap must then KILL and return.
+export ZBUILD_STATUS_COMMENT_REAP_TIMEOUT=600
+_r5() { : > "$TEST_TEMP_DIR/reap-started"; _runner_status_comment_reap; }
+rc=0; zb_test_run_firing "$TEST_TEMP_DIR/reap-started" reap _r5 || rc=$?
+assert_eq "[SPEC-5] reap of a TERM-ignoring child returns 0 once its limit runs out (not the test's bound 124, nor a missed fire 125)" "0" "$rc"
 if kill -0 "$stubborn" 2>/dev/null; then
     assert_fail "[SPEC-5] the stubborn child was KILLed" "alive"; kill -KILL "$stubborn" 2>/dev/null
 else

@@ -40,7 +40,7 @@ assert_eq "heartbeat → rc 0" "0" "$(claim_coordinator_heartbeat 42; echo $?)"
 
 # ── gh backend ───────────────────────────────────────────────────────────────
 export ZBUILD_CLAIM_BACKEND="gh"
-export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=5 GITHUB_REPOSITORY="testowner/testrepo"
+export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=600 GITHUB_REPOSITORY="testowner/testrepo"
 GHS="$TEST_TEMP_DIR/gh"
 _gh_reset() { rm -rf "$GHS"; claim_gh_mock_install "$GHS"; }
 
@@ -110,10 +110,11 @@ assert_contains "…and says to remove the label by hand" "$(cat "$TEST_TEMP_DIR
 
 print_test_section "gh: a gh that hangs is stopped by the watchdog"
 _gh_reset; : > "$GHS/repo-label"; : > "$GHS/hang"
-export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=1
-set +e; reply="$(claim_coordinator_claim 7007 2>/dev/null)"; rc=$?; set -e
+# The watchdog's limit (`gh`) is fired once the call hangs.
+_cc7() { claim_coordinator_claim 7007 >/dev/null 2>&1; }
+set +e; zb_test_run_firing "$GHS/hung" gh _cc7; rc=$?; set -e
 : > "$GHS/go"
-assert_eq "a hung gh → backend error rc 1" "1" "$rc"
+assert_eq "a hung gh → backend error rc 1 (not the test's bound 124, nor a missed fire 125)" "1" "$rc"
 assert_eq "…and nothing was claimed" "" "$(cat "$GHS/labels")"
 
 cleanup_test_env

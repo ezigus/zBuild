@@ -447,7 +447,7 @@ _build_guard_false_completion() {
         # never "red" — a false inert_build blocks a good build.
         _bound="$(_acceptance_file_timeout "$tf" "$timeout_s")"
         (( _bound == timeout_s && _bound < _probe_floor )) && _bound=$_probe_floor
-        _acceptance_timeout_prefix "$_bound"
+        _acceptance_timeout_prefix "$_bound" "" build-check
         rc=0
         # #2108: stdin is this loop's TESTFILE list — a file that reads it
         # would eat the rest of the roster; the fresh shell hands it /dev/null.

@@ -229,21 +229,21 @@ fi
 assert_file_exists "[SPEC-4] release ran after SIGTERM to the runner" "$RELEASE_MARKER"
 
 # ─── [SPEC-5][guard] a hanging release cannot hang the exit ────────────────
-# The stage declares timeout_s: 2. A hook that blocks past it must be killed and
-# the exit must continue — otherwise Ctrl-C becomes a lockup, which is the exact
-# class of bug an EXIT-trap dispatch exists to avoid. The hook marks its entry
-# and, after 60s, its end: entered and not ended is "bounded", and an unbounded
-# hook would end and mark it. No wall clock is read: a busy machine slows the run
-# but cannot change which marker is there (#2510).
+# The stage declares timeout_s: 600, which the test fires once the hook has
+# entered (ADR-012 §3). A hook that blocks past it must be killed and the exit
+# must continue — otherwise Ctrl-C becomes a lockup, which is the exact class of
+# bug an EXIT-trap dispatch exists to avoid. The hook marks its entry and, after
+# 600s, its end: entered and not ended is "bounded"; a bound that is not reached
+# leaves the run to the test's bounded wait, which gives up with 124 (#2510).
 print_test_section "[SPEC-5][guard] a release hook that hangs is bounded by its timeout_s"
-_arm_release "sleep 60"; _arm_outcome "" 0
+_arm_release "sleep 600"; _arm_outcome "" 0
 rm -f "$RELEASE_MARKER" "$RELEASE_ENTERED"
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state-hang"
 mkdir -p "$ZBUILD_STATE_DIR"
-set +e
-( cd "$OVERLAY_REPO" && bash "$RUNNER" --template always-run-minimal \
-    --goal "always-run hang" ) >"$TEST_TEMP_DIR/hang.out" 2>&1
-set -e
+_hang_rc=0
+( cd "$OVERLAY_REPO" && zb_test_run_firing "$RELEASE_ENTERED" stage-release bash "$RUNNER" --template always-run-minimal \
+    --goal "always-run hang" ) >"$TEST_TEMP_DIR/hang.out" 2>&1 || _hang_rc=$?
+assert_eq "[SPEC-5] the run ends once the hook's bound is reached" "ended" "$([[ "$_hang_rc" -ne 124 ]] && echo ended || echo "rc=124: the bound never stopped the hook")"
 # These two together are what make the case meaningful: the hook WAS entered
 # (so the bound is what stopped it) and did NOT complete (so it was actually
 # killed). Either alone is satisfied by a dispatch that never happened.
@@ -253,12 +253,11 @@ assert_file_not_exists "[SPEC-5] the hanging hook was killed before completing" 
 # ─── [#1801/SPEC-5]: persist always_run stage bounded by timeout_s: (not 120s) ─
 # _runner_dispatch_always_run must use template_stage_time_limit (top-level
 # timeout_s:) instead of ZBUILD_RELEASE_TIMEOUT / router.timeout_s.
-# The fixture template sets persist.timeout_s: 4 (new code reads) and
-# persist.router.timeout_s: 120 (old code reads ZBUILD_RELEASE_TIMEOUT / router.timeout_s).
-# A blocking persist hook must be killed in ~4s, NOT ~120s.
-# Old code (router.timeout_s: 120) lets the hook's sleep 60 end and write its done
-# marker; new code (timeout_s: 4) kills it first, so the marker is never written.
-print_test_section "[#1801/SPEC-5] persist always_run watchdog uses timeout_s: not router.timeout_s: 120"
+# The fixture template sets persist.timeout_s: 600 (new code reads) and
+# persist.router.timeout_s: 1200 (old code reads ZBUILD_RELEASE_TIMEOUT / router.timeout_s).
+# The hook copies its armed bound (the timer's pid and seconds) before it
+# blocks; the test then fires the bound, and the hook is killed before its end.
+print_test_section "[#1801/SPEC-5] persist always_run watchdog uses timeout_s: not router.timeout_s"
 mkdir -p "$PLUGINS_ROOT/tool/persist"
 cat > "$PLUGINS_ROOT/tool/persist/manifest.yaml" <<'MF'
 id: persist
@@ -275,10 +274,14 @@ provides:
 MF
 _SPEC5P_ENTERED="$TEST_TEMP_DIR/spec5p-entered"
 _SPEC5P_DONE="$TEST_TEMP_DIR/spec5p-done"
+_SPEC5P_BOUND="$TEST_TEMP_DIR/spec5p-bound"
 cat > "$PLUGINS_ROOT/tool/persist/plugin.sh" <<PLUG
 persist_run() {
+    local i
+    for (( i = 0; i < 400; i++ )); do [[ -s "\$_ZB_TEST_TIMER_DIR/stage-persist.armed" ]] && break; sleep 0.05; done
+    cat "\$_ZB_TEST_TIMER_DIR/stage-persist.armed" > "${_SPEC5P_BOUND}" 2>/dev/null
     : > "${_SPEC5P_ENTERED}"
-    sleep 60
+    sleep 600
     : > "${_SPEC5P_DONE}"
     return 0
 }
@@ -299,9 +302,9 @@ awk '/^id: always-run-minimal$/ { print "id: always-run-spec5p"; next }
 cat >> "$_spec5p_repo/.zbuild/templates/always-run-spec5p.yaml" <<'YAML'
 
 persist:
-  timeout_s: 4
+  timeout_s: 600
   router:
-    timeout_s: 120
+    timeout_s: 1200
   io:
     destinations: [file]
     tail_lines: 50
@@ -312,14 +315,12 @@ rm -f "$_SPEC5P_ENTERED" "$_SPEC5P_DONE"
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state-spec5p"
 export ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/events/spec5p-events.jsonl"
 mkdir -p "$ZBUILD_STATE_DIR"
-# The hook holds 60s: past timeout_s: 4, short of router.timeout_s: 120. Bounded
-# by the right one, it never ends; by the wrong one, it ends and marks it.
-set +e
-( cd "$_spec5p_repo" && bash "$RUNNER" --template always-run-spec5p \
-    --goal "spec5-persist" ) >"$TEST_TEMP_DIR/spec5p.out" 2>&1
-set -e
+( cd "$_spec5p_repo" && zb_test_run_firing "$_SPEC5P_ENTERED" stage-persist bash "$RUNNER" --template always-run-spec5p \
+    --goal "spec5-persist" ) >"$TEST_TEMP_DIR/spec5p.out" 2>&1 || true
 assert_file_exists "[#1801/SPEC-5] persist hook was entered (always_run persist stage dispatched)" "$_SPEC5P_ENTERED"
-assert_file_not_exists "[#1801/SPEC-5] persist hook killed before completing (bounded by timeout_s: 4, not 120s)" "$_SPEC5P_DONE"
+_spec5p_bound="$(cat "$_SPEC5P_BOUND" 2>/dev/null)"
+assert_eq "[#1801/SPEC-5] persist is bounded by its timeout_s: 600, not router.timeout_s: 1200" "600" "${_spec5p_bound#* }"
+assert_file_not_exists "[#1801/SPEC-5] persist hook killed before completing (its bound fired)" "$_SPEC5P_DONE"
 
 # ─── [SPEC-6][guard] an unresolvable always-run role is LOUD ───────────────
 # The code this replaces did `[[ -d "$_td_dir" ]] || return 0` — a missing
@@ -354,7 +355,7 @@ unset STAGE_STARTED
 #
 # Old code: always-run-minimal.yaml might only have timeout_s inside router: → awk
 #   finds nothing at 2-space indent → extracted value empty/wrong → FAILS ✓
-# New code: timeout_s: 2 is present as a direct child of release: → PASSES ✓
+# New code: timeout_s: 600 is present as a direct child of release: → PASSES ✓
 print_test_section "[#1801/SPEC-5] static: always-run-minimal.yaml release.timeout_s at stage level"
 
 _ARM_FIXTURE="$REPO_ROOT/tests/fixtures/templates/always-run-minimal.yaml"
@@ -372,10 +373,10 @@ _arm_release_ts="$(awk '
     }
 ' "$_ARM_FIXTURE" 2>/dev/null || printf '')"
 
-if [[ "$_arm_release_ts" == "2" ]]; then
-    assert_pass "[#1801/SPEC-5] always-run-minimal.yaml: release.timeout_s is 2 at stage level (not under router:)"
+if [[ "$_arm_release_ts" == "600" ]]; then
+    assert_pass "[#1801/SPEC-5] always-run-minimal.yaml: release.timeout_s is 600 at stage level (not under router:)"
 else
-    assert_fail "[#1801/SPEC-5] always-run-minimal.yaml: release.timeout_s must be 2 as direct stage child" \
+    assert_fail "[#1801/SPEC-5] always-run-minimal.yaml: release.timeout_s must be 600 as direct stage child" \
         "got: '${_arm_release_ts:-<not found>}'; old code reads router.timeout_s; template_stage_time_limits_load needs 2-space indent"
 fi
 

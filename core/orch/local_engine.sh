@@ -24,6 +24,8 @@ fi
 # proc-group.sh supplies zbuild_pg_kill for the process-group kill path (#1801).
 # shellcheck source=../../scripts/lib/proc-group.sh
 source "$_ZBUILD_ORCH_LOCAL_ROOT/scripts/lib/proc-group.sh"
+# shellcheck source=../../scripts/lib/timeout-cmd.sh
+source "$_ZBUILD_ORCH_LOCAL_ROOT/scripts/lib/timeout-cmd.sh"   # the collect's limit (ADR-012 §3)
 
 # _orch_local_make_slot_id — collision-resistant slot id (epoch-ns + PID + rand)
 _orch_local_make_slot_id() {
@@ -124,8 +126,10 @@ _orch_local_collect_results() {
     [[ -d "${pool_dir}/${pid_subdir}" ]] || { _ORCH_COLLECT_OUTCOME="passed"; return 0; }
 
     local pass_count=0 fail_count=0 timed_out_flag=false
+    # shellcheck disable=SC2034  # set and read by name (zb_timer_*)
     local deadline=0
-    [[ "$timeout_s" -gt 0 ]] && deadline=$(( ${EPOCHSECONDS:-$(date +%s)} + timeout_s ))
+    # On the engine's one timer (ADR-012 §3), named `orch`.
+    [[ "$timeout_s" -gt 0 ]] && zb_timer_deadline_v deadline "$timeout_s" orch
 
     local pid_file slot_id result_base wrapper_pid inner_pid rc
     for pid_file in "${pool_dir}/${pid_subdir}/"*.pid; do
@@ -137,7 +141,7 @@ _orch_local_collect_results() {
         [[ -f "${result_base}.inner_pid" ]] && inner_pid="$(cat "${result_base}.inner_pid")"
 
         while [[ ! -f "${result_base}.exit" ]]; do
-            if [[ "$timeout_s" -gt 0 && "${EPOCHSECONDS:-$(date +%s)}" -ge "$deadline" ]]; then
+            if [[ "$timeout_s" -gt 0 ]] && zb_timer_due deadline orch; then
                 _orch_local_kill_slot TERM "$wrapper_pid" "$inner_pid"
                 echo "124" > "${result_base}.exit"
                 timed_out_flag=true

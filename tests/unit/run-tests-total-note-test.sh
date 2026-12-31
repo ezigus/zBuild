@@ -61,17 +61,19 @@ SKIPFIX
     chmod +x "$FIX/$t/b-skip-test.sh"
 done
 
-# hang file in unit/ only — sleep 30 so the per-file timeout fires
-printf '#!/usr/bin/env bash\nsleep 30\n' > "$FIX/unit/c-hang-test.sh"
+# hang file in unit/ only — it marks when it hangs, and its per-file limit is
+# then fired (ADR-012 §3), never waited out
+HUNG="$TEST_TEMP_DIR/hung"
+printf '#!/usr/bin/env bash\n: > "%s"\nsleep 600\n' "$HUNG" > "$FIX/unit/c-hang-test.sh"
 chmod +x "$FIX/unit/c-hang-test.sh"
 
 # _all_fix — run --tier all against the fixture with tier concurrency disabled
-# (serial path) so the hang in unit doesn't race the other tiers, and with a
-# 1 s per-file timeout so each run finishes in about a second.
+# (serial path) so the hang in unit doesn't race the other tiers; the hanging
+# file's limit is fired once it hangs.
 _all_fix() {
     local fix_dir="${1:-$FIX}"
     local out_f="$TEST_TEMP_DIR/o.txt" rc=0
-    env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_PARALLEL_SAFE_TIERS \
+    zb_test_run_firing "$HUNG" test-file-c-hang-test.sh env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_PARALLEL_SAFE_TIERS \
         -u ZBUILD_TIER_CONCURRENCY -u ZBUILD_TIER_BUDGET -u UPDATE_GOLDEN \
         ZBUILD_TESTS_DIR="$fix_dir" \
         ZBUILD_PLUGINS_DIR="$EMPTY_DIR" \
@@ -80,8 +82,8 @@ _all_fix() {
         ZBUILD_PARALLEL_SAFE_TIERS="unit integration e2e golden" \
         ZBUILD_TIER_CONCURRENCY=0 \
         ZBUILD_TEST_PARALLEL_JOBS=0 \
-        ZBUILD_TEST_FILE_TIMEOUT=1 \
-        ZBUILD_TEST_KILL_GRACE=1 \
+        ZBUILD_TEST_FILE_TIMEOUT=600 \
+        ZBUILD_TEST_KILL_GRACE=600 \
         bash "$RUN_TESTS" --tier all \
         >"$out_f" 2>/dev/null || rc=$?
     _OUT="$(cat "$out_f")"
@@ -146,7 +148,7 @@ for t in unit integration e2e golden; do
     printf '#!/usr/bin/env bash\nexit 0\n' > "$FIX2/$t/a-pass-test.sh"
     chmod +x "$FIX2/$t/a-pass-test.sh"
 done
-printf '#!/usr/bin/env bash\nsleep 30\n' > "$FIX2/unit/c-hang-test.sh"
+printf '#!/usr/bin/env bash\n: > "%s"\nsleep 600\n' "$HUNG" > "$FIX2/unit/c-hang-test.sh"
 chmod +x "$FIX2/unit/c-hang-test.sh"
 
 _all_fix "$FIX2"
@@ -169,9 +171,9 @@ assert_eq "[SPEC-6b] total: line is bare (1 timed out) with no skips anywhere" "
 # TIMEOUT marker, not the summary note), so this assertion is the only guard.
 _HANGDIR="$TEST_TEMP_DIR/filesfix"
 mkdir -p "$_HANGDIR"
-printf '#!/usr/bin/env bash\nsleep 30\n' > "$_HANGDIR/h-test.sh"
+printf '#!/usr/bin/env bash\n: > "%s"\nsleep 600\n' "$HUNG" > "$_HANGDIR/h-test.sh"
 chmod +x "$_HANGDIR/h-test.sh"
-_FILES_OUT="$(ZBUILD_TEST_FILE_TIMEOUT=1 ZBUILD_TEST_KILL_GRACE=1 \
+_FILES_OUT="$(zb_test_run_firing "$HUNG" test-file-h-test.sh env ZBUILD_TEST_FILE_TIMEOUT=600 ZBUILD_TEST_KILL_GRACE=600 \
     bash "$RUN_TESTS" --files "$_HANGDIR/h-test.sh" 2>/dev/null || true)"
 
 assert_eq "[SPEC-8] --files summary carries the timed-out note (helper is in scope)" "1" \

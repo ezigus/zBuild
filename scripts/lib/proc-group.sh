@@ -6,6 +6,8 @@
 
 [[ -n "${_ZBUILD_PROC_GROUP_LOADED:-}" ]] && return 0
 _ZBUILD_PROC_GROUP_LOADED=1
+# shellcheck source=./timeout-cmd.sh
+declare -F zb_timer_due >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/timeout-cmd.sh"
 
 # #2056: there is no setsid prefix any more. Process groups come from `set -m`
 # at the spawn site — bash job control makes a backgrounded job a group leader,
@@ -63,11 +65,10 @@ _zbuild_pg_term_then_kill() {
     # as an option.
     local _target="$1" _grace="$2"
     kill -TERM -- "$_target" 2>/dev/null || true
-    local _ticks=$(( _grace * 10 )) _i=0
-    while (( _i < _ticks )); do
+    local _pd=0; zb_timer_deadline_v _pd "$_grace" grace
+    while ! zb_timer_due _pd grace; do
         kill -0 -- "$_target" 2>/dev/null || return 0
         sleep 0.1 2>/dev/null || true
-        _i=$(( _i + 1 ))
     done
     kill -KILL -- "$_target" 2>/dev/null || true
 }

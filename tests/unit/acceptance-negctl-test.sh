@@ -127,16 +127,19 @@ if command -v timeout >/dev/null 2>&1; then
         "$GIT" checkout -q -b feature
         mkdir -p tests
         printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
-        # A tagged test that sleeps well past a tiny timeout.
-        printf '#!/usr/bin/env bash\n# [DSSPEC-1] slow feature\nsleep 30\n' > tests/slow-test.sh
+        # A tagged test that hangs, saying so; its limit (`acceptance`) is fired.
+        printf '#!/usr/bin/env bash\n# [DSSPEC-1] slow feature\n: > %q\nexec sleep 600\n' "$TEST_TEMP_DIR/nc-hung" > tests/slow-test.sh
         chmod +x tests/slow-test.sh impl.sh
         "$GIT" add -A; "$GIT" commit -q -m "feat: slow tagged test"
     )
     DM4="$TEST_TEMP_DIR/designs/${REPO4##*/}/design-output.json"
     _design_at "$DM4" $'DSSPEC: proposed — slow feature\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: slow feature\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+    # Base, then head: each run's limit is fired once its test hangs.
+    _nc4() { ZBUILD_NEGCTL_TIMEOUT=600 acceptance_negctl_check "$DM4" "$REPO4" > "$TEST_TEMP_DIR/nc4.out"; }
     set +e
-    OUT4="$(ZBUILD_NEGCTL_TIMEOUT=1 acceptance_negctl_check "$DM4" "$REPO4")"; RC4=$?
+    zb_test_run_firing "$TEST_TEMP_DIR/nc-hung" acceptance,acceptance _nc4; RC4=$?
     set -e
+    OUT4="$(cat "$TEST_TEMP_DIR/nc4.out")"
     assert_eq "NC-G: timeout → NEGCTL ERROR interrupted:DSSPEC-1 (infra, not not_passing_at_head)" \
         "NEGCTL ERROR interrupted:DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT4")"
     assert_eq "NC-G: timeout is not classified not_passing_at_head" \
@@ -145,10 +148,11 @@ if command -v timeout >/dev/null 2>&1; then
 
     # ── NC-H: with ZBUILD_NEGCTL_ARTIFACT_DIR set, a diagnostic log is captured ──
     LOGDIR="$TEST_TEMP_DIR/negctl-logs"
+    _nc5() { ZBUILD_NEGCTL_TIMEOUT=600 ZBUILD_NEGCTL_ARTIFACT_DIR="$LOGDIR" acceptance_negctl_check "$DM4" "$REPO4" >/dev/null 2>&1; }
     set +e
-    ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_NEGCTL_ARTIFACT_DIR="$LOGDIR" \
-        acceptance_negctl_check "$DM4" "$REPO4" >/dev/null 2>&1
+    zb_test_run_firing "$TEST_TEMP_DIR/nc-hung" acceptance,acceptance _nc5; RC5=$?
     set -e
+    assert_eq "NC-H: the run ends on its fired limits (not the test's bound 124, nor a missed fire 125)" "1" "$RC5"
     [[ -f "$LOGDIR/negctl/negctl-base.log" && -f "$LOGDIR/negctl/negctl-head.log" ]] \
         && assert_pass "NC-H: negctl-base.log and negctl-head.log written for diagnosis" \
         || assert_fail "NC-H: expected negctl-base.log and negctl-head.log" "missing"

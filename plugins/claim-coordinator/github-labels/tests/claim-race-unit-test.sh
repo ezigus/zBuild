@@ -39,7 +39,7 @@ rm -rf "$PLUGINS/claim-coordinator/github-labels/tests"
 export ZBUILD_PLUGINS_ROOT="$PLUGINS" ZBUILD_CLAIM_BACKEND=gh ZBUILD_CLAIM_MACHINE_ID=box-1
 export GITHUB_ACTIONS=true GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=testowner/testrepo
 # The old window was four of these (20 s); the window is its own setting now.
-export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=5
+export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=600
 GHS="$TEST_TEMP_DIR/gh" ISSUE=8100
 
 _holder() { printf 'https://github.com/testowner/testrepo/actions/runs/%s' "$1"; }

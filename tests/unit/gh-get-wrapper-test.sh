@@ -20,7 +20,8 @@
 # GW5 [change] the reply passes through the scope redaction and the secret mask
 #              (and the token itself is masked) before it is printed
 # GW6 [change] a reply over the size cap is cut, saying so and how to narrow it
-# GW7 [change] gh is killed at the time limit: rc 124, saying so
+# GW7 [change] gh is killed at the time limit: rc 124, saying so. The limit is
+#              the engine's timer, named `gh`, fired (ADR-012 §3)
 # GW8 [change] the shim zbuild-gh-get, found on PATH, runs the wrapper
 set -uo pipefail
 
@@ -108,9 +109,10 @@ assert_contains "[GW6] ...saying so and how to narrow it" "$_o" "narrow it with 
 
 print_test_section "GW7: the time limit"
 mkfifo "$TEST_TEMP_DIR/block"
-( export ZB_TEST_GH_BLOCK="$TEST_TEMP_DIR/block" ZB_GH_GET_TIMEOUT=1; _run repos/o/r; printf '%s' "$RC" > "$TEST_TEMP_DIR/rc" )
+_gw7() { _run repos/o/r; printf '%s' "$RC" > "$TEST_TEMP_DIR/rc"; }
+( export ZB_TEST_GH_BLOCK="$TEST_TEMP_DIR/block" ZB_GH_GET_TIMEOUT=600; zb_test_run_firing "$ARGV" gh _gw7 )
 assert_eq "[GW7] gh is killed at the limit: rc 124" "124" "$(cat "$TEST_TEMP_DIR/rc" 2>/dev/null)"
-assert_contains "[GW7] ...saying so" "$(cat "$TEST_TEMP_DIR/err")" "did not answer within 1 seconds"
+assert_contains "[GW7] ...saying so" "$(cat "$TEST_TEMP_DIR/err")" "did not answer within 600 seconds"
 
 print_test_section "GW8: the shim"
 printf '[]\n' > "$REPLY_F"

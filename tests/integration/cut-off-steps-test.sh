@@ -25,8 +25,6 @@ print_test_header "a cut-off call's steps reach its next try (#2443)"
 setup_test_env "cut-off-steps"
 # The kill under test comes at the limit: no call grace (#2517, ADR-021).
 export ZBUILD_CALL_GRACE_S=0
-command -v gtimeout >/dev/null 2>&1 || command -v timeout >/dev/null 2>&1 \
-    || { echo "SKIP: no timeout binary"; cleanup_test_env; exit 0; }
 
 export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -38,8 +36,8 @@ REPO="$TEST_TEMP_DIR/repo"; mkdir -p "$REPO"
 ( cd "$REPO" && git init -q && git config user.email t@t && git config user.name t \
     && echo seed > seed.txt && git add seed.txt && git commit -q -m seed ) >/dev/null
 
-# _stub <mode> — hang: three steps then hang past the limit; done: the same
-# steps, then a result.
+# _stub <mode> — hang: three steps then hang, saying so (its limit, `call`, is
+# fired); done: the same steps, then a result.
 _stub() {
     cat > "$TEST_TEMP_DIR/bin/claude" <<MOCK
 #!/usr/bin/env bash
@@ -47,7 +45,7 @@ cat >/dev/null
 printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"text","text":"Reading the intake test first."},{"type":"tool_use","name":"Read","input":{"file_path":"/w/intake-result-test.sh"}}]}}'
 printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"bash tests/unit/x-test.sh"}}]}}'
 printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"text","text":"The fake skips any path with intake-result in it."}]}}'
-if [[ "$1" == hang ]]; then sleep 30; exit 0; fi
+if [[ "$1" == hang ]]; then : > "$TEST_TEMP_DIR/hung"; exec sleep 600; fi
 printf '{"type":"result","subtype":"success","is_error":false,"result":"done\\\\nLOOP_COMPLETE","num_turns":3,"usage":{"input_tokens":1,"output_tokens":1}}\n'
 MOCK
     chmod +x "$TEST_TEMP_DIR/bin/claude"
@@ -70,7 +68,7 @@ _drive() {
         source "$REPO_ROOT/core/pipeline/template.sh"
         source "$REPO_ROOT/core/output/stage-io.sh"
         source "$REPO_ROOT/core/router/route.sh"
-        export ZBUILD_SCOPE_OVERRIDE=1 ZBUILD_ROUTER_TIMEOUT=2
+        export ZBUILD_SCOPE_OVERRIDE=1 ZBUILD_ROUTER_TIMEOUT=600
         load_template "$TEST_TEMP_DIR/template.yaml" >/dev/null 2>&1
         export ZBUILD_CURRENT_STAGE=build ZBUILD_CYCLE_ITER=2 ZBUILD_STAGE_TRY=3
         if [[ "$1" == loop ]]; then route_to_model_loop T2 "$TEST_TEMP_DIR/prompt.txt" "$REPO"
@@ -78,9 +76,17 @@ _drive() {
     ) >/dev/null 2>&1
 }
 CUT="$ZBUILD_STATE_DIR/artifacts/notes/build.cut-off.md"
+# _cut <mode> — a hung call, its limit fired; says whether the call ended by
+# itself (a call the test's own bound killed writes no end).
+_cut() {
+    rm -f "$TEST_TEMP_DIR/drive.end"
+    _dr() { _drive "$1"; : > "$TEST_TEMP_DIR/drive.end"; }
+    _stub hang; zb_test_run_firing "$TEST_TEMP_DIR/hung" call _dr "$1" || true
+    [[ -e "$TEST_TEMP_DIR/drive.end" ]] && echo yes || echo no
+}
 
 print_test_section "C1/C2: a call cut off at its limit"
-_stub hang; _drive loop
+assert_eq "[C-loop] the call ends on its fired limit" "yes" "$(_cut loop)"
 _list="$(cat "$CUT" 2>/dev/null || true)"
 assert_contains "[C1] the list names the file it read" "$_list" "/w/intake-result-test.sh"
 assert_contains "[C1] ...the command it ran" "$_list" "bash tests/unit/x-test.sh"
@@ -102,7 +108,7 @@ else
 fi
 
 print_test_section "C4: the single-call path"
-_stub hang; _drive single
+assert_eq "[C-single] the call ends on its fired limit" "yes" "$(_cut single)"
 assert_contains "[C4] a cut-off single call leaves the list too" "$(cat "$CUT" 2>/dev/null || true)" "/w/intake-result-test.sh"
 
 cleanup_test_env

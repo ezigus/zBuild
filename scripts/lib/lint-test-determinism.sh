@@ -39,6 +39,11 @@
 #   unwaited    a file that sends a signal (any but 0) and never calls
 #               wait_for_exit, which waits for the whole run it started; the
 #               finding names its first signal.
+#   limit       a real time limit under a minute, set so it runs out: a
+#               variable named *TIMEOUT, *MAX_RUN_S, *LIMIT or *GRACE (or _S), --timeout or
+#               _acceptance_timeout_prefix given 1 to 59 seconds. A test fires
+#               the limit it needs (zb_test_run_firing) and sets one no run
+#               reaches; 0 is no limit.
 # Signals sent to the engine's own processes stay real: signal handling is our
 # code under test, and only the sleep that times them is refused.
 #
@@ -117,7 +122,10 @@ allow=""
 findings="$(awk '
 BEGIN { P = "(^|[;&|(`!{]|[$][(]|(then|do|else|command|exec|if|while|until|time|xargs|env)[ \t])[ \t]*"
         # A source: the word source, or a . where a command starts.
-        SRC = "((^|[;&|{(\"\047 \t])source|(^|[;&|{(!]|(then|do|else|if|command|time)[ \t])[ \t]*[.])[ \t]" }
+        SRC = "((^|[;&|{(\"\047 \t])source|(^|[;&|{(!]|(then|do|else|if|command|time)[ \t])[ \t]*[.])[ \t]"
+        # A limit of 1 to 59 seconds: what a test sets to watch it run out.
+        S59 = "([1-9]|[1-5][0-9])([^0-9.]|$)"
+        LIM = "(^|[^A-Za-z0-9_])[A-Z0-9_]*(TIMEOUT|MAX_RUN|LIMIT|GRACE)(_S)?=" S59 "|--timeout[ \t=]+" S59 "|_acceptance_timeout_prefix[ \t]+" S59 }
 function at(c, w) { return match(c, P w "([ \t;|&)]|$)") }
 function bad(f, l, why) { printf "%s|%s|%s\n", f, l, why }
 # #2630: not a fake — a define-if-missing guard, `declare -F <f> [redirs] ||`
@@ -322,6 +330,7 @@ tag == "K" {
             left = 0
         } else left--
     }
+    if (mark[f ":" l] != "ok" && match(c, LIM)) bad(f, l, "limit|sets a real time limit to run out; fire it instead (zb_test_run_firing)")
     if (at(c, "sleep")) {
         t = c; sub(/[ \t]+$/, "", t)
         rest = substr(c, RSTART + RLENGTH)

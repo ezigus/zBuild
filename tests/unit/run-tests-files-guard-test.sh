@@ -45,7 +45,9 @@ printf '## File\n`some/path.sh`\n## Mutation\nremove the `mv` call\n' > "$FX/cac
 # A *-test.sh that reads stdin — passes the name filter, must NOT block (</dev/null).
 printf '#!/usr/bin/env bash\nread -r _x\nexit 0\n' > "$FX/reads-stdin-test.sh"
 # A *-test.sh that infinite-loops — only the per-file timeout can stop it.
-printf '#!/usr/bin/env bash\nwhile true; do :; done\n' > "$FX/infinite-loop-test.sh"
+# It marks when it starts looping; its limit is then fired (ADR-012 §3).
+HUNG="$TEST_TEMP_DIR/hung"
+printf '#!/usr/bin/env bash\n: > "%s"\nwhile true; do :; done\n' "$HUNG" > "$FX/infinite-loop-test.sh"
 chmod +x "$FX"/*.sh
 
 # ─── G1: a non-test (.md) file is SKIPPED, not executed → no hang, run returns ─
@@ -71,29 +73,19 @@ case "$out" in
 esac
 
 # ─── G3: an infinite-loop *-test.sh is killed by the per-file timeout ─────────
-# Requires a REAL enforcing timeout — run-tests.sh degrades to no-timeout when
-# none exists, so there is nothing to assert on such a host. Gate accordingly.
-if [[ -n "$_REAL_TIMEOUT" ]]; then
-    # Short per-file timeout so the loop is bounded; outer bound is the backstop.
-    out="$(ZBUILD_TEST_FILE_TIMEOUT=1 "${_OUTER[@]}" bash "$RUN_TESTS" --files "$FX/infinite-loop-test.sh" 2>&1)"
-    rc=$?
-    # run-tests.sh exits 1 when a file fails; the OUTER bound (30s) must NOT be
-    # what stopped it — the per-file timeout (1s) should. rc=124 here would mean
-    # the outer bound fired = the per-file timeout did NOT work = still wedged.
-    assert_eq "G3: infinite-loop test failed via per-file timeout, not outer bound" "1" "$rc"
-    # #1613: this file is killed at its bound, so the marker is TIMEOUT, not FAIL.
-    # G3's subject is unchanged — the hung file must SURFACE rather than wedge the
-    # run — but asserting `FAIL` here would now be asserting the exact conflation
-    # #1613 exists to remove, since a reader could not tell this from an assertion
-    # failure. The bound is named so the line is self-explaining.
-    case "$out" in
-        *"unit: TIMEOUT $FX/infinite-loop-test.sh (exceeded 1s,"*)
-            assert_pass "G3: hung test surfaced as TIMEOUT naming the bound (not a hang)" ;;
-        *) assert_fail "G3: infinite-loop test must surface as TIMEOUT" "out: $out" ;;
-    esac
-else
-    assert_pass "G3: skipped — no real gtimeout/timeout on host (run-tests.sh degrades to no-timeout)"
-fi
+# The file's limit is fired once it loops; the bounded wait is the backstop.
+out="$(zb_test_run_firing "$HUNG" test-file-infinite-loop-test.sh env ZBUILD_TEST_FILE_TIMEOUT=600 bash "$RUN_TESTS" --files "$FX/infinite-loop-test.sh" 2>&1)"
+rc=$?
+# run-tests.sh exits 1 when a file fails; rc=124 here would mean the bounded
+# wait gave up = the per-file limit did NOT stop the file = still wedged.
+assert_eq "G3: infinite-loop test failed via per-file timeout, not the outer bound" "1" "$rc"
+# #1613: this file is killed at its bound, so the marker is TIMEOUT, not FAIL,
+# and the bound is named so the line is self-explaining.
+case "$out" in
+    *"unit: TIMEOUT $FX/infinite-loop-test.sh (exceeded 600s,"*)
+        assert_pass "G3: hung test surfaced as TIMEOUT naming the bound (not a hang)" ;;
+    *) assert_fail "G3: infinite-loop test must surface as TIMEOUT" "out: $out" ;;
+esac
 
 # ─── G4: a MISSING *-test.sh path is SKIPPED, never a phantom failure (#1239) ─
 # The targeted re-run list is an advisory hint. A path that does not resolve

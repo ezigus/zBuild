@@ -72,8 +72,8 @@ git -C "$_ZB_REPO" remote add origin https://github.com/testuser/testrepo.git
 export ZBUILD_STATUS_COMMENT=1            # the harness pins 0; this test wants the real thing
 export ZBUILD_STATUS_COMMENT_MIN_INTERVAL=0
 export ZBUILD_STATUS_COMMENT_POLL=0.2
-export ZBUILD_STATUS_COMMENT_REAP_TIMEOUT=10
-export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=5
+export ZBUILD_STATUS_COMMENT_REAP_TIMEOUT=600
+export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=600
 export ZBUILD_NO_WORKTREE=1
 unset NO_GITHUB
 

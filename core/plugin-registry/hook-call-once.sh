@@ -4,6 +4,8 @@
 # sources it where this code stood.
 #
 # Sourced library: no set -euo pipefail.
+# shellcheck source=../../scripts/lib/timeout-cmd.sh
+declare -F zb_timer_start >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/timeout-cmd.sh"
 
 _plugin_hook_call_once() {
     local plugin_dir="$1"
@@ -349,21 +351,21 @@ _plugin_hook_call_once() {
         # stage's subshell names itself in a file, as its first act.
         _tl_pidf="${_tl_marker}.pid"; [[ -e "$_tl_pidf" ]] && rm -f "$_tl_pidf" 2>/dev/null
         (
-            # The trap is set BEFORE the sleep starts, and names it by $!,
-            # which bash sets as the sleep starts: a TERM that lands at once
-            # (a stage that ends at once) cannot orphan the sleep. $! before
+            # The trap is set BEFORE the timer starts, and names it by $!,
+            # which bash sets as the timer starts: a TERM that lands at once
+            # (a stage that ends at once) cannot orphan the timer. $! before
             # that is the parent's last job, which is not the watchdog's. KILL,
-            # not TERM: a TERM that reaches the sleep between its fork and its
+            # not TERM: a TERM that reaches the timer between its fork and its
             # exec is caught by the copy of this shell's handler and lost.
             _tl_b0="${!:-}"
             trap '[[ "${!:-}" != "$_tl_b0" ]] && kill -KILL "$!" 2>/dev/null; exit 0' TERM
-            sleep "$_tl_secs" &
-            wait "$!" 2>/dev/null || exit 0
+            _tl_t=""; zb_timer_start _tl_t "$_tl_secs" time-limit
+            wait "$_tl_t" 2>/dev/null || exit 0
             _tl_p="$(cat "$_tl_pidf" 2>/dev/null)"
             [[ -n "$_tl_p" ]] && kill -0 "$_tl_p" 2>/dev/null || exit 0
             : > "$_tl_marker" 2>/dev/null
             emit_event "stage.time_limit.reached" "stage=${ZBUILD_CURRENT_STAGE}" "seconds=$_tl_secs" 2>/dev/null || true
-            _lc_kill_tree "$_tl_p" TERM; sleep 2; _lc_kill_tree "$_tl_p" KILL
+            _lc_kill_tree "$_tl_p" TERM; zb_timer_wait 2 grace; _lc_kill_tree "$_tl_p" KILL
         ) &
         _tl_wd=$!
     fi

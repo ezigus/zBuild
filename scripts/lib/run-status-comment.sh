@@ -23,6 +23,7 @@ _RSC_ROOT="$(cd "$_RSC_DIR/../.." && pwd)"
 [[ -n "${_ZBUILD_HELPERS_LOADED:-}" ]] || source "$_RSC_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=./identity.sh
 source "$_RSC_ROOT/scripts/lib/identity.sh"
+source "$_RSC_ROOT/scripts/lib/timeout-cmd.sh"   # zb_timer_wait: each gh call's limit, named `gh`
 
 # Tunables — one place. Tests shrink the intervals; operators rarely touch them.
 : "${ZBUILD_STATUS_COMMENT_MIN_INTERVAL:=5}"    # seconds between PATCHes (coalesce)
@@ -77,11 +78,10 @@ rsc_gh() {
     # The watchdog must not inherit a caller's `$(...)` capture pipe: the
     # substitution would then block until the sleep ended, turning every
     # call into a GH_TIMEOUT-long wait.
-    # The watchdog leaves a marker when it FIRES; that, plus a non-zero rc,
-    # is what a timeout means. Testing "is the watchdog gone" instead raced a
-    # gh that finished in the same instant the sleep ended and reported a
-    # successful call as a timeout, dropping the comment id it had returned.
-    ( sleep "$ZBUILD_STATUS_COMMENT_GH_TIMEOUT"; : > "$err.fired"; kill -TERM "$pid" 2>/dev/null || true ) >/dev/null 2>&1 </dev/null &
+    # The watchdog leaves a marker when it FIRES; that, plus a non-zero rc, is
+    # what a timeout means ("is the watchdog gone" raced a gh that finished as
+    # the limit fell, and lost the comment id it had returned).
+    ( zb_timer_wait "$ZBUILD_STATUS_COMMENT_GH_TIMEOUT" gh; : > "$err.fired"; kill -TERM "$pid" 2>/dev/null || true ) >/dev/null 2>&1 </dev/null &
     wd=$!
     wait "$pid" 2>/dev/null; rc=$?
     kill -TERM "$wd" 2>/dev/null || true

@@ -221,6 +221,8 @@ EOF
 
 # A test that sleeps longer than the bound must be killed (rc 124 → caught) and
 # the run must finish promptly.
+# The sleeper marks when it hangs; its limit is then fired (ADR-012 §3).
+HUNG="$TEST_TEMP_DIR/hung"
 cat > "$TIMEDIR/02-sleep.md" <<'EOF'
 ## File
 `scripts/run-mutation.sh`
@@ -241,36 +243,29 @@ Caught: the sleep is killed by the per-mutant timeout (rc 124).
 
 ## Test
 ```bash
-sleep 5
+: > "__HUNG__"; sleep 600
 ```
 EOF
+_spec="$(cat "$TIMEDIR/02-sleep.md")"; printf '%s\n' "${_spec//__HUNG__/$HUNG}" > "$TIMEDIR/02-sleep.md"
 
 TIMEOUT_OUT="$TEST_TEMP_DIR/timeout.out"
-_t_start="$(date +%s)"
 set +e
 ZBUILD_MUTATION_DIR="$TIMEDIR" \
 ZBUILD_MUTATION_PARALLEL_JOBS=4 \
-ZBUILD_MUTATION_TEST_TIMEOUT=1 \
-    bash "$RUNNER" > "$TIMEOUT_OUT" 2>/dev/null
+ZBUILD_MUTATION_TEST_TIMEOUT=600 \
+    zb_test_run_firing "$HUNG" mutant-02-sleep.md bash "$RUNNER" > "$TIMEOUT_OUT" 2>/dev/null
 _timeout_rc=$?
 set -e
-_t_end="$(date +%s)"
-_elapsed=$(( _t_end - _t_start ))
 
 # Both fixtures must be CAUGHT: the stdin-reader fails on EOF (</dev/null) and
-# the sleeper is killed by the 1s timeout (rc 124). On a full pass the runner
-# emits only the count line (the results table is failure-only), so the caught
-# evidence is the 2/2 line + rc 0 — not per-spec PASS strings.
+# the sleeper is stopped by its per-mutant limit (rc 124). On a full pass the
+# runner emits only the count line (the results table is failure-only), so the
+# caught evidence is the 2/2 line + rc 0 — not per-spec PASS strings. A limit
+# that did not stop the sleeper leaves the bounded wait to give up: rc 124.
 assert_contains "stdin + sleep fixtures both caught (full pass)" \
     "$(cat "$TIMEOUT_OUT")" "mutation: 2/2 passed"
 assert_eq "timeout-guarded run exits 0 (all caught)" "0" "$_timeout_rc"
-# 1s bound × 2 mutants must finish far under the would-be 10s serial sleep —
-# proves the per-mutant timeout actually killed the sleeper.
-if [[ "$_elapsed" -lt 10 ]]; then
-    assert_pass "run finished promptly (${_elapsed}s) — timeout enforced"
-else
-    assert_fail "run finished promptly — timeout enforced" "elapsed=${_elapsed}s"
-fi
+assert_eq "the sleeper reached its hang before its limit stopped it" "yes" "$([[ -e "$HUNG" ]] && echo yes)"
 
 cleanup_test_env
 print_test_results

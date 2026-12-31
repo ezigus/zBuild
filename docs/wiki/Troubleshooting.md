@@ -25,13 +25,6 @@ brew install bash
 ```
 Then make sure the new Bash appears first on your `PATH`.
 
-**Timeouts don't seem to fire (macOS)**
-macOS doesn't include `gtimeout`. Install it with:
-```bash
-brew install coreutils
-```
-See [[Installation]] for the full macOS setup checklist.
-
 **`flock` missing**
 The local-filesystem claim backend requires `flock`:
 ```bash
