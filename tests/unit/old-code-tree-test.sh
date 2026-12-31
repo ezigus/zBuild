@@ -67,7 +67,10 @@ assert_eq "[OT1] from the working copy: the helper as it is now, and one not yet
 W3="$TEST_TEMP_DIR/w3"; zb_old_code_tree "$R" "$BASE" "$W3" head tests/lib/h.sh src/x.sh > /dev/null 2>&1
 assert_eq "[OT1] a file the caller adds comes from the change; the one it names stays as it was" "new|h() { echo old; }" \
     "$(cat "$W3/src/x.sh" 2>/dev/null)|$(cat "$W3/tests/lib/h.sh" 2>/dev/null)"
-zb_old_code_tree_remove "$R" "$W1"; zb_old_code_tree_remove "$R" "$W2"; zb_old_code_tree_remove "$R" "$W3"
+W4="$TEST_TEMP_DIR/w4"; zb_old_code_tree "$R" "$BASE" "$W4" list "" src/x.sh tests/unit/a-test.sh > /dev/null 2>&1
+assert_eq "[OT1] from the last commit, only the files the caller gives (its list already holds the branch's): the helper not given stays as it was" "new|added|h() { echo old; }" \
+    "$(cat "$W4/src/x.sh" 2>/dev/null)|$(cat "$W4/tests/unit/a-test.sh" 2>/dev/null)|$(cat "$W4/tests/lib/h.sh" 2>/dev/null)"
+zb_old_code_tree_remove "$R" "$W1"; zb_old_code_tree_remove "$R" "$W2"; zb_old_code_tree_remove "$R" "$W3"; zb_old_code_tree_remove "$R" "$W4"
 assert_eq "[OT1] ...and each is removed after, leaving no worktree behind" "1" "$("$GIT" -C "$R" worktree list | wc -l | tr -d ' ')"
 
 # ── OT2 ──────────────────────────────────────────────────────────────────────

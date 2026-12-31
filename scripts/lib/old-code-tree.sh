@@ -8,11 +8,12 @@
 _ZBUILD_OLD_CODE_TREE_LOADED=1
 declare -F zb_test_path_globs_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/test-paths.sh"
 
-# zb_old_code_tree <repo> <base> <dir> <head|tree> <leave> [file…] — a detached
-# worktree of <base> at <dir>, with every file the branch added or changed in
-# the test folders, and each <file>, put back from the last commit (head: what
-# is delivered) or from the working copy (tree: a stage's own check, before it
-# commits). <leave> stays as it is at <base>; a file the change deleted is
+# zb_old_code_tree <repo> <base> <dir> <head|tree|list> <leave> [file…] — a
+# detached worktree of <base> at <dir>, with every file the branch added or
+# changed in the test folders, and each <file>, put back from the last commit
+# (head: what is delivered) or from the working copy (tree: a stage's own check,
+# before it commits); list: from the last commit, only the <file>s, for a caller
+# whose list already holds the branch's files. <leave> stays as it is at <base>; a file the change deleted is
 # gone. _ZB_OCT_PUT holds each file put back. rc 1 when the worktree cannot be
 # made.
 zb_old_code_tree() {
@@ -23,7 +24,7 @@ zb_old_code_tree() {
     git -C "$repo" worktree add --detach "$dir" "$base" >/dev/null 2>&1 || return 1
     zb_test_path_globs_v globs "$repo"; read -ra gl <<< "$globs"
     [[ "$from" == head ]] && cmd+=(HEAD)
-    if [[ ${#gl[@]} -gt 0 ]]; then
+    if [[ ${#gl[@]} -gt 0 && "$from" != list ]]; then
         while IFS= read -r -d '' f; do
             _zb_test_globs_match "$f" "${gl[@]}" && files+=("$f")
         done < <("${cmd[@]}" 2>/dev/null)
@@ -38,7 +39,7 @@ zb_old_code_tree() {
     for f in ${files[@]+"${files[@]}"}; do
         [[ -n "$f" && "$f" != "$leave" && "$f" != /* && "/$f/" != *"/../"* && -z "${_ZB_OCT_PUT[$f]:-}" ]] || continue
         [[ "$f" != */* ]] || mkdir -p "$dir/${f%/*}"
-        if [[ "$from" == head ]]; then
+        if [[ "$from" != tree ]]; then
             if git -C "$repo" show "HEAD:$f" > "$dir/$f.zboct" 2>/dev/null; then
                 mv "$dir/$f.zboct" "$dir/$f"; chmod +x "$dir/$f" 2>/dev/null || true
             else

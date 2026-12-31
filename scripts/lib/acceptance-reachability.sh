@@ -82,8 +82,9 @@ _reachability_revert_one() {
     local target="$1" cf tf
     local wt_dir; wt_dir="$(mktemp -d "$(zbuild_engine_tmpdir)/zb-reach.XXXXXX")"
     # Every changed file and test file from HEAD but the target, which stays
-    # at the merge-base (#2429): the shared step (ADR-078 §5).
-    if ! zb_old_code_tree "$repo_root" "$base_sha" "$wt_dir" head "$target" \
+    # at the merge-base (#2429): the shared step (ADR-078 §5). The changed
+    # files are the whole diff, so the step need not diff again.
+    if ! zb_old_code_tree "$repo_root" "$base_sha" "$wt_dir" list "$target" \
             ${changed_files[@]+"${changed_files[@]}"} ${testfiles[@]+"${testfiles[@]}"}; then
         rm -rf "${wt_dir:?}" 2>/dev/null || true
         printf 'worktree_failed'
