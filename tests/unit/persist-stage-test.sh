@@ -110,19 +110,26 @@ _P3="$(_mk_repo p3)"
 _rc=0
 ( cd "$_P3" && _artifact_persist_push $_ZB_ID3 ) >/dev/null 2>&1 || _rc=$?
 assert_exit_code "[push-guard] no local branch to push is not a failure" "0" "$_rc"
+# A snapshot in a repository with no origin: nowhere to push, not a failure.
+_P4_STATE="$TEST_TEMP_DIR/p4-state"; _seed_artifacts "$_P4_STATE"; _ZB_ID4="$(zb_test_issue)"
+( cd "$_P3" && _artifact_persist_snapshot "$_P4_STATE" "$_ZB_ID4" && git remote remove origin ) >/dev/null 2>&1
+_p4="$( cd "$_P3" && _artifact_persist_push "$_ZB_ID4" >/dev/null 2>&1; printf '%s|%s|%s' "$?" "${_ARTIFACT_PERSIST_LAST_STATUS:-}" "${_ARTIFACT_PERSIST_LAST_REASON:-}" )"
+assert_eq "[push-guard] a snapshot with no origin to push to is not a failure" "0|empty|no origin remote configured" "$_p4"
 
-# ─── [gate-guard] the secret gate stands in front of the push ────────────────
-# These artifacts are already snapshotted to a LOCAL branch today with no scan.
-# This stage is what makes them leave the machine, so the gate belongs here.
-print_test_section "[gate-guard] an artifact carrying a credential refuses the push"
+# ─── [gate-guard] the secret scan stands in front of the push ────────────────
+# The snapshot is a LOCAL branch; the push is what makes it leave the machine,
+# so the push scans what it sends (_artifact_persist_find_secret).
+print_test_section "[gate-guard] an artifact carrying a credential is caught before the push"
 
 # shellcheck source=../../plugins/tool/persist/plugin.sh
 source "$REPO_ROOT/plugins/tool/persist/plugin.sh"
+# shellcheck source=../../scripts/lib/run-status-render.sh
+source "$REPO_ROOT/scripts/lib/run-status-render.sh"
 
 _S_DIR="$TEST_TEMP_DIR/scan/artifacts"
 mkdir -p "$_S_DIR"
 printf 'just a plan\n' > "$_S_DIR/plan.json"
-if _persist_scan_artifacts "$TEST_TEMP_DIR/scan/artifacts" >/dev/null; then
+if zb_test_persist_scan "$_S_DIR" >/dev/null; then
     assert_fail "[gate-guard] a clean artifact area must scan clean" "reported a finding"
 else
     assert_pass "[gate-guard] a clean artifact area scans clean"
@@ -130,7 +137,7 @@ fi
 
 # AKIA + 16 chars — the shared pattern, not a locally invented one.
 printf 'aws: AKIA%s\n' "ABCDEFGHIJKLMNOP" > "$_S_DIR/leak.txt"
-_finding="$(_persist_scan_artifacts "$TEST_TEMP_DIR/scan/artifacts" || true)"
+_finding="$(zb_test_persist_scan "$_S_DIR" || true)"
 assert_contains "[gate-guard] a credential-shaped artifact is found" "$_finding" "aws_access_key_id"
 assert_contains "[gate-guard] and the finding names the FILE" "$_finding" "leak.txt"
 
@@ -142,7 +149,7 @@ print_test_section "[SPEC-4][guard] the extracted patterns behave identically"
 assert_eq "[SPEC-4] AWS key id" "aws_access_key_id" \
     "$(zbuild_scan_secret_content "AKIAABCDEFGHIJKLMNOP" || true)"
 assert_eq "[SPEC-4] credential assignment" "credential_assignment" \
-    "$(zbuild_scan_secret_content 'api_key = hunter2hunter2' || true)"
+    "$(zbuild_scan_secret_content 'api_key = "hunter2hunter2"' || true)"
 # The #1755 calibration case: a workflow variable reference is NOT a secret.
 # Without the whitespace exclusion this flagged every env block in the repo.
 if zbuild_scan_secret_content 'token: ${{ secrets.GITHUB_TOKEN }}' >/dev/null; then
@@ -172,18 +179,37 @@ assert_exit_code "[SPEC-5] a --goal run (no issue) returns 0" "0" "$_rc"
 assert_file_exists "[SPEC-5] and still writes its result file" \
     "$ZBUILD_ARTIFACT_DIR/persist-output.json"
 
-# A credential present: refused, still 0, and the result says degraded.
-printf 'aws: AKIA%s\n' "ABCDEFGHIJKLMNOP" > "$ZBUILD_ARTIFACT_DIR/leak.txt"
+# A push refused (origin unreachable): still 0, and the result says fail.
 _rc=0
 # In a throwaway repo: persist_run snapshots into CWD, so an identity run made
 # from the source checkout writes a state ref there (guarded by SPEC-6).
 _R5="$(_mk_repo r5repo)"
+git -C "$_R5" remote set-url origin "$TEST_TEMP_DIR/no-such-remote.git"
 ( cd "$_R5" && ZBUILD_ISSUE_NUMBER=$_ZB_ID4 ZBUILD_STATE_DIR="$TEST_TEMP_DIR/r5" persist_run persist "" ) >/dev/null 2>&1 || _rc=$?
 assert_exit_code "[SPEC-5] a refused push still returns 0" "0" "$_rc"
 assert_eq "[SPEC-5] and records fail, not pass (#2366)" "fail" \
     "$(jq -r '.outcome' "$ZBUILD_ARTIFACT_DIR/persist-output.json" 2>/dev/null)"
 assert_eq "[SPEC-5] and records that nothing was pushed" "false" \
     "$(jq -r '.data.pushed' "$ZBUILD_ARTIFACT_DIR/persist-output.json" 2>/dev/null)"
+
+# A credential in one artifact: that file is left out, the rest is pushed, and
+# the result names it.
+printf 'aws: AKIA%s\n' "ABCDEFGHIJKLMNOP" > "$ZBUILD_ARTIFACT_DIR/leak.txt"
+_R6="$(_mk_repo r6repo)"; _rc=0; _EV6="$TEST_TEMP_DIR/ev6"; mkdir -p "$_EV6"
+_persist6() { ( cd "$_R6" && ZBUILD_EVENTS_DIR="$_EV6" ZBUILD_EVENTS_JSONL="$_EV6/events.jsonl" \
+    ZBUILD_ISSUE_NUMBER=$_ZB_ID4 ZBUILD_STATE_DIR="$TEST_TEMP_DIR/r5" persist_run persist "" ) >/dev/null 2>&1; }
+_persist6 || _rc=$?
+assert_eq "[left-out] a file holding a secret: 0, the rest pushed, the file named" "0|true|yes" \
+    "$_rc|$(jq -r '.data.pushed' "$ZBUILD_ARTIFACT_DIR/persist-output.json" 2>/dev/null)|$([[ "$(jq -r '.reason' "$ZBUILD_ARTIFACT_DIR/persist-output.json" 2>/dev/null)" == *'artifacts/leak.txt (aws_access_key_id)'* ]] && echo yes || echo no)"
+assert_eq "[left-out] origin's state branch does not hold the file" "no" \
+    "$(git --git-dir="$TEST_TEMP_DIR/r6repo-remote.git" cat-file -e "refs/heads/zbuild/state/issue-$_ZB_ID4:artifacts/leak.txt" 2>/dev/null && echo yes || echo no)"
+assert_contains "[left-out] the run's status names the file" \
+    "$(rsc_render_body "$_EV6/events.jsonl" "$TEST_TEMP_DIR/r5" 2>/dev/null)" "artifacts/leak.txt (aws_access_key_id)"
+# The next persist saves the file clean: the status names only what its push left out.
+printf 'clean now\n' > "$ZBUILD_ARTIFACT_DIR/leak.txt"
+_persist6
+assert_eq "[left-out] a later persist that saves the file clears it from the status" "0" \
+    "$(rsc_render_body "$_EV6/events.jsonl" "$TEST_TEMP_DIR/r5" 2>/dev/null | grep -c 'leak.txt' || true)"
 
 # ─── [SPEC-2][change] data.identity_present=false for the no-identity path ────
 # persist_run writes identity_present:false when there is no issue/goal identity
@@ -205,9 +231,9 @@ assert_eq "[SPEC-2] no-identity run writes data.identity_present=false in persis
     "false" \
     "$(jq -r '.data.identity_present | tostring' "$_s2dir/artifacts/persist-output.json" 2>/dev/null)"
 
-# ─── [SPEC-3][change] data.identity_present=true after a credential-refused push
-# The snapshot runs at step 1 of persist_run for identity runs, BEFORE the secret
-# gate at step 2. A push refused by the gate is still an identity run, so
+# ─── [SPEC-3][change] data.identity_present=true for a run holding a credential
+# The snapshot runs at step 1 of persist_run for identity runs, before the push
+# leaves the credential's file out. Such a run is still an identity run, so
 # identity_present must be true. This field is new — absent at baseline.
 print_test_section "[SPEC-3][change] data.identity_present=true for identity run"
 
@@ -221,13 +247,13 @@ _S3REPO="$(_mk_repo s3repo)"
 # Guard: snapshot field still carries the outcome (existing invariant).
 _snap3="$(jq -r '.data.snapshot // empty' "$_s3dir/artifacts/persist-output.json" 2>/dev/null)"
 if [[ -n "$_snap3" && "$_snap3" != "skipped" && "$_snap3" != "null" ]]; then
-    assert_pass "[data-snapshot-guard] credential-refused persist writes non-null/non-skipped snapshot (got: $_snap3)"
+    assert_pass "[data-snapshot-guard] persist with a credential writes non-null/non-skipped snapshot (got: $_snap3)"
 else
-    assert_fail "[data-snapshot-guard] credential-refused persist must write data.snapshot from snapshot before gate" \
+    assert_fail "[data-snapshot-guard] persist with a credential must write data.snapshot from its snapshot" \
         "got: [${_snap3:-<empty>}]"
 fi
 # Change: identity_present is a NEW field — absent at baseline (jq returns "null").
-assert_eq "[SPEC-3] credential-refused persist writes data.identity_present=true in persist-output.json" \
+assert_eq "[SPEC-3] persist with a credential writes data.identity_present=true in persist-output.json" \
     "true" \
     "$(jq -r '.data.identity_present | tostring' "$_s3dir/artifacts/persist-output.json" 2>/dev/null)"
 
@@ -289,6 +315,9 @@ assert_eq "[SPEC-7] and the local copy still reports its snapshot status" "saved
 print_test_section "[amend-guard] an earlier boundary commit survives persist"
 
 _P8="$(_mk_repo p8)"
+# No origin to reach: a push that saves moves the local branch to what origin
+# holds, so the amend is judged on the local branch alone.
+git -C "$_P8" remote set-url origin "$TEST_TEMP_DIR/no-such-remote.git"
 _P8_STATE="$TEST_TEMP_DIR/p8-state"
 _seed_artifacts "$_P8_STATE"
 # A stage-boundary snapshot, taken by someone other than persist.

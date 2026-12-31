@@ -84,7 +84,7 @@ fi
 # The secret gate exists to stop a credential leaving the machine. It must be
 # welded to the push, not to the stage — otherwise moving the push moves it out
 # from behind the gate.
-print_test_section "[SPEC-3][guard] a credential blocks the push"
+print_test_section "[SPEC-3][guard] a credential is not pushed"
 
 _S3="$TEST_TEMP_DIR/s3"; _seed "$_S3"
 printf 'aws: AKIA%s\n' "ABCDEFGHIJKLMNOP" > "$_S3/artifacts/leak.txt"
@@ -92,10 +92,10 @@ _rc=0
 ( cd "$REPO" && ZBUILD_STATE_DIR="$_S3" ZBUILD_ARTIFACT_DIR="$_S3/artifacts" \
     ZBUILD_ISSUE_NUMBER=$_ZB_ID2 bash "$REPO_ROOT/scripts/zbuild" persist --push ) >/dev/null 2>&1 || _rc=$?
 assert_exit_code "[SPEC-3] still advisory: never changes the caller's fate" "0" "$_rc"
-if git -C "$ORIGIN" rev-parse --verify --quiet "refs/heads/zbuild/state/issue-$_ZB_ID2" >/dev/null 2>&1; then
-    assert_fail "[SPEC-3] a credential was PUSHED to origin" "the secret gate did not cover this path"
+if git -C "$ORIGIN" cat-file -e "refs/heads/zbuild/state/issue-$_ZB_ID2:artifacts/leak.txt" 2>/dev/null; then
+    assert_fail "[SPEC-3] a credential was PUSHED to origin" "the secret scan did not cover this path"
 else
-    assert_pass "[SPEC-3] the push was refused — the gate covers the entrypoint"
+    assert_pass "[SPEC-3] the file holding it was not pushed — the scan covers the entrypoint"
 fi
 
 # ─── [SPEC-4][guard] identity_present distinguishes the two failure kinds ───

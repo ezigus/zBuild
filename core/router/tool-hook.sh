@@ -214,7 +214,7 @@ case "$tool" in
             source "${BASH_SOURCE[0]%/*}/../../scripts/lib/secret-patterns.sh" 2>/dev/null \
                 || _deny "Refused: the check for secrets could not be loaded, so nothing may leave this machine."
             shopt -s nocasematch
-            if [[ "$c" =~ $_ZB_SECRET_AWS_RE || "$c" =~ $_ZB_SECRET_PEM_RE || "$c" =~ $_ZB_SECRET_CRED_RE ]]; then
+            if [[ "$c" =~ $_ZB_SECRET_AWS_RE || "$c" =~ $_ZB_SECRET_PEM_RE ]] || zbuild_secret_cred_v _cred "$c"; then
                 _deny "Refused: this holds text that looks like a secret (a key, token or password), which must not leave this machine. Look it up without it."
             fi
             exit 0
@@ -245,7 +245,7 @@ case "$tool" in
         source "${BASH_SOURCE[0]%/*}/../../scripts/lib/secret-patterns.sh" 2>/dev/null \
             || _deny "Refused: the check for secrets could not be loaded, so nothing may leave this machine."
         shopt -s nocasematch
-        if [[ "$f_text" =~ $_ZB_SECRET_AWS_RE || "$f_text" =~ $_ZB_SECRET_PEM_RE || "$f_text" =~ $_ZB_SECRET_CRED_RE ]]; then
+        if [[ "$f_text" =~ $_ZB_SECRET_AWS_RE || "$f_text" =~ $_ZB_SECRET_PEM_RE ]] || zbuild_secret_cred_v _cred "$f_text"; then
             _deny "Refused: this holds text that looks like a secret (a key, token or password), which must not leave this machine. Search without it."
         fi
         exit 0

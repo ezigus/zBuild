@@ -38,28 +38,6 @@ source "$_ZBUILD_PERSIST_ROOT/core/event-bus/event-bus.sh"
 source "$_ZBUILD_PERSIST_ROOT/core/state/artifact-persist.sh"
 # shellcheck source=../../../core/state/atomic.sh
 source "$_ZBUILD_PERSIST_ROOT/core/state/atomic.sh"
-# #1071: the shared credential patterns, extracted from plugins/tool/secret-scan
-# when this stage became their second consumer. Cross-calling the plugin's
-# private `_ss_scan_content` would be the boundary #1809 refused to accept.
-# shellcheck source=../../../scripts/lib/secret-patterns.sh
-source "$_ZBUILD_PERSIST_ROOT/scripts/lib/secret-patterns.sh"
-
-# ─── _persist_scan_artifacts <artifacts_dir> ─────────────────────────────────
-# Echo `<relative-path>:<finding-kind>` for the FIRST artifact that looks like it
-# carries a credential; return 1 when the area is clean.
-#
-# WHY HERE AND NOT EARLIER: these artifacts are already snapshotted to a LOCAL
-# branch today with no scan at all. This stage is what makes them leave the
-# machine, and "about to be published" is a different risk from "written to a
-# file on the operator's disk". The gate belongs where the risk changes.
-#
-# Binary files are skipped rather than scanned: `grep -q` on binary content is
-# unreliable, and a credential in a binary artifact is not a shape this
-# pipeline produces.
-_persist_scan_artifacts() {
-    _artifact_persist_find_secret "$1"
-}
-
 # ─── persist_run <stage_id> <state_file> ─────────────────────────────────────
 persist_run() {
     local _stage_id="${1:-persist}"
@@ -158,27 +136,13 @@ persist_run() {
         warn "persist: result snapshot failed — persist-output.json will not reach the state branch"
     fi
 
-    # ── 3. Secret gate, before anything leaves the machine ───────────────────
-    # After the write above, so the gate scans persist-output.json too: nothing
-    # reaches origin unscanned.
-    local _finding
-    if _finding="$(_persist_scan_artifacts "$_artifacts_dir")"; then
-        # REFUSED, not degraded-and-pushed. Publishing a credential is not
-        # recoverable by a later run the way a missing snapshot is.
-        emit_event "persist.push.refused" "stage=$_stage_id" "issue=$_issue" \
-            "finding=${_finding}" 2>/dev/null || true
-        warn "persist: refusing to push — artifact looks like it carries a credential (${_finding})"
-        _persist_write_result "$_artifacts_dir" "fail" \
-            "push refused: possible credential in ${_finding}" "$_snapshot" "false" "$_identity_present"
-        emit_event "persist.complete" "stage=$_stage_id" "issue=$_issue" \
-            "pushed=false" "reason=secret_refused" 2>/dev/null || true
-        return 0
-    fi
-
-    # ── 4. Push (once, ADR-021 §7) ───────────────────────────────────────────
+    # ── 3. Push (once, ADR-021 §7) ───────────────────────────────────────────
+    # The push scans what it pushes: a file holding what looks like a secret is
+    # left out and named (artifact.save.left_out); the rest is saved.
     if _artifact_persist_push "$_issue"; then
         case "${_ARTIFACT_PERSIST_LAST_STATUS:-}" in
-            saved) _pushed="true" ;;
+            saved) _pushed="true"
+                   [[ -z "$_ARTIFACT_PERSIST_LEFT_OUT" ]] || _reason="${_ARTIFACT_PERSIST_LAST_REASON#pushed * to origin; }" ;;
             *)     _pushed="false"
                    # Also path-free: "no origin remote configured" is safe, but
                    # "unresolvable repo: …cwd=…" is not, and both arrive here.
@@ -196,7 +160,7 @@ persist_run() {
         warn "persist: push failed (state is local only): ${_ARTIFACT_PERSIST_LAST_REASON:-unknown}"
     fi
 
-    # ── 5. The local copy gets the authoritative push outcome ────────────────
+    # ── 4. The local copy gets the authoritative push outcome ────────────────
     # Deliberately NOT re-snapshotted: that would need a third snapshot and a
     # second push, and the push outcome would still be one step behind itself.
     # The branch keeps pushed=null; local and the CI log carry the truth.

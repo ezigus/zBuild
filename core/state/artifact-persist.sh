@@ -59,6 +59,8 @@ _ARTIFACT_PERSIST_LAST_STATUS=""
 _ARTIFACT_PERSIST_LAST_SOURCE=""
 _ARTIFACT_PERSIST_LAST_REASON=""
 _ARTIFACT_PERSIST_LAST_SKIPPED=0
+# The files the last push left out, "<path>:<kind>" a line (ADR-021 §7).
+_ARTIFACT_PERSIST_LEFT_OUT=""
 
 # Reset the outcome channel. Called at the top of every public entry point so a
 # caller can never read a stale status from a previous invocation.
@@ -67,48 +69,45 @@ _artifact_persist_reset_status() {
     _ARTIFACT_PERSIST_LAST_STATUS=""
     _ARTIFACT_PERSIST_LAST_REASON=""
     _ARTIFACT_PERSIST_LAST_SKIPPED=0
+    _ARTIFACT_PERSIST_LEFT_OUT=""
 }
 
-# ─── _artifact_persist_find_secret <artifacts_dir> (#2187) ───────────────────
-# Echo "<relpath>:<kind>" for the first text artifact that looks like it carries
-# a credential, rc 0; rc 1 when none does. The ONE scan every push path runs —
-# it lived only in the persist stage, and #2187's stage-end push must not be a
-# way around it. Patterns: scripts/lib/secret-patterns.sh.
+# ─── _artifact_persist_find_secret <git_dir> <tree> [repo] (#2187) ──────────
+# Echo "<path>:<kind>", a line each, for every text file of <tree> that looks
+# like it carries a credential, rc 0; rc 1 when none does; rc 2 when the scan
+# could not run. The ONE scan every push makes of what it pushes (ADR-021 §7),
+# read from the tree itself: nothing is unpacked. The engine's own tokens are
+# masked before the snapshot stages a file (#2588). Patterns:
+# scripts/lib/secret-patterns.sh.
 _artifact_persist_find_secret() {
-    local art_dir="$1" f rel kind
-    [[ -d "$art_dir" ]] || return 1
-    # #2588: the engine's own tokens are masked first, so the job's token a test
-    # printed is saved as <secret>; any other credential is still flagged.
-    _artifact_persist_mask_secrets "$art_dir"
-    if ! declare -F zbuild_scan_secret_content >/dev/null 2>&1 \
-        || ! declare -F zbuild_secret_candidate_files >/dev/null 2>&1; then
+    local gd="$1" tree="$2" repo="${3:-$PWD}" f kind base="" content out=""
+    if ! declare -F zbuild_secret_rule_v >/dev/null 2>&1; then
         # shellcheck source=../../scripts/lib/secret-patterns.sh
-        source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd ../../scripts/lib 2>/dev/null && pwd)/secret-patterns.sh" 2>/dev/null || {
-            # No scanner, no proof the content is clean: refuse, never pass.
-            printf '%s:scan_unavailable' "${art_dir##*/}"
-            return 0
-        }
+        # No scanner, no proof the content is clean: refuse, never pass.
+        source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd ../../scripts/lib 2>/dev/null && pwd)/secret-patterns.sh" 2>/dev/null || return 2
     fi
-    local repo="${2:-$PWD}" base="" content
-    # Only a text file a pattern matches can be flagged: find those with two
-    # greps over the dir and read just them, so a clean dir costs no more.
-    # No trailing slash, so grep and find name each file the same way.
-    [[ "$art_dir" == "/" ]] || art_dir="${art_dir%/}"
-    local -A cand=()
-    while IFS= read -r -d '' f; do cand["$f"]=1; done < <(zbuild_secret_candidate_files "$art_dir")
-    [[ ${#cand[@]} -gt 0 ]] || return 1
-    # Walked in find order, as before, so the first flagged file is the same.
-    while IFS= read -r -d '' f; do
-        [[ -n "${cand["$f"]:-}" ]] || continue
-        content="$(cat "$f" 2>/dev/null)"
-        kind="$(zbuild_scan_secret_content "$content")" || continue
+    # One grep over the tree, every pattern, case ignored, picks the text files
+    # to read; each is then judged by the patterns as they are. Its exit status
+    # comes last: 0 found, 1 none, any other the grep could not run.
+    local -a cand=()
+    mapfile -d '' -t cand < <(if GIT_DIR="$gd" git grep -I -l -z -i -E -e "$_ZB_SECRET_GH_RE" -e "$_ZB_SECRET_AWS_RE" \
+        -e "$_ZB_SECRET_PEM_RE" -e "$_ZB_SECRET_CRED_RE" "$tree" -- 2>/dev/null; then printf '0\0'; else printf '%s\0' "$?"; fi)
+    local n=${#cand[@]}
+    case "${cand[n > 0 ? n - 1 : 0]:-2}" in 0) ;; 1) return 1 ;; *) return 2 ;; esac
+    unset "cand[n-1]"
+    for f in "${cand[@]}"; do
+        f="${f#"$tree:"}"
+        # A name a line list cannot hold is not scanned: the push stops. A name
+        # is used as its bytes, never recomposed (macOS git's default).
+        [[ "$f" != *$'\n'* ]] || return 2
+        content="$(GIT_DIR="$gd" git -c core.precomposeunicode=false cat-file blob "$tree:$f" 2>/dev/null)" || return 2
+        zbuild_secret_rule_v kind "$content" || continue
         [[ -n "$base" ]] || base="$(_artifact_persist_scan_base "$repo")"
         _artifact_persist_has_new_secret_line "$content" "$repo" "$base" || continue
-        rel="${f#"$art_dir"/}"
-        printf '%s:%s' "$rel" "$kind"
-        return 0
-    done < <(find "$art_dir" -type f -print0 2>/dev/null)
-    return 1
+        out+="$f:$kind"$'\n'
+    done
+    [[ -n "$out" ]] || return 1
+    printf '%s' "$out"
 }
 
 # The merge-base the secret-scan gate diffs against, or "-" when none resolves.

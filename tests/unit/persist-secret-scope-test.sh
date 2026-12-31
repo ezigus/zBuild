@@ -54,34 +54,34 @@ _reset_art() { rm -rf "$ART"; mkdir -p "$ART/authored-testfiles/tests"; }
 # ── SPEC-1 [change] ───────────────────────────────────────────────────────────
 _reset_art
 printf '#!/usr/bin/env bash\n%s\necho more\n' "$_OLD_LINE" > "$ART/authored-testfiles/tests/plan-test.sh"
-_f="$(_artifact_persist_find_secret "$ART" "$REPO")"; _rc=$?
+_f="$(zb_test_persist_scan "$ART" "$REPO")"; _rc=$?
 assert_eq "[SPEC-1] a matching line already at the merge-base is not refused" "1" "$_rc"
 assert_eq "[SPEC-1] and reports no finding" "" "$_f"
 
 # ── SPEC-2 [guard] ────────────────────────────────────────────────────────────
 _reset_art
 printf '%s\n' "$_NEW_LINE" > "$ART/build-prompt.txt"
-_f="$(_artifact_persist_find_secret "$ART" "$REPO")"; _rc=$?
+_f="$(zb_test_persist_scan "$ART" "$REPO")"; _rc=$?
 assert_eq "[SPEC-2] a matching line the run added is refused" "0" "$_rc"
 assert_contains "[SPEC-2] the finding names the file" "$_f" "build-prompt.txt"
 
 # ── SPEC-3 [change] ───────────────────────────────────────────────────────────
 _reset_art
 printf '%s  # secret-scan:allow\n' "$_NEW_LINE" > "$ART/fixture.sh"
-_f="$(_artifact_persist_find_secret "$ART" "$REPO")"; _rc=$?
+_f="$(zb_test_persist_scan "$ART" "$REPO")"; _rc=$?
 assert_eq "[SPEC-3] a line carrying the allow pragma is not refused" "1" "$_rc"
 
 # ── SPEC-4 [guard] ────────────────────────────────────────────────────────────
 _reset_art
 printf '%s\n' "$_OLD_LINE" > "$ART/authored-testfiles/tests/plan-test.sh"
 NOGIT="$TEST_TEMP_DIR/not-a-repo"; mkdir -p "$NOGIT"
-_f="$(_artifact_persist_find_secret "$ART" "$NOGIT")"; _rc=$?
+_f="$(zb_test_persist_scan "$ART" "$NOGIT")"; _rc=$?
 assert_eq "[SPEC-4] with no merge-base, an old-looking line is still refused" "0" "$_rc"
 
 # ── SPEC-5 [guard] ────────────────────────────────────────────────────────────
 _reset_art
 printf '%s\n%s\n' "$_OLD_LINE" "$_NEW_LINE" > "$ART/authored-testfiles/tests/plan-test.sh"
-_f="$(_artifact_persist_find_secret "$ART" "$REPO")"; _rc=$?
+_f="$(zb_test_persist_scan "$ART" "$REPO")"; _rc=$?
 assert_eq "[SPEC-5] an old line does not excuse a new one in the same file" "0" "$_rc"
 
 print_test_results

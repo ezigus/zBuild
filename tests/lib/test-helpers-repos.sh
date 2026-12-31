@@ -444,3 +444,22 @@ zb_test_repo_commands() {
     git -C "$r" add -Af .zbuild/config.yaml '.zb-r*' >/dev/null 2>&1   # .zb-results, and .zb-run.sh when written
     git -C "$r" -c user.name=zbuild-test -c user.email=test@zbuild.local -c commit.gpgsign=false commit -q -m "test commands" >/dev/null 2>&1 || true
 }
+
+# ── zb_test_persist_scan <dir> [repo] ────────────────────────────────────────
+# What the push's secret scan finds in <dir>'s files: they are snapshotted, by
+# _artifact_persist_snapshot itself, onto the state branch of a throwaway repo,
+# and that branch's tree is scanned as a push scans it (ADR-021 §7). Prints the
+# scan's lines (artifacts/<path>:<kind>) and returns its rc; [repo] is the one
+# whose merge-base excuses a line already there (default: the throwaway repo).
+zb_test_persist_scan() {
+    local n gd br id
+    n="$(mktemp -d "$TEST_TEMP_DIR/zbscan.XXXXXX")" || return 2
+    mkdir -p "$n/state" && cp -R "$1" "$n/state/artifacts" || return 2
+    git init -q "$n/repo" && git -C "$n/repo" -c user.email=test@zbuild.local -c user.name=zbuild-test \
+        commit -q --allow-empty -m seed || return 2
+    id="$(zb_test_issue)"
+    GIT_AUTHOR_NAME=zbuild-test GIT_AUTHOR_EMAIL=test@zbuild.local GIT_COMMITTER_NAME=zbuild-test \
+        GIT_COMMITTER_EMAIL=test@zbuild.local _artifact_persist_snapshot "$n/state" "$id" "$n/repo" >/dev/null 2>&1 || return 2
+    _artifact_persist_git_dir_v gd "$n/repo"; _artifact_persist_branch_v br "$id"
+    _artifact_persist_find_secret "$gd" "refs/heads/$br^{tree}" "${2:-$n/repo}"
+}

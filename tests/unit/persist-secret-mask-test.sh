@@ -42,19 +42,24 @@ assert_eq "[M1] a github_pat_ token is found" "github_token" "$_k"
 
 print_test_section "M2-M5: the engine's own token is masked before the push"
 export GITHUB_TOKEN="$(_t ghs)"   # as on a CI runner (setup_test_env cleared it)
-ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
+_R2="$TEST_TEMP_DIR/m2-repo"; mkdir -p "$_R2"
+( cd "$_R2" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
+  && printf 'x\n' > f && git add f && git commit -qm init ) >/dev/null 2>&1
+_ST2="$TEST_TEMP_DIR/m2-state"; ART="$_ST2/artifacts"; mkdir -p "$ART"; _I2="$(zb_test_issue)"
+# Every push snapshots, then scans what it pushes: the branch's tree.
+_scan() { ( cd "$_R2" && _artifact_persist_snapshot "$_ST2" "$_I2" ) >/dev/null 2>&1 || return 2
+    _artifact_persist_find_secret "$_R2/.git" "refs/heads/zbuild/state/issue-$_I2^{tree}" "$_R2"; }
 printf '%s\n' "- RG9 failed — expected: GH=unset GITHUB=unset, got: GH=unset GITHUB=$(_t ghs) PATH0=/x" > "$ART/test-failures-summary.md"
 printf 'all clean here\n' > "$ART/clean.md"; _before="$(cksum < "$ART/clean.md")"
-# The one scan every push path runs (the stage-end push, the persist stage).
-_rc=0; _artifact_persist_find_secret "$ART" >/dev/null || _rc=$?
+_rc=0; _scan >/dev/null || _rc=$?
 _body="$(cat "$ART/test-failures-summary.md")"
 if [[ "$_body" == *"$(_t ghs)"* ]]; then assert_fail "[M2] the token is gone from the file" "still there"; else assert_pass "[M2] the token is gone from the file"; fi
 assert_contains "[M2] ...replaced by <secret>, the rest kept" "$_body" "got: GH=unset GITHUB=<secret> PATH0=/x"
 assert_eq "[M3] the scan finds nothing to refuse the push for" "1" "$_rc"
 assert_eq "[M4] a clean file is untouched" "$_before" "$(cksum < "$ART/clean.md")"
 printf 'leaked: %s\n' "$(_t ghp)" > "$ART/other.md"
-_out="$(_artifact_persist_find_secret "$ART" || true)"
-assert_eq "[M5] another GitHub token is still refused, by its file" "other.md:github_token" "$_out"
+_out="$(_scan || true)"
+assert_eq "[M5] another GitHub token is still refused, by its file" "artifacts/other.md:github_token" "$_out"
 unset GITHUB_TOKEN
 
 print_test_section "M7: the commit that is pushed holds no token"

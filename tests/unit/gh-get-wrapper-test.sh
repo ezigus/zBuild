@@ -91,12 +91,12 @@ printf 'ghs_fromthefile0123456789' > "$TEST_TEMP_DIR/token"
 assert_eq "[GW4] gh is given the file's token" "TOKEN=ghs_fromthefile0123456789" "$(/usr/bin/grep '^TOKEN=' "$ARGV" 2>/dev/null)"
 
 print_test_section "GW5: the reply is redacted"
-printf 'see %s and password=hunter2hunter2 and ghs_fromthefile0123456789\n' ".env.production" > "$REPLY_F"
+printf 'see %s and password=Tr0ub4dor-3xKq and ghs_fromthefile0123456789\n' ".env.production" > "$REPLY_F"
 ( export ZB_GH_TOKEN_FILE="$TEST_TEMP_DIR/token"; _run repos/o/r/contents )
 _o="$(cat "$TEST_TEMP_DIR/out")"
 assert_contains "[GW5] a private path is redacted" "$_o" "see <private> and"
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
-_lacks "[GW5] a credential is masked" "$_o" "hunter2hunter2"
+_lacks "[GW5] a credential is masked" "$_o" "Tr0ub4dor"
 _lacks "[GW5] the token itself is masked" "$_o" "ghs_fromthefile0123456789"
 
 print_test_section "GW6: the size cap"

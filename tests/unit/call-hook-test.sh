@@ -20,7 +20,8 @@
 #             not passes
 # G4 [change] a search or fetch holding text that looks like a secret is
 #             refused, and the model is told why; one that only names a private
-#             file is not (prompt redaction stays separate), nor an ordinary one
+#             file is not (prompt redaction stays separate), nor an ordinary one,
+#             nor a line of code that reads a token
 # G5 [change] test-author's read of a working-copy file outside the test
 #             folders is refused, naming the copy — whatever its name; a file in
 #             the test folders and the copy stay readable
@@ -162,6 +163,8 @@ _o="$(_ask WebSearch '{"query":"api_key=sk_live_abcdefghijkl"}' 0 '')"
 assert_eq "[G4] ...a credential assignment too" "deny" "$(_dec "$_o")"
 _o="$(_ask WebFetch '{"url":"https://example.com/?token=abcdefghijklmnop","prompt":"x"}' 0 '')"
 assert_eq "[G4] ...and an address carrying one" "deny" "$(_dec "$_o")"
+assert_eq "[G4] ...but a line of code that reads a token is no secret" "allow" \
+    "$(_dec "$(_ask WebSearch '{"query":"token = response.json_value returns undefined"}' 0 '')")"
 assert_eq "[G4] an ordinary search passes" "allow" "$(_dec "$(_ask WebSearch '{"query":"bash nameref local scope"}' 0 '')")"
 assert_eq "[G4] an ordinary fetch passes" "allow" "$(_dec "$(_ask WebFetch '{"url":"https://www.gnu.org/software/bash/manual/","prompt":"x"}' 0 '')")"
 
