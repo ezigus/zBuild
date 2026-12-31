@@ -1,0 +1,32 @@
+## design — pass
+
+- 28 SPEC(s): DSOPEN-1, DSSCHD-1, DSLIST-1, DSMENT-1, DSOWNR-1, DSNOMN-1, DSNOMF-1, DSPRNO-1, DSRRUN-1, DSTTLE-1, DSFAIL-1, DSPFAL-1, DSCKOU-1, DSPRIS-1, DSLOST-1, DSCLOS-1, DSCLAU-1, DSNOCH-1, DSNOCP-1, DSNOCC-1, DSDRYI-1, DSDRYF-1, DSNOTE-1, DSDCNT-1, DSEMPT-1, DSADRA-1, DSADRE-1, DSHAND-1
+
+- DSOPEN-1 (covers RQISS-1, RQRUN-1, RQTEST-1): A hand-started release run that prepares a release opens one issue for it, titled with the release's name.
+- DSSCHD-1 (covers RQRUN-1, RQTEST-1): A scheduled release run opens its own issue.
+- DSLIST-1 (covers RQLST-1, RQTEST-1): The release's issue lists the issues closed since the last release, leaving out any titled like a release.
+- DSMENT-1 (covers RQLST-1, RQMAIN-1, RQMENT-1, RQTEST-1): The issue body mentions the configured maintainer and assigns nobody.
+- DSOWNR-1 (covers RQMAIN-1, RQTEST-1): With no maintainer configured, the issue mentions the repository's owner.
+- DSNOMN-1 (covers RQNOMN-1, RQTEST-1): When no maintainer can be identified, the release still opens its issue and says so.
+- DSNOMF-1 (covers RQNOMN-1, RQTEST-1): When no maintainer can be identified, a failed release job is still reported on the issue.
+- DSPRNO-1 (covers RQNUM-1, RQFAKE-1, RQTEST-1): The issue's number is written in the Release PR's description.
+- DSRRUN-1 (covers RQNUM-1, RQFAKE-1, RQTEST-1): A rerun takes the issue named in the Release PR's description and opens no second one.
+- DSTTLE-1 (covers RQNUM-1, RQTEST-1): A release never takes an issue as its own because of its title.
+- DSFAIL-1 (covers RQFAIL-1, RQTEST-1): A failed job that prepares a release is reported on the release's issue.
+- DSPFAL-1 (covers RQFAIL-1, RQNUM-1, RQTEST-1): A failed publish job is reported on the issue its Release PR names.
+- DSCKOU-1 (covers RQFAIL-1, RQTEST-1): A release job whose very first step fails is still reported.
+- DSPRIS-1 (covers RQPRE-1, RQLST-1, RQTEST-1): A failure that comes before the issue exists opens the issue, with its list and its mention, and then comments on it.
+- DSLOST-1 (covers RQLOST-1): A run that loses its runner before any step runs is not reported.
+- DSCLOS-1 (covers RQCLS-1, RQNUM-1, RQTEST-1): Publishing a hand-merged release closes its issue with a link to the release.
+- DSCLAU-1 (covers RQCLS-1, RQTEST-1): Publishing inside the run that auto-merged the Release PR closes its issue.
+- DSNOCH-1 (covers RQNOCH-1, RQTEST-1): A failure report that cannot be made leaves the job failing for its real reason.
+- DSNOCP-1 (covers RQNOCH-1, RQTEST-1): An issue that cannot be opened does not fail preparation.
+- DSNOCC-1 (covers RQNOCH-1, RQTEST-1): An issue that cannot be closed does not fail publishing.
+- DSDRYI-1 (covers RQDRY-1): A dry run gets no issue.
+- DSDRYF-1 (covers RQDRY-1): A failed dry run gets no failure report.
+- DSNOTE-1 (covers RQNOTW-1, RQTEST-1): An issue titled like a release is never listed in a release.
+- DSDCNT-1 (covers RQNOTW-1, RQTEST-1): An issue titled like a release does not count in the version's last number.
+- DSEMPT-1 (covers RQNOTW-1, RQTEST-1): A release issue closed since the last release does not keep a week from being empty.
+- DSADRA-1 (covers RQADR-1): ADR-048 tells a reader that each release has its own issue, what its title is, what it lists and whom it mentions, that its number is kept in the Release PR's description and never found by title, when it is closed, how failures are reported on it, which runs get none, and that such issues are not counted as work.
+- DSADRE-1 (covers RQADT-1): ADR-048's Enforced by section names the test for each statement the amendment adds.
+- DSHAND-1 (covers RQCLS-1, RQTEST-1): Publishing a release by hand closes its issue with a link to the release.
