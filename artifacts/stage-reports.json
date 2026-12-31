@@ -4,5 +4,14 @@
     "scripts/lib/release-ship.sh",
     "scripts/lib/versioning/initiative-count.sh",
     "scripts/release.sh"
-  ]
+  ],
+  "owned_files": {
+    "test-author": [
+      "tests/integration/release-issue-publish-test.sh",
+      "tests/integration/release-issue-test.sh",
+      "tests/integration/release-report-failure-test.sh",
+      "tests/integration/release-report-workflow-test.sh",
+      "tests/integration/release-version-count-test.sh"
+    ]
+  }
 }
