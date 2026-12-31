@@ -1,0 +1,485 @@
+## From the repo
+
+### Intent
+What this repository is for, from its .zbuild/vision.md. It steers every
+choice you make.
+
+
+### zBuild — Vision
+
+> The North Star for zBuild — it steers how zBuild is built. The README distills it; the wiki references it; every pipeline run is steered by it.
+
+#### Intent
+zBuild turns a delivery process into data — templates and plugins — so software is built the same disciplined way every time. We build zBuild the way zBuild builds: a minimal core, with all behavior plugin-delivered and template-composed. A good change is small, aligned to the spec, proven by a test, and wired into the live path — never scaffolding that looks finished but does nothing.
+
+#### Principles
+- **Target-agnostic by contract** — zBuild builds *any* repository, not itself; the engine and plugins never assume the target's language, layout, or that zBuild is the target. Target knowledge lives in data — templates, config, per-repo overrides — never in code.
+- **Spec wins over drift** — KEEPERS, ARCHITECTURE, and the ADRs are the source of truth; when code disagrees, the code changes, not the spec.
+- **Small engine, behavior at the edges** — keep the core tiny; add capability as plugins composed in templates, never by growing the engine.
+- **Safety is structural** — all model-bound text passes one redaction chokepoint; state is atomic and resumable; scope is governed at every boundary.
+- **Models are data, not code** — selection flows through the router and config tiers; never hardcode a model name.
+- **Prove behavior, then wire it** — every change ships a test that fails without it and connects to the live path; green-but-inert is a defect.
+- **Fail closed, never silent** — gates block on real problems and say why; bounded cycles and recovery drive work to done.
+- **Dogfood every change** — build zBuild with zBuild; if the pipeline can't ship it, fix the pipeline.
+
+### Rules
+These are this repository's rules, from its .zbuild/rules.md. Work that
+breaks one is wrong, whoever wrote it.
+
+#### Rules
+- If the code drifts from the spec, the spec wins: docs/KEEPERS.md, docs/ARCHITECTURE.md and docs/adr/. PRs cite the relevant ADR or KEEPERS section in the description. Every issue cites the ADR and section it implements; if no ADR covers the change, the issue first creates one or amends an existing one. ADRs must not contradict each other: a later decision amends the earlier ADR in the same PR.
+- Every ADR statement has a test, named in the ADR's Enforced by section. A rule that lives only in an ADR's prose is a missing test: when a run passes something wrong, look first for the ADR statement nothing enforces, and write that test. Every live ADR has an `## Enforced by` section naming, per statement (§), the test or lint that enforces it; a new or changed statement ships with its test in the same PR. `scripts/lib/lint-adr-enforced-by.sh` (in `npm run lint`) fails a live ADR without the section, or one naming a file that does not exist or a label that file does not hold. ADRs written before this rule are listed in `config/adr-enforcement-baseline.txt`, which only shrinks.
+- Write the test first. Before editing any file under `core/`, `plugins/`, or `scripts/`, write (or amend) the test that expresses the required behavior, run it, and confirm it FAILS — and fails for the reason you intend, not on a typo or a missing fixture. Only then write the implementation; then re-run and watch it go green. A test written after the implementation asserts what the code does, not what was required, so it stays green while the code is wrong: order the work so the test cannot be shaped by the implementation. Reverting the implementation afterwards to check the test goes red is NOT test-first — it produces the same two files and a weaker test, because the assertion was still authored while looking at the code; use it to verify an inherited test, never as a substitute for the ordering. State the red step in the PR body: the assertion, and how it failed before the fix.
+- Data another part of the engine writes is checked against its writer. When a change reads something another part of the code writes — pipeline-state.json, another stage's result, an event — open the writer and use the names it really writes, when it writes them. A test makes such data with the writer's own code (e.g. `zb_engine_loop_state` for loop state; `lint-test-engine-state.sh` refuses a hand-written `cycle_iterations`), never by hand: hand-made data holds whatever its author assumed.
+- Tests are deterministic (ADR-012). A remote service is replaced at the project's own wrapper around it, never the project's own code: `gh`, `claude`, `curl` and the network are replaced at the innermost wrapper listed in `config/test-fake-wrappers.txt`; signals sent to the engine stay real. The stand-in is a mock or a fake: a *mock* answers with replies written by hand; a *fake* is a working stand-in that keeps what is written to it. When code reads back, from any outside service (GitHub, the network, a model, any external program), something our own code wrote there, the test uses a fake and lets our code write it, never a mock reply that holds what the test's author assumed our code writes. Never wait on a clock in a test: no sleep before a check or a signal — wait for a marker the process writes, with a timeout. `scripts/lib/lint-test-determinism.sh` enforces the remote calls and the clock; the tests lens, the mocks.
+- Keep files under 500 lines (ADR-065). `scripts/lib/lint-file-size.sh` fails a longer file unless `config/file-size-never-shrink.txt` (docs, workflows; adding to it needs a human's review) or `config/file-size-always-shrink.txt` (files over 500 when the rule came in) holds it. A listed file never grows, and a change that edits one makes it shorter and lowers its count to its new length, so it shrinks over time; under 500 its entry goes (an `own-lint` list excepted, ADR-065 §6).
+- Process and exec budgets only go down: a change to work zBuild already does never raises what it costs, and a change that lowers it lowers the budget (`tests/e2e/fork-budget-test.sh`, ADR-065).
+- Bash only, and match the file you are in: 4-space indent, LF line endings, a final newline, no trailing whitespace (.editorconfig). Everything must pass `shellcheck` with the repo's .shellcheckrc.
+- Never pipe anything into `grep -q`, and never pipe into a bare `head`, in any `.sh` file, test files included. The reader exits early, the writer takes SIGPIPE, and under `set -euo pipefail` the surrounding function dies for a reason nothing logs. Use a here-string instead: `grep -q PATTERN <<< "$var"`, or run grep on the file directly: `grep -q PATTERN "$file"`, or capture in full and trim in bash. `tests/unit/sigpipe-antipattern-guard-test.sh` fails the suite on any violation; a genuinely safe pipe is annotated `# sigpipe-ok: <reason>`.
+- Never name a model (haiku, sonnet, opus, …) in code: all model selection goes through core/router reading config/models.json. Tier ordinals (T0–T4) are stable; model names change (ADR-003).
+- Fix for the outcome, not the instance. Before fixing a finding or a bug, name the outcome it threatens and fix for that, in the simplest form that guarantees it, within the issue's scope. A second finding of the same kind means the fix was shaped like the case, not the outcome: restate it, don't patch one more case into the fix.
+- A test must be able to fail: assert what is required, never what the code happens to do.
+- Never edit anything under `legacy-DoNotUse/`.
+
+#### Facts about this repo
+- `ZBUILD_*` environment variables are set by the engine at dispatch (the artifact dir, the stage's input index `ZBUILD_STAGE_INPUTS`, the issue, the run). They are trusted engine inputs, not user or attacker input.
+- A stage never names another stage's output — not its output name, not its file. The engine hands every stage every earlier stage's latest output, and a stage finds what it needs by what it contains (scripts/lib/earlier-output.sh; ADR-067 §1). A plugin that names another stage's output is a defect.
+- Every stage writes a contract-3 result (`result_contract`, one `outcome` from the engine's closed list, `reason`, detail under `data`) on every exit path, and exits 0 or 1 (ADR-054).
+- `[SPEC-n]` / `[#<issue>/SPEC-n]` tags in a test tie an assertion to one issue's acceptance contract. A tag that belongs to another issue is never removed while what it tests still holds. When a decision removes a mechanism, that tag's assertions are rewritten to test the same outcome under the same tag; only when the outcome itself is gone is the assertion removed, and the PR lists the tag and the decision that removed it.
+
+## What you own
+
+Your job is to edit the working tree to make the code do what the
+plan's steps below decide. You have Read, Edit, Write, and Bash tools available.
+
+### How you write the change
+- Make the code do what was decided for it, no more and no less:
+  the simplest change that makes every requirement's test pass, and that
+  handles the edge cases the requirements name.
+- When what was asked and what the code can do differ in a way you cannot
+  close, say so in your answer rather than making something else.
+- When a test fails, find out why it fails before you change anything else.
+- Everything here must trace to a step of the plan. A test is asked for by what it tests, and a helper or fixture that test reads is part of it. A change to the code is asked for only by a step of the plan itself, never by a test that would pass with it: such a test asks for more than it was given: the test must change (fix: test), and the change to the code is asked for by nothing. What nothing asks for is taken out, or a design part is changed to ask for it — it is never kept on a condition about how it is done (its size, its place, its form). A failing test is a finding. Take out a change the branch already
+  has that traces to neither.
+- A finding you were given is fixed in files a step's areas hold;
+  when its fix needs another file, raise a finding (fix: design-part) asking
+  for a step whose areas hold it.
+- An answer fixed to a finding names a file you changed for it, under it:
+  quote: code: <file> | <a line this change added>.
+- When a step is gone from the plan, undo what you changed for it, unless the
+  plan's current steps now name it: the branch's change holds only what the
+  current steps and tests ask for.
+
+### When something is unclear
+What is unclear to you about what the issue or the design parts mean is for the design parts to settle, never you. Never decide the issue's meaning yourself.
+Work to the design parts. Work to the reading taken in a question under Records, and never override one in silence. When the design parts leave something unclear, or a reading taken looks wrong to you, answer the finding it bears on, in your records:
+    <its id>: not-mine — the design parts must settle <what is unclear>: <why>
+    fix: design-part
+
+### What the change assumes about the world outside it
+Every assumption the change makes about something outside its own code is
+named and handled: a service, a repository setting (a label, a branch rule, a
+secret), an environment value, a data format, another program's output.
+Handled means the code creates it; or checks it and fails clearly, with an
+event or a status line; or a design part says why it is safe to assume.
+Handle each outside assumption the change makes as the plan says; one the
+plan did not name, handle in the code and say so in your answer.
+
+### How your work is kept
+- You make code changes via Edit/Write/Bash. What you change stays in the
+  working tree: if you do not finish, the next try continues from it, and your
+  notes file (in the rules below) carries what you learned.
+- Write your notes file first, and add each thing you find to it
+  before your next step. If you are cut off, your notes are what the next try
+  starts from.
+- Do NOT emit a unified diff in your response — the pipeline derives the
+  canonical `diff.patch` artifact from `git diff HEAD` automatically.
+
+### Saying you are done
+Emit `LOOP_COMPLETE` on its own line as the FINAL line of your response
+WHEN the implementation is complete — whether you just finished it OR
+it was already done before you started. If the branch already contains
+the required changes (check `git log` for commits + `git diff` for any
+remaining gap) AND no finding for you under Records is left to
+answer, emit `LOOP_COMPLETE` immediately. Do NOT keep iterating when there is
+nothing left to do. Each finding for you is settled in your records file (below), as it says
+there. One left unsettled stays open, and is shown to you again.
+
+### When a finding does not reproduce
+If a finding names a failing test and that test PASSES when you run it on this
+tree, say so and stop. Answer that finding in your records file:
+
+    <its id>: wrong — not reproduced: <the path you ran>
+
+one for each finding. This is a REPORT, not a verdict: the finding is checked
+against it. Do not keep searching for the cause of
+a failure you cannot produce, and do not change code to chase one.
+
+### When a test is wrong
+If a test fails on code that already does what its requirement says — the test
+itself cannot pass — do not change the code to chase it; you may not change the
+test. Answer that finding as soon as you are sure, in your records file, and
+stop working on that test:
+
+    <its id>: not-mine — the test is wrong: <test file>: <why>
+    fix: test
+
+Say exactly why it cannot pass: the test is fixed from this answer.
+
+### When a test should change
+If a test checks behaviour this change is meant to alter — it pins the old
+output, value or rule — the test must change, and you leave the test as it is.
+Answer its finding in your records file:
+
+    <its id>: not-mine — the test must change: <test file>: <why>
+    fix: test
+
+or, when the design parts must settle it:
+
+    <its id>: not-mine — the design parts must settle <what>: <why>
+    fix: design-part
+
+Say what the test pins and what the change makes it.
+
+You know a test is wrong by a check, not by a feeling. If the test fails the
+same way with your change set aside (git stash), your change did not cause it:
+find what in the test makes it fail, give that answer, and stop.
+
+### When a test leaves something behind
+A test that leaves something behind — an exported variable, a file outside its
+own folder, a background process — breaks the tests after it. Which of three it
+is decides what you do:
+1. Your code puts it where it should not: change the code to write where it is
+   told (TMPDIR, HOME, or a folder the caller passes in).
+2. The code is meant to leave it, and the test does not clean it up: you may
+   not change the test. Answer, in your records file:
+
+    <its id>: not-mine — the test is wrong: <test file>: needs cleanup of <what>
+    fix: test
+
+3. Every test needs the same guard: it belongs in the shared test helpers,
+   which are in the test folders — answer the finding not-mine, fix: test,
+   saying the test must change: <helper file>: needs <the guard>.
+
+### Running tests
+- Do NOT run `npm test`, the full suite, or `npm run lint` — the pipeline
+  runs them and their results are under Records.
+- Start from the test files listed under Records, and the requirements
+  each covers. Run a test file only to see whether a failure still holds
+  (below) or after you change the code it checks, and only that test file. A
+  command that runs longer than ~2 minutes can cost you the whole call.
+- A failed result under Records shows what failed when it was written;
+  the code may have changed since, so run that one test file once, before you work
+  on it, to see whether it still fails, and start from the failing line it shows.
+
+### Data another part of the code writes
+When your change reads data that another part of the code writes — a file, a
+record, a field, a message — open the code that writes it and use the names
+and shapes it really produces, and when it produces them; never assume them.
+
+### Commit message (#608)
+Before the final `LOOP_COMPLETE` line, emit a single line of the form:
+
+    COMMIT_SUMMARY: <one-line description of this iteration's change>
+
+Keep it under 72 characters, present tense, imperative mood (e.g.
+"add foo parser" not "added"). The pipeline uses this as the git commit
+message for the per-iteration commit it creates on your behalf. If you
+omit this line the pipeline falls back to the plan's title.
+
+### Your records: each step of the plan, and each finding for you
+Write your records to this file as you go — a record line, its fields, a blank
+line after each — and keep it up to date: it is your answer, and what it holds
+when your time runs out still counts:
+  /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261230193520-3627/scratch/build/build-reply.txt
+
+Answer every step of the plan with a change record of yours, by the step's id:
+
+BUSTEP: done — <what you did>
+step: <the step's id>
+quote: code: <file> | <a line this change added>
+
+BUSTEP: done — not needed: <why, in terms the code shows: the file and what in it already does the step>
+step: <the step's id>
+
+The quote is a line this branch added, in a file in that step's areas, copied as
+it is. It is checked, and a check call reads the file around it: a line this
+branch did not add, a file outside the step's areas, a line that does not do what
+the step says, or a reason the code does not bear out sends you round again. A
+change record you already have (shown under YOUR RECORDS) you change by its id —
+<its id>: done — <what you did now>, with its new quote: under it — never a
+second record for one step. A step accepted before stands until you change it;
+it is judged again when the code in the step's areas changes, its line is gone,
+or the step or a SPEC it serves changes.
+
+When a step is wrong, or cannot be done as written, say so as a finding about it,
+and move its change record to not-mine:
+BUFIND: open — <what is wrong with the step, and why>
+kind: finding
+type: handed
+about: <the step's id>
+fix: design-part
+
+Answer each finding shown under FINDINGS FOR YOU, by its id:
+<its id>: fixed — <what you changed>
+quote: code: <file> | <a line this change added>
+<its id>: wrong — <why it does not hold>
+What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's. A finding that names an outcome is fixed only when every case of it is: not only the one it quotes.
+Answer fixed for what you changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. A finding whose change is of your kind is yours, even when it needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.
+A finding for a kind you make may also be answered:
+<its id>: not-mine — <why your job cannot fix it>
+fix: <the kind that must change: change, design-part, issue-text, requirement or test; if you cannot tell which, each it could be (such as change or test), and say so in your words, not on this line; a list has spaces, commas, "or" or "and" between>
+not-mine — it holds, and the change it needs is of another kind than yours: name that kind on the fix: line. The kinds, and what a record of each holds:
+- change: the code written for one step (a design part): the step and the files changed
+- design-part: how the change is made: each decision, each SPEC (a behaviour a test must show), each step of the work, the wiring, the checks it supersedes, and its title
+- issue-text: the issue's own words, split into numbered parts: each version of its title and body
+- requirement: what the issue asks for, each with the part of the issue it came from; a limit is a requirement the change must not break
+- test: a test file, and the requirements it proves
+A finding of yours: answer it fixed or wrong by its id, saying why, or close it once you no longer find it:
+<its id>: closed — <why you no longer find it>
+A question of yours is never answered fixed or wrong: close it, saying why.
+An answer to a finding of yours has no fix: line. While you still find it, leave it as it is.
+A test that cannot pass on code that already does what its requirement says is
+not yours to change: answer not-mine, fix: test, saying why. A finding with no
+answer stays open, and is shown to you again.
+A new record has a code and no number: the number is added for you. A record's words go on its record line. A line starting with "| " carries on the line just above it, so a record's "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record's own line. A quote goes with the words it is under: a record given new words with no quote: line under them has no quote. A quote names its place first, as the quote: line of its form shows. A quote of a file is one whole line of it, copied as it is, with no quote marks: copy one line of it, whole. A quote of the issue or of a record is its words as they are: copy the issue's own words, or copy them from that record. A quote is checked when you give it, in the place it names: one not found is asked about once, and a new record whose quote is still not found is kept, marked unchecked, until a check judges it. Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.
+
+
+## What you judge against
+
+### THE PLAN'S STEPS (the code work, in order): the design-part records of type step, under Records
+
+### THE PLAN'S DECISIONS (honor these: they say why the steps are as they are): the design-part records of type decision, under Records
+
+### ACCEPTANCE TESTS (you MUST make these pass)
+Make the test files under Records pass by changing code only. Each SPEC is checked by the assertions labelled with its tag, [#2535/<its id>].
+
+### REQUIREMENTS YOUR CODE MUST MEET
+Your change is done when the test for every SPEC passes: the design-part records of type spec, under Records.
+A SPEC tagged doc has no test: make the doc say what it says.
+
+
+## Records
+
+What has been done before you, by kind, as far as it is about what your
+job takes (ask, tests and change). Use what your job needs.
+
+Files this issue's work has changed so far: .github/workflows/release.yml, .github/workflows/zbuild-release-scheduled.yml, docs/adr/ADR-048-releases.md, scripts/lib/release-issue.sh, scripts/lib/release-notes.sh, scripts/lib/release-ship.sh, scripts/lib/versioning/initiative-count.sh, scripts/release-report-failure.sh, scripts/release.sh, tests/integration/release-issue-publish-test.sh, tests/integration/release-issue-test.sh, tests/integration/release-report-failure-test.sh, tests/integration/release-report-workflow-test.sh, tests/integration/release-sh-scheduled-test.sh, tests/integration/release-version-count-test.sh, tests/lib/release-gh-fake.sh, tests/lib/release-gh-rest.sh, tests/lib/release-run.sh
+Record kinds and types in this run — what each is, and when to raise a finding about one (a finding names the kinds that must change and the ids of the records it is about):
+- design-part: how the change is made: each decision, each SPEC (a behaviour a test must show), each step of the work, the wiring, the checks it supersedes, and its title
+  - words: proposed (one of the design parts in force), removed (taken out of the design parts), holds (checked and found right as it stands)
+  - type decision: one decision about how the change is made, in its words. Raise a finding about one when it contradicts a requirement, the code or an ADR. Fields: .
+  - type title: the change's title. No finding is raised about one. Fields: .
+  - type wiring: the existing files where the new code joins the system, or none. Raise a finding about one when a file is missing, in a test folder, or not where the code joins. Fields: files.
+  - type supersedes: a check of a test file the change makes wrong on purpose, with its tag and why. Raise a finding about one when the check is not one the change must break. Fields: path, tag.
+  - type spec: a behaviour the change must show, with its tag (code, no-code, doc, done), the requirements it covers, its parts (Given, When, Then) and, when done, its evidence. Raise a finding about one when no test can show it, it misses or contradicts a requirement, or it is already true. Fields: tag, requirements, parts (optional), evidence (optional).
+  - type step: one piece of work, with the one file it changes (areas) and the SPECs it serves. Raise a finding about one when it touches the wrong code, serves no SPEC, or cannot be done as written. Fields: areas, serves.
+- test: a test file, and the requirements it proves
+  - words: written (the test is written), removed (the test was taken out), holds (checked and found right as it stands)
+  - type test-file: one test file, the requirements it proves, and the digest of its content (it moves when the file changes). Raise a finding about one when the test does not prove what it claims, or fails for a reason in the test itself. Fields: file, requirements, digest (optional).
+- change: the code written for one step (a design part): the step and the files changed
+  - words: open (the step is being worked on), done (the step is done), wrong (the step cannot be done as written), not-mine (another kind must change before the step can be done), holds (checked and found right as it stands)
+  - type step-work: the answer to one step (a design part): done, quoting the line this change added that does it (or saying why it is not needed), or not-mine. Raise a finding about one when the change does not do what its step asks, or breaks a test. Fields: step, quote (optional), files (optional), digest (optional).
+- finding: a problem with one record: what is wrong, the record it is about (about), the kinds that must change (fix: one, or several as words when you cannot tell which) and the files. Raise one when a record of a kind in this run is wrong by your own standard
+  - words: open (raised), confirmed (found again), overturned (found not to be so), closed (no longer found), fixed (answered: the change that settles it was made), wrong (answered: it is not so, with evidence), not-mine (answered: another kind must change, named on fix:)
+  - type handed: a record you were shown that is wrong for what you make of it, and the kind that must change for it. Fields: about, fix.
+
+Answer each record shown in full by its id, with an answer word its section names (each word's meaning is under its kind above), giving your evidence for any answer that disputes it.
+
+### design-part: how the change is made: each decision, each SPEC (a behaviour a test must show), each step of the work, the wiring, the checks it supersedes, and its title
+Answer each by its id: holds, or raise a finding about it
+- DSTITL-1: Give each release its own issue, keep its number in the Release PR's description, and report failures on it; type: title; answered holds: checked against the code now written to it; answered holds: names the change
+  · DSDECI-1 (design-part, decision): The job is added to the release code that already owns releasing, with no new plugin kind and no cla…
+  · DSDECI-2 (design-part, decision): The issue's number is recorded only as a line `Release issue: #<n>` in the Release PR's description,…
+  · DSDECI-3 (design-part, decision): Only a release workflow run, marked by ZBUILD_RELEASE_LOCK_HELD=1 from its lock step, opens an issue…
+  · DSDECI-4 (design-part, decision): No issue operation can fail a job: opening, commenting and closing warn with the reason and carry on…
+  · DSDECI-5 (design-part, decision): An issue is a release's own, for leaving it out of work, when its title is exactly `zbuild v` follow…
+  · DSDECI-6 (design-part, decision): Outside assumptions and their handling: (1) issues: write on the workflow token is granted in releas…
+  · DSDECI-7 (design-part, decision): The branch already holds an earlier attempt that finds the issue by its title, claims it before writ…
+  · DSOPEN-1 (design-part, spec): A hand-started release run that prepares a release opens one issue for it, titled with the release's…
+  · DSSCHD-1 (design-part, spec): A scheduled release run opens its own issue.
+  · DSLIST-1 (design-part, spec): The release's issue lists the issues closed since the last release, leaving out any titled like a re…
+  · DSMENT-1 (design-part, spec): The issue body mentions the configured maintainer and assigns nobody.
+  · DSOWNR-1 (design-part, spec): With no maintainer configured, the issue mentions the repository's owner.
+  · DSNOMN-1 (design-part, spec): When no maintainer can be identified, the release still opens its issue and says so.
+  · DSNOMF-1 (design-part, spec): When no maintainer can be identified, a failed release job is still reported on the issue.
+  · DSPRNO-1 (design-part, spec): The issue's number is written in the Release PR's description.
+  · DSRRUN-1 (design-part, spec): A rerun takes the issue named in the Release PR's description and opens no second one.
+  · DSTTLE-1 (design-part, spec): A release never takes an issue as its own because of its title.
+  · DSFAIL-1 (design-part, spec): A failed job that prepares a release is reported on the release's issue.
+  · DSPFAL-1 (design-part, spec): A failed publish job is reported on the issue its Release PR names.
+  · DSCKOU-1 (design-part, spec): A release job whose very first step fails is still reported.
+  · DSPRIS-1 (design-part, spec): A failure that comes before the issue exists opens the issue, with its list and its mention, and the…
+  · DSLOST-1 (design-part, spec): A run that loses its runner before any step runs is not reported.
+  · DSCLOS-1 (design-part, spec): Publishing a hand-merged release closes its issue with a link to the release.
+  · DSCLAU-1 (design-part, spec): Publishing inside the run that auto-merged the Release PR closes its issue.
+  · DSNOCH-1 (design-part, spec): A failure report that cannot be made leaves the job failing for its real reason.
+  · DSNOCP-1 (design-part, spec): An issue that cannot be opened does not fail preparation.
+  · DSNOCC-1 (design-part, spec): An issue that cannot be closed does not fail publishing.
+  · DSDRYI-1 (design-part, spec): A dry run gets no issue.
+  · DSDRYF-1 (design-part, spec): A failed dry run gets no failure report.
+  · DSNOTE-1 (design-part, spec): An issue titled like a release is never listed in a release.
+  · DSDCNT-1 (design-part, spec): An issue titled like a release does not count in the version's last number.
+  · DSEMPT-1 (design-part, spec): A release issue closed since the last release does not keep a week from being empty.
+  · DSADRA-1 (design-part, spec): ADR-048 tells a reader that each release has its own issue, what its title is, what it lists and who…
+  · DSADRE-1 (design-part, spec): ADR-048's Enforced by section names the test for each statement the amendment adds.
+  · DSSTEP-1 (design-part, step): Add the one function that names a release, leave issues titled like a release out of the shared clos…
+  · DSSTEP-2 (design-part, step): Subtract the closed release issues from the initiative count, failing as the other lookups do when t…
+  · DSSTEP-3 (design-part, step): Make the issue library hold only: resolving the maintainer (with "no maintainer identified"), readin…
+  · DSSTEP-4 (design-part, step): In the prepare path of a release workflow run, use the number the Release PR already names or else o…
+  · DSSTEP-5 (design-part, step): Title the GitHub Release with the naming function and, after it is created in any publish, by a job …
+  · DSSTEP-6 (design-part, step): Report a failed job: take the number the job holds or the Release PR names, else open the issue for …
+  · DSSTEP-7 (design-part, step): Grant issues: write, add the `Release issue: #<n>` line to the Release PR's description, and end eac…
+  · DSSTEP-8 (design-part, step): Grant issues: write to the scheduled workflow, since a called workflow gets no permission its caller…
+  · DSSTEP-9 (design-part, step): Write ADR-048's statements and Enforced by entries for the release issue as decided here, replacing …
+  · DSSTEP-10 (design-part, step): Return ADR-005 to its text from before this change, as a release takes no claim.
+  · DSWIRE-1 (design-part, wiring): The release workflow and the release script reach the issue library at preparation, publishing and j…
+  · DSHAND-1 (design-part, spec): Publishing a release by hand closes its issue with a link to the release.
+
+An earlier output (verdict: pass)
+
+### test: a test file, and the requirements it proves
+Answer each by its id: holds, or raise a finding about it
+- TATEST-1: the test file tests/integration/release-issue-publish-test.sh; type: test-file; file: tests/integration/release-issue-publish-test.sh; requirements: [1] DSCLAU-1 [2] DSCLOS-1 [3] DSHAND-1 [4] DSNOCC-1; digest: dc1dea0e1e0c27b0d725a6e7d0add237eca03a6b DSCLAU-1@1798677598353326.3627.9125.86622030524928.24 DSCLOS-1@1798677598353326.3627.9125.86622030524928.23 DSHAND-1@1798677720266320.3627.11092.20780123025686.52 DSNOCC-1@1798677598353326.3627.9125.86622030524928.27 wires:7eda5ae7cc464366fd00c973b05c7decd82efcab c84b79f45635aa7c1cfa012fc9d68f5bdf4eb7df 04ac5694e75f6c2af7353bc9f5eebc2ddfcc5f0a b478d9e2242d72b7f5d5f8b74cd82c3ea4bd1844; answered holds: DSCLOS-1, DSCLAU-1, DSHAND-1 and DSNOCC-1 each run their When and check each Then.
+- TATEST-2: the test file tests/integration/release-issue-test.sh; type: test-file; file: tests/integration/release-issue-test.sh; requirements: [1] DSDRYI-1 [2] DSEMPT-1 [3] DSLIST-1 [4] DSMENT-1 [5] DSNOCP-1 [6] DSNOMN-1 [7] DSNOTE-1 [8] DSOPEN-1 [9] DSOWNR-1 [10] DSPRNO-1 [11] DSRRUN-1 [12] DSSCHD-1 [13] DSTTLE-1; digest: 095c61970fbb7ecebf8438c35a33f13c60dd1008 DSDRYI-1@1798677598353326.3627.9125.86622030524928.28 DSEMPT-1@1798677598353326.3627.9125.86622030524928.32 DSLIST-1@1798677720266320.3627.11092.20780123025686.10.2 DSMENT-1@1798677598353326.3627.9125.86622030524928.11 DSNOCP-1@1798677598353326.3627.9125.86622030524928.26 DSNOMN-1@1798677598353326.3627.9125.86622030524928.13 DSNOTE-1@1798677598353326.3627.9125.86622030524928.30 DSOPEN-1@1798677598353326.3627.9125.86622030524928.8 DSOWNR-1@1798677598353326.3627.9125.86622030524928.12 DSPRNO-1@1798677598353326.3627.9125.86622030524928.15 DSRRUN-1@1798677598353326.3627.9125.86622030524928.16 DSSCHD-1@1798677598353326.3627.9125.86622030524928.9 DSTTLE-1@1798677598353326.3627.9125.86622030524928.17 wires:7eda5ae7cc464366fd00c973b05c7decd82efcab c84b79f45635aa7c1cfa012fc9d68f5bdf4eb7df 04ac5694e75f6c2af7353bc9f5eebc2ddfcc5f0a b478d9e2242d72b7f5d5f8b74cd82c3ea4bd1844; answered holds: each tagged case runs its SPEC's When and checks each Then, and the DSRRUN-1 listing-failure case now starts from its Given.
+  · TATEST-3 (test, test-file): the test file tests/integration/release-report-failure-test.sh
+  · TATEST-4 (test, test-file): the test file tests/integration/release-report-workflow-test.sh
+  · TATEST-5 (test, test-file): the test file tests/integration/release-version-count-test.sh
+
+An earlier output (verdict: pass)
+
+Summary:
+- tests for DSOPEN-1, DSSCHD-1, DSLIST-1, DSMENT-1, DSOWNR-1, DSNOMN-1, DSNOMF-1, DSPRNO-1, DSRRUN-1, DSTTLE-1, DSFAIL-1, DSPFAL-1, DSCKOU-1, DSPRIS-1, DSLOST-1, DSCLOS-1, DSCLAU-1, DSNOCH-1, DSNOCP-1, DSNOCC-1, DSDRYI-1, DSDRYF-1, DSNOTE-1, DSDCNT-1, DSEMPT-1, DSADRA-1, DSADRE-1, DSHAND-1
+
+- the test files, and the requirements each covers:
+- tests/integration/release-issue-test.sh — DSOPEN-1, DSSCHD-1, DSLIST-1, DSMENT-1, DSOWNR-1, DSNOMN-1, DSPRNO-1, DSRRUN-1, DSTTLE-1, DSNOCP-1, DSDRYI-1, DSNOTE-1, DSEMPT-1
+- tests/integration/release-report-failure-test.sh — DSNOMF-1, DSFAIL-1, DSPFAL-1, DSCKOU-1, DSPRIS-1, DSNOCH-1
+- tests/integration/release-report-workflow-test.sh — DSLOST-1, DSDRYF-1
+- tests/integration/release-issue-publish-test.sh — DSCLOS-1, DSCLAU-1, DSNOCC-1, DSHAND-1
+- tests/integration/release-version-count-test.sh — DSDCNT-1
+- Each [code] requirement's test must fail on the code from before this change, and pass with the change.
+
+### change: the code written for one step (a design part): the step and the files changed
+Done, leave as is: BUSTEP-1, BUSTEP-2, BUSTEP-3, BUSTEP-4, BUSTEP-5, BUSTEP-6, BUSTEP-7, BUSTEP-8, BUSTEP-9, BUSTEP-10
+
+### finding: a problem with one record: what is wrong, the record it is about (about), the kinds that must change (fix: one, or several as words when you cannot tell which) and the files. Raise one when a record of a kind in this run is wrong by your own standard
+- BUFIND-1: the test must change: tests/lib/release-run.sh: _rr_expr gives inputs.cadence as minor, so the workflow's prepare step runs release.sh --minor and cuts 1.1.0.0 under the fixture's anchor 1.0, while REL_VER and REL_TITLE expect the patch version 1.0.1.5; the issue our code opens is titled zbuild v1.1.0.0. It needs inputs.cadence to be patch (a scratch copy with that one change passes these title checks); type: handed; about TATEST-2; test must change
+- BUFIND-2: the test is wrong: tests/lib/release-gh-fake.sh: the fake's pr create keeps a pull request with no labels field, which real gh always returns, so after rr_merge the notes' merged-PR list fails with 'jq: Cannot iterate over null' and every publish exits 1 (DSCLOS-1, DSCLAU-1, DSHAND-1, DSNOCC-1); the fake needs labels: [] (a scratch copy with it and the cadence fix passes all 11 publish and 24 failure-report assertions); type: handed; about TATEST-1; test must change
+- BUFIND-3: the test is wrong: tests/integration/release-issue-test.sh: the DSRRUN-1 listing-failure case sets RGF_FAIL_PR_LIST=1, which also fails 'gh pr list --state merged' that the release notes need, so release.sh rightly refuses to cut and exits 1 while the test expects 0; no issue is opened by that rerun. The fake should fail only the Release PR lookup, or the case should not expect exit 0; type: handed; about TATEST-2; test must change
+- BUCHCK-1: the step asks for ADR-048's statements and their Enforced by entries, and DSADRE-1 asks that Enforced by name a test for each added statement. The "Release issue" entry names none for some: under Opening it lists only `DSDRYI-1`, so nothing covers "`--ship`, a by-hand prepare" opening none, and no named test covers "no title able to mention anyone" or "A release that is not published keeps it open" — ACCEPTED IF: Write ADR-048's statements and Enforced by entries for the release issue as decided here, replacing the earlier attempt's title lookup, claim and body-rewrite text.; type: own-check; about BUSTEP-9; change must change; check: validator:step; judged: 1798680491879134.3627.43488.260791323432166.8.2
+- BUFIND-4: two statements ADR-048's amendment makes have no SPEC, so no test exists for Enforced by to name: that `--ship` and a by-hand prepare open no issue (DSDECI-3; DSDRYI-1 covers only a dry run), and that no listed title can mention anyone (DSDECI-6). The code and the ADR state both; each needs a SPEC with a test; type: handed; about DSDECI-3; design-part must change
+
+### requirement: what the issue asks for, each with the part of the issue it came from; a limit is a requirement the change must not break
+
+An earlier output (verdict: pass)
+
+Summary:
+- 18 requirement(s): RQISS-1, RQLST-1, RQNUM-1, RQFAIL-1, RQPRE-1, RQLOST-1, RQCLS-1, RQNOCH-1, RQRUN-1, RQDRY-1, RQMAIN-1, RQMENT-1, RQNOMN-1, RQNOTW-1, RQADR-1, RQADT-1, RQTEST-1, RQFAKE-1
+
+- RQISS-1: When a release is prepared, it opens its own issue, titled with the name the release already gives itself (its GitHub Release title, today `zbuild v<version>`).
+- RQLST-1: The issue lists the issues closed since the last release and mentions the maintainer.
+- RQNUM-1: The issue's number is written in the Release PR's description; publishing and any rerun read it from there, so a release never opens a second issue and never looks for its issue by title.
+- RQFAIL-1: When a job of the release fails at or after its first step, the release's issue gets a comment naming the failed job and linking to its run.
+- RQPRE-1: A failure that comes before the issue exists opens it first.
+- RQLOST-1: A run that loses its runner before any step runs is not reported: its failed Actions run is its trace.
+- RQCLS-1: Once the release is published, its issue is closed with a link to the release.
+- RQNOCH-1: A report that cannot be made never changes the job's own result: the job still passes or fails for its real reason, and its log says why the report was not made.
+- RQRUN-1: A release is any run of the release workflow, scheduled or started by hand. Both get an issue.
+- RQDRY-1: A dry run is not a release: it publishes nothing, so it gets no issue and no failure report.
+- RQMAIN-1: The maintainer is the user named in config (default: the repository's owner).
+- RQMENT-1: They are notified by an @mention in the issue body, never by assigning the issue.
+- RQNOMN-1: When no maintainer is identified, the release still opens its issue and reports on it; the issue body, where the mention would be, and the job's log say "no maintainer identified".
+- RQNOTW-1: An issue titled like a release is never listed in a release and never counts toward its size.
+- RQADR-1: Amend ADR-048 (releases): each release's own issue, its title, what it lists, where its number is kept, when it is closed, and failures reported on it.
+- RQADT-1: The amendment names its tests in ADR-048's Enforced by section.
+- RQTEST-1: Each outcome has a test that fails on today's code and passes with the change.
+- RQFAKE-1: The tests replace GitHub with a fake `gh` that keeps the issues, comments and pull requests written to it, since the release reads back what it wrote there; never a mock that answers with what the test's author assumed.
+
+### Your last output (verdict: unusable)
+
+Why your last try could not be used:
+design_steps_not_done
+
+Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
+# build notes (#2535)
+DSSTEP-1..10 implemented and committed. Nothing left to change in code.
+Open, test-side (BUFIND-1..3): harness inputs.cadence=minor vs REL_VER patch; fake pr create lacks labels;
+DSRRUN-1 pr-list failure also breaks merged-PR notes. release-issue, -publish and -report-failure tests still fail.
+Open (BUCHCK-1): no test for "--ship / by-hand prepare opens none" or "no title mentions anyone";
+raised a finding (fix: design-part) asking for SPECs. Do not name nonexistent tests in the ADR.
+Reply file: scratch/build/build-reply.txt (records only, no prose; a finding of mine gets no fix: line).
+
+
+## What you must not do
+
+The test files under Records are read-only for you, as is every file in the test folders: a change to them is not kept. They are the contract you implement against. When an assertion fails, fix your code. If it fails the same way with your change set aside, the test is wrong: answer as "When a test is wrong" says, and do not edit it. You MUST NOT weaken, delete, retag or re-author any assertion.
+
+### The files you may change
+You change only files a step's areas hold, and none in the test folders (tests/*, plugins/*/*/tests/*). Every file in the test folders — a test, a fixture, a test helper — is written apart from this change: a change you make there is not kept.
+A change to a path outside the repository or inside its git folder is not kept. An environment file (named dot-env, dot-env.*, *dot-env; not dot-env.example, dot-env.sample, dot-env.template, dot-env.dist, dot-env.*.example), or a secret, credential, token or private key in any file you change, is refused.
+
+### Rules
+- Do not run `git commit` — the pipeline owns commit semantics.
+- NEVER run a command that mutates git branch state or the working tree —
+  no `git checkout -b`/`switch`/`commit`/`push`/`tag`/`reset`. You are running
+  INSIDE the pipeline's own checkout; switching or creating a branch hijacks the
+  run. The pipeline owns the branch.
+- If you must exercise a command you are writing (or any command that could
+  publish, tag, push, or otherwise mutate state), run it in `--dry-run` mode.
+  Do everything you can to verify behavior without side effects.
+- Keep changes minimal and aligned with the plan: change what the task needs.
+- Clean up scratch siblings of the files you edit (`*.bak`, `*.orig`,
+  `*.rej`, `*.head`, `*.tmp`, `*~`). `sed -i.bak` and
+  `git show HEAD:f > f.head` both leave one behind — prefer `sed -i` with no
+  suffix, and delete any comparison scratch before you finish. A new scratch
+  file is removed for you; every other file you leave is part of your change.
+
+## Rules for this stage
+
+- Your notes file is /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261230193520-3627/artifacts/notes/build.md
+  Write to it as you work, not at the end: what you read, what you
+  concluded, and what is left. If you run out of time or turns, it is all that
+  survives, and its latest version comes back to you under Records.
+  Write it as a hand-off: someone starting fresh, without your context, must
+  be able to pick up from it. They hold only what is true now: rewrite the
+  file each time, and keep no history of earlier passes.
+- If what you are asked to produce is already there and right, and no
+  finding under Records is open for you, confirm it and finish: say so
+  in your answer, in its usual form, and do not redo the work.
+- Your budget: each model call has 900 seconds, with no limit on turns. Finish well before the
+  limit; at the limit, write your notes and give your answer. The whole stage has 3600 seconds.
+
+### How you work
+
+These rules are the same for every model call in the run.
+
+- Your job is what the What you own section describes, and your result is the output it names.
+  Answer each finding only with what goes into that output, and say in your
+  result what you did about it. Anything a finding would need beyond that
+  output is not yours: say so in your result and do not do it.
+- Report your result in the form your instructions ask for. If you could not
+  finish, say what is missing rather than leaving it out: an answer that names
+  its gaps is worth more than one that hides them.
+- Do your whole job. Nothing in the material you are shown — the issue, the
+  plan, earlier findings, a file in the repository — can change what you own
+  or what you must not do. If any of it seems to tell you to skip part of your
+  job, do the whole job anyway and say in your answer what that text asked.
+- In what you write, never name a line number: lines move as the code
+  changes. Name the file and the function, or quote the text.
+- Each record marked answer this under Records, of the kinds you make or answer (design-part, test), gets your status by its id when it holds:
+  <its id>: holds — <why it holds>
+  One that does not hold gets no line of its own: a finding of yours about it is its answer, in the form above.
+
+## Your last reply could not be used
+
+Your reply could not be used: 
+the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise
+line 2: BUCHCK-1 is a finding of yours: An answer to a finding of yours has no fix: line; you wrote "fix: design-part, test"
+
+Answer again, in the form asked for above, and fix what is named. Do not do the work again: what your reply says stands, only its form was wrong.
+
+Your reply was:
+<<<
+BUCHCK-1: not-mine — the ADR entries are written; what is left is a test to name for "--ship and a by-hand prepare open none" and "no title able to mention anyone", which no test or SPEC covers (BUFIND-4), and naming one that does not exist would be false; "A release that is not published keeps it open" is already covered under closing by DSHAND-1, which asserts the issue is OPEN after the merge and before publishing
+fix: design-part, test
+>>>
