@@ -36,12 +36,19 @@ zb_old_code_tree() {
         fi
     fi
     files+=("$@")
+    # Each file keeps the mode git holds for it: one ls-tree for them all.
+    local -A mode=()
+    if [[ "$from" != tree && ${#files[@]} -gt 0 ]]; then
+        while IFS= read -r -d '' f; do mode[${f#*$'\t'}]="${f%% *}"; done \
+            < <(git --literal-pathspecs -C "$repo" ls-tree -z HEAD -- "${files[@]}" 2>/dev/null)
+    fi
     for f in ${files[@]+"${files[@]}"}; do
         [[ -n "$f" && "$f" != "$leave" && "$f" != /* && "/$f/" != *"/../"* && -z "${_ZB_OCT_PUT[$f]:-}" ]] || continue
         [[ "$f" != */* ]] || mkdir -p "$dir/${f%/*}"
         if [[ "$from" != tree ]]; then
             if git -C "$repo" show "HEAD:$f" > "$dir/$f.zboct" 2>/dev/null; then
-                mv "$dir/$f.zboct" "$dir/$f"; chmod +x "$dir/$f" 2>/dev/null || true
+                mv "$dir/$f.zboct" "$dir/$f"
+                [[ "${mode[$f]:-}" != 100755 ]] || chmod +x "$dir/$f" 2>/dev/null || true
             else
                 rm -f "${dir:?}/${f:?}.zboct" "${dir:?}/${f:?}"; continue
             fi
