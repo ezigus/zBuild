@@ -124,7 +124,7 @@ zb_manifest_readers_v() {
 # but creates, answers (kinds it gives a status on), sees (kinds it only
 # reads; none on both lists) and states_itself (kinds it answers whose status
 # its own code states, #2800), each written [kind, kind], and stops_run (true or false; true only on a stage that
-# creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
+# creates records: findings about them stop the run, #2677 step 4) and checks_every_finding (true or false). Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
     local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _otype _oprim _sid _stop _kf _words _fields _t _f _qp _calls _cl; local -a _fs=()
@@ -174,16 +174,17 @@ zb_manifest_records_check() {
             [[ "$_l" =~ ^[[:space:]]*(#.*)?$ ]] && continue
             if [[ "$_l" =~ ^[[:space:]]{2}([a-z_]+): ]]; then
                 _k="${BASH_REMATCH[1]}"
-                if [[ "$_k" == stops_run ]]; then
-                    # #2677 step 4: findings about its records stop the run.
-                    [[ "$_l" =~ ^[[:space:]]{2}stops_run:[[:space:]]*(true|false)[[:space:]]*$ ]] && _stop="${BASH_REMATCH[1]}" \
-                        || { printf '%s: records: stops_run is true or false\n' "$_rel"; _bad=1; }
+                if [[ "$_k" == stops_run || "$_k" == checks_every_finding ]]; then
+                    # #2677 step 4: findings about its records stop the run. checks_every_finding:
+                    # its check judges every open finding of its own each round (ADR-068 §4).
+                    if [[ "$_l" =~ ^[[:space:]]{2}$_k:[[:space:]]*(true|false)[[:space:]]*$ ]]; then [[ "$_k" == stops_run ]] && _stop="${BASH_REMATCH[1]}"
+                    else printf '%s: records: %s is true or false\n' "$_rel" "$_k"; _bad=1; fi
                 elif [[ "$_k" == kinds || "$_k" == types ]]; then
                     :   # #2677 step 5: read below (zb_manifest_records_decl_v)
                 elif [[ "$_k" == reader ]]; then
                     :   # read below (zb_manifest_records_reader_v)
                 elif [[ "$_k" != creates && "$_k" != answers && "$_k" != sees && "$_k" != states_itself && "$_k" != answer_quotes ]]; then
-                    printf '%s: records: %s is not creates, answers, sees, states_itself, stops_run, kinds, types, reader or answer_quotes\n' "$_rel" "$_k"; _bad=1
+                    printf '%s: records: %s is not creates, answers, sees, states_itself, stops_run, checks_every_finding, kinds, types, reader or answer_quotes\n' "$_rel" "$_k"; _bad=1
                 elif [[ ! "$_l" =~ ^[[:space:]]{2}[a-z_]+:[[:space:]]*\[[^]]*\][[:space:]]*$ ]]; then
                     printf '%s: records: %s is written [kind, kind]\n' "$_rel" "$_k"; _bad=1
                 fi

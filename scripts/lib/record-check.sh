@@ -116,16 +116,17 @@ zb_rec_rules_check() {
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
-            | ($K | keys[] | select(IN("_doc", "description", "words", "initial", "states", "closed", "gone", "moves", "answers", "repoints", "raiser_owes", "fields", "every_type", "reported", "no_status", "the_change", "measured") | not) | "\($k): \(.) is not a key of the rules"),
+            | ($K | keys[] | select(IN("_doc", "description", "words", "initial", "states", "closed", "gone", "moves", "answers", "repoints", "to_author", "raiser_owes", "fields", "every_type", "reported", "no_status", "the_change", "measured") | not) | "\($k): \(.) is not a key of the rules"),
               # the_change (optional): true when its records are the change the branch commits: a stage that answers it answers at the commit (ADR-077 §5).
               (if ($K | has("the_change")) and ($K.the_change | type) != "boolean" then "\($k): the_change is true or false" else empty end),
               # reported (optional): the types of a finding that wait on no one (audit C1).
               # no_status (optional): the types of the kind no stage states a status on (ADR-077 §6).
               (if ($K | has("no_status")) and (($K.no_status | type) != "array" or any($K.no_status[]; type != "string")) then "\($k): no_status is a list of type names" else empty end),
               (if ($K | has("reported")) and (($K.reported | type) != "array" or any($K.reported[]; type != "string")) then "\($k): reported is a list of type names" else empty end),
-              # repoints (optional): the answer words that re-point a finding, never answer it (2026-12-14).
-              (if ($K | has("repoints")) then ($K.repoints | if type != "array" then "\($k): repoints is a list of answer words"
-                 else .[] as $w | select(($w | type) != "string" or (($K.answers // []) | index([$w]) == null)) | "\($k): repoints names \($w), not an answer" end) else empty end),
+              # repoints (optional): the answer words that re-point a finding, never answer it (2026-12-14); to_author
+              # (optional): those that, once the check that raised a finding closes it, leave it to the author of the issue (ADR-068 §4).
+              (("repoints", "to_author") as $ak | if ($K | has($ak)) then ($K[$ak] | if type != "array" then "\($k): \($ak) is a list of answer words"
+                 else .[] as $w | select(($w | type) != "string" or (($K.answers // []) | index([$w]) == null)) | "\($k): \($ak) names \($w), not an answer" end) else empty end),
               # raiser_owes (optional): the states in which a record waits on its raiser (audit D2/D3).
               (if ($K | has("raiser_owes")) then ($K.raiser_owes | if type != "array" then "\($k): raiser_owes is a list of states"
                  else .[] as $s | select(($s | type) != "string" or (($K.states // []) | index([$s]) == null)) | "\($k): raiser_owes names \($s), not a state" end) else empty end),

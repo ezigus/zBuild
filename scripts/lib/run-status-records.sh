@@ -84,10 +84,11 @@ rsc_records_v() {
         local -a _rsf=(${_rsc_rf[@]+"${_rsc_rf[@]}"})
         # Not worked out (no template to read): nothing is taken as done.
         local seen mk=""
-        _RSC_DONE=" "; _RSC_WAITS=""; _RSC_NOBODY=""
+        _RSC_DONE=" "; _RSC_WAITS=""; _RSC_NOBODY=""; _RSC_AUTHOR=" "
         zb_records_makers_run_v mk || mk=""
         (( ${#_rsf[@]} )) && zb_records_seen_run_v seen \
-            && { zb_rec_done_v _RSC_DONE _RSC_WAITS _RSC_NOBODY "$seen" "$mk" "${_rsf[@]}" 2>/dev/null || { _RSC_DONE=" "; _RSC_WAITS=""; _RSC_NOBODY=""; }; }
+            && { zb_rec_done_v _RSC_DONE _RSC_WAITS _RSC_NOBODY "$seen" "$mk" "${_rsf[@]}" 2>/dev/null \
+                && _RSC_AUTHOR="${_ZB_REC_TO_AUTHOR:- }" || { _RSC_DONE=" "; _RSC_WAITS=""; _RSC_NOBODY=""; }; }
         _RSC_DONE_SD="$sd"
     fi
     local id w mk="${ZBUILD_RECORDS_MAKERS:-}" hi=-1 fx="" ab="" ty=""
@@ -98,6 +99,11 @@ rsc_records_v() {
             _rsc_flag_author; fx=""; ab=""; ty=""
             id="${_RSC_REF//$'\u200b'/}"; keep=1
             [[ "$closed" == *" $_RSC_STATE "* || "$_RSC_DONE" == *" $id "* ]] && keep=0
+            # One its check closed after an answer its kind leaves to the issue's author
+            # is shown, flagged; it is no open item (ADR-068 §4).
+            if (( ! keep )) && [[ -z "${_RSC_IN_ITEMS:-}" && "${_RSC_AUTHOR:- }" == *" $id "* ]]; then
+                keep=1; l="${l/): /): **needs you: the issue does not ask for this** — }"
+            fi
             w=$'\n'"$_RSC_WAITS"
             if (( keep )) && [[ "$w" == *$'\n'"$id "* ]]; then
                 w="${w#*$'\n'"$id "}"; w="${w%%$'\n'*}"

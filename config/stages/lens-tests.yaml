@@ -49,6 +49,7 @@ results:
 # its check call is the validator that closes them.
 records:
   creates: [finding]
+  checks_every_finding: true
   answers: [change, test]
   sees: [issue-text, requirement, design-part]
   types:

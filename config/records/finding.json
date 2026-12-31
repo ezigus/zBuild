@@ -8,7 +8,8 @@
     "closed": "no longer found",
     "fixed": "answered: the change that settles it was made",
     "wrong": "answered: it is not so, with evidence",
-    "not-mine": "answered: another kind must change, named on fix:"
+    "not-mine": "answered: another kind must change, named on fix:",
+    "not-required": "answered: nothing the issue asks for needs it; once its check closes it, the author of the issue decides"
   },
   "initial": "open",
   "states": [
@@ -52,10 +53,14 @@
   "answers": [
     "fixed",
     "wrong",
-    "not-mine"
+    "not-mine",
+    "not-required"
   ],
   "repoints": [
     "not-mine"
+  ],
+  "to_author": [
+    "not-required"
   ],
   "fields": {
     "check": {
