@@ -22,6 +22,8 @@ if ! declare -F zbuild_engine_tmpdir >/dev/null 2>&1; then
     # shellcheck source=../../../../scripts/lib/helpers.sh
     source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../../scripts/lib/helpers.sh"
 fi
+# shellcheck source=../../../../scripts/lib/old-code-tree.sh
+declare -F zb_old_code_tree >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/old-code-tree.sh"
 
 # _ta_testfile_sums_v <var> <design_md> <repo> — "<file>\t<cksum|absent>" for
 # every test file holding a SPEC's tag (#2508: found by tag, never named by
@@ -98,20 +100,15 @@ _ta_before_run() {
     local wt rr=0
     zb_repo_tests_load "$repo" || rr=3
     wt="$(mktemp -d "$(zbuild_engine_tmpdir)/zb-ta-before.XXXXXX")" || return 0
-    if ! git -C "$repo" worktree add --detach "$wt" "$base" >/dev/null 2>&1; then
+    # The old code with every file the branch added or changed in the test
+    # folders on top, as they are now: a test sources helpers this try left as
+    # they were (#2830). This stage checks before it commits (ADR-078 §5).
+    if ! zb_old_code_tree "$repo" "$base" "$wt" tree "" "${changed[@]}"; then
         rm -rf "${wt:?}"; return 0
     fi
     local lines sid st v _nf _said
     local -a ran=() _mk=()
-    # Every file the branch added or changed in the test folders goes too: a
-    # test sources helpers this try left as they were (#2830).
-    local -a _bcp=(); local -A _cpd=()
-    zb_test_folder_branch_files_v _bcp "$repo"
-    for tf in "${changed[@]}" ${_bcp[@]+"${_bcp[@]}"}; do
-        [[ -z "${_cpd[$tf]:-}" && "$tf" != /* && "/$tf/" != *"/../"* && -f "$repo/$tf" ]] || continue
-        { [[ "$tf" != */* ]] || mkdir -p "$wt/${tf%/*}"; } && cp "$repo/$tf" "$wt/$tf" 2>/dev/null && _cpd[$tf]=1
-    done
-    for tf in "${changed[@]}"; do [[ -n "${_cpd[$tf]:-}" ]] && ran+=("$tf"); done
+    for tf in "${changed[@]}"; do [[ -n "${_ZB_OCT_PUT[$tf]:-}" ]] && ran+=("$tf"); done
     # What the run prints is read by nothing: it is not kept (ADR-004 §6).
     lines="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-lines.XXXXXX")" || ran=()
     if [[ ${#ran[@]} -gt 0 && "$rr" -eq 0 ]]; then
@@ -153,8 +150,7 @@ _ta_before_run() {
         (( ${#_TA_BEFORE_FINDINGS[@]} > _nf )) && _TA_BEFORE_OPEN+="$tf"$'\n'
     done
     rm -f "${lines:-}" "${lines:+$lines.rc}"
-    git -C "$repo" worktree remove --force "$wt" >/dev/null 2>&1 || true
-    rm -rf "${wt:?}" 2>/dev/null || true
+    zb_old_code_tree_remove "$repo" "$wt"
     return 0
 }
 
