@@ -1,0 +1,54 @@
+unit: FAIL tests/integration/release-issue-publish-test.sh
+tests/integration/release-issue-publish-test.sh: line 14: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261230193520-3627/scratch/test/zb-negctl.WRHp4y/tests/lib/release-gh-fake.sh: No such file or directory
+unit: FAIL tests/integration/release-issue-test.sh
+tests/integration/release-issue-test.sh: line 15: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261230193520-3627/scratch/test/zb-negctl.WRHp4y/tests/lib/release-gh-fake.sh: No such file or directory
+unit: FAIL tests/integration/release-report-failure-test.sh
+tests/integration/release-report-failure-test.sh: line 14: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261230193520-3627/scratch/test/zb-negctl.WRHp4y/tests/lib/release-gh-fake.sh: No such file or directory
+unit: FAIL tests/integration/release-version-count-test.sh
+
+[38;2;0;212;255m[1m  a release's last number counts the issues closed since A.B.0.0 (#2838)[0m
+[2m  ══════════════════════════════════════════[0m
+
+  [38;2;74;222;128m✓[0m [#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500
+  [38;2;74;222;128m✓[0m [#2838/DSNOLESS-1] the last number never gets smaller within 1.2
+  [38;2;74;222;128m✓[0m [#2838/DSCOUNT-2] with no release yet, every closed issue counts
+  [38;2;74;222;128m✓[0m [#2838/DSCFAIL-1] a failed count plans no version
+  [38;2;74;222;128m✓[0m [#2838/DSCFAIL-1] and shows GitHub's reason
+  [38;2;74;222;128m✓[0m [#2838/DSCFAIL-1] an incomplete count plans no version
+tests/integration/release-version-count-test.sh: line 123: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261230193520-3627/scratch/test/zb-negctl.WRHp4y/tests/lib/release-gh-fake.sh: No such file or directory
+unit: 0/4 passed
+passed	scripts/run-tests.sh	run
+failed	tests/integration/release-issue-publish-test.sh	tests/integration/release-issue-publish-test.sh	exited 1: tests/integration/release-issue-publish-test.sh: line 14: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261230193520-3627/scratch/test/zb-negctl.WRHp4y/tests/lib/release-gh-fake.sh: No such file or directory
+not-built	tests/integration/release-issue-publish-test.sh	[#2535/DSCLOS-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-publish-test.sh	[#2535/DSCLAU-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-publish-test.sh	[#2535/DSHAND-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1]	the file exited 1 before this ran
+failed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh	exited 1: tests/integration/release-issue-test.sh: line 15: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261230193520-3627/scratch/test/zb-negctl.WRHp4y/tests/lib/release-gh-fake.sh: No such file or directory
+not-built	tests/integration/release-issue-test.sh	[#2535/DSOPEN-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSSCHD-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSLIST-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSMENT-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSPRNO-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSTTLE-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSDRYI-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSNOTE-1]	the file exited 1 before this ran
+not-built	tests/integration/release-issue-test.sh	[#2535/DSEMPT-1]	the file exited 1 before this ran
+failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 1: tests/integration/release-report-failure-test.sh: line 14: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261230193520-3627/scratch/test/zb-negctl.WRHp4y/tests/lib/release-gh-fake.sh: No such file or directory
+not-built	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1]	the file exited 1 before this ran
+not-built	tests/integration/release-report-failure-test.sh	[#2535/DSPFAL-1]	the file exited 1 before this ran
+not-built	tests/integration/release-report-failure-test.sh	[#2535/DSCKOU-1]	the file exited 1 before this ran
+not-built	tests/integration/release-report-failure-test.sh	[#2535/DSPRIS-1]	the file exited 1 before this ran
+not-built	tests/integration/release-report-failure-test.sh	[#2535/DSNOMF-1]	the file exited 1 before this ran
+not-built	tests/integration/release-report-failure-test.sh	[#2535/DSNOCH-1]	the file exited 1 before this ran
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500
+passed	tests/integration/release-version-count-test.sh	[#2838/DSNOLESS-1] the last number never gets smaller within 1.2
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-2] with no release yet, every closed issue counts
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] a failed count plans no version
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] and shows GitHub's reason
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] an incomplete count plans no version
+failed	tests/integration/release-version-count-test.sh	tests/integration/release-version-count-test.sh	exited 1:   ✓ [#2838/DSNOLESS-1] the last number never gets smaller within 1.2 ⏎   ✓ [#2838/DSCOUNT-2] with no release yet, every closed issue counts ⏎   ✓ [#2838/DSCFAIL-1] a failed count plans no version ⏎   ✓ [#2838/DSCFAIL-1] and shows GitHub's reason ⏎   ✓ [#2838/DSCFAIL-1] an incomplete count plans no version ⏎ tests/integration/release-version-count-test.sh: line 123: /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261230193520-3627/scratch/test/zb-negctl.WRHp4y/tests/lib/release-gh-fake.sh: No such file or directory
+not-built	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1]	the file exited 1 before this ran
