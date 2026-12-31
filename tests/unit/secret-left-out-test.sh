@@ -15,6 +15,9 @@
 # SL6 [change] a push that saved but could not move the local branch to it is a
 #     failed save, and says why in git's words: the CI hand-off would read the
 #     state as not on origin
+# SL7 [guard] a file holding a secret is left out whatever the work repo's
+#     attributes say of it: the scan greps the tree, which binary attributes
+#     do not touch (a grep over the work tree would skip such a file)
 # SL4 [change] a refused file is never pushed, whatever its name: one whose
 #     name a line list cannot hold stops the push; one in decomposed Unicode is
 #     left out; and a push that fails names no file as left out
@@ -133,6 +136,15 @@ rm -f "$_LK"
 _r6="$(cat "$SD6.rc")"
 assert_eq "[SL6] a push that could not move the local branch is a failed save" "1|failed" "${_r6%|*}"
 assert_contains "[SL6] ...whose reason says so, in git's words" "${_r6##*|}" "could not be moved to it: "
+
+# ── SL7 ──────────────────────────────────────────────────────────────────────
+_I7="$(zb_test_issue)"; SD7="$TEST_TEMP_DIR/sl7"; mkdir -p "$SD7/artifacts"
+printf 'all good\n' > "$SD7/artifacts/ok.txt"; printf 'aws %s\n' "$AWS" > "$SD7/artifacts/leak.log"
+printf '*.log binary\n' > "$P/repo/.gitattributes"
+( cd "$P/repo" && _artifact_persist_snapshot "$SD7" "$_I7" "$P/repo" && _artifact_persist_push "$_I7" "$P/repo" ) > /dev/null 2>&1
+rm -f "$P/repo/.gitattributes"
+assert_eq "[SL7] a file the work repo marks binary is scanned: its secret is not pushed, the rest is" "no|yes" \
+    "$(git --git-dir="$TEST_TEMP_DIR/remote.git" cat-file -e "zbuild/state/issue-$_I7:artifacts/leak.log" 2>/dev/null && echo yes || echo no)|$(git --git-dir="$TEST_TEMP_DIR/remote.git" cat-file -e "zbuild/state/issue-$_I7:artifacts/ok.txt" 2>/dev/null && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results
