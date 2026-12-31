@@ -2,5 +2,5 @@
 7cb8ce60806be7377f509d4163e653ef5cd57a270f34a9172bba25a0003f2977  tests/integration/release-issue-publish-test.sh
 934f66930ae04f6a291a26db1ad3c6c070b2f91f406cced7fbfe7bddbbebd2f2  tests/integration/release-issue-test.sh
 cb6ff437fc91c96a360e81244f37960e8847ac1ca8918e14181885e780a0ad4b  tests/integration/release-report-failure-test.sh
-a64489151c9626c4b32d3c95aaae1f40ddcf4da89b251860d1980ff0db957580  tests/integration/release-report-workflow-test.sh
+6f9e52163fe8f796b2a9e483b62faeee1f536db271bf5c1780de957e7ea3257f  tests/integration/release-report-workflow-test.sh
 bb1c7d67c6fd44e3218bee739db1c282da0f86c1189811997a4f8061c5d048a7  tests/integration/release-version-count-test.sh

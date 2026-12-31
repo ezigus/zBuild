@@ -1,6 +1,6 @@
-## test-author — unusable
+## test-author — pass
 
-- 5 test file(s) hold its assertions (tests/integration/release-issue-publish-test.sh, tests/integration/release-issue-test.sh, tests/integration/release-report-failure-test.sh, tests/integration/release-report-workflow-test.sh, tests/integration/release-version-count-test.sh), 2 changed this try; 1 finding(s) about its assertions are open — the next try fixes them
+- tests for DSOPEN-1, DSSCHD-1, DSLIST-1, DSMENT-1, DSOWNR-1, DSNOMN-1, DSNOMF-1, DSPRNO-1, DSRRUN-1, DSTTLE-1, DSFAIL-1, DSPFAL-1, DSCKOU-1, DSPRIS-1, DSLOST-1, DSCLOS-1, DSCLAU-1, DSNOCH-1, DSNOCP-1, DSNOCC-1, DSDRYI-1, DSDRYF-1, DSNOTE-1, DSDCNT-1, DSEMPT-1, DSADRA-1, DSADRE-1, DSHAND-1
 
 - the test files, and the requirements each covers:
 - tests/integration/release-issue-test.sh — DSOPEN-1, DSSCHD-1, DSLIST-1, DSMENT-1, DSOWNR-1, DSNOMN-1, DSPRNO-1, DSRRUN-1, DSTTLE-1, DSNOCP-1, DSDRYI-1, DSNOTE-1, DSEMPT-1
