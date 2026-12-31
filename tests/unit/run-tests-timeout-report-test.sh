@@ -54,7 +54,8 @@ _run_unit_tier() {
     local f hangs=""
     for f in "$fix"/unit/*.sh; do grep -qs "$HUNG" "$f" && hangs="${f##*/}"; done
     if [[ -n "$hangs" ]]; then
-        zb_test_timer_fire_when "$HUNG" "test-file-$hangs" && [[ -z "$grace" ]] || zb_test_timer_fire_when "$_ZB_TEST_TIMER_DIR/grace.armed" grace
+        # The grace is fired only once the file's own limit was.
+        if zb_test_timer_fire_when "$HUNG" "test-file-$hangs" && [[ -n "$grace" ]]; then zb_test_timer_fire_when "$_ZB_TEST_TIMER_DIR/grace.armed" grace; fi
     fi
     wait_for_exit "$p" 1200 >/dev/null 2>&1 || true
     OUT="$(cat "$TEST_TEMP_DIR/rut.out" 2>/dev/null)"; RC="$(cat "$TEST_TEMP_DIR/rut.rc" 2>/dev/null)"
