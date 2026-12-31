@@ -45,11 +45,13 @@ _build_records_instructions_v() {
 ${px}STEP: done — <what you did>
 step: <the step's id>
 ${_bqs}
+work: <one piece of code you wrote for it> — serves <the step's id>
 
 ${px}STEP: done — not needed: <why, in terms the code shows: the file and what in it already does the step>
 step: <the step's id>
 
-The quote is a line this branch added, in a file in that step's areas, copied as
+Write only the pieces the step names (its work); a piece it does not name is
+not this change. The quote is a line this branch added, in a file in that step's areas, copied as
 it is. It is checked, and a check call reads the file around it: a line this
 branch did not add, a file outside the step's areas, a line that does not do what
 the step says, or a reason the code does not bear out sends you round again. A

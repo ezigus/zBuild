@@ -312,7 +312,11 @@ for _s in "${STAGES[@]}"; do
         for _f in $(jq -r '.fields // {} | to_entries[] | select(.value.type == "array") | .key' "$_rf" 2>/dev/null); do
             (( ++_n7 ))
             _of="$D7/$_s-$_k-$_f/$_s-output.json"; mkdir -p "${_of%/*}"
-            _id=""; ZBUILD_CURRENT_STAGE="$_s" zb_rec_new_v _id "$_of" "$_s" "$_k" "${_px}LIST" "a claim" "{\"$_f\": [\"XXREF-1\", \"XXREF-2:3\"]}" > /dev/null 2>&1
+            # A list of pieces (within) holds pieces, each serving ids its record holds (ADR-077 §2).
+            _fj="$(jq -c --arg f "$_f" '.fields as $fs | ($fs[$f].within // null) as $w
+                | if $w == null then {($f): ["XXREF-1", "XXREF-2:3"]}
+                  else {($f): ["add A — serves XXREF-1", "add B — serves XXREF-2"], ($w): (if $fs[$w].type == "array" then ["XXREF-1", "XXREF-2"] else "XXREF-1 XXREF-2" end)} end' "$_rf")"
+            _id=""; ZBUILD_CURRENT_STAGE="$_s" zb_rec_new_v _id "$_of" "$_s" "$_k" "${_px}LIST" "a claim" "$_fj" > /dev/null 2>&1
             _shown="$(zb_rec_render_prompt "$(zb_rec_message engine "$_s" "$_id" "" "$_of")" "$_of" 2>/dev/null)"
             # Its field as each view shows it: the record in reply form, and in
             # full under its kind, written back under a new code.
@@ -324,7 +328,7 @@ for _s in "${STAGES[@]}"; do
                 ZBUILD_ROUTE_CALL=main zb_rec_reply_ops_v _ops _rp "$D7/$_s-reply-output.json" "$_msg" "{\"by\":\"$_s\",\"prefix\":\"$_px\",\"creates\":[\"${_cr// /\",\"}\"]}" \
                     "${_px}BACK: ${INIT[$_k]:-open} — a claim"$'\n'"kind: $_k"$'\n'"$_v" > /dev/null 2>&1
                 _got="$(jq -c --arg f "$_f" '.[0].fields[$f] // null' <<< "$_ops" 2>/dev/null)"
-                [[ "$_got" == '["XXREF-1","XXREF-2:3"]' ]] || _bad7+="$_s $_k.$_f: shown \"${_v//$'\n'/ | }\", read back $_got"$'\n'
+                [[ "$_got" == "$(jq -c --arg f "$_f" '.[$f]' <<< "$_fj")" ]] || _bad7+="$_s $_k.$_f: shown \"${_v//$'\n'/ | }\", read back $_got"$'\n'
             done
         done
     done

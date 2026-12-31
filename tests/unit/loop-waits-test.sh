@@ -246,7 +246,7 @@ done
 # that record's latest change, as an answer is (ADR-077 §6 §7): design
 # rewording a step after build's change names it waits on build again.
 mkdir -p "$T/lw16/artifacts"; _a16="$T/lw16/artifacts"; _s16="" _c16=""
-zb_rec_new_v _s16 "$_a16/design-output.json" design design-part DSSTEP "read the flag once" '{"type": "step", "areas": ["core"], "serves": ["DSSPEC-1"]}' > /dev/null
+zb_rec_new_v _s16 "$_a16/design-output.json" design design-part DSSTEP "read the flag once" '{"type": "step", "areas": ["core"], "serves": ["DSSPEC-1"], "work": ["the change — serves DSSPEC-1"]}' > /dev/null
 zb_rec_new_v _c16 "$_a16/build-output.json" build change BUWORK "the change to core/x.sh" \
     "$(jq -cn --arg s "$_s16" '{files: ["core/x.sh"], step: $s}')" > /dev/null
 _w16() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw16" build; printf '%s' "$(_set "$_w")"; }

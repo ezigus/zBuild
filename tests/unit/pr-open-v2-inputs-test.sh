@@ -111,7 +111,7 @@ mkdir -p "$TEST_TEMP_DIR/elsewhere31/artifacts"
 # and a test run (test's own writer), under any name.
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
-ZBUILD_RUN_ID=spec31 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/elsewhere31/artifacts" $'DSTITL: proposed — INDEXED GOAL\ntype: title\n\nDSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: it runs\nparts: Then: it works\n\nDSSTEP: proposed — WRITE THE RESULT\ntype: step\nareas: a.sh\nserves: DSONE-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
+ZBUILD_RUN_ID=spec31 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/elsewhere31/artifacts" $'DSTITL: proposed — INDEXED GOAL\ntype: title\n\nDSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: it runs\nparts: Then: it works\n\nDSSTEP: proposed — WRITE THE RESULT\ntype: step\nareas: a.sh\nserves: DSONE-1\nwork: the change — serves DSONE-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 zb_test_test_run_output "$TEST_TEMP_DIR/elsewhere31/artifacts" pass 1 0 >/dev/null
 zb_test_stage_index "$_s31_dir/stage-inputs.json" "design_records=$TEST_TEMP_DIR/elsewhere31/artifacts/design-output.json" "test_results=$TEST_TEMP_DIR/elsewhere31/artifacts/test-output.json"
 _s14b_body="$TEST_TEMP_DIR/spec31-body.txt"

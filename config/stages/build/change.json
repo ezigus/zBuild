@@ -53,6 +53,11 @@
     "step": {
       "type": "string"
     },
+    "work": {
+      "type": "array",
+      "lines": true,
+      "within": "step"
+    },
     "files": {
       "type": "array"
     },

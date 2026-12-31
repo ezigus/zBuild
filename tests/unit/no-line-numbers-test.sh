@@ -131,7 +131,7 @@ _check "$(_md "$(_dec 'Read the guard at scripts/wire.sh:3 and keep it.')")"
 assert_contains "[L4] a line number in a decision is refused" "$V" "LINE_NUMBER scripts/wire.sh:3"
 assert_contains "[L4] ...saying to name the function or quote the text" "$FB" \
     "names a line number (scripts/wire.sh:3), and line numbers move as the change is made — name the file and the function, or quote the text: scripts/x.sh | run_guard()"
-_check "$(_md $'DSSTEP: proposed — verified at core/runner.sh:3442-3450\ntype: step\nareas: scripts/wire.sh\nserves: DSWORK-1')"
+_check "$(_md $'DSSTEP: proposed — verified at core/runner.sh:3442-3450\ntype: step\nareas: scripts/wire.sh\nserves: DSWORK-1\nwork: the change — serves DSWORK-1')"
 assert_contains "[L4] ...and so is one in a step" "$V" "LINE_NUMBER core/runner.sh:3442"
 _check "$(_md "$(_dec 'Keep scripts/wire.sh:"line two" as it is.')")"
 assert_eq "[L5] a quote is no line number" "" "$V"

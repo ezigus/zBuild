@@ -51,7 +51,7 @@ CR="$TEST_TEMP_DIR/check-repo"; mkdir -p "$CR/core"
 ( cd "$CR" && git init -q && git config user.email t@t && git config user.name t \
     && echo 'a() { :; }' > core/a.sh && git add -A && git commit -q -m seed ) >/dev/null 2>&1
 _SPECS=$'DSCLAI: proposed — only the actor\'s comments are read\ntype: spec\ntag: code\nrequirements: RQCLAI-1\nparts: When: a holder comment by another user is listed\nparts: Then: it is not read\n\nDSCLAI: proposed — the helper is shared\ntype: spec\ntag: no-code\nrequirements: RQCLAI-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
-_step() { printf '\n\nDSSTEP: proposed — %s\ntype: step\nareas: %s%s' "$1" "$2" "${3:+$'\n'serves: $3}"; }
+_step() { printf '\n\nDSSTEP: proposed — %s\ntype: step\nareas: %s%s' "$1" "$2" "${3:+$'\n'serves: $3}${3:+$'\n'work: the change — serves $3}"; }
 _draft() { zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$_SPECS$*"; }
 _viol() {   # <prefix> — the first violation starting with it
     local v
@@ -129,6 +129,8 @@ export ZBUILD_REPO_ROOT="$D" ZBUILD_EVENTS_JSONL="$ST/events.jsonl" ZBUILD_EVENT
 _design_stage_run_inner "$ST/scope-manifest.md" "$AD" >/dev/null 2>&1
 _dp="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/design-prompt.txt" 2>/dev/null)"
 assert_contains "[SV5] design's prompt asks for each step's SPECs" "$_dp" "serves: <the SPECs it does part of"
+assert_contains "[#2918] [SV5] ...and each piece of its work, one a line, naming the SPECs that piece serves" "$_dp" "work: <one piece of code it adds or changes> — serves <the SPECs that piece serves>"
+assert_contains "[#2918] [SV5] ...saying a piece none of them needs does not belong" "$_dp" "A piece that no SPEC it names needs does not belong in the plan"
 assert_contains "[SV12] design's prompt says a SPEC made in the same reply is named by its code" "$_dp" "one you make in this reply by its code (DSLOOP), since its number is added after"
 # SV8 (#2582 R6, ADR-068 §4): #1764 run 44910536811's step 7 rewrote DSADR-7's
 # four entries in its own words and lost one; build followed the step.

@@ -65,11 +65,13 @@ DSAMND: proposed — $STEP1
 type: step
 areas: $P/plugin.sh
 serves: DSCLAI-1
+work: the change — serves DSCLAI-1
 
 DSRELS: proposed — add the release helper beside it
 type: step
 areas: $P/
 serves: DSCLAI-1
+work: the change — serves DSCLAI-1
 
 DSWIRE: proposed — the claim plugin
 type: wiring

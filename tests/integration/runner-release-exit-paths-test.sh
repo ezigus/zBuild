@@ -322,14 +322,11 @@ assert_eq "[SPEC-6] blocking cleanup is bounded: the runner returns while the ho
 # #2287: the bound must stop the hook, not just stop waiting for it. Before,
 # the hook lived on after the run, finished its sleep ~2 min later, and wrote
 # into a state folder the run no longer owned. The kills are sent before the
-# runner returns; up to 1s covers the killed processes exiting on a loaded host.
+# runner returns; the test waits, with a limit, for the killed processes to exit.
 _hook_pid="$(head -n 1 "$CASE_DIR/hook.pid" 2>/dev/null || true)"
-if [[ -n "$_hook_pid" ]]; then
-    for _ in $(seq 1 10); do kill -0 "$_hook_pid" 2>/dev/null || break; sleep 0.1; done
-fi
 if [[ -z "$_hook_pid" ]]; then
     assert_fail "[SPEC-6] fixture: the blocking hook recorded its pid" "no $CASE_DIR/hook.pid"
-elif kill -0 "$_hook_pid" 2>/dev/null; then
+elif ! wait_for_gone "$_hook_pid"; then
     assert_fail "[SPEC-6] the blocked hook does not outlive the run" "pid $_hook_pid still alive after the runner returned"
     # Leave nothing behind for the rest of the suite: the hook first, so it
     # cannot carry on once its sleep ends, then the sleep it leaves orphaned.

@@ -122,7 +122,7 @@ source "$REPO_ROOT/scripts/lib/record-file.sh"
 export ZBUILD_RUN_ID=run-1
 _DTRY=0
 _design() { _DTRY=$((_DTRY + 1)); ZBUILD_STAGE_TRY=$_DTRY zb_test_design "$ART" "$1" > /dev/null; }
-_design $'DSCLAM: proposed — claim.sh reads plugin.sh\ntype: spec\ntag: code\nrequirements: RQCLAM-1\nparts: When: claim.sh runs\nparts: Then: it reads plugin.sh\n\nDSSTEP: proposed — source plugin.sh from claim.sh\ntype: step\nareas: claim.sh\nserves: DSCLAM-1\n\nDSKEEP: proposed — claim.sh sources plugin.sh\ntype: decision'
+_design $'DSCLAM: proposed — claim.sh reads plugin.sh\ntype: spec\ntag: code\nrequirements: RQCLAM-1\nparts: When: claim.sh runs\nparts: Then: it reads plugin.sh\n\nDSSTEP: proposed — source plugin.sh from claim.sh\ntype: step\nareas: claim.sh\nserves: DSCLAM-1\nwork: the change — serves DSCLAM-1\n\nDSKEEP: proposed — claim.sh sources plugin.sh\ntype: decision'
 printf 'draft\n' > "$ART/design-draft.md"
 
 # What a stage's dispatch composes: its Records, as the engine writes it.

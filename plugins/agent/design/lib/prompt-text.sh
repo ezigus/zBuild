@@ -111,9 +111,12 @@ ${_px}STEP: proposed — <what to do, in one sentence>
 type: step
 areas: <the one file it changes, by its path from the repository root>
 serves: <the SPECs it does part of: one already in your plan by its id (DSLOOP-1); one you make in this reply by its code (DSLOOP), since its number is added after>
+work: <one piece of code it adds or changes> — serves <the SPECs that piece serves>
+work: <the next piece, a line each>
 
 A step says where and how; it points to the SPECs it serves and does not
-restate what they require. An area is one file's path from the repository
+restate what they require. A piece that no SPEC it names needs does not belong
+in the plan: leave it out, or raise a finding asking whether it is wanted. An area is one file's path from the repository
 root: never a folder, a pattern, or anything around it. A step is code work
 only: it names no file in the test folders. No step's work is writing or
 changing a test: a test is not a design part. A step over more than one file is split into steps, one file

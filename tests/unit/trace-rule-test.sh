@@ -108,7 +108,7 @@ _t2() {   # <files> [state] [quote] [text] — build's answer, then its trace ch
     artifact_dir="$art" _build_trace_check "$1" "$TR" 2>/dev/null
     printf '%s\n' "${_BUILD_STEP_FINDINGS[@]+"${_BUILD_STEP_FINDINGS[@]}"}"
 }
-_t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas: plugins/tool/test/lib/acceptance-check.sh\nserves: DSEVNT-1\n\nDSADRA: proposed — amend the ADR\ntype: step\nareas: docs/adr/\nserves: DSEVNT-1'
+_t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas: plugins/tool/test/lib/acceptance-check.sh\nserves: DSEVNT-1\nwork: the change — serves DSEVNT-1\n\nDSADRA: proposed — amend the ADR\ntype: step\nareas: docs/adr/\nserves: DSEVNT-1\nwork: the change — serves DSEVNT-1'
 F=scripts/lib/acceptance-block.sh
 _r="$(_t2 $'plugins/tool/test/lib/acceptance-check.sh\nscripts/lib/acceptance-block.sh\ndocs/adr/ADR-069.md')"
 assert_contains "[T2] a file in no step's areas is a finding naming it" "$_r" "$F traces to no step of the plan"
@@ -119,10 +119,10 @@ assert_contains "[T2] ...nor one in backticks" "$(_t2 "$F" fixed "\`$F | [[ \$in
 assert_contains "[T2] ...nor a wrong answer" "$(_t2 "$F" wrong "$F | x" "fine")" "$F traces to no step of the plan"
 assert_eq "[T2] ...the finding names only the design step: no answer to a finding traces a file" "0" "$(grep -c 'answered fixed' <<< "$(_t2 "$F" fixed "$F | x")")"
 assert_eq "[T2] a file in the test folders is none (build may not change them)" "" "$(_t2 'tests/unit/x-test.sh')"
-_t2_steps $'\n\nDSDIRA: proposed — a\ntype: step\nareas: ./scripts/lib/\nserves: DSEVNT-1\n\nDSCONF: proposed — b\ntype: step\nareas: `config/x.json`\nserves: DSEVNT-1'
+_t2_steps $'\n\nDSDIRA: proposed — a\ntype: step\nareas: ./scripts/lib/\nserves: DSEVNT-1\nwork: the change — serves DSEVNT-1\n\nDSCONF: proposed — b\ntype: step\nareas: `config/x.json`\nserves: DSEVNT-1\nwork: the change — serves DSEVNT-1'
 assert_eq "[T2] an area written ./dir/ holds the files under it" "" "$(_t2 "$F")"
 assert_eq "[T2] ...one in backticks holds its file" "" "$(_t2 "config/x.json")"
-_t2_steps $'\n\nDSWHOL: proposed — a\ntype: step\nareas: .\nserves: DSEVNT-1'
+_t2_steps $'\n\nDSWHOL: proposed — a\ntype: step\nareas: .\nserves: DSEVNT-1\nwork: the change — serves DSEVNT-1'
 assert_eq "[T2] the area . is the whole repository" "" "$(_t2 "scripts/lib/x.sh")"
 _BUILD_STEP_DESC=(); _BUILD_STEP_AREAS=()
 assert_eq "[T2] a design with no steps is not checked" "" "$(_t2 "$F")"
@@ -131,7 +131,7 @@ assert_eq "[T2] a design with no steps is not checked" "" "$(_t2 "$F")"
 print_test_section "T10: the trace check reads what the step check read"
 # shellcheck source=../../plugins/agent/build/lib/steps.sh
 source "$REPO_ROOT/plugins/agent/build/lib/steps.sh" 2>/dev/null
-_t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas: plugins/tool/test/lib/acceptance-check.sh\nserves: DSEVNT-1'
+_t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas: plugins/tool/test/lib/acceptance-check.sh\nserves: DSEVNT-1\nwork: the change — serves DSEVNT-1'
 A10="$(mktemp -d "$TEST_TEMP_DIR/t10.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-output.json" "$A10/"
 # Build's finding that $F traces to no step, and its finding handing it to design.
 _u10="" _h10=""

@@ -76,6 +76,7 @@ DSSTEP: proposed — add the label
 type: step
 areas: core/pipeline/runner.sh
 serves: DSCLM-1
+work: the change — serves DSCLM-1
 
 DSWIRE: proposed — none
 type: wiring

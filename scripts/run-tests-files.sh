@@ -4,6 +4,21 @@
 # companion file for the 500-line cap (ADR-065), not a separate mechanism. It
 # uses run-tests.sh's variables and runs in its shell.
 
+# A wait a signal the runner traps cuts short reaps no job (ADR-012 §1): each wait
+# here goes on until what it waits for has ended. _rt_wait_one leaves the pid of
+# the job that ended in _RT_DONE, and is 1 when no job is left to wait for.
+_RT_DONE=""
+_rt_wait_one() {
+    local _rc
+    while :; do
+        _RT_DONE="" _rc=0
+        wait -n -p _RT_DONE 2>/dev/null || _rc=$?
+        [[ -n "${_RT_DONE:-}" ]] && return 0
+        (( _rc == 127 )) && return 1
+    done
+}
+_rt_wait_all() { until wait 2>/dev/null; do :; done; }
+
 # #2684 (ADR-065 §5): the order cache the harness learns from its own runs.
 # Named (ZBUILD_TEST_ORDER_CACHE) → that file, `off` → none; the repository's
 # own tests → the repository's cache; another test tree (a test's nested run)

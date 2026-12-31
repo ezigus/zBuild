@@ -22,7 +22,11 @@
 # TM9 [change] a limit runs on real time: a `sleep` first on PATH (a stand-in
 #             that moves a simulated clock) is never what times it
 # TM10 [change] a bounded wait a trapped signal cuts short goes on to its caller
+# TM11 [change] the armed mark appears whole: never there and empty, so a test that
+#     sees it reads what it holds, even when the limit is ended the moment after
 #             under set -u: the wait that is cut short names no process
+# TM14 [change] zb_timer_start marks its limit armed before it returns: the mark is
+#     there even when its waiter is stopped before it ever runs (a loaded host)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -152,8 +156,27 @@ bash "$TEST_TEMP_DIR/tm10.sh" 2> "$TEST_TEMP_DIR/tm10.err" & _p=$!
 wait_for_file "$_ZB_TEST_TIMER_DIR/tm10.armed"
 kill -TERM "$_p" 2>/dev/null
 wait_for_exit "$_p" 200 >/dev/null 2>&1
-assert_eq "[TM10] cut short by a trapped TERM, the wait returns to its caller" "handled|after|" \
-    "$([[ -e "$TEST_TEMP_DIR/tm10.handled" ]] && echo handled)|$(cat "$TEST_TEMP_DIR/tm10.out" 2>/dev/null)|$(cat "$TEST_TEMP_DIR/tm10.err")"
+# No error from the timer: bash's own note on the job the trap killed is no error of it.
+_e10="$(cat "$TEST_TEMP_DIR/tm10.err")"; [[ "$_e10" == *timeout-cmd.sh* ]] || _e10=""
+assert_eq "[TM10] cut short by a trapped TERM, the wait returns to its caller, with no error from the timer" "handled|after|" \
+    "$([[ -e "$TEST_TEMP_DIR/tm10.handled" ]] && echo handled)|$(cat "$TEST_TEMP_DIR/tm10.out" 2>/dev/null)|$_e10"
+
+# ── TM11 ─────────────────────────────────────────────────────────────────────
+# A pipe at the mark's place holds back any writer that opens the mark itself.
+_m11="$_ZB_TEST_TIMER_DIR/tm11.armed"; mkfifo "$_m11"
+zb_timer_wait 600 tm11 & _p11=$!
+_s11=""; for (( _i = 0; _i < 100; _i++ )); do [[ -f "$_m11" ]] && { _s11="whole|$(<"$_m11")"; break; }; sleep 0.05; done
+[[ -p "$_m11" ]] && cat "$_m11" > /dev/null
+zb_test_timer_fire tm11; wait_for_exit "$_p11" 200 >/dev/null 2>&1
+assert_eq "[TM11] the armed mark appears whole, holding its seconds" "whole|600" "${_s11%%|*}|${_s11##* }"
+
+# ── TM14 ─────────────────────────────────────────────────────────────────────
+_n14=0
+for (( _k = 0; _k < 20; _k++ )); do
+    _t14=""; zb_timer_start _t14 600 "tm14-$_k"; kill -KILL "$_t14" 2>/dev/null; wait "$_t14" 2>/dev/null
+    [[ -s "$_ZB_TEST_TIMER_DIR/tm14-$_k.armed" ]] && _n14=$(( _n14 + 1 ))
+done
+assert_eq "[TM14] the limit is marked armed when zb_timer_start returns, though its waiter never ran" "20" "$_n14"
 
 cleanup_test_env
 print_test_results

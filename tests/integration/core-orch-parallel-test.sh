@@ -217,9 +217,8 @@ else
 fi
 
 # Verify all tracked worker processes are actually dead
-sleep 0.3
 for _pid in "${_t6_pids[@]}"; do
-    if kill -0 "$_pid" 2>/dev/null; then
+    if ! wait_for_gone "$_pid"; then
         assert_fail "worker PID ${_pid} terminated after shutdown" "process still alive"
         kill -KILL "$_pid" 2>/dev/null || true
     else

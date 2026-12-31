@@ -18,6 +18,7 @@
     "parts": {"type": "array", "lines": true},
     "areas": {"type": "array"},
     "serves": {"type": "array"},
+    "work": {"type": "array", "lines": true, "within": "serves"},
     "files": {"type": "array"},
     "path": {"type": "string"}
   }

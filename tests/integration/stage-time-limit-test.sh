@@ -106,7 +106,7 @@ assert_eq "[S1] the limit, fired, stops the stage (not the test's bound, 124, no
 assert_eq "[S1] the dispatch does not report success" "yes" "$([[ $_rc -ne 0 ]] && echo yes || echo no)"
 _child="$(cat "$S/artifacts/child.pid" 2>/dev/null)"
 assert_eq "[S1] what the stage started is stopped too" "gone" \
-    "$([[ -n "$_child" ]] && kill -0 "$_child" 2>/dev/null && echo alive || echo gone)"
+    "$([[ -n "$_child" ]] && ! wait_for_gone "$_child" && echo alive || echo gone)"
 assert_eq "[S1] its outcome is timed_out" "timed_out" \
     "$(runner_read_stage_disposition "$S" "$P/manifest.yaml" slow "$_rc" 2>/dev/null)"
 assert_contains "[S1] the engine says so" "$(cat "$ZBUILD_EVENTS_JSONL")" '"stage.time_limit.reached"'

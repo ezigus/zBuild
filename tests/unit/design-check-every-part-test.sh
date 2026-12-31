@@ -72,11 +72,13 @@ DSBRDG: proposed — Create core/claim/claim.sh: thin wiring bridge that adds zb
 type: step
 areas: core/claim/claim.sh
 serves: DSCLAI-1
+work: the change — serves DSCLAI-1
 
 DSSHAP: proposed — Add core/claim/claim.sh to config/shape-change-paths.txt so future changes trigger the shape floor
 type: step
 areas: config/shape-change-paths.txt
 serves: DSCLAI-1
+work: the change — serves DSCLAI-1
 
 DSWIRE: proposed — the runner
 type: wiring

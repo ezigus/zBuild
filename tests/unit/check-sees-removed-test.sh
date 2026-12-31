@@ -63,11 +63,13 @@ DSBRDG: proposed — Add the claimed label in the claim plugin
 type: step
 areas: plugins/claim/plugin.sh
 serves: DSCLAI-1
+work: the change — serves DSCLAI-1
 
 DSTEST: proposed — Add a test that the claimed label is added by the claim plugin
 type: step
 areas: tests/unit/claim-test.sh
 serves: DSCLAI-1
+work: the change — serves DSCLAI-1
 
 DSWIRE: proposed — the runner
 type: wiring

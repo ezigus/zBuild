@@ -32,9 +32,9 @@ records:
         raise_when: "when no test can show it, it misses or contradicts a requirement, or it is already true"
         fields: [tag, requirements, parts?, evidence?]
       step:
-        description: "one piece of work, with the one file it changes (areas) and the SPECs it serves"
-        raise_when: "when it touches the wrong code, serves no SPEC, or cannot be done as written"
-        fields: [areas, serves]
+        description: "the work on the one file it changes (areas), for the SPECs it serves, each piece of work naming the SPECs it serves (work)"
+        raise_when: "when it touches the wrong code, serves no SPEC, holds a piece no SPEC it names needs, or cannot be done as written"
+        fields: [areas, serves, work!]
       wiring:
         description: "the existing files where the new code joins the system, or none"
         raise_when: "when a file is missing, in a test folder, or not where the code joins"

@@ -45,7 +45,7 @@ def notekeys: ["why", "accepted_if", "quote"];
 def hastext: (. // "") | explode | any(.[]; . as $c | ([$c] | implode | test("^[\\p{L}\\p{N}]$"))
   and ([4447, 4448, 12644, 65440] | index($c) | not) and (([$c] | implode | test("^\\p{Cf}$")) | not));
 def allfields: [$rules[].fields | keys[]] | unique;
-def linesfields: [$rules[].fields | to_entries[] | select(.value.lines == true) | .key] | unique; def lineitems: if test("^\\s*\\[1\\]\\s") then [splits("(^|\\s)\\[[0-9]+\\]\\s") | ws | select(. != "")] else [ws] end;   # a line, or its items as shown: [1] a [2] b
+def lineitems: if test("^\\s*\\[1\\]\\s") then [splits("(^|\\s)\\[[0-9]+\\]\\s") | ws | select(. != "")] else [ws] end;   # a line, or its items as shown: [1] a [2] b
 def strs: type == "array" and all(.[]; type == "string");
 # A kind whose records are about another record (about holds an id): a finding.
 def isfinding($K): ($K.fields.about.holds // null) == "id";
@@ -87,8 +87,8 @@ def fieldval($kn; $key; $v0):
     then [$own.records[] | . as $r | select($rules[$r.kind] != null and ($rules[$r.kind].states | index($r.state)) == null)
           | "SETUP the rules have no state \(.state) for a \(.kind) (\(.id)): put the state back in the rules, or the record in one of its states (zb_rec_check names each)"][0]
     else
-($own.records | map({key: .id, value: {kind, state, set: (.fields | keys), fields: rec_fields, words: rec_words, qw: rec_qwords}}) | from_entries) as $mine
-| ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
+($own.records | map({key: .id, value: {kind, state, set: (.fields | keys), fields: rec_fields, words: rec_words, qw: rec_qwords}}) | from_entries) as $mine | def linesfields($op): [(if $op.op == "new" then ($op.kindline.kind // $S.creates[0]) else ($mine[$op.id].kind // empty) end) as $kn | ($rules[$kn].fields // {}) | to_entries[] | select(.value.lines == true) | .key] | unique;
+  ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
 # CRLF is one line break; a bare carriage return, a vertical tab, a form feed
 # and the Unicode line breaks end a line too (one pass, then a plain split).
 | ($zbreply | explode as $c | [range(0; $c | length) as $i | $c[$i]
@@ -172,7 +172,7 @@ def fieldval($kn; $key; $v0):
     elif $isfield then
       .ops[.cur // 0] as $op
       | if .cur == null then .probs += ["line \($k): a field line under no record"] | .last = null
-        elif .given["\(.cur)|\($fkey)"] and (linesfields | index($fkey) | not) then .probs += ["line \($k): \($fkey) of \($op.id // $op.code) is given twice"] | .last = null
+        elif .given["\(.cur)|\($fkey)"] and (linesfields($op) | index($fkey) | not) then .probs += ["line \($k): \($fkey) of \($op.id // $op.code) is given twice"] | .last = null
         else .given["\(.cur)|\($fkey)"] = true
         | if $op.op == "new" then
             if $fkey == "kind" then .ops[.cur].kindline = {kind: ($fc.val | ws), line: $k} | .last = {at: "word", key: "kind"}
@@ -196,7 +196,7 @@ def fieldval($kn; $key; $v0):
           elif isfinding($rules[$mine[$op.id].kind]) and ($S.closes != true)
             then .probs += ["line \($k): \($fkey) of \($op.id) is a finding'"'"'s field: only your stage'"'"'s check changes it"] | .last = null
           # A lines field given again under the same move: one more item.
-          elif (linesfields | index($fkey)) != null and .lf["\(.cur)|\($fkey)"] != null then
+          elif (linesfields($op) | index($fkey)) != null and .lf["\(.cur)|\($fkey)"] != null then
             .lf["\(.cur)|\($fkey)"] as $j | .ops[$j].items += [$fc.val] | .last = {at: "item", i: $j}
           else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, items: [$fc.val], line: $k, ptext: ($op.note.text // null)}
                         + (if ($mine[$op.id].set | index($fkey)) == null then {fresh: true} elif $S.edits != true and ($mine[$op.id] | rec_anew($rules[$mine[$op.id].kind]; $fkey) | not) then {again: true} else {} end)]

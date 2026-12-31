@@ -308,7 +308,7 @@ assert_eq "[#1944/SPEC-1] P3: runner exits non-zero (not still running)" "1" "$p
 if [[ -f "$TERM_IGNORED_PID_FILE" ]]; then
     _ignore_pid="$(cat "$TERM_IGNORED_PID_FILE" 2>/dev/null || true)"
     if [[ "$_ignore_pid" =~ ^[0-9]+$ ]]; then
-        if kill -0 "$_ignore_pid" 2>/dev/null; then
+        if ! wait_for_gone "$_ignore_pid"; then
             assert_fail "[#1944/SPEC-1] P3: TERM-ignoring stage process is dead after TERM+10s" \
                 "PID $_ignore_pid is still alive"
         else

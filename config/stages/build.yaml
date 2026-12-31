@@ -43,9 +43,9 @@ records:
         calls: [check]
     change:
       step-work:
-        description: "the answer to one step (a design part): done, quoting the line this change added that does it (or saying why it is not needed), or not-mine"
+        description: "the answer to one step (a design part): done, quoting the line this change added that does it (or saying why it is not needed), each piece of code it wrote naming the step (work), or not-mine"
         raise_when: "when the change does not do what its step asks, or breaks a test"
-        fields: [step, quote?, files?, digest?]
+        fields: [step, work?, quote?, files?, digest?]
         quotes: [code.added]
 
 config:

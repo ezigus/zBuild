@@ -98,8 +98,7 @@ mkdir -p "$R/$P" "$R/core/claim"
 (
     cd "$R" && git init -q -b main && git config user.email t@zbuild && git config user.name t
     printf '%s\n' '_ccgl_plugin_dir="$(cd "${BASH_SOURCE[0]%/*}" && pwd)"' "$BASE_LINE" > "$P/plugin.sh"
-    git add -A && git commit -q -m base
-    git checkout -q -b zbuild/issue-1764
+    git add -A && git commit -q -m base && git checkout -q -b zbuild/issue-1764
     printf '%s\n' '_ccgl_plugin_dir="$(cd "${BASH_SOURCE[0]%/*}" && pwd)"' "$SRC_LINE" "$BASE_LINE" > "$P/plugin.sh"
     printf '%s\n' 'claim_take() {' '    gh issue edit "$1" --add-label zbuild:claimed' '}' > core/claim/claim.sh
     printf '%s\n' 'claim_release() {' '    gh issue edit "$1" --remove-label zbuild:claimed' '}' > "$P/release.sh"
@@ -118,11 +117,13 @@ DSAMND: proposed — $STEP1
 type: step
 areas: $P/plugin.sh
 serves: DSCLAI-1
+work: the change — serves DSCLAI-1
 
 DSRELS: proposed — add the release helper beside it
 type: step
 areas: $P/
 serves: DSCLAI-1
+work: the change — serves DSCLAI-1
 
 DSWIRE: proposed — the claim plugin
 type: wiring
@@ -139,8 +140,7 @@ MOCK_REPLY=""
 route_to_model_loop() {
     _ROUTE_LOOP_ITERATIONS=1; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"
     _ROUTE_LOOP_INPUT_TOKENS=1; _ROUTE_LOOP_OUTPUT_TOKENS=1
-    _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
-    printf '%s\n' "$MOCK_REPLY" > "$AD/build-reply.txt"
+    _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"; printf '%s\n' "$MOCK_REPLY" > "$AD/build-reply.txt"
     return 0
 }
 # The check call: each call's name and prompt are kept; it answers JUDGE_REPLY.
@@ -411,7 +411,7 @@ R9="$TEST_TEMP_DIR/r29"; mkdir -p "$R9/dir"
   printf 'a\n' > a.sh; printf 'b\n' > dir/b.sh; printf 'c\n' > dir/c.sh; printf 't\n' > top.sh; git add -A && git commit -q -m base ) >/dev/null 2>&1
 _d29() {   # <dir> <step areas…> — design's steps and build's change record for each; prints the records file
     local d="$1" r="" i=0 a; shift
-    for a in "$@"; do i=$((i + 1)); r+=$'\n\n'"DSST$i: proposed — step $i"$'\ntype: step\nareas: '"$a"$'\nserves: DSONE-1'; done
+    for a in "$@"; do i=$((i + 1)); r+=$'\n\n'"DSST$i: proposed — step $i"$'\ntype: step\nareas: '"$a"$'\nserves: DSONE-1\nwork: the change — serves DSONE-1'; done
     zb_test_design "$d" $'DSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: a\nparts: Then: b\n\nDSWIRE: proposed — w\ntype: wiring\nfiles: none'"$r" > "$d/design-path"
     i=0; for a in "$@"; do i=$((i + 1)); zb_rec_new_v _c "$d/build-output.json" build change "BUST$i" "step $i" '{"step":"DSST'"$i"'-1"}'; done
 }

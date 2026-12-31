@@ -16,6 +16,8 @@
 #                whole group has ended, with the leader's status
 # [#2903/SPEC-2] such a run that outlives the limit: 124, and the whole group
 #                is gone
+# [#2918/SPEC-G1] wait_for_gone: a process the test did not start, killed, is
+#                waited for until it is gone (0); one still running is 1 at the limit
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -127,6 +129,19 @@ for _bad in 0 "" x; do
     wait_for_exit "$_p" 200 0.05 || true
     assert_eq "[#2903/SPEC-4] wait_for_exit '$_bad' refuses at once, signalling nothing" "2" "$(cat "$_o" 2>/dev/null || echo killed)"
 done
+
+# ── [#2918/SPEC-G1] ──────────────────────────────────────────────────────────
+# Processes this shell did not start: each subshell leaves its sleep behind.
+( command -p sleep 600 & printf '%s' "$!" > "$TEST_TEMP_DIR/g1a" ); _g1a="$(<"$TEST_TEMP_DIR/g1a")"
+( command -p sleep 600 & printf '%s' "$!" > "$TEST_TEMP_DIR/g1b" ); _g1b="$(<"$TEST_TEMP_DIR/g1b")"
+kill -KILL "$_g1a" 2>/dev/null
+_r1=0; wait_for_gone "$_g1a" || _r1=$?
+_r2=0; wait_for_gone "$_g1b" 4 0.01 || _r2=$?
+kill -KILL "$_g1b" 2>/dev/null; wait_for_gone "$_g1b" >/dev/null 2>&1
+assert_eq "[#2918/SPEC-G1] a killed process not the test's own: waited for until gone; one still running: 1 at the limit" "0|1" "$_r1|$_r2"
+# 0 is the caller's own group, always there: refused at once, as wait_for_exit does.
+_r3=0; wait_for_gone 0 2 || _r3=$?; _r4=0; wait_for_gone "" 2 || _r4=$?
+assert_eq "[#2918/SPEC-G1] wait_for_gone given 0 or nothing refuses at once" "2|2" "$_r3|$_r4"
 
 cleanup_test_env
 print_test_results

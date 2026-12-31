@@ -107,7 +107,7 @@ _setup_fixture() {
     SUMMARY_JSON="$ARTIFACT_DIR/build-output.json"
     echo "scope: in_scope.txt" > "$SCOPE_MANIFEST"
     # The design build works from, as design writes it: a put-back edit is about its steps (audit D5/F22).
-    zb_test_design "$ARTIFACT_DIR" $'DSSCOP: proposed — in_scope.txt holds the change\ntype: spec\ntag: code\nrequirements: RQSCOP-1\nparts: When: build runs\nparts: Then: in_scope.txt changes\n\nDSSTEP: proposed — change in_scope.txt\ntype: step\nareas: in_scope.txt\nserves: DSSCOP-1' > /dev/null
+    zb_test_design "$ARTIFACT_DIR" $'DSSCOP: proposed — in_scope.txt holds the change\ntype: spec\ntag: code\nrequirements: RQSCOP-1\nparts: When: build runs\nparts: Then: in_scope.txt changes\n\nDSSTEP: proposed — change in_scope.txt\ntype: step\nareas: in_scope.txt\nserves: DSSCOP-1\nwork: the change — serves DSSCOP-1' > /dev/null
     cd "$REPO"
     : > "$ZBUILD_EVENTS_JSONL"
 }

@@ -41,6 +41,10 @@
 # SPEC-17b GUARD  the cap is demonstrated to bite at 8 and to miscount nothing (#1664)
 # SPEC-17c GUARD  ZBUILD_TEST_TIMING_FILE is wired in CI for unit+integration (ADR-012 §4)
 # SPEC-18 CHANGE  _waitn dead-code fallback removed; wait -n is unconditional (#1693)
+# SPEC-19 CHANGE  a pool wait a trapped signal cuts short goes on: every file runs
+#                 and is counted, under set -u, the signal itself real
+# SPEC-20 CHANGE  the tier's last wait, cut short so, still waits for every file
+# SPEC-21 CHANGE  a --files run's last wait, cut short so, still waits for every file
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -376,6 +380,33 @@ fi
 _waitn_count="$(grep -c '_waitn' <(cat "$RUN_TESTS" "${RUN_TESTS%/*}/run-tests-files.sh" "${RUN_TESTS%/*}/run-tests-tiers.sh") || true)"
 assert_eq "[SPEC-18] _waitn dead-code fallback removed from run-tests.sh (wait -n is unconditional)" \
   "0" "$_waitn_count"
+
+# ── SPEC-19 ──────────────────────────────────────────────────────────────────
+# The runner holds a trap that returns (set by BASH_ENV, as a caller's would be);
+# the first file signals it while the pool waits on that file.
+SIG_TESTS="$TEST_TEMP_DIR/sig-tests"; mkdir -p "$SIG_TESTS/unit"
+printf '[[ -n "${_RT_RUNNER:-}" ]] || export _RT_RUNNER=$$\ntrap : USR1\n' > "$TEST_TEMP_DIR/sig-env.sh"
+printf '#!/usr/bin/env bash\nkill -USR1 "$_RT_RUNNER"\nexit 0\n' > "$SIG_TESTS/unit/a-signal-test.sh"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$SIG_TESTS/unit/b-pass-test.sh"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$SIG_TESTS/unit/c-pass-test.sh"
+_run_tier unit ZBUILD_TESTS_DIR="$SIG_TESTS" ZBUILD_TEST_PARALLEL_JOBS=1 BASH_ENV="$TEST_TEMP_DIR/sig-env.sh"
+assert_eq "[SPEC-19] a pool wait cut short by a trapped signal: every file runs and is counted" \
+  "0|yes" "$_LAST_RC|$([[ "$_LAST_STDOUT$_LAST_STDERR" == *"3/3"* ]] && echo yes || echo no)"
+
+# ── SPEC-20 / SPEC-21 ────────────────────────────────────────────────────────
+# Room for every file: the pool never waits, only the last wait does. The first
+# file signals the runner, then marks itself done; the second runs on until it sees that.
+DRAIN="$TEST_TEMP_DIR/drain-tests"; mkdir -p "$DRAIN/unit"
+printf '#!/usr/bin/env bash\nkill -USR1 "$_RT_RUNNER"\n: > "%s/a.done"\nexit 0\n' "$TEST_TEMP_DIR" > "$DRAIN/unit/a-signal-test.sh"
+printf '#!/usr/bin/env bash\nfor _i in {1..400}; do [[ -e "%s/a.done" ]] && break; sleep 0.05; done\nexit 0\n' "$TEST_TEMP_DIR" > "$DRAIN/unit/b-after-test.sh"
+_run_tier unit ZBUILD_TESTS_DIR="$DRAIN" ZBUILD_TEST_PARALLEL_JOBS=4 BASH_ENV="$TEST_TEMP_DIR/sig-env.sh"
+assert_eq "[SPEC-20] the tier's last wait cut short by a trapped signal: every file runs and is counted" \
+  "0|yes" "$_LAST_RC|$([[ "$_LAST_STDOUT$_LAST_STDERR" == *"2/2"* ]] && echo yes || echo no)"
+mv -f "$TEST_TEMP_DIR/a.done" "$TEST_TEMP_DIR/a.done.20"
+_rc21=0; _o21="$(env ZBUILD_TESTS_DIR="$DRAIN" ZBUILD_PLUGINS_DIR="$EMPTY_DIR" ZBUILD_TEST_PARALLEL_JOBS=4 BASH_ENV="$TEST_TEMP_DIR/sig-env.sh" \
+    bash "$RUN_TESTS" --files "$DRAIN/unit/a-signal-test.sh" "$DRAIN/unit/b-after-test.sh" 2>&1)" || _rc21=$?
+assert_eq "[SPEC-21] a --files run's last wait cut short by a trapped signal: every file runs and is counted" \
+  "0|yes" "$_rc21|$([[ "$_o21" == *"2/2"* ]] && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results
