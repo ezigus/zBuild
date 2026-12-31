@@ -76,7 +76,7 @@ field design-part areas array
 field design-part serves array
 field design-part files array
 field design-part path string
-kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=fixed,wrong,not-mine
+kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=fixed,wrong,not-mine,not-required
 move finding open > confirmed
 move finding open,confirmed > overturned
 move finding open,confirmed,overturned > closed
@@ -155,7 +155,7 @@ _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | j
 # a requirement's source marked anew, given anew in rejudge (ADR-077 §8, #2660);
 # a change's every_type, unchecked: a quote not found keeps its record, marked (ADR-077 §9).
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,anew,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,description,every_type,fields,from,gone,holds,initial,measured,moves,repoints,reported,states,to,type,words _doc,answers,closed,every_type,fields,from,gone,initial,moves,states,the_change,to,type _doc,answers,closed,fields,from,gone,initial,lines,moves,no_status,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
+    "_doc,anew,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,description,every_type,fields,from,gone,holds,initial,measured,moves,repoints,reported,states,to,to_author,type,words _doc,answers,closed,every_type,fields,from,gone,initial,moves,states,the_change,to,type _doc,answers,closed,fields,from,gone,initial,lines,moves,no_status,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
@@ -191,6 +191,12 @@ assert_eq "[RL4] a finding's not-mine re-points it; fixed and wrong answer it" "
     "$(jq -r '.repoints | join(",")' "$_rules/finding.json")"
 _lintwith finding '.repoints = ["passed"]'
 assert_eq "[RL4] repoints naming a word that is no answer fails, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: repoints names passed, not an answer"* ]] && echo yes || echo no)"
+# ADR-068 §4: the answer words that, once the raiser's check closes the finding,
+# leave it to the issue's author are the kind file's (to_author), each an answer word.
+assert_eq "[RL4] a finding's not-required leaves it to the issue's author" "not-required" \
+    "$(jq -r '(.to_author // []) | join(",")' "$_rules/finding.json")"
+_lintwith finding '.to_author = ["passed"]'
+assert_eq "[RL4] to_author naming a word that is no answer fails, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: to_author names passed, not an answer"* ]] && echo yes || echo no)"
 # Audit D2/D3 (decided with the user 2026-12-14): the states in which a record
 # waits on its raiser are the kind file's (raiser_owes), each a state of it.
 assert_eq "[RL4] a requirement in rejudge waits on its raiser" "rejudge" "$(jq -r '.raiser_owes | join(",")' "$_rules/requirement.json")"

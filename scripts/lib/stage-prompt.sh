@@ -458,9 +458,12 @@ A finding for a kind you make may also be answered:
 $_fl
 not-mine — it holds, and the change it needs is of another kind than yours: name that kind on the fix: line. The kinds, and what a record of each holds:
 $_fd"
+    # not-required answers another's finding: never one of a stage's own checks (ADR-068 §4).
+    local _nrl="" _nrm=""; [[ "${4:-}" == own ]] || { _nrl=$'\n'"<its id>: not-required — <why nothing the issue asks for needs it>"
+        _nrm="; not-required — only to a finding drawn as one it may answer: it may hold, but no requirement and nothing the issue says asks for it: the check that raised it decides, and once it agrees, the issue's author does"; }
     _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
-<its id>: wrong — <why it does not hold>
-What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's. A finding that names an outcome is fixed only when every case of it is: not only the one it quotes.
+<its id>: wrong — <why it does not hold>${_nrl}
+What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's${_nrm}. A finding that names an outcome is fixed only when every case of it is: not only the one it quotes.
 Answer fixed for what you changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. A finding whose change is of your kind is yours, even when it needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.${other}
 ${_own}
 An answer to a finding of yours has no fix: line. While you still find it, leave it as it is."

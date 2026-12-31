@@ -34,7 +34,9 @@ as it was written (its quote was not found, or it did not say what would be
 accepted): confirm it only with a quote: line
 under the confirmed line, holding the whole line that shows it can happen;
 close it, as you overturn it, only with a quote: line under the closed line,
-holding the whole line that shows it cannot happen."
+holding the whole line that shows it cannot happen.
+A finding answered not-required: close it when no requirement and nothing the issue says asks for what it asks;
+confirm it when one does, naming that requirement, or quoting the issue's words that ask for it."
 }
 
 # zb_check_call_fail_v <var> <rc> — how a check call's take that did not land

@@ -130,11 +130,11 @@ def fieldval($kn; $key; $v0):
         elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
         elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
-          # An answer word on its own record (ADR-077 §5): holds is what its check states; a finding
-          # its writing call answers or closes (#2863), one it raised itself closed by it; never a question.
+          # An answer word on its own record (ADR-077 §5): holds is what its check states; a finding its writing call answers or closes (#2863), one it raised itself closed by it; never a question, nor not-required (ADR-068 §4).
           | if (($K.answers // []) | index($hdr.state)) != null and ($K.states | index($hdr.state)) == null then
               (if isfinding($K) and ($r.fields.type // "") == "question"
                  then bad("\($id) is a question of yours: it is never answered fixed or wrong; close it, saying why") | .ans[$id] = true
+               elif isfinding($K) and (($K.to_author // []) | index($hdr.state)) != null then bad("\($id) is a finding of yours: \($hdr.state) answers another'"'"'s finding") | .ans[$id] = true
                elif isfinding($K) and ($r | rec_handed($S.by))
                  then .ops += [{op: "move", id: $id, at: $r.state, to: rec_closeto, note: {text: "\($hdr.state) — \($hdr.text)"}, line: $k}]
                    | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
@@ -151,8 +151,8 @@ def fieldval($kn; $key; $v0):
               then bad("no move for \($id) from \($r.state) to \($hdr.state); \(movesfrom($K; $r.state))") | .ans[$id] = true
             else .ops += [{op: "move", id: $id, at: $r.state, to: $hdr.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
-        else $m.kinds[$id] as $kn | $rules[$kn] as $K
-          | if ($K.answers | index($hdr.state)) == null then bad($K.answers | answered($kn; $hdr.state)) | .ans[$id] = true
+        else $m.kinds[$id] as $kn | $rules[$kn] as $K | (if $m.nr[$id] then $K.answers else $K.answers - ($K.to_author // []) end) as $aw
+          | if ($aw | index($hdr.state)) == null then bad(($aw | answered($kn; $hdr.state)) + (if ($K.answers | index([$hdr.state])) != null then " (\($hdr.state) answers only a finding drawn as one it may answer)" else "" end)) | .ans[$id] = true
             else .ops += [{op: "answer", id: $id, kind: $kn, state: $hdr.state, seen: $m.seen[$id], of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end end
     elif $hdr != null then

@@ -138,7 +138,7 @@ rm -f "$_fx/config/stages/t.yaml" "$_fx/config/stages/t.yaml.bak"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" 'outputs:' "$_out" '    path: ${artifact_dir}/s-output.json   # its records' "$_typ"
 assert_eq "[M2] an unquoted path with a comment after it passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  makes: [finding]'
-assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates, answers, sees, states_itself, stops_run, kinds, types, reader or answer_quotes")"
+assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates, answers, sees, states_itself, stops_run, checks_every_finding, kinds, types, reader or answer_quotes")"
 _lintm 'id: s' 'records:' '  sees:' '    - finding'
 assert_eq "[M2] a list not written [a, b] fails, named" "1|yes" "$_rc|$(_has "$_o" "records: sees is written [kind, kind]")"
 

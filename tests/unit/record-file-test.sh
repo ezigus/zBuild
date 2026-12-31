@@ -230,7 +230,7 @@ assert_eq "[F5] the kinds list is no longer kept: refused as a note key" "1|yes"
     "$_rc|$(_yes grep -q "keeps only text, why, accepted_if, quote and fix" "$T/f5x.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 closed "not a word" 2> "$T/f5b.err"; _rc=$?
 assert_eq "[F5] a word the kind does not answer with is refused, naming its words" "1|yes" \
-    "$_rc|$(_yes grep -q 'a finding is answered fixed, wrong or not-mine, not closed' "$T/f5b.err")"
+    "$_rc|$(_yes grep -q 'a finding is answered fixed, wrong, not-mine or not-required, not closed' "$T/f5b.err")"
 _ch="$T/records-build-change.json"; zb_rec_new_v _id "$_ch" build change BUTRAP "release the lock in the trap"
 zb_rec_answer "$T/records-test-ch.json" test "$(zb_rec_message engine test "$_id" "" "$_ch")" "$_id" wrong "the trap is set late" 2> "$T/f5w.err"; _rc=$?
 assert_eq "[F5] a change is answered holds only: wrong is refused, sending its writer to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
@@ -407,7 +407,7 @@ jq -c '.records[0].state = "shut" | .records[1].kind = "thing" | .records[2].fie
         {"id": "BUTRAP-1", "kind": "change", "state": "wrong", "seen": "open", "of": "x", "after": "x", "text": "x", "by": "test"}]' "$F" > "$_k"
 zb_rec_check "$_k" > "$T/f7e.out" 2>&1; _rc=$?
 assert_eq "[F7] zb_rec_check names an unknown state, kind, field, an id at its counter and an answer word" "1|yes|yes|yes|yes|yes" \
-    "$_rc|$(_yes grep -q 'TELOCK-1: a finding has no state shut' "$T/f7e.out")|$(_yes grep -q 'unknown kind thing' "$T/f7e.out")|$(_yes grep -q 'a finding has no field colour' "$T/f7e.out")|$(_yes grep -q 'TELOCK-99: at or above its counter' "$T/f7e.out")|$(_yes grep -q 'an answer to BUSTEP-1: a finding is answered fixed, wrong or not-mine, not closed' "$T/f7e.out")"
+    "$_rc|$(_yes grep -q 'TELOCK-1: a finding has no state shut' "$T/f7e.out")|$(_yes grep -q 'unknown kind thing' "$T/f7e.out")|$(_yes grep -q 'a finding has no field colour' "$T/f7e.out")|$(_yes grep -q 'TELOCK-99: at or above its counter' "$T/f7e.out")|$(_yes grep -q 'an answer to BUSTEP-1: a finding is answered fixed, wrong, not-mine or not-required, not closed' "$T/f7e.out")"
 assert_eq "[F7] zb_rec_check names an answer to a change that is not holds" "yes" "$(_yes grep -q 'an answer to BUTRAP-1: a change is answered holds, not wrong: raise a finding' "$T/f7e.out")"
 jq -c '.records += [.records[0] | .id = "BULOCK-1"]' "$F" > "$_k"
 zb_rec_check "$_k" > "$T/f7f.out" 2>&1; _rc=$?

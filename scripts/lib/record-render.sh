@@ -238,7 +238,7 @@ zb_rec_render_sections_v() {
       def capids: (.[0:40] | join(", ")) + (if length > 40 then " (\(length - 40) more)" else "" end);
       def short: .text | word | cleanc | if length > 100 then .[0:100] + "…" else . end;
       def failtail: ((.fields | objects | .failure | strings) // "") | if . != "" then " — \(word | cleanc)" else "" end;
-      def fullline($am): . as $r | ($r | rec_quote) as $q
+      def fullline($am; $m): . as $r | ($r | rec_quote) as $q
         # Its state past the first, and why; its marks, with its words when this stage answered it (ADR-067 §2); words cut at 1000.
         | ($r | rec_was($by)) as $was
         | [(if $r.state == ($rules[$r.kind].initial // $r.state) then empty else "\($r.state | word | cleanc)\(($r.history // [])[-1] | (.why // .text // "") | if . != "" and . != $r.text then " — \(word | cleanc)" else "" end)" end),
@@ -257,12 +257,13 @@ zb_rec_render_sections_v() {
               | ($r.fields | objects | .[$k]) | select(. != null and . != false and . != "" and . != [])
               | "; \($k): \(if type == "array" then to_entries | map("[\(.key + 1)] \(.value | tostring)") | join(" ") else tostring end | word | cleanc)"] | join(""))
           + ([$r.fields | objects | .same_as | strings | "; same kind as \(word | cleanc): its fix covered the case, not the outcome — fix both for the outcome"] | join(""))
-          + ([($r.answers // []) | map(objects) | group_by(.by)[] | last
-              | "; answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""));
+          + ([($r.answers // []) | map(objects | select(.current != false)) | group_by(.by)[] | last
+              | "; answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""))
+          + (if ($r | toauthorok($m)) and $r.by != $by then "; may also be answered \($rules[$r.kind].to_author // [] | join(" or "))" else "" end);
       # A group holding another'"'"'s records is headed by its kind'"'"'s answer
       # words, from the kind'"'"'s rules (audit B: F9): any kind but a finding may
       # also be answered by a finding about it.
-      def answerline($k): ($rules[$k].answers // []) as $w
+      def answerline($k): (($rules[$k].answers // []) - ($rules[$k].to_author // [])) as $w
         | if ($w | length) == 0 then error("the kind \($k) has no answer words: its rules file must name them") else . end
         | "Answer each by its id: " + (if ($w | length) > 1 then ($w[:-1] | join(", ")) + " or " + $w[-1] else ($w | join("")) end)
           + (if $rules[$k].fields.about.holds == "id" then "" else ", or raise a finding about it" end);
@@ -284,11 +285,12 @@ zb_rec_render_sections_v() {
             | ($desc[$g] // "") as $dd
             | "### \($g): \($dd)"
               + (if ($sees | kindlist(1) | index([$g])) != null then "\nYou read these: give them no answer" elif any(($fu + $ix)[]; .by != $by) then "\n" + answerline($g) else "" end)
-              + ($fu | map("\n" + fullline($am)) | join(""))
+              + ($fu | map("\n" + fullline($am; $m)) | join(""))
               + ($ix | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
               # Its own closed records (audit F30): each list 40 at most, then how many more.
               # A judged-wrong reason is the one the move into that state gave, never words said again in it.
               + ([$gi[] | select(.how == "done") | .r.id] | if length > 0 then "\nDone, leave as is: " + capids else "" end)
+              + ([$gi[] | select(.how == "author") | .r.id] | if length > 0 then "\nLeft to the issue'"'"'s author (the issue does not ask for them), never raise again: " + capids else "" end)
               # A removed one with its words and why: never made again under a new id.
               + ([$gi[] | select(.how == "gone") | .r] | if length > 0 then "\nRemoved, never bring back:"
                   + (.[0:40] | map("\n  · \(.id) — \(.text | word | cleanc)\(.text as $t | ((.history // [])[-1] | .why // .text // "") | if . != "" and . != $t then " (removed: \(word | cleanc))" else "" end)") | join(""))

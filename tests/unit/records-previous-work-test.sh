@@ -322,7 +322,7 @@ assert_eq "[W18] a record past its first state, reworded by the move: its state,
 
 # ── W14 ──────────────────────────────────────────────────────────────────────
 assert_contains_lines "[W14] each kind's words, what each means, in its order (#2860: the finding's from its rules file)" "$_BU11" \
-    "$(printf -- '- finding: %s\n  - words: open (raised), confirmed (found again), overturned (found not to be so), closed (no longer found), fixed (answered: the change that settles it was made), wrong (answered: it is not so, with evidence), not-mine (answered: another kind must change, named on fix:)' "$(sed -n 's/^- finding: //p' <<< "$_BU11")")"
+    "$(printf -- '- finding: %s\n  - words: open (raised), confirmed (found again), overturned (found not to be so), closed (no longer found), fixed (answered: the change that settles it was made), wrong (answered: it is not so, with evidence), not-mine (answered: another kind must change, named on fix:), not-required (answered: nothing the issue asks for needs it; once its check closes it, the author of the issue decides)' "$(sed -n 's/^- finding: //p' <<< "$_BU11")")"
 
 # ── W12 ──────────────────────────────────────────────────────────────────────
 _J12="$(_ZB_SP_MARK_OWN=1; _pw build)"; _jo=""; _jf=""
