@@ -13,6 +13,9 @@
 #     tautology, never a pass because it crashed
 # OT3 [change] the three checks make no worktree of their own: each lays out
 #     the old code through the shared step
+# OT4 [change] the per-file check runs the same test with the production file
+#     put back: it passes there too, so putting the file back shows nothing
+#     (none), never a flip for want of the helper
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,6 +31,8 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-old-code-tree}" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../scripts/lib/acceptance-negctl.sh
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
+# shellcheck source=../../scripts/lib/acceptance-reachability.sh
+source "$REPO_ROOT/scripts/lib/acceptance-reachability.sh"
 declare -F zb_old_code_tree >/dev/null 2>&1 || source "$REPO_ROOT/scripts/lib/old-code-tree.sh" 2>/dev/null
 
 print_test_header "old-code tree — one shared step for every check (ADR-078 §5)"
@@ -92,6 +97,11 @@ zb_test_design "${DM%/*}" $'DSSPEC: proposed — the helper says ok\ntype: spec\
 OUT="$(acceptance_negctl_check "$DM" "$R2" 2>/dev/null)"
 assert_eq "[OT2] a test that passes on the old code once its helper is there is a tautology, not a pass" "NEGCTL FAIL DSSPEC-1 tautology" \
     "$(grep 'DSSPEC-1' <<< "$OUT")"
+
+# ── OT4 ──────────────────────────────────────────────────────────────────────
+OUT4="$(acceptance_reachability_check "$DM" "$R2" 2>/dev/null)"
+assert_eq "[OT4] the per-file check, the production file put back: the test still passes with its helper, so nothing flips" \
+    "REACHABILITY FAIL untested_change src/x.sh" "$(grep ' src/x.sh' <<< "$OUT4")"
 
 # ── OT3 ──────────────────────────────────────────────────────────────────────
 _own=""
