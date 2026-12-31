@@ -179,17 +179,22 @@ TESTFILES_D="$(printf 'SPEC-1: tests/unit/failing-test.sh\nSPEC-2: tests/unit/fa
 set +e; d_out="$(_build_guard_false_completion "$TESTFILES_D" "$REPO" 2>/dev/null)"; d_rc=$?; set -e
 assert_eq "[#2138] a SPEC-bound red testfile is reported" "tests/unit/failing-test.sh" "$d_out"
 assert_eq "[#2138] …and the guard exits 1" "1" "$d_rc"
-# Each slow file sleeps 1.5 s: past the 1 s stage bound, and no longer.
-# A green file slower than the stage bound is bounded by what the test stage
-# MEASURED (#2110), not killed at 60s and mistaken for red.
-cat > "$REPO/tests/unit/slow-green-test.sh" <<'EOF'
-#!/usr/bin/env bash
-sleep 1.5
-exit 0
-EOF
-chmod +x "$REPO/tests/unit/slow-green-test.sh"
-printf 'file 1600 %s/tests/unit/slow-green-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/timing.log"
-set +e; e_out="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_NEGCTL_TIMING_LOG="$TEST_TEMP_DIR/timing.log" _build_guard_false_completion "tests/unit/slow-green-test.sh" "$REPO" 2>/dev/null)"; e_rc=$?; set -e
+# A file slower than the stage bound is bounded by what the test stage
+# MEASURED (#2110), not killed at the stage's 60 s and mistaken for red. No file
+# is slow here: each waits until its limit (`build-check`) is armed and records
+# the seconds; a file measured at 100 s gets 3 × 100 (the ceiling is 900).
+TD="$TEST_TEMP_DIR/bfc-timers"; mkdir -p "$TD"
+# _bfc_file <name> <rc> — a test file that records its armed limit, then exits <rc>.
+_bfc_file() {
+    printf '#!/usr/bin/env bash\nfor _i in {1..400}; do [[ -e "%s/build-check.armed" ]] && break; sleep 0.05; done\ncat "%s/build-check.armed" > "%s/%s.seen"; rm -f "%s/build-check.armed"\nexit %s\n' \
+        "$TD" "$TD" "$TD" "$1" "$TD" "$2" > "$REPO/tests/unit/$1"
+    chmod +x "$REPO/tests/unit/$1"
+}
+_seen() { local a; a="$(cat "$TD/$1.seen" 2>/dev/null)"; printf '%s' "${a#* }"; }
+_bfc_file slow-green-test.sh 0
+printf 'file 100000 %s/tests/unit/slow-green-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/timing.log"
+set +e; e_out="$(_ZB_TEST_TIMER_DIR="$TD" ZBUILD_NEGCTL_TIMEOUT=60 ZBUILD_TEST_FILE_TIMEOUT=900 ZBUILD_NEGCTL_TIMING_LOG="$TEST_TEMP_DIR/timing.log" _build_guard_false_completion "tests/unit/slow-green-test.sh" "$REPO" 2>/dev/null)"; e_rc=$?; set -e
+assert_eq "[#2138] a measured file runs under 3 x its measurement, not the stage bound" "300" "$(_seen slow-green-test.sh)"
 assert_eq "[#2138] a slow green testfile is not reported red" "" "$e_out"
 assert_eq "[#2138] …and the guard exits 0" "0" "$e_rc"
 
@@ -200,39 +205,33 @@ assert_eq "[#2138] …and the guard exits 0" "0" "$e_rc"
 # 139 s file, and a red acceptance testfile went unreported. With no
 # measurement the bound is ZBUILD_TEST_FILE_TIMEOUT (480 s), not 60.
 print_test_section "#2142: unmeasured → the file-timeout ceiling; measured via the declared input"
-cat > "$REPO/tests/unit/slow-red-test.sh" <<'EOF'
-#!/usr/bin/env bash
-sleep 1.5
-exit 1
-EOF
-chmod +x "$REPO/tests/unit/slow-red-test.sh"
-set +e; f_out="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_TEST_FILE_TIMEOUT=10 ZBUILD_NEGCTL_TIMING_LOG="" _build_guard_false_completion "tests/unit/slow-red-test.sh" "$REPO" 2>/dev/null)"; f_rc=$?; set -e
+_bfc_file slow-red-test.sh 1
+set +e; f_out="$(_ZB_TEST_TIMER_DIR="$TD" ZBUILD_NEGCTL_TIMEOUT=60 ZBUILD_TEST_FILE_TIMEOUT=900 ZBUILD_NEGCTL_TIMING_LOG="" _build_guard_false_completion "tests/unit/slow-red-test.sh" "$REPO" 2>/dev/null)"; f_rc=$?; set -e
+assert_eq "[#2142] an unmeasured file runs under the file-timeout ceiling, not the stage bound" "900" "$(_seen slow-red-test.sh)"
 assert_eq "[#2142] an unmeasured slow red file is reported red" "tests/unit/slow-red-test.sh" "$f_out"
 assert_eq "[#2142] …and the guard exits 1" "1" "$f_rc"
 # The measurement reaches the probe through the DECLARED test_timing input
 # (ZBUILD_STAGE_INPUTS), as it reaches the gate — not an ambient env var.
 mkdir -p "$TEST_TEMP_DIR/t2/artifacts" "$TEST_TEMP_DIR/t3/artifacts"
-printf 'file 1600 %s/tests/unit/slow-red-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/t2/artifacts/test-timing.log"
+printf 'file 100000 %s/tests/unit/slow-red-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/t2/artifacts/test-timing.log"
 zb_test_stage_index "$TEST_TEMP_DIR/si-2142.json" "test_timing=$TEST_TEMP_DIR/t2/artifacts/test-timing.log"
-set +e; g_out="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_TEST_FILE_TIMEOUT=10 ZBUILD_NEGCTL_TIMING_LOG="" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/si-2142.json" _build_guard_false_completion "tests/unit/slow-red-test.sh" "$REPO" 2>/dev/null)"; g_rc=$?; set -e
+set +e; g_out="$(_ZB_TEST_TIMER_DIR="$TD" ZBUILD_NEGCTL_TIMEOUT=60 ZBUILD_TEST_FILE_TIMEOUT=900 ZBUILD_NEGCTL_TIMING_LOG="" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/si-2142.json" _build_guard_false_completion "tests/unit/slow-red-test.sh" "$REPO" 2>/dev/null)"; g_rc=$?; set -e
+assert_eq "[#2142] a file measured through the test_timing input runs under 3 x its measurement" "300" "$(_seen slow-red-test.sh)"
 assert_eq "[#2142] a measured slow red file (via test_timing input) is reported red" "tests/unit/slow-red-test.sh" "$g_out"
 # review on PR #2147: the case above passes on the floor alone. What the
 # measurement buys is a TIGHTER bound: a file measured at 1 s that now hangs
-# is killed at 3× its measurement, not held to the 10 s ceiling. Elapsed
-# time is the observable — only the declared-input path can make it short.
-cat > "$REPO/tests/unit/hang-test.sh" <<'EOF'
-#!/usr/bin/env bash
-sleep 30
-exit 1
-EOF
+# is killed at 3x its measurement, not held to the ceiling. The file records its
+# armed limit, then hangs; the limit is fired.
+printf '#!/usr/bin/env bash\na="$(cat "%s/dir")/build-check.armed"\nfor _i in {1..400}; do [[ -e "$a" ]] && break; sleep 0.05; done\ncp "$a" "%s/hang.seen"; : > "%s/hang.started"\nexec sleep 600\n' "$TD" "$TD" "$TD" > "$REPO/tests/unit/hang-test.sh"
 chmod +x "$REPO/tests/unit/hang-test.sh"
-printf 'file 1000 %s/tests/unit/hang-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/t3/artifacts/test-timing.log"
+printf 'file 100000 %s/tests/unit/hang-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/t3/artifacts/test-timing.log"
 zb_test_stage_index "$TEST_TEMP_DIR/si-2142b.json" "test_timing=$TEST_TEMP_DIR/t3/artifacts/test-timing.log"
-_t0=$SECONDS
-set +e; h_out="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_TEST_FILE_TIMEOUT=10 ZBUILD_NEGCTL_TIMING_LOG="" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/si-2142b.json" _build_guard_false_completion "tests/unit/hang-test.sh" "$REPO" 2>/dev/null)"; h_rc=$?; set -e
-_el=$(( SECONDS - _t0 ))
-if (( _el <= 6 )); then assert_pass "[#2142] a measured file that hangs is bounded by 3× its measurement, not the ceiling (${_el}s)"; else assert_fail "[#2142] a measured file that hangs is bounded by 3× its measurement, not the ceiling" "took ${_el}s (ceiling 10 s — the declared input was not read)"; fi
-assert_eq "[#2142] …and a kill at the bound is UNKNOWN, not red (rc 0, nothing reported)" "0|" "${h_rc}|${h_out}"
+# The test file runs in a scrubbed environment: it is told the timer folder.
+_h() { printf '%s' "$_ZB_TEST_TIMER_DIR" > "$TD/dir"; ZBUILD_NEGCTL_TIMEOUT=60 ZBUILD_TEST_FILE_TIMEOUT=900 ZBUILD_NEGCTL_TIMING_LOG="" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/si-2142b.json" _build_guard_false_completion "tests/unit/hang-test.sh" "$REPO" > "$TD/h.out" 2>/dev/null; }
+set +e; zb_test_run_firing "$TD/hang.started" build-check _h; h_rc=$?; set -e
+h_out="$(cat "$TD/h.out" 2>/dev/null)"
+assert_eq "[#2142] a measured file that hangs is bounded by 3x its measurement, not the ceiling" "300" "$(_seen hang)"
+assert_eq "[#2142] …and a kill at the bound is UNKNOWN, not red (rc 0, nothing reported; not 124/125 from the test)" "0|" "${h_rc}|${h_out}"
 assert_eq "[#2142] the probe leaves no ZBUILD_NEGCTL_TIMING_LOG behind in the caller's environment" "" "${ZBUILD_NEGCTL_TIMING_LOG:-}"
 # Declared inputs are retired (ADR-067 §1, amended 2026-10-12): build reads
 # test_timing from the index of every stage's latest output, undeclared.

@@ -21,11 +21,6 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-# Capture the real timeout command before setup_test_env may prepend a stub.
-_REAL_TIMEOUT=""
-if   command -v gtimeout >/dev/null 2>&1; then _REAL_TIMEOUT="$(command -v gtimeout)"
-elif command -v timeout  >/dev/null 2>&1; then _REAL_TIMEOUT="$(command -v timeout)"; fi
-
 print_test_header "run-tests.sh timeout reporting (#1613)"
 setup_test_env "run-tests-timeout-report"
 
@@ -33,33 +28,45 @@ EMPTY="$TEST_TEMP_DIR/empty"
 mkdir -p "$EMPTY"
 
 # ─── Fixture: one instant pass, one genuine failure, one file that hangs ─────
+# The hanging file marks when it hangs; its limit is then fired (ADR-012 §3).
+HUNG="$TEST_TEMP_DIR/hung"
 FIX="$TEST_TEMP_DIR/fix"
 mkdir -p "$FIX/unit"
 printf '#!/usr/bin/env bash\nexit 0\n'                                   > "$FIX/unit/a-ok-test.sh"
 printf '#!/usr/bin/env bash\necho "genuine assertion broke" >&2\nexit 1\n' > "$FIX/unit/b-broken-test.sh"
-printf '#!/usr/bin/env bash\necho "MARKER_BEFORE_HANG"\nsleep 30\n'      > "$FIX/unit/c-hang-test.sh"
+printf '#!/usr/bin/env bash\necho "MARKER_BEFORE_HANG"\n: > "%s"\nsleep 600\n' "$HUNG"      > "$FIX/unit/c-hang-test.sh"
 chmod +x "$FIX/unit"/*.sh
 
-# _run_unit_tier <timeout_s> — run the unit tier against the fixture with the
-# per-file bound forced low. Captures merged stdout+stderr into $OUT, rc into $RC.
+# _run_unit_tier <timeout_s> [fixture_dir] [grace] — run the unit tier against
+# the fixture with that per-file bound, in the background; a file that hangs
+# has its limit fired once it hangs (and its grace, when one is given), never
+# waited out. Merged stdout+stderr into $OUT, rc into $RC.
+_RUT_N=0
 _run_unit_tier() {
-    local bound="$1"
-    set +e
-    OUT="$(ZBUILD_TESTS_DIR="$FIX" \
-           ZBUILD_PLUGINS_DIR="$EMPTY" \
-           ZBUILD_MUTATION_DIR="$EMPTY" \
-           ZBUILD_TEST_FILE_TIMEOUT="$bound" \
-           ZBUILD_TEST_PARALLEL_JOBS=0 \
-           bash "$RUN_TESTS" --tier unit 2>&1)"
-    RC=$?
-    set -e
+    local bound="$1" fix="${2:-$FIX}" grace="${3:-}" p
+    export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-$(( ++_RUT_N ))"; mkdir -p "$_ZB_TEST_TIMER_DIR"
+    rm -f "$HUNG" "$TEST_TEMP_DIR/rut.out" "$TEST_TEMP_DIR/rut.rc"
+    local -a envs=(ZBUILD_TESTS_DIR="$fix" ZBUILD_PLUGINS_DIR="$EMPTY" ZBUILD_MUTATION_DIR="$EMPTY"
+        ZBUILD_TEST_FILE_TIMEOUT="$bound" ZBUILD_TEST_PARALLEL_JOBS=0)
+    [[ -z "$grace" ]] || envs+=(ZBUILD_TEST_KILL_GRACE="$grace")
+    ( rc=0; env "${envs[@]}" bash "$RUN_TESTS" --tier unit > "$TEST_TEMP_DIR/rut.out" 2>&1 || rc=$?
+      printf '%s' "$rc" > "$TEST_TEMP_DIR/rut.rc" ) & p=$!
+    local f hangs=""
+    for f in "$fix"/unit/*.sh; do grep -qs "$HUNG" "$f" && hangs="${f##*/}"; done
+    if [[ -n "$hangs" ]]; then
+        # The grace is fired only once the file's own limit was.
+        if zb_test_timer_fire_when "$HUNG" "test-file-$hangs" && [[ -n "$grace" ]]; then zb_test_timer_fire_when "$_ZB_TEST_TIMER_DIR/grace.armed" grace; fi
+    fi
+    wait_for_exit "$p" 1200 >/dev/null 2>&1 || true
+    OUT="$(cat "$TEST_TEMP_DIR/rut.out" 2>/dev/null)"; RC="$(cat "$TEST_TEMP_DIR/rut.rc" 2>/dev/null)"
+    unset _ZB_TEST_TIMER_DIR
 }
 
-_run_unit_tier 1
+_run_unit_tier 600
 
 # ─── SPEC-1: the bound-exceeded file is labelled TIMEOUT, naming the bound ───
 assert_eq "[SPEC-1] hung file reports TIMEOUT naming the bound, not FAIL" "1" \
-    "$(printf '%s\n' "$OUT" | grep -cE '^unit: TIMEOUT .*c-hang-test\.sh \(exceeded 1s, rc=[0-9]+\)$')"
+    "$(printf '%s\n' "$OUT" | grep -cE '^unit: TIMEOUT .*c-hang-test\.sh \(exceeded 600s, rc=[0-9]+\)$')"
 
 assert_eq "[SPEC-1] hung file does NOT report as an ordinary FAIL" "0" \
     "$(printf '%s\n' "$OUT" | grep -cE '^unit: FAIL .*c-hang-test\.sh$')"
@@ -100,7 +107,7 @@ assert_eq "[SPEC-4b] no timeouts → summary carries no timeout note" "1" \
 # `IFS=', '` + "${arr[*]}" join silently produced "(1 skipped,1 timed out)" —
 # ${arr[*]} joins on the FIRST character of IFS only. Neither single-note path
 # could expose it. Restore the hanging file and add a file that reports a skip.
-printf '#!/usr/bin/env bash\necho "MARKER_BEFORE_HANG"\nsleep 30\n' > "$FIX/unit/c-hang-test.sh"
+printf '#!/usr/bin/env bash\necho "MARKER_BEFORE_HANG"\n: > "%s"\nsleep 600\n' "$HUNG" > "$FIX/unit/c-hang-test.sh"
 cat > "$FIX/unit/d-skip-test.sh" <<'SKIPFIX'
 #!/usr/bin/env bash
 # Records a skip the way skip_on_platform does: one line in ZBUILD_TEST_SKIP_LOG.
@@ -108,7 +115,7 @@ cat > "$FIX/unit/d-skip-test.sh" <<'SKIPFIX'
 exit 0
 SKIPFIX
 chmod +x "$FIX/unit/c-hang-test.sh" "$FIX/unit/d-skip-test.sh"
-_run_unit_tier 1
+_run_unit_tier 600
 assert_eq "[SPEC-6] both notes render with a comma AND a space" "1" \
     "$(printf '%s\n' "$OUT" | grep -cE '^unit: [0-9]+/[0-9]+ passed \(1 skipped, 1 timed out\)$')"
 
@@ -117,46 +124,23 @@ assert_eq "[SPEC-6] the two notes are not run together without a space" "0" \
 
 # ─── RT-K-STRUCT: unconditional structural wiring check ──────────────────────
 # run-tests.sh must build _rt_tout through the shared helper WITH its kill grace,
-# so a SIGTERM-ignoring child is escalated to SIGKILL (#1752: the helper adds -k).
-# Runs without a timeout binary, which is why it is structural; RT-K below
-# proves the same wiring behaviourally.
-assert_eq "RT-K-STRUCT: run-tests.sh _rt_tout wires -k for SIGKILL escalation" "1" \
+# so a SIGTERM-ignoring child is escalated to SIGKILL; RT-K below proves the
+# same wiring behaviourally.
+assert_eq "RT-K-STRUCT: run-tests.sh _rt_tout wires the grace for SIGKILL escalation" "1" \
     "$(grep -cF '_acceptance_timeout_prefix "$_RT_FILE_TIMEOUT" "$_RT_KILL_GRACE"' "$RUN_TESTS")"
 
-# ─── RT-K: SIGTERM-ignoring file is escalated to SIGKILL via -k ───────────────
-# Proves the -k wiring in _rt_tout is load-bearing. Without -k, `timeout` hangs
-# indefinitely after sending SIGTERM to a TERM-ignoring child; with -k the
-# SIGKILL follows the grace → rc=137 → run-tests reports TIMEOUT with rc=137.
-# The bound and grace are pinned to 1s (not the defaults) so the whole case lands in
-# ~2s inside the 30s outer bound — a wide margin under CI CPU contention.
-# At baseline (no -k): outer bound fires → no rc=137 TIMEOUT line → grep=0 → FAIL.
-# At HEAD   (-k 1): SIGKILL at ~2s → rc=137 TIMEOUT line → grep=1 → PASS.
-if [[ -n "$_REAL_TIMEOUT" ]]; then
-    FIX_TRAP="$TEST_TEMP_DIR/fix-trap"
-    mkdir -p "$FIX_TRAP/unit"
-    cat > "$FIX_TRAP/unit/trap-sigterm-test.sh" <<'TRAPFIX'
-#!/usr/bin/env bash
-trap "" SIGTERM
-for _i in {1..60}; do sleep 1 || true; done
-TRAPFIX
-    chmod +x "$FIX_TRAP/unit/trap-sigterm-test.sh"
-    _trap_out=""
-    _trap_rc=0
-    set +e
-    _trap_out="$("$_REAL_TIMEOUT" 30 \
-        env ZBUILD_TESTS_DIR="$FIX_TRAP" \
-            ZBUILD_PLUGINS_DIR="$EMPTY" \
-            ZBUILD_TEST_FILE_TIMEOUT=1 \
-            ZBUILD_TEST_KILL_GRACE=1 \
-            ZBUILD_TEST_PARALLEL_JOBS=0 \
-            bash "$RUN_TESTS" --tier unit 2>&1)"
-    _trap_rc=$?
-    set -e
-    assert_eq "RT-K: SIGTERM-ignoring file escalated to SIGKILL via -k (rc=137 in TIMEOUT)" "1" \
-        "$(printf '%s\n' "$_trap_out" | grep -cE 'TIMEOUT .*trap-sigterm-test\.sh \(exceeded 1s, rc=137\)$')"
-else
-    assert_pass "RT-K: skipped — no real timeout binary on host"
-fi
+# ─── RT-K: SIGTERM-ignoring file is escalated to SIGKILL by the grace ────────
+# Proves the grace in _rt_tout is load-bearing: a file that ignores TERM is
+# killed once its grace is reached → rc=137 → run-tests reports TIMEOUT with
+# rc=137. Without the grace, the TERM alone leaves it running and the bounded
+# wait below gives up with no rc=137 line.
+FIX_TRAP="$TEST_TEMP_DIR/fix-trap"
+mkdir -p "$FIX_TRAP/unit"
+printf '#!/usr/bin/env bash\ntrap "" SIGTERM\n: > "%s"\nwhile :; do sleep 600 || true; done\n' "$HUNG" > "$FIX_TRAP/unit/trap-sigterm-test.sh"
+chmod +x "$FIX_TRAP/unit/trap-sigterm-test.sh"
+_run_unit_tier 600 "$FIX_TRAP" 600
+assert_eq "RT-K: SIGTERM-ignoring file escalated to SIGKILL by the grace (rc=137 in TIMEOUT)" "1" \
+    "$(printf '%s\n' "$OUT" | grep -cE 'TIMEOUT .*trap-sigterm-test\.sh \(exceeded 600s, rc=137\)$')"
 
 cleanup_test_env
 print_test_results

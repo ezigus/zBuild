@@ -129,6 +129,16 @@ _route_call_env() {
     return 0
 }
 
+# _route_fresh_call_env — the fresh-shell scrub, then _route_call_env: run in
+# the model's own process before it starts (_ZB_TOUT_PRE). The scrub ends on
+# stdin from /dev/null; the prompt already on stdin is put back.
+_route_fresh_call_env() {
+    local _in; exec {_in}<&0
+    _zbuild_make_fresh_shell
+    exec <&"$_in" {_in}<&-
+    _route_call_env
+}
+
 # _route_call_refused <call> <reason> <why> — the refusal, said and recorded.
 _route_call_refused() {
     error "router: refusing the model call '$1' of stage ${ZBUILD_CURRENT_STAGE:-<none>}: $3 (ADR-003 §3)"

@@ -29,7 +29,7 @@ STATE="$TEST_TEMP_DIR/state"; mkdir -p "$STATE"
 GH_LOG="$TEST_TEMP_DIR/gh.log"; GH_BODIES="$TEST_TEMP_DIR/bodies"; mkdir -p "$GH_BODIES"
 GH_MODE="$TEST_TEMP_DIR/gh.mode"; printf 'ok' > "$GH_MODE"
 GH_LIST="$TEST_TEMP_DIR/gh.list"; printf '[]' > "$GH_LIST"
-export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=5
+export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=600
 
 # Recording fake: one line per call, the stdin body (when `body=@-`) saved,
 # behaviour switched by a mode file so failure paths need no second stub.
@@ -179,24 +179,23 @@ fi
 
 
 # ─── SPEC-6: gh call is bounded by the watchdog ─────────────────────────────
-cat > "$TEST_TEMP_DIR/bin/gh" <<'MOCK'
+# The watchdog is the engine's timer, named `gh`: a hung gh is fired, never
+# waited out (ADR-012 §3).
+cat > "$TEST_TEMP_DIR/bin/gh" <<MOCK
 #!/usr/bin/env bash
-sleep 30
+printf 'x\n' >> "$TEST_TEMP_DIR/gh-started"
+exec sleep 600
 MOCK
 chmod +x "$TEST_TEMP_DIR/bin/gh"
 rm -f "$STATE/status-comment.json"
 _RSC_GIVEN_UP=0; _RSC_RECREATED=0     # SPEC-5 gave up for that "run"; fresh process semantics here
-export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=1
-t0=$(date +%s)
-rsc_upsert "$STATE" "testuser/testrepo" 90000042 "r-2131" "$BODY"; rc=$?
-t1=$(date +%s)
-assert_eq "[SPEC-6] hung gh → rc 0" "0" "$rc"
-if [[ $(( t1 - t0 )) -le 8 ]]; then
-    assert_pass "[SPEC-6] hung gh is killed by the watchdog ($(( t1 - t0 ))s)"
-else
-    assert_fail "[SPEC-6] hung gh is killed by the watchdog" "took $(( t1 - t0 ))s"
-fi
-assert_contains "[SPEC-6] timeout logged" "$(cat "$STATE/status-comment.log")" 'timeout'
+export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=600
+_s6() { local rc=0; rsc_upsert "$STATE" "testuser/testrepo" 90000042 "r-2131" "$BODY" || rc=$?; printf '%s' "$rc" > "$TEST_TEMP_DIR/s6.rc"; }
+# Two calls hang in turn (the comment list, then the create): each is fired.
+_frc=0; zb_test_run_firing "$TEST_TEMP_DIR/gh-started" gh,gh _s6 || _frc=$?
+assert_eq "[SPEC-6] hung gh → rc 0" "0" "$(cat "$TEST_TEMP_DIR/s6.rc" 2>/dev/null)"
+assert_eq "[SPEC-6] hung gh is killed by the watchdog (the fired limit ends it, not the test's bound)" "0" "$_frc"
+assert_contains "[SPEC-6] timeout logged" "$(cat "$STATE/status-comment.log")" "timeout after 600s"
 
 cleanup_test_env
 print_test_results

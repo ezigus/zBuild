@@ -102,7 +102,7 @@ DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-output.json"
 _design_at "$DM" $'DSSPEC: proposed — survives a TERM\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: survives a TERM\n\nDSSPEC: proposed — handler installed\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: handler installed\n\nDSSPEC: proposed — still fine\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: still fine\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
 print_test_section "S1–S3: a file that dies on a signal"
-OUT="$(ZBUILD_NEGCTL_TIMEOUT=60 acceptance_negctl_check "$DM" "$REPO" 2>/dev/null || true)"
+OUT="$(ZBUILD_NEGCTL_TIMEOUT=600 acceptance_negctl_check "$DM" "$REPO" 2>/dev/null || true)"
 assert_eq "[S1] a file that died on a signal at the merge-base, and passes now → a control" \
     "NEGCTL PASS DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT" || true)"
 assert_eq "[S2] a ✗ printed before the signal is still evidence → the control holds" \
@@ -116,20 +116,19 @@ else
 fi
 
 print_test_section "S4: the timer's own stop is still a timeout"
-if command -v gtimeout >/dev/null 2>&1 || command -v timeout >/dev/null 2>&1; then
-    REPO4="$(setup_git_temp_repo negctl-signal-repo4)"
-    zb_fixture_repo_tests "$REPO4"   # its test commands (ADR-078 §5)
-    ( cd "$REPO4" || exit 1; "$GIT" checkout -q -b feature; mkdir -p tests
-      printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
-      printf '#!/usr/bin/env bash\n# [DSSPEC-1] slow\nsleep 30\n' > tests/slow-test.sh
-      chmod +x tests/slow-test.sh impl.sh; "$GIT" add -A; "$GIT" commit -q -m slow )
-    _design "$REPO4" $'DSSPEC: proposed — slow\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: slow\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
-    OUT4="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_NEGCTL_KILL_GRACE=1 acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO4##*/}/design-output.json" "$REPO4" 2>/dev/null || true)"
-    assert_eq "[S4] a run the timer stops → NEGCTL ERROR interrupted:DSSPEC-1" \
-        "NEGCTL ERROR interrupted:DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT4" || true)"
-else
-    assert_pass "[S4] skipped — no timeout binary"
-fi
+# The slow test marks when it hangs; its limit is then fired (ADR-012 §3), at
+# the merge-base and on the new code.
+REPO4="$(setup_git_temp_repo negctl-signal-repo4)"; HUNG4="$TEST_TEMP_DIR/hung4"
+zb_fixture_repo_tests "$REPO4"   # its test commands (ADR-078 §5)
+( cd "$REPO4" || exit 1; "$GIT" checkout -q -b feature; mkdir -p tests
+  printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
+  printf '#!/usr/bin/env bash\n# [DSSPEC-1] slow\n: > %q\nsleep 600\n' "$HUNG4" > tests/slow-test.sh
+  chmod +x tests/slow-test.sh impl.sh; "$GIT" add -A; "$GIT" commit -q -m slow )
+_design "$REPO4" $'DSSPEC: proposed — slow\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: slow\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+OUT4="$(ZBUILD_NEGCTL_TIMEOUT=600 ZBUILD_NEGCTL_KILL_GRACE=600 zb_test_run_firing "$HUNG4" acceptance,acceptance \
+    acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO4##*/}/design-output.json" "$REPO4" 2>/dev/null || true)"
+assert_eq "[S4] a run the timer stops → NEGCTL ERROR interrupted:DSSPEC-1" \
+    "NEGCTL ERROR interrupted:DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT4" || true)"
 
 cleanup_test_env
 print_test_results

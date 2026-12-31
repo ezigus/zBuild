@@ -31,8 +31,9 @@
 #     <state_dir>/fail-<m>      present: a comment call of method <m> (post, patch,
 #                               delete, get) fails
 #     <state_dir>/fail-remove   present: `issue edit --remove-label` fails
-#     <state_dir>/hang          present: every call blocks until <state_dir>/go
-#                               appears (bounded, so no stand-in outlives a test)
+#     <state_dir>/hang          present: every call writes <state_dir>/hung and
+#                               blocks until <state_dir>/go appears (bounded, so
+#                               no stand-in outlives a test)
 #     <state_dir>/add-then-fail present: `issue edit --add-label` applies the label,
 #                               then fails (a reply lost after GitHub acted)
 
@@ -44,6 +45,7 @@ claim_gh_mock_install() {
     cat >> "$TEST_TEMP_DIR/bin/gh" <<'FAKE'
 printf '%s\n' "$*" >> "$s/log"
 if [[ -e "$s/hang" ]]; then
+    : > "$s/hung"
     for _ in $(seq 1 300); do [[ -e "$s/go" ]] && break; sleep 0.05; done
 fi
 _now() { local t="2026-01-01T00:00:00Z"; [[ -s "$s/now" ]] && t="$(cat "$s/now")"; printf '%s' "$t"; }

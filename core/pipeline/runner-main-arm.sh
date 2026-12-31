@@ -64,7 +64,8 @@ _runner_main_arm() {
     fi
 
     # ── ADR-021 §5 (#1944): arm the run-level watchdog ─────────────────────
-    # The watchdog is a background subshell that sleeps for the resolved limit,
+    # The watchdog is a background subshell that waits out the resolved limit
+    # on the engine's one timer (zb_timer_wait, named `run`; ADR-012 §3),
     # then writes `timed_out` to the abort sentinel and sends SIGTERM to the
     # runner and every process the runner started. The EXIT trap kills the
     # watchdog on clean exit.
@@ -91,7 +92,7 @@ _runner_main_arm() {
         exec {_RUNNER_ERR_FD}>&- || true
         _wdg_lim="${_RUNNER_MAX_RUN_S}"
         _wdg_runner_pid="${_RUNNER_SELF_PID}"
-        sleep "$_wdg_lim" || exit 0
+        zb_timer_wait "$_wdg_lim" run || exit 0
         # Arm the sentinel BEFORE signalling so first-wins preserves timed_out.
         _zbuild_arm_abort_sentinel timed_out 2>/dev/null || true
         _wdg_self="${BASHPID}"
@@ -117,7 +118,7 @@ _runner_main_arm() {
         else
             kill -TERM -- "-${_wdg_runner_pid}" 2>/dev/null || true
         fi
-        sleep 10 || exit 0
+        zb_timer_wait 10 grace || exit 0
         # KILL escalation: only what the runner started (not the runner
         # itself), so the runner's deferred SIGTERM trap fires after the stage
         # is killed and the runner exits cleanly with rc=1, not rc=137 — a KILL

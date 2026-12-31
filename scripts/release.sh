@@ -49,6 +49,8 @@ source "$RELEASE_SCRIPT_DIR/lib/release-tarball.sh"
 source "$RELEASE_SCRIPT_DIR/lib/doc-publish.sh"
 # shellcheck source=lib/release-lock.sh
 source "$RELEASE_SCRIPT_DIR/lib/release-lock.sh"
+# shellcheck source=lib/timeout-cmd.sh
+source "$RELEASE_SCRIPT_DIR/lib/timeout-cmd.sh"
 # shellcheck source=lib/release-ship.sh
 source "$RELEASE_SCRIPT_DIR/lib/release-ship.sh"
 

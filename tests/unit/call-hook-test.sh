@@ -243,18 +243,21 @@ assert_eq "[G8] a hook that cannot load its library refuses even a read" "deny" 
 assert_contains "[G8] ...saying so" "$(jq -r '.hookSpecificOutput.permissionDecisionReason' <<< "$_g8n" 2>/dev/null)" "could not load"
 
 print_test_section "G9: the kill comes a grace after the limit"
-# A stand-in timeout program on PATH records the limit it is given, then runs
-# the call; the stand-in claude answers at once.
+# The call's limit is armed on the engine's timer, named `call`; the stand-in
+# claude answers once the limit is armed, so the armed seconds can be read.
 mkdir -p "$TEST_TEMP_DIR/tbin"
-for _tb in gtimeout timeout; do
-    printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$1" > "%s/timeout-arg"\nshift\nexec "$@"\n' "$TEST_TEMP_DIR" > "$TEST_TEMP_DIR/tbin/$_tb"
-    chmod +x "$TEST_TEMP_DIR/tbin/$_tb"
-done
-_g9() { ( rm -f "$TEST_TEMP_DIR/timeout-arg"
+_g9_claude="$(command -v claude)"
+printf '#!/usr/bin/env bash
+for _i in {1..400}; do [[ -e "$_ZB_TEST_TIMER_DIR/call.armed" ]] && break; sleep 0.05; done
+exec "%s" "$@"
+' "$_g9_claude" > "$TEST_TEMP_DIR/tbin/claude"
+chmod +x "$TEST_TEMP_DIR/tbin/claude"
+_g9() { ( _ZB_TEST_TIMER_DIR="$(mktemp -d "$TEST_TEMP_DIR/g9.XXXXXX")"; export _ZB_TEST_TIMER_DIR
     export PATH="$TEST_TEMP_DIR/tbin:$PATH" ZBUILD_ROUTER_TIMEOUT=600 ZBUILD_PLUGIN_DIR="$_quiet" ZBUILD_CURRENT_STAGE="${_quiet##*/}"
     if [[ -n "${1:-}" ]]; then export ZBUILD_CALL_GRACE_S="$1"; else unset ZBUILD_CALL_GRACE_S; fi
     route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || true
-    cat "$TEST_TEMP_DIR/timeout-arg" 2>/dev/null || echo "<none>" ); }
+    local a; a="$(cat "$_ZB_TEST_TIMER_DIR/call.armed" 2>/dev/null)"; printf '%s\n' "${a#* }"
+    [[ -n "$a" ]] || echo "<none>" ); }
 assert_eq "[G9] a 600 s call is killed at 900 s: its limit plus the 5 min grace" "900" "$(_g9)"
 assert_eq "[G9] ...the grace set by ZBUILD_CALL_GRACE_S" "720" "$(_g9 120)"
 assert_eq "[G9] ...and a grace that is not a whole number of seconds is the default" "900" "$(_g9 soon)"

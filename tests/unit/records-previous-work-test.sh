@@ -348,9 +348,9 @@ _w19() {
     local n=0 l; while IFS= read -r l; do [[ "$l" == '### '* ]] && n=$((n + 1)); done <<< "$out"
     printf '%s|%s' "$([[ "$jf" == "$want" ]] && echo same || echo differs)" "$n"
 }
-_acceptance_timeout_prefix 20 2
+_acceptance_timeout_prefix 600 2
 _o19="$(zb_timeout_run _ACCEPTANCE_TOUT bash -c 'source "$1/scripts/lib/stage-prompt.sh" 2>/dev/null; eval "$2"; _w19' _ "$REPO_ROOT" "$(declare -f _w19)" 2>&1)" || _o19+=" rc=$?"
-assert_eq "[W19] a long Records split into its own notes and its two kinds, within 20 s" "same|2" "$_o19"
+assert_eq "[W19] a long Records split into its own notes and its two kinds (bounded, never hung)" "same|2" "$_o19"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"output": 1, "by": "test", "records": "not a list"}' > "$ART/test-output.json"

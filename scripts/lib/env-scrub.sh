@@ -81,9 +81,11 @@ _zbuild_make_fresh_shell() {
         chmod 700 "$_fs_tmp" 2>/dev/null || true
         export TMPDIR="$_fs_tmp"
     fi
-    local _v
-    while IFS= read -r _v; do
-        [[ -z "$_v" ]] && continue
+    local _v _names
+    # The names read in this shell (${ ...; }, Bash 5.3): no pipe, no process.
+    mapfile -t _names <<< "${ compgen -v 2>/dev/null; }"
+    for _v in "${_names[@]}"; do
+        [[ "$_v" == ZBUILD_* || "$_v" == _TPL_* || "$_v" == _ZB_* ]] || continue
         # #1873: one `unset` clears ONE binding. A name bound both `local -x` in
         # an enclosing frame and globally exported takes two — the first unset
         # peels the local and reveals the global, and the scrub silently leaks.
@@ -101,7 +103,7 @@ _zbuild_make_fresh_shell() {
         # shellcheck disable=SC2163  # the name held in _v is the one un-exported
         if [[ "$_v" == _ZB_* ]]; then export -n "$_v" 2>/dev/null || true; continue; fi
         while declare -p "$_v" >/dev/null 2>&1; do unset "$_v" || break; done
-    done < <(compgen -v 2>/dev/null | grep -E '^(ZBUILD_|_TPL_|_ZB_)' || true)
+    done
     exec 3>&-
     # #2108: the spawned test file or model never reads the caller's stdin. A
     # fresh user shell would have a terminal there; the engine has a

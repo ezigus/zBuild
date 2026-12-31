@@ -203,12 +203,15 @@ printf '%s\n(cd %q && ZBUILD_TESTS_DIR=%q bash scripts/run-tests.sh --files t/go
 # The same, with a temp folder of its own, as a test tier gives it (#2871): it
 # still keeps none, so it never clears a results folder another run writes to.
 printf '%s\nmkdir -p "$TMPDIR/own"\n(cd %q && TMPDIR="$TMPDIR/own" ZBUILD_TESTS_DIR=%q bash scripts/run-tests.sh --files t/good-test.sh) >/dev/null 2>&1 || true\nassert_eq "inner kept none" "" "$(cd %q && TMPDIR="$TMPDIR/own" bash scripts/test-results.sh)"\nprint_test_results\n' "$_head" "$R7" "$R7/t" "$R7" > "$R7/t/nest2-test.sh"
-printf '%s\nassert_pass "before"\nsleep 60\n' "$_head" > "$R7/t/hang-test.sh"
-(export ZBUILD_TESTS_DIR="$R7/t" ZBUILD_TEST_FILE_TIMEOUT=1; # A run inside a run, in another folder, keeps its own results.
+# It marks when it hangs; its limit is then fired (ADR-012 §3), never waited out.
+_HUNG7="$TEST_TEMP_DIR/hung7"
+printf '%s\nassert_pass "before"\n: > %q\nsleep 600\n' "$_head" "$_HUNG7" > "$R7/t/hang-test.sh"
+_r7run() (export ZBUILD_TESTS_DIR="$R7/t" ZBUILD_TEST_FILE_TIMEOUT=600; # A run inside a run, in another folder, keeps its own results.
 R7o="$TEST_TEMP_DIR/r7o"; mkdir -p "$R7o/t" "$R7o/.zbuild"; cp "$R7/.zbuild/config.yaml" "$R7o/.zbuild/"
 ln -s "$REPO_ROOT/scripts" "$R7o/scripts"; ln -s "$REPO_ROOT/tests" "$R7o/tests"; cp "$R7/t/good-test.sh" "$R7o/t/"
 printf '%s\nmkdir -p "$TMPDIR/own3"\n(cd %q && TMPDIR="$TMPDIR/own3" ZBUILD_TESTS_DIR=%q bash scripts/run-tests.sh --files t/good-test.sh) >/dev/null 2>&1 || true\nassert_contains "inner in another folder kept its own" "$(cd %q && TMPDIR="$TMPDIR/own3" bash scripts/test-results.sh)" "passed\tt/good-test.sh"\nprint_test_results\n' "$_head" "$R7o" "$R7o/t" "$R7o" > "$R7/t/nest3-test.sh"
-zb_repo_tests_cmd run_some "$R7" t/skip-test.sh t/partskip-test.sh t/dup-test.sh t/nest-test.sh t/nest2-test.sh t/nest3-test.sh t/hang-test.sh > /dev/null 2>&1) || true
+zb_repo_tests_cmd run_some "$R7" t/skip-test.sh t/partskip-test.sh t/dup-test.sh t/nest-test.sh t/nest2-test.sh t/nest3-test.sh t/hang-test.sh > /dev/null 2>&1)
+zb_test_run_firing "$_HUNG7" test-file-hang-test.sh _r7run > /dev/null 2>&1 || true
 zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r7b.out" || true
 got="$(cat "$TEST_TEMP_DIR/r7b.out")"
 assert_contains "[RT7] a file that skips is a skipped line" "$got" $'skipped\tt/skip-test.sh\tt/skip-test.sh'

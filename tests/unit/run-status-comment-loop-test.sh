@@ -39,7 +39,7 @@ chmod +x "$TEST_TEMP_DIR/bin/gh"
 
 export ZBUILD_STATUS_COMMENT_MIN_INTERVAL=2
 export ZBUILD_STATUS_COMMENT_POLL=0.2
-export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=5
+export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=600
 unset NO_GITHUB
 
 ev() {   # ev <events> <time> <type> [seq] [stage] [k=v...]

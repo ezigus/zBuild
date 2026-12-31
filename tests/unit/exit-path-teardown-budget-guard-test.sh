@@ -19,8 +19,9 @@
 # signature. That is the mechanism — not machine load, though load is what made
 # teardown slow enough to hit it.
 #
-# The durable invariant is not a bigger number. It is that the grace must be
-# DERIVED from the budget it is protecting, so the two cannot drift apart again.
+# The durable invariant is not a bigger number. It is that the test never
+# force-kills on a clock at all: it signals the runner once and waits for its
+# whole exit with wait_for_exit, so teardown takes what it takes (ADR-012 §3).
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
@@ -31,17 +32,13 @@ setup_test_env "exit-path-teardown-budget"
 T="$REPO_ROOT/tests/integration/runner-release-exit-paths-test.sh"
 assert_file_exists "SPEC-0: the integration test exists" "$T"
 
-# ── SPEC-1: the hard-kill case pins the engine's release budget ────────────
-# Unpinned, it is the 30s default and the test is racing a number it does not
-# control. Pinning makes teardown's worst case knowable.
-# After #1801 the pin is _SPEC5_STAGE_TIMEOUT (the template `timeout_s:` for the
-# release stage), replacing ZBUILD_RELEASE_TIMEOUT which the engine no longer reads.
+# ── SPEC-1: the hard-kill case waits for the runner's whole exit ───────────
 _spec5_block="$(sed -n '/SPEC-5: exit path = external hard kill/,/SPEC-6/p' "$T")"
-if grep -q '_SPEC5_STAGE_TIMEOUT' <<< "$_spec5_block"; then
-    assert_pass "SPEC-1: the hard-kill case pins _SPEC5_STAGE_TIMEOUT (template timeout_s: for release)"
+if grep -qE 'wait_for_exit[[:space:]]+"\$RUNNER_PID"' <<< "$_spec5_block"; then
+    assert_pass "SPEC-1: the hard-kill case waits for the runner's whole exit (wait_for_exit)"
 else
-    assert_fail "SPEC-1: the hard-kill case pins _SPEC5_STAGE_TIMEOUT (template timeout_s: for release)" \
-        "unpinned — teardown may take the 30s default per stage while the test force-kills far sooner"
+    assert_fail "SPEC-1: the hard-kill case waits for the runner's whole exit (wait_for_exit)" \
+        "no wait_for_exit on the runner — the test may end or kill before teardown does"
 fi
 
 # ── SPEC-2: the force-kill grace is derived, not a literal ─────────────────
@@ -54,25 +51,12 @@ else
     assert_pass "SPEC-2: the force-kill grace is derived from the release budget"
 fi
 
-# ── SPEC-3: and the derivation actually clears the worst case ─────────────
-# Derived is not sufficient if the arithmetic is wrong. Three stages release on
-# this path, each bounded independently, so the grace must clear 3x the per-hook
-# bound. Evaluated rather than pattern-matched: the grace is an expression, and a
-# guard that only recognised a literal would pass the moment someone wrote one.
-_pinned="$(grep -oE '_SPEC5_STAGE_TIMEOUT=[0-9]+' <<< "$_spec5_block" | sed -n 1p | cut -d= -f2)"
-_expr="$(grep -oE '_SPEC5_KILL_GRACE=\$\(\([^)]*\)\)' <<< "$_spec5_block" | sed -n 1p | sed -E 's/^_SPEC5_KILL_GRACE=\$\(\((.*)\)\)$/\1/')"
-_graceval=""
-if [[ -n "$_pinned" && -n "$_expr" ]]; then
-    # Only our own arithmetic reaches here, and only after the two greps above
-    # matched the exact shapes; nothing external is evaluated.
-    _SPEC5_STAGE_TIMEOUT="$_pinned"
-    _graceval="$(( _expr ))" 2>/dev/null || _graceval=""
-fi
-if [[ -n "$_graceval" ]] && (( _graceval >= _pinned * 3 )); then
-    assert_pass "SPEC-3: grace ${_graceval}s clears 3 stages x ${_pinned}s"
+# ── SPEC-3: and it never force-kills the runner ──────────────────────────
+# A KILL, however its moment is chosen, can land before teardown is done.
+if grep -qE 'kill[[:space:]]+-(KILL|9)' <<< "$_spec5_block"; then
+    assert_fail "SPEC-3: the hard-kill case never force-kills the runner" "a kill -KILL in SPEC-5"
 else
-    assert_fail "SPEC-3: grace clears 3 stages x the per-hook bound" \
-        "pinned='${_pinned:-none}' grace='${_graceval:-unevaluatable}' — need grace >= 3x pinned"
+    assert_pass "SPEC-3: the hard-kill case never force-kills the runner"
 fi
 
 print_test_results

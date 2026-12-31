@@ -153,14 +153,14 @@ _WD12=$(( _WD + 4 ))
 printf 'stages:\n  - slow\nslow:\n  timeout_s: %s\n' "$_WD12" > "$TPL"
 export _TPL_SOURCE_FILE="$TPL" SLOW_SECS=600 SLOW_RC=0
 rm -f "$SLOW_PID_FILE"
-( export ZBUILD_CALL_GRACE_S=7; trap 'plugin_stop_running; exit 143' TERM
+( export ZBUILD_CALL_GRACE_S=70; trap 'plugin_stop_running; exit 143' TERM
   ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1 ) &
 _s12=$!
 for _ in $(seq 1 100); do [[ -s "$SLOW_PID_FILE" ]] && break; sleep 0.05; done
-_w12=""; for _ in $(seq 1 50); do _w12="$(pgrep -f "^sleep $(( _WD12 + 7 ))\$" 2>/dev/null || true)"; [[ -n "$_w12" ]] && break; sleep 0.1; done
+_w12=""; for _ in $(seq 1 50); do _w12="$(pgrep -f "^sleep $(( _WD12 + 70 ))\$" 2>/dev/null || true)"; [[ -n "$_w12" ]] && break; sleep 0.1; done
 assert_eq "[S12] the stage's watchdog sleeps its limit plus the call grace" "1" "$([[ -n "$_w12" ]] && echo 1 || echo 0)"
 kill -TERM "$_s12" 2>/dev/null || true; wait "$_s12" 2>/dev/null || true
-for _p in $(pgrep -f "^sleep ($_WD12|$(( _WD12 + 7 )))\$" 2>/dev/null); do kill -KILL "$_p" 2>/dev/null || true; done
+for _p in $(pgrep -f "^sleep ($_WD12|$(( _WD12 + 70 )))\$" 2>/dev/null); do kill -KILL "$_p" 2>/dev/null || true; done
 unset _TPL_SOURCE_FILE
 
 print_test_section "S11: a trap that stops a bounded stage ends at once, every time"

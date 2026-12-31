@@ -191,11 +191,11 @@ _route_loop_on_signal() {
         local _wd=""
         if [[ -n "$_pgid" ]]; then
             kill -TERM -- "-$_pgid" 2>/dev/null || true
-            { sleep 1 && kill -KILL -- "-$_pgid" 2>/dev/null || true; } &
+            { zb_timer_wait 1 grace && kill -KILL -- "-$_pgid" 2>/dev/null || true; } &
             _wd=$!
         else
             kill -TERM "$_pid" 2>/dev/null || true
-            { sleep 1 && kill -KILL "$_pid" 2>/dev/null || true; } &
+            { zb_timer_wait 1 grace && kill -KILL "$_pid" 2>/dev/null || true; } &
             _wd=$!
         fi
         # Wait for the group leader: graceful children exit on TERM (fast);

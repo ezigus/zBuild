@@ -179,14 +179,19 @@ assert_contains "[SPEC-3] S16d: FAIL line carries the asserted label" \
 # After this change the operator sees the design description and assertion label
 # below it — the same enrichment PASS/FAIL/SKIP lines already carry.
 if command -v timeout >/dev/null 2>&1; then
-    REPO17="$(_build_repo gate-timeout-enrich '#!/usr/bin/env bash
+    REPO17="$(_build_repo gate-timeout-enrich "#!/usr/bin/env bash
 # [DSSPEC-1] slow feature that times out
-sleep 30')"
+: > '$TEST_TEMP_DIR/s17-hung'
+exec sleep 600")"
     _design "$REPO17" $'DSSPEC: proposed — slow feature that times out\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: slow feature that times out\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
-    export ZBUILD_NEGCTL_TIMEOUT=1
-    set +e; _run_gate_with_summary "$REPO17"; set -e
+    # Each run's limit (`acceptance`) is fired once the test hangs: the negative
+    # control's base and head, then the reachability check's two.
+    export ZBUILD_NEGCTL_TIMEOUT=600
+    _s17() { _run_gate_with_summary "$REPO17"; printf '%s' "$SUMMARY" > "$TEST_TEMP_DIR/s17.summary"; return "$RC"; }
+    set +e; zb_test_run_firing "$TEST_TEMP_DIR/s17-hung" acceptance,acceptance,acceptance,acceptance _s17; RC=$?; set -e
     unset ZBUILD_NEGCTL_TIMEOUT
-    assert_eq "[SPEC-1] S17: timeout → rc=0 (#2368: does not block)" "0" "$RC"
+    SUMMARY="$(cat "$TEST_TEMP_DIR/s17.summary" 2>/dev/null)"
+    assert_eq "[SPEC-1] S17: timeout → rc=0 (#2368: does not block; not the test's bound 124, nor a missed fire 125)" "0" "$RC"
     assert_contains "[SPEC-1] S17: summary contains ERROR timeout line" \
         "$SUMMARY" "NEGCTL ERROR interrupted:DSSPEC-1"
     assert_contains "[SPEC-1] S17: timeout line carries design enrichment" \

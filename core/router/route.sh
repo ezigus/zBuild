@@ -393,13 +393,13 @@ _route_call_claude() {
 
     # #2439 (ADR-021 §4): one call. A timed-out or out-of-turns call is not
     # repeated here; the stage says how it ended and the engine decides.
-    local stderr_file rc=0 response
+    local stderr_file rc=0 response _um
     # TERM-only (`none`), as this bound has always been: a -k here would turn
     # a hang into rc=137, which reads as an out-of-memory kill, not a timeout.
     # #2517 (ADR-021): the kill comes a grace after the limit; at the limit the
     # call's hook leaves it only its notes to write and its reply to give.
     local _kill_s; zb_call_grace_s_v _kill_s; _kill_s=$(( secs + _kill_s ))
-    _acceptance_timeout_prefix "$_kill_s" none
+    _acceptance_timeout_prefix "$_kill_s" none call
     local -a _tout_cmd=(${_ACCEPTANCE_TOUT[@]+"${_ACCEPTANCE_TOUT[@]}"})
     if ! stderr_file="$(mktemp "$(zbuild_engine_tmpdir)/zb-router-stderr.XXXXXX" 2>/dev/null)"; then
         error "router: mktemp failed"
@@ -426,21 +426,14 @@ _route_call_claude() {
     # itself runs in the PARENT scope, not the spawn subshell. Every agent
     # plugin that routes via route_to_model inherits this protection; the
     # build plugin gets the same protection from route_to_model_loop below.
-    # Wave 15-G (#687): the SYNC (non-loop) form deliberately does NOT use
-    # setsid. The sync path has no _route_loop_on_signal handler to forward
-    # an operator abort to the spawned claude's session — moving claude
-    # into its own session/PGID via setsid would mean a terminal Ctrl-C
-    # delivered by the kernel to the foreground process group would NOT
-    # reach claude, leaving it (and any children) running until gtimeout
-    # eventually fires. The loop sites get setsid because the loop's
-    # trap manually re-delivers the signal to the captured PGID.
-    # (Copilot review #696 caught this; see PR description.)
+    # With a limit: claude in its own group (TERM/INT passed on), no $( ) shell kept.
     declare -F stage_cutoff_clear >/dev/null 2>&1 && stage_cutoff_clear
     if [[ ${#_tout_cmd[@]} -gt 0 ]]; then
-        response="$(
-            _zbuild_make_fresh_shell; _route_call_env
-            "${_tout_cmd[@]}" claude "${_claude_args[@]}" <"$_prompt_in" 2>"$stderr_file"
-        )" || rc=$?
+        _um="${ umask -p; }"; umask 077; : > "$stderr_file.out"; eval "$_um"   # the caller's alone, as mktemp's
+        _ZB_TOUT_PRE=_route_fresh_call_env zb_timeout_run _tout_cmd claude "${_claude_args[@]}" \
+            <"$_prompt_in" >"$stderr_file.out" 2>"$stderr_file" || rc=$?
+        IFS= read -r -d '' response < "$stderr_file.out" || true
+        response="${response%"${response##*[!$'\n']}"}"
     else
         response="$(
             _zbuild_make_fresh_shell; _route_call_env
@@ -547,7 +540,7 @@ _route_call_claude() {
             "last_tool=${_sync_last_tool:-absent}" \
             "subtype=${_sync_subtype:-absent}" \
             2>/dev/null || true
-        rm -f "$stderr_file" "$_prompt_in"
+        rm -f "$stderr_file" "$stderr_file.out" "$_prompt_in"
         # A failed call can still have been billed; the provider says what it cost.
         _route_record_call "$response"
         _route_update_ledger
@@ -561,7 +554,7 @@ _route_call_claude() {
             *)       return 1 ;;
         esac
     fi
-    rm -f "$stderr_file" "$_prompt_in"
+    rm -f "$stderr_file" "$stderr_file.out" "$_prompt_in"
 
     if [[ -z "$response" ]]; then
         error "claude CLI returned empty response model=$_ROUTE_MODEL_ID tier=$tier"
@@ -858,7 +851,7 @@ _route_to_model_loop_run() {
     # TERM-only, as in _route_call_claude (#1752); killed a grace after the
     # limit (#2517).
     local _kill_s; zb_call_grace_s_v _kill_s; _kill_s=$(( secs + _kill_s ))
-    _acceptance_timeout_prefix "$_kill_s" none
+    _acceptance_timeout_prefix "$_kill_s" none call
     local -a _tout_cmd=(${_ACCEPTANCE_TOUT[@]+"${_ACCEPTANCE_TOUT[@]}"})
 
     # Run claude in $cwd as background child so signal trap can kill it.
@@ -904,20 +897,12 @@ _route_to_model_loop_run() {
     # Opened and closed tightly: `set -m` also turns on job-control messages
     # on stderr, which is noise anywhere but the spawn itself.
     set -m
-    if [[ ${#_tout_cmd[@]} -gt 0 ]]; then
-        (
-            cd "$cwd" || exit 99
-            _zbuild_make_fresh_shell; _route_call_env
-            # stdin AFTER the fresh shell: it points stdin at /dev/null (#2108).
-            exec "${_tout_cmd[@]}" claude "${_claude_args[@]}" <"$_prompt_in"
-        ) >"$_stream_file" 2>"$stderr_file" &
-    else
-        (
-            cd "$cwd" || exit 99
-            _zbuild_make_fresh_shell; _route_call_env
-            exec claude "${_claude_args[@]}" <"$_prompt_in"
-        ) >"$_stream_file" 2>"$stderr_file" &
-    fi
+    (
+        cd "$cwd" || exit 99
+        _zbuild_make_fresh_shell; _route_call_env
+        # stdin AFTER the fresh shell: it points stdin at /dev/null (#2108).
+        exec claude "${_claude_args[@]}" <"$_prompt_in"
+    ) >"$_stream_file" 2>"$stderr_file" &
     _ROUTE_LOOP_CHILD_PID=$!
     set +m
     # Wave 15-G (#687), extracted in #1748. Empty means the group is not
@@ -930,7 +915,8 @@ _route_to_model_loop_run() {
     # model spawn is the longest-lived child a stage has. On disk it is
     # reachable by `zbuild cleanup --pgroups` afterwards (#2018).
     zbuild_pg_register "$_ROUTE_LOOP_CHILD_PGID" 2>/dev/null || true
-    wait "$_ROUTE_LOOP_CHILD_PID" 2>/dev/null || rc=$?
+    # The call's limit, on the engine's timer: TERM to its group at the limit.
+    zb_bound_wait _tout_cmd "$_ROUTE_LOOP_CHILD_PID"; rc="$_ZB_BOUND_RC"
     _ROUTE_LOOP_CHILD_PID=""
     _ROUTE_LOOP_CHILD_PGID=""
     # #2139: the envelope everything below reads is the stream's result line.

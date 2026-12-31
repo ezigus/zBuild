@@ -196,35 +196,25 @@ set -e
 assert_exit_code "orch_collect returns 0 for stdout-only worker" "0" "$collect_rc"
 assert_contains "orch_collect streams work unit stdout" "$out" "hive-output-marker"
 
-# ─── Test 8: orch_collect --timeout with sleep-10 work unit ──────────────────
-print_test_section "8. orch_collect --timeout 1 with sleep-10 worker → exits non-zero within 5s"
+# ─── Test 8: orch_collect --timeout with a work unit that holds ──────────────
+print_test_section "8. orch_collect --timeout with a worker that holds → exits non-zero once the limit is reached"
 
 pool="$(_pool t8)"
 orch_spawn "$pool"
 
-unit_slow="$(_make_unit "t8-slow" 'sleep 10; echo "should not appear"')"
-orch_dispatch "$pool" "$unit_slow" >/dev/null
+# The worker marks that it runs, then holds until it is stopped; the collect's
+# 600 s limit is fired once it has (ADR-012 §3), never waited out.
+unit_slow="$(_make_unit "t8-slow" ": > '$TEST_TEMP_DIR/t8-running'; sleep 600; echo 'should not appear'")"
+_t8_go() { orch_dispatch "$pool" "$unit_slow" >/dev/null && orch_collect "$pool" --timeout 600; }
 
-t_start="$(date +%s)"
-set +e
-orch_collect "$pool" --timeout 1 >/dev/null 2>/dev/null
-collect_rc=$?
-set -e
-t_end="$(date +%s)"
-elapsed=$(( t_end - t_start ))
+collect_rc=0
+zb_test_run_firing "$TEST_TEMP_DIR/t8-running" orch _t8_go >/dev/null 2>/dev/null || collect_rc=$?
 
-if [[ "$collect_rc" -ne 0 ]]; then
+if [[ "$collect_rc" -ne 0 && "$collect_rc" -ne 124 && "$collect_rc" -ne 125 ]]; then
     assert_pass "orch_collect --timeout returns non-zero when worker timed out"
 else
     assert_fail "orch_collect --timeout returns non-zero when worker timed out" \
-        "got rc=0"
-fi
-
-if [[ "$elapsed" -lt 5 ]]; then
-    assert_pass "orch_collect --timeout 1 returned within 5s (elapsed: ${elapsed}s)"
-else
-    assert_fail "orch_collect --timeout 1 returned within 5s" \
-        "elapsed: ${elapsed}s"
+        "got rc=$collect_rc (124: the limit never ended it; 125: it never reached the limit)"
 fi
 
 orch_shutdown "$pool" 2>/dev/null || true

@@ -1,24 +1,21 @@
 #!/usr/bin/env bash
 # Tests: scripts/lib/timeout-cmd.sh — the one shared timeout helper (#1752, ADR-069
-# amendment 2026-10-09).
+# amendment 2026-10-09), on the engine's one timer (ADR-012 §3).
 #
-# H1-H3  on a host with only `gtimeout`, the helper builds a gtimeout bound with
-#        `-k <grace>` (grace from the argument, else ZBUILD_NEGCTL_KILL_GRACE,
-#        else 10)
-# H4     a gtimeout that rejects `-k` → TERM-only bound
-# H5     `none` asks for a TERM-only bound: no `-k`, and no probe is spent on it
-# H6     the `-k` probe runs once per process
-# H7     no binary at all → the bound still names timeout: a command is never run
-#        unbounded (ADR-023 §3: timeout is required, checked at start)
+# H1-H3  the bound holds the limit, its grace (from the argument, else
+#        ZBUILD_NEGCTL_KILL_GRACE, else 10) and the limit's name (else `limit`)
+# H4     an empty grace argument takes the default, and a name is kept
+# H5     `none` asks for no grace
+# H7     a host with no timeout program still bounds a command: the limit is
+#        the engine's own timer, and when it is reached the command stops
 # C1-C2  the contract-lib snapshot carries the helper: the closure lists it, and
 #        acceptance-block.sh loaded from a snapshot defines the helper (the first
 #        dogfood of #1752 graded itself vacuously when it did not)
 # C3     build's summary.sh still loads acceptance-block.sh when the helper alone
 #        is already defined (route.sh now loads it)
 #
-# The no-`timeout` host is a PATH holding every tool on this machine EXCEPT
-# timeout/gtimeout, plus a recording `gtimeout` shim — never test-helpers.sh's
-# `timeout` mock, which ignores its duration and so cannot show a bound.
+# The no-`timeout` host is a PATH holding every tool on this machine except
+# timeout/gtimeout.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,9 +31,8 @@ _test_cleanup_hook() { cleanup_test_env; }
 
 HELPER="$REPO_ROOT/scripts/lib/timeout-cmd.sh"
 
-# ─── the gtimeout-only host ──────────────────────────────────────────────────
-FARM="$TEST_TEMP_DIR/farm"; SHIM="$TEST_TEMP_DIR/shim"; NOK="$TEST_TEMP_DIR/shim-nok"
-mkdir -p "$FARM" "$SHIM" "$NOK"
+# ─── the host with no timeout program ────────────────────────────────────────
+FARM="$TEST_TEMP_DIR/farm"; mkdir -p "$FARM"
 IFS=: read -r -a _path_dirs <<< "$PATH"
 for _d in "${_path_dirs[@]}"; do
     [[ -d "$_d" ]] || continue
@@ -46,60 +42,32 @@ for _d in "${_path_dirs[@]}"; do
         [[ -x "$_f" && ! -e "$FARM/$_n" ]] && ln -s "$_f" "$FARM/$_n" 2>/dev/null || true
     done
 done
-# Records its argv, then runs the command the way timeout(1) would.
-cat > "$SHIM/gtimeout" <<SH
-#!$BASH
-printf '%s\n' "\$*" >> "\$GT_LOG"
-[[ "\$1" == "-k" ]] && shift 2
-shift
-"\$@"
-SH
-# A gtimeout that rejects -k, as a pre-7.0 coreutils would.
-cat > "$NOK/gtimeout" <<SH
-#!$BASH
-printf '%s\n' "\$*" >> "\$GT_LOG"
-[[ "\$1" == "-k" ]] && exit 125
-shift
-"\$@"
-SH
-chmod +x "$SHIM/gtimeout" "$NOK/gtimeout"
-export GT_LOG="$TEST_TEMP_DIR/gt.log"
-GT_ONLY="$SHIM:$FARM"
 
-# _bound <PATH> <args...> — source the helper in a fresh shell on <PATH>, call it,
-# print `rc=<rc> argv=<_ACCEPTANCE_TOUT>`.
+# _bound <args...> — source the helper in a fresh shell, call it, print
+# `rc=<rc> argv=<_ACCEPTANCE_TOUT>`.
 _bound() {
-    local p="$1"; shift
-    env -u _ACCEPTANCE_TIMEOUT_KILL_OK PATH="$p" "$BASH" -c '
+    env -u ZBUILD_NEGCTL_KILL_GRACE "$BASH" -c '
         source "$1" || exit 99; shift
         rc=0; _acceptance_timeout_prefix "$@" || rc=$?
         printf "rc=%s argv=%s\n" "$rc" "${_ACCEPTANCE_TOUT[*]}"' _ "$HELPER" "$@" 2>&1
 }
 
-print_test_section "H: the helper on a host with only gtimeout"
-: > "$GT_LOG"
-assert_eq "[H1] gtimeout-only host → gtimeout bound with -k and the default grace" \
-    "rc=0 argv=gtimeout -k 10 33" "$(_bound "$GT_ONLY" 33)"
-assert_eq "[H2] a grace argument feeds -k" \
-    "rc=0 argv=gtimeout -k 4 33" "$(_bound "$GT_ONLY" 33 4)"
-assert_eq "[H3] with no grace argument ZBUILD_NEGCTL_KILL_GRACE feeds -k" \
-    "rc=0 argv=gtimeout -k 7 33" "$(ZBUILD_NEGCTL_KILL_GRACE=7 _bound "$GT_ONLY" 33)"
-assert_eq "[H4] a gtimeout without -k → TERM-only bound" \
-    "rc=0 argv=gtimeout 33" "$(_bound "$NOK:$FARM" 33 4)"
+print_test_section "H: the bound"
+assert_eq "[H1] the limit, the default grace and the default name" "rc=0 argv=33 10 limit" "$(_bound 33)"
+assert_eq "[H2] a grace argument is the grace" "rc=0 argv=33 4 limit" "$(_bound 33 4)"
+assert_eq "[H3] with no grace argument ZBUILD_NEGCTL_KILL_GRACE is the grace" "rc=0 argv=33 7 limit" \
+    "$("$BASH" -c 'source "$1"; ZBUILD_NEGCTL_KILL_GRACE=7; _acceptance_timeout_prefix 33; printf "rc=%s argv=%s\n" "$?" "${_ACCEPTANCE_TOUT[*]}"' _ "$HELPER" 2>&1)"
+assert_eq "[H4] an empty grace argument takes the default, and the name is kept" \
+    "rc=0 argv=33 10 acceptance" "$(_bound 33 "" acceptance)"
+assert_eq "[H5] 'none' asks for no grace" "rc=0 argv=33 none limit" "$(_bound 33 none)"
 
-: > "$GT_LOG"
-assert_eq "[H5] 'none' → TERM-only bound" "rc=0 argv=gtimeout 33" "$(_bound "$GT_ONLY" 33 none)"
-assert_eq "[H5] 'none' spends no -k probe" "" "$(cat "$GT_LOG")"
-
-: > "$GT_LOG"
-_twice="$(env -u _ACCEPTANCE_TIMEOUT_KILL_OK PATH="$GT_ONLY" "$BASH" -c '
-    source "$1"; _acceptance_timeout_prefix 5; _acceptance_timeout_prefix 6 2
-    printf "%s\n" "${_ACCEPTANCE_TOUT[*]}"' _ "$HELPER" 2>&1)"
-assert_eq "[H6] the second call still binds" "gtimeout -k 2 6" "$_twice"
-assert_eq "[H6] the -k probe ran once in the process" "1" \
-    "$(/usr/bin/grep -c -- '^-k 1 1 ' "$GT_LOG" || true)"
-
-assert_eq "[H7] neither binary → the bound is not dropped" "rc=0 argv=timeout 33" "$(_bound "$FARM" 33)"
+_h7=0
+PATH="$FARM" zb_test_run_firing "$TEST_TEMP_DIR/h7.go" h7 "$BASH" -c '
+    source "$1"; _acceptance_timeout_prefix 600 none h7; rc=0
+    zb_timeout_run _ACCEPTANCE_TOUT bash -c ": > \"\$1\"; exec sleep 600" _ "$2" || rc=$?
+    printf "%s" "$rc" > "$2.rc"' _ "$HELPER" "$TEST_TEMP_DIR/h7.go" >/dev/null 2>&1 || _h7=$?
+assert_eq "[H7] with no timeout program, a command stops once its limit is reached (124)" "0|124" \
+    "$_h7|$(cat "$TEST_TEMP_DIR/h7.go.rc" 2>/dev/null)"
 
 print_test_section "C: the contract-lib snapshot carries the helper"
 # shellcheck source=/dev/null

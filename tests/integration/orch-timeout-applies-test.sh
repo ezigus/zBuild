@@ -234,8 +234,9 @@ unset ZBUILD_ORCH_TIMEOUT 2>/dev/null || true
 _spec1_expected_timeout="$_spec1_leaf_timeout"
 
 # ── SPEC-1e: _orch_local_collect_results sets _ORCH_COLLECT_OUTCOME=timed_out ─
-# This is a runtime test: start a real hung process, run collect with a 2 s
-# timeout, and assert the outcome variable is "timed_out" not "failed".
+# This is a runtime test: start a real hung process, run collect with a 600 s
+# limit the test fires once collect has started (ADR-012 §3), and assert the
+# outcome variable is "timed_out" not "failed".
 # Fails on old code (sets "failed" because rc=124 is just a non-zero exit).
 print_test_section "[#1801/SPEC-1] _orch_local_collect_results sets timed_out outcome on timeout"
 # shellcheck source=../../core/orch/local_engine.sh
@@ -247,14 +248,20 @@ source "$REPO_ROOT/scripts/lib/proc-group.sh"
 _s1e_pool="$TEST_TEMP_DIR/spec1e-pool"
 mkdir -p "$_s1e_pool/pids" "$_s1e_pool/results"
 
-# Start a process that will run for 60 s — it will never write a .exit file.
-sleep 60 &
+# A process that holds until it is stopped — it never writes a .exit file.
+sleep 600 &
 _s1e_pid=$!
 printf '%s\n' "$_s1e_pid" > "$_s1e_pool/pids/spec1e.pid"
 
+_s1e_collect() {
+    : > "$TEST_TEMP_DIR/spec1e-collecting"
+    _orch_local_collect_results "$_s1e_pool" "pids" 600 || true
+    printf '%s' "$_ORCH_COLLECT_OUTCOME" > "$TEST_TEMP_DIR/spec1e-outcome"
+}
 _s1e_rc=0
-_orch_local_collect_results "$_s1e_pool" "pids" 2 || _s1e_rc=$?
-_s1e_outcome="$_ORCH_COLLECT_OUTCOME"
+zb_test_run_firing "$TEST_TEMP_DIR/spec1e-collecting" orch _s1e_collect || _s1e_rc=$?
+_s1e_outcome="$(cat "$TEST_TEMP_DIR/spec1e-outcome" 2>/dev/null)"
+assert_eq "[#1801/SPEC-1] collect ends once its limit is fired" "0" "$_s1e_rc"
 
 # Ensure the sleeping process is cleaned up regardless of outcome.
 kill "$_s1e_pid" 2>/dev/null || true

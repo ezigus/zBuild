@@ -16,6 +16,10 @@
 # SPEC-12: --ship --major with milestone mock produces a major version bump
 # SPEC-13: checks-register grace tolerates GH not yet reporting checks right after PR create
 # SPEC-14: checks-wait scopes to REQUIRED checks only (--required), ignoring advisory-only failures
+# SPEC-15: checks-wait is bounded on the engine's timer (named `checks`), with no
+#          host timeout program: a hung wait is stopped and nothing is merged
+# SPEC-16: the checks-register grace is a limit on the timer too (`register`):
+#          checks that never register end the grace when it runs out
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -102,10 +106,12 @@ case "${1:-} ${2:-}" in
             _pc_n=$((_pc_n + 1))
             echo "$_pc_n" > "$_pc_count_file"
             if [[ "$_pc_n" -le "${MOCK_PR_CHECKS_NO_CHECKS_FOR_N}" ]]; then
+                [[ -z "${MOCK_PR_CHECKS_PROBED:-}" ]] || : > "$MOCK_PR_CHECKS_PROBED"
                 echo "no checks reported on the release/x branch"
                 exit 1
             fi
         fi
+        if [[ -n "${MOCK_PR_CHECKS_HANG:-}" && " $* " == *" --watch "* ]]; then : > "$MOCK_PR_CHECKS_HANG"; exec sleep 600; fi
         printf "pr-checks\n" >> "$ORDER_LOG"
         [[ "${MOCK_PR_CHECKS_FAIL:-0}" == "1" ]] && exit 1
         exit 0 ;;
@@ -384,7 +390,7 @@ fi
 # is fast.
 _reset_logs
 export MOCK_PR_CHECKS_NO_CHECKS_FOR_N=2
-export ZBUILD_SHIP_CHECKS_REGISTER_GRACE=30
+export ZBUILD_SHIP_CHECKS_REGISTER_GRACE=600
 export ZBUILD_SHIP_CHECKS_REGISTER_INTERVAL=0
 grace_rc=0
 grace_out="$(bash "$REPO_ROOT/scripts/release.sh" --ship --milestone "Initiative 1.1" 2>&1)" \
@@ -402,6 +408,26 @@ else
     assert_fail "[SPEC-13] ship must reach merge once checks register" \
         "ORDER_LOG: $(cat "$ORDER_LOG" 2>/dev/null || echo '<empty>')"
 fi
+
+# ── T9: a hung checks-wait is stopped at its limit (SPEC-15) ─────────────────
+_reset_logs
+_t9() { bash "$REPO_ROOT/scripts/release.sh" --ship --milestone "Initiative 1.1" > "$TEST_TEMP_DIR/t9.out" 2>&1; printf '%s' "$?" > "$TEST_TEMP_DIR/t9.rc"; }
+_frc=0; ( export MOCK_PR_CHECKS_HANG="$TEST_TEMP_DIR/checks-watch-started" ZBUILD_SHIP_CHECKS_TIMEOUT=600
+  zb_test_run_firing "$MOCK_PR_CHECKS_HANG" checks _t9 ) || _frc=$?
+assert_eq "[SPEC-15] the fired limit ends the hung wait (not the test's bound, nor a missed fire)" "0" "$_frc"
+assert_eq "[SPEC-15] ...and ship fails" "yes" "$([[ "$(cat "$TEST_TEMP_DIR/t9.rc" 2>/dev/null)" =~ ^[1-9] ]] && echo yes || echo no)"
+assert_contains "[SPEC-15] ...saying the checks timed out" "$(cat "$TEST_TEMP_DIR/t9.out" 2>/dev/null)" "required checks failed or timed out (600s)"
+assert_eq "[SPEC-15] ...and nothing is merged" "0" "$(grep -c 'pr-merge' "$ORDER_LOG" 2>/dev/null || true)"
+
+# ── T10: checks that never register end the grace at its limit (SPEC-16) ────
+_reset_logs
+_t10() { bash "$REPO_ROOT/scripts/release.sh" --ship --milestone "Initiative 1.1" > "$TEST_TEMP_DIR/t10.out" 2>&1; printf '%s' "$?" > "$TEST_TEMP_DIR/t10.rc"; }
+_frc=0; ( export MOCK_PR_CHECKS_NO_CHECKS_FOR_N=100000 MOCK_PR_CHECKS_PROBED="$TEST_TEMP_DIR/checks-probed" \
+      ZBUILD_SHIP_CHECKS_REGISTER_GRACE=600 ZBUILD_SHIP_CHECKS_REGISTER_INTERVAL=0.05
+  zb_test_run_firing "$MOCK_PR_CHECKS_PROBED" register _t10 ) || _frc=$?
+assert_eq "[SPEC-16] the fired grace ends the register wait (not the test's bound, nor a missed fire)" "0" "$_frc"
+assert_eq "[SPEC-16] ...and ship fails, the checks never having registered" "yes" "$([[ "$(cat "$TEST_TEMP_DIR/t10.rc" 2>/dev/null)" =~ ^[1-9] ]] && echo yes || echo no)"
+assert_eq "[SPEC-16] ...and nothing is merged" "0" "$(grep -c 'pr-merge' "$ORDER_LOG" 2>/dev/null || true)"
 
 cleanup_test_env
 print_test_results

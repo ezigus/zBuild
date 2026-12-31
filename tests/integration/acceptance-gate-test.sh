@@ -218,9 +218,12 @@ assert_eq "S7: outcome=fail" "fail" "$(jq -r .outcome <<<"$RESULT")"
 # dir; a timeout records negctl_error:interrupted:DSSPEC-1 (ADR-078 §5), emits
 # the negctl_timeout event, and captures each side's diagnostic log.
 if command -v timeout >/dev/null 2>&1; then
-    REPO8="$(_build_repo gate-timeout '#!/usr/bin/env bash
+    # The test hangs, saying so; each run's limit (`acceptance`) is fired: the
+    # negative control's base and head, then the reachability check's two.
+    REPO8="$(_build_repo gate-timeout "#!/usr/bin/env bash
 # [DSSPEC-1] slow feature
-sleep 30')"
+: > '$TEST_TEMP_DIR/s8-hung'
+exec sleep 600")"
     _design "$REPO8" $'DSSPEC: proposed — slow feature\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: slow feature\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
     # #2611 R11 (ADR-021 §7): each per-item log type has its own folder, emptied
     # when the gate starts — on #2533 run 45644128060 a log for a SPEC design
@@ -229,12 +232,15 @@ sleep 30')"
     printf 'old\n' > "$REPO8/.zbuild-state/artifacts/negctl/negctl-DSSPEC-14.log"
     printf 'old\n' > "$REPO8/.zbuild-state/artifacts/reachability/reachability-gone.sh.log"
     printf 'kept\n' > "$REPO8/.zbuild-state/artifacts/kept-elsewhere.json"
-    export ZBUILD_NEGCTL_TIMEOUT=1
-    set +e; _run_gate "$REPO8"; set -e
+    export ZBUILD_NEGCTL_TIMEOUT=600
+    _s8() { _run_gate "$REPO8"; return "$RC"; }
+    set +e; zb_test_run_firing "$TEST_TEMP_DIR/s8-hung" acceptance,acceptance,acceptance,acceptance _s8; RC=$?; set -e
     unset ZBUILD_NEGCTL_TIMEOUT
+    RESULT="$(cat "$REPO8/.zbuild-state/artifacts/acceptance-gate-result.json" 2>/dev/null || echo '{}')"
+    EVENTS="$REPO8/.zbuild-state/events/events.jsonl"
     # #2368: a check the gate could not measure does not block — pass, rc 0,
     # the failure still listed.
-    assert_eq "S8: timeout → rc=0 (an unmeasured check does not block)" "0" "$RC"
+    assert_eq "S8: timeout → rc=0 (an unmeasured check does not block; not the test's bound 124, nor a missed fire 125)" "0" "$RC"
     assert_eq "S8: outcome=pass" "pass" "$(jq -r .outcome <<<"$RESULT")"
     assert_eq "S8: failure class is negctl_error:interrupted:DSSPEC-1 (not a violation)" \
         "negctl_error:interrupted:DSSPEC-1" "$(jq -r '.failures[0]' <<<"$RESULT")"

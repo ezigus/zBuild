@@ -20,7 +20,7 @@ What zbuild needs installed is one list, `config/required-software.txt`: each li
 
 ## Why
 
-An engine that runs from the tree it is changing grades its own work. A lock that is skipped when `flock` is missing, or a time limit dropped when `timeout` is, is a race or a hang that reads as a working run.
+An engine that runs from the tree it is changing grades its own work. A lock that is skipped when `flock` is missing is a race that reads as a working run.
 
 ## Enforced by
 

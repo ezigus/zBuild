@@ -8,7 +8,7 @@ zBuild is a Bash tool, so it needs a few standard command-line utilities. Instal
 
 ```bash
 # macOS (Homebrew)
-brew install bash git jq gh rsync flock coreutils
+brew install bash git jq gh rsync flock
 
 # Linux (Debian / Ubuntu)
 sudo apt install bash git jq gh rsync util-linux
@@ -63,8 +63,6 @@ Ready? Go to **[[Getting-Started]]** to run your first pipeline.
 - records the installed git SHA, branch, and timestamp at `$ZBUILD_HOME/version`;
 - smoke-tests `zbuild --version` to confirm the shims work.
 
-On macOS, the installer will automatically `brew install` any missing dependencies (`flock`, `coreutils`, `bash`) when Homebrew is present.
+On macOS, the installer will automatically `brew install` any missing dependencies (`flock`, `bash`) when Homebrew is present.
 
 **Why `flock`?** zBuild uses `flock` to take atomic leases on work items when using the local-filesystem claim backend, preventing two runs from grabbing the same task simultaneously.
-
-**Why `gtimeout` (from coreutils)?** zBuild wraps AI model calls and test-file execution in timeouts. Without `gtimeout` on macOS those timeouts silently do nothing, so a hung model call or test file would block a run indefinitely.

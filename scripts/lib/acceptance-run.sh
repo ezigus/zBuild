@@ -82,7 +82,7 @@ acceptance_spec_run() {
     : > "$out"; : > "$out.rc"
     # results runs in the run's own shell, after it, as the test stage runs it.
     c+="; _zb_rc=\$?; { $r; } > $lq 2>/dev/null; printf '%s' \"\$?\" > $rq; exit \$_zb_rc"
-    _acceptance_timeout_prefix "$tsec"
+    _acceptance_timeout_prefix "$tsec" "" acceptance
     # The prefix is read unguarded: a timeout helper that did not load leaves
     # it unset, and under set -u the check stops there — a test is never run
     # unbounded (ADR-069, the gate fails closed).
@@ -101,7 +101,7 @@ acceptance_spec_run() {
             ACC_RUN_PROBLEM="the run_some command (${ZB_RT[run_some]:-}) was stopped before its end: it exited $rc"; rc=2
             # What its runner wrote before it was stopped is still read, in a
             # shell of its own: only what that leaves unmeasured is lost.
-            : > "$out"; _acceptance_timeout_prefix "${ZBUILD_NEGCTL_TIMEOUT:-60}"
+            : > "$out"; _acceptance_timeout_prefix "${ZBUILD_NEGCTL_TIMEOUT:-60}" "" negctl
             _acc_run_tout=(${_ACCEPTANCE_TOUT[@]+"${_ACCEPTANCE_TOUT[@]}"})
             if ! ( cd "$repo" || exit 2; _zbuild_make_fresh_shell; zb_timeout_run _acc_run_tout bash -c "$r" ) \
                     > "$out" 2> "$olog" 3>&- < /dev/null \

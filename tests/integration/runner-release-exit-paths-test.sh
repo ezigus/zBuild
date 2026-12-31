@@ -98,7 +98,7 @@ build_cleanup() {
     fi
     if [[ "${BLOCK_CLEANUP_IGNORE_TERM:-0}" == "1" ]]; then
         # #2333: a child that ignores TERM, under a hook shell that does not.
-        ( trap '' TERM; printf '%s\n' "$BASHPID" >> "${RELEASE_MARKER%/*}/hook-child.pid"; sleep 120 ) &
+        ( trap '' TERM; printf '%s\n' "$BASHPID" >> "${RELEASE_MARKER%/*}/hook-child.pid"; sleep 600 ) &
         wait
     fi
     return 0
@@ -173,26 +173,19 @@ _assert_released() {
     fi
 }
 
-# SPEC-6 and SPEC-6b each wait out the release bound on purpose: their hook
-# blocks, and the bound (the base template's release `timeout_s:` at the
-# top-level stage block, 30s after #1801) is what ends it. Started here, each
-# from its own repo, so that bound runs while SPEC-1..5 do; their assertions
-# are made below, in order.
-
-_start_blocking() {   # <case name> <hook switch>
+# SPEC-6 and SPEC-6b block a cleanup hook; the release stage's bound is what
+# ends it, and the test fires that bound once the hook has started (ADR-012
+# §3), never waits it out. A bound that never arms or is never reached by the
+# fire is 125 (zb_test_run_firing); one that never ends the run, 124.
+_run_blocking() {   # <case name> <hook switch> <marker the hook writes>
     local _repo; _repo="$(setup_git_temp_repo "release-exit-paths-$1")"
     install_template_overlay "$_repo" resume-minimal
-    (
-        _prep "$1"
-        export BUILD_RC=0 "$2"=1
-        ( cd "$_repo" && bash "$RUNNER" --template resume-minimal --goal "release-$1" ) \
-            >"$CASE_DIR/out" 2>&1 || true
-    ) &
+    _prep "$1"
+    _blk_rc=0
+    ( export BUILD_RC=0 "$2"=1
+      cd "$_repo" && zb_test_run_firing "$CASE_DIR/$3" stage-release bash "$RUNNER" \
+          --template resume-minimal --goal "release-$1" ) >"$CASE_DIR/out" 2>&1 || _blk_rc=$?
 }
-_start_blocking blocking BLOCK_CLEANUP;                   _SPEC6_PID=$!
-_start_blocking blocking-ignore-term BLOCK_CLEANUP_IGNORE_TERM; _SPEC6B_PID=$!
-_SPEC6_DIR="$TEST_TEMP_DIR/case-1-blocking"
-_SPEC6B_DIR="$TEST_TEMP_DIR/case-1-blocking-ignore-term"
 
 # ── SPEC-1: success ──────────────────────────────────────────────────────────
 print_test_section "SPEC-1: exit path = success (rc 0)"
@@ -282,42 +275,22 @@ _assert_released "SPEC-4" intake build
 # came back empty, and the failure read as a cleanup regression that standalone
 # runs could never reproduce.
 #
-# The supervising timeout stays, but only as a runaway guard with a ceiling no
-# healthy run approaches. The kill that this case actually asserts on is driven
-# from BUILD_STARTED — the runner is provably inside the build stage — and
-# escalates TERM→KILL the way `timeout` itself does, which is what separates
-# this case from SPEC-4's plain SIGTERM.
+# The kill this case asserts on is driven from BUILD_STARTED — the runner is
+# provably inside the build stage — and goes to the runner's whole group, as
+# `timeout` sends it, which is what separates this case from SPEC-4's plain
+# SIGTERM. The wait for the runner is bounded, and KILLs the group at its bound.
 print_test_section "SPEC-5: exit path = external hard kill (timeout-style)"
 _prep timeout
 export BUILD_RC=0 BUILD_SLEEP=1
-_tbin=""
-if   command -v gtimeout >/dev/null 2>&1; then _tbin=gtimeout
-elif command -v timeout  >/dev/null 2>&1; then _tbin=timeout
-fi
-if [[ -z "$_tbin" ]]; then
-    SKIP=$((SKIP + 1))
-    echo -e "  ${YELLOW}SKIP${RESET}: [SPEC-5] external hard kill (no timeout binary available)" >&2
-else
-    # #2029: the force-kill grace must be DERIVED from the release budget, not a
-    # hardcoded literal. _SPEC5_STAGE_TIMEOUT is the per-stage bound (after #1801
-    # this is template_stage_time_limit — 30s in simple.yaml; 3s here is a
-    # test-safe stand-in). Three stages release on this path, so the grace clears
-    # 3x the per-hook bound. The hooks in this case return promptly; the grace is
-    # only a runaway guard so a runner that ignores TERM cannot hang the suite.
-    _SPEC5_STAGE_TIMEOUT=3
-    _SPEC5_KILL_GRACE=$(( _SPEC5_STAGE_TIMEOUT * 3 + 6 ))   # 3 stages + margin
+{
     set -m
-    bash -c 'cd "$1" && exec "$4" 120 bash "$2" --template resume-minimal --goal "$3"' \
-        _ "$OVERLAY_REPO" "$RUNNER" "release-timeout" "$_tbin" >"$CASE_DIR/out" 2>&1 &
+    bash -c 'cd "$1" && exec bash "$2" --template resume-minimal --goal "$3"' \
+        _ "$OVERLAY_REPO" "$RUNNER" "release-timeout" >"$CASE_DIR/out" 2>&1 &
     RUNNER_PID=$!
     set +m
     for _ in $(seq 1 300); do [[ -s "$BUILD_STARTED" ]] && break; sleep 0.1; done
     kill -TERM -"$RUNNER_PID" 2>/dev/null || kill -TERM "$RUNNER_PID" 2>/dev/null || true
-    ( sleep "$_SPEC5_KILL_GRACE"; kill -KILL -"$RUNNER_PID" 2>/dev/null || kill -KILL "$RUNNER_PID" 2>/dev/null || true ) &
-    _spec5_killer=$!
-    wait "$RUNNER_PID" 2>/dev/null || true
-    kill "$_spec5_killer" 2>/dev/null || true
-    wait "$_spec5_killer" 2>/dev/null || true
+    wait_for_exit "$RUNNER_PID" 1200 || true
     for _ in $(seq 1 50); do grep -q ':release' "$RELEASE_MARKER" 2>/dev/null && break; sleep 0.1; done
     _assert_released "SPEC-5" intake build
     # [#1801/SPEC-5]: the hard-kill exit path must dispatch cleanup — pre-existing
@@ -334,7 +307,7 @@ else
         assert_fail "[#1801/SPEC-5] hard-kill path: EXIT trap must dispatch cleanup for intake and build" \
             "expected intake:release and build:release in marker; got: $(tr '\n' ' ' <<< "$_hk_marker"); old code: EXIT trap not invoked on TERM→KILL path"
     fi
-fi
+}
 
 # ── SPEC-6: a blocking cleanup hook cannot hold the exit open ────────────────
 # The dispatch runs inside the EXIT trap, so an unbounded hook would turn a
@@ -342,14 +315,10 @@ fi
 # run) that this mechanism exists to prevent.
 print_test_section "SPEC-6: a cleanup hook that blocks cannot hang the runner"
 # The blocking hook sleeps 600s. The bound is the release stage's own
-# `timeout_s:` (30s in simple.yaml), so the runner returns long before the hook
-# would end; it is waited for up to 150s, an order a busy machine cannot flip.
-CASE_DIR="$_SPEC6_DIR"
-_returned=0
-for _ in $(seq 1 1500); do kill -0 "$_SPEC6_PID" 2>/dev/null || { _returned=1; break; }; sleep 0.1; done
-[[ "$_returned" == 1 ]] || kill -KILL "$_SPEC6_PID" 2>/dev/null
-wait "$_SPEC6_PID" 2>/dev/null || true
-assert_eq "[SPEC-6] blocking cleanup is bounded: the runner returns while the hook (600s) still holds" "1" "$_returned"
+# `timeout_s:`, fired once the hook has started.
+_run_blocking blocking BLOCK_CLEANUP hook.pid
+assert_eq "[SPEC-6] blocking cleanup is bounded: the runner returns while the hook (600s) still holds" \
+    "returned" "$([[ "$_blk_rc" -ne 124 && "$_blk_rc" -ne 125 ]] && echo returned || echo "rc=$_blk_rc: the bound was not what ended the hook")"
 # #2287: the bound must stop the hook, not just stop waiting for it. Before,
 # the hook lived on after the run, finished its sleep ~2 min later, and wrote
 # into a state folder the run no longer owned. The kills are sent before the
@@ -378,8 +347,7 @@ fi
 print_test_section "SPEC-6b: a hook child that ignores TERM does not outlive the run"
 # The time bound itself is SPEC-6's check, on the same dispatch path; this
 # case is only about what survives it.
-wait "$_SPEC6B_PID" 2>/dev/null || true
-CASE_DIR="$_SPEC6B_DIR"
+_run_blocking blocking-ignore-term BLOCK_CLEANUP_IGNORE_TERM hook-child.pid
 _child_pid=""
 for _ in $(seq 1 50); do
     _child_pid="$(head -n 1 "$CASE_DIR/hook-child.pid" 2>/dev/null || true)"

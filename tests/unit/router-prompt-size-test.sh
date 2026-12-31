@@ -11,6 +11,9 @@
 #   SPEC-1 [change]: route_to_model delivers a 1.1 MB prompt to claude intact
 #   SPEC-2 [change]: route_to_model_loop delivers it intact too (build and
 #                    test-author call the model through the loop)
+#   SPEC-3 [change]: the file route_to_model keeps the reply in is the
+#                    caller's alone (0600, as mktemp makes its neighbours), and
+#                    claude itself runs with the caller's umask
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -41,6 +44,8 @@ export ZBUILD_SCOPE_OVERRIDE=1
 # is one, else from stdin — and answers like a finished model call.
 cat > "$TEST_TEMP_DIR/bin/claude" <<MOCK
 #!/usr/bin/env bash
+ls -l "$TEST_TEMP_DIR/scratch"/zb-router-stderr.*.out 2>/dev/null | cut -c1-10 > "$TEST_TEMP_DIR/outmode"
+umask > "$TEST_TEMP_DIR/umask"
 while [[ \$# -gt 0 ]]; do
     if [[ "\$1" == "-p" && \$# -gt 1 && "\$2" != --* ]]; then
         printf '%s' "\$2" > "$TEST_TEMP_DIR/received"; echo "OK LOOP_COMPLETE"; exit 0
@@ -71,6 +76,10 @@ assert_eq "[SPEC-1] the call succeeds (${BIG_BYTES}-byte prompt)" "0" "$_rc"
 # route_to_model takes the prompt as a string, so $(…) has already dropped the
 # file's trailing newline; that string is what must arrive, byte for byte.
 assert_eq "[SPEC-1] claude received the whole prompt" "$(printf '%s' "$(cat "$BIG")" | cksum)" "$(cksum < "$TEST_TEMP_DIR/received")"
+
+print_test_section "SPEC-3: the reply file is the caller's alone"
+assert_eq "[SPEC-3] the reply file is 0600" "-rw-------" "$(cat "$TEST_TEMP_DIR/outmode" 2>/dev/null)"
+assert_eq "[SPEC-3] ...and claude runs with the caller's umask" "$(umask)" "$(cat "$TEST_TEMP_DIR/umask" 2>/dev/null)"
 
 print_test_section "SPEC-2: route_to_model_loop"
 : > "$TEST_TEMP_DIR/received"

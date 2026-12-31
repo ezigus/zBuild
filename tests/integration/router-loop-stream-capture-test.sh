@@ -30,8 +30,6 @@ print_test_header "router loop: a killed call keeps its record (#2139)"
 setup_test_env "router-loop-stream-capture"
 # The kill under test comes at the limit: no call grace (#2517, ADR-021).
 export ZBUILD_CALL_GRACE_S=0
-command -v gtimeout >/dev/null 2>&1 || command -v timeout >/dev/null 2>&1 \
-    || { echo "SKIP: no timeout binary"; cleanup_test_env; exit 0; }
 
 export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -51,7 +49,7 @@ cat >/dev/null
 stream=0; for a in "\$@"; do [[ "\$a" == stream-json ]] && stream=1; done
 step() { [[ \$stream -eq 1 ]] && printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"%s","input":{}}]}}\n' "\$1"; }
 step Read; step Edit; step Bash
-if [[ "$1" == hang ]]; then sleep 30; exit 0; fi
+if [[ "$1" == hang ]]; then : > "$TEST_TEMP_DIR/hung"; sleep 600; exit 0; fi
 printf '{"type":"result","subtype":"success","is_error":false,"result":"done\\\\nLOOP_COMPLETE","num_turns":3,"usage":{"input_tokens":1,"output_tokens":1}}\n'
 MOCK
     chmod +x "$TEST_TEMP_DIR/bin/claude"
@@ -66,14 +64,26 @@ stages:
       destinations: [file]
 YAML
 printf 'build prompt\n' > "$TEST_TEMP_DIR/prompt.txt"
-_drive() {
+# _timed <label> <cmd...> — runs <cmd> in the background on a fresh timer dir;
+# a hung call's limit is fired as soon as the call hangs and its limit is armed
+# (ADR-012 §3), never waited out; the run is waited for with a bound.
+_timed() {
+    export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-$1"; mkdir -p "$_ZB_TEST_TIMER_DIR"; shift
     : > "$ZBUILD_EVENTS_JSONL"
+    "$@" & local p=$!
+    if [[ "$_MODE" == hang ]]; then
+        wait_for_file "$TEST_TEMP_DIR/hung" && wait_for_file "$_ZB_TEST_TIMER_DIR/call.armed" && zb_test_timer_fire call
+    fi
+    wait_for_exit "$p" 400 >/dev/null 2>&1
+    unset _ZB_TEST_TIMER_DIR
+}
+_drive() {
     (
         source "$REPO_ROOT/core/event-bus/event-bus.sh"
         source "$REPO_ROOT/core/pipeline/template.sh"
         source "$REPO_ROOT/core/output/stage-io.sh"
         source "$REPO_ROOT/core/router/route.sh"
-        export ZBUILD_SCOPE_OVERRIDE=1 ZBUILD_ROUTER_TIMEOUT=2 ZBUILD_ROUTER_RETRIES=0
+        export ZBUILD_SCOPE_OVERRIDE=1 ZBUILD_ROUTER_TIMEOUT=600 ZBUILD_ROUTER_RETRIES=0
         load_template "$TEST_TEMP_DIR/template.yaml" >/dev/null 2>&1
         export ZBUILD_CURRENT_STAGE=build
         route_to_model_loop T2 "$TEST_TEMP_DIR/prompt.txt" "$REPO"
@@ -81,32 +91,34 @@ _drive() {
 }
 
 print_test_section "S1/S2: a killed call"
-_stub hang; _drive
+_MODE=hang; _stub hang; _timed s1 _drive
 DIAG="$(jq -c 'select(.type=="router.loop.iter.error.diagnostic")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
 RAW="$(jq -r '.data.raw_json_path // empty' <<< "$DIAG" 2>/dev/null)"
-assert_contains "fixture: the call was killed at its wall clock" "$DIAG" '"rc":"124"'
+assert_contains "fixture: the call was stopped at its limit" "$DIAG" '"rc":"124"'
 assert_eq "[S1] the raw output holds the three steps made before the kill" "3" \
     "$(grep -c '"type":"assistant"' "$RAW" 2>/dev/null || true)"
 assert_eq "[S2] the diagnostic says 3 turns ran" "3" "$(jq -r '.data.num_turns // empty' <<< "$DIAG" 2>/dev/null)"
 assert_eq "[S2] ...and names the last tool" "Bash" "$(jq -r '.data.last_tool // empty' <<< "$DIAG" 2>/dev/null)"
 
 print_test_section "S3: a call that finishes"
-_stub done; _drive
+_MODE=done; _stub done; _timed s3 _drive
 assert_contains "[S3] the final result still ends the loop" \
     "$(jq -c 'select(.type=="loop.complete")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null)" "done_sentinel"
 
 print_test_section "S4: the single-call path"
-_stub hang; : > "$ZBUILD_EVENTS_JSONL"
+_single() {
 (
     source "$REPO_ROOT/core/event-bus/event-bus.sh"
     source "$REPO_ROOT/core/pipeline/template.sh"
     source "$REPO_ROOT/core/output/stage-io.sh"
     source "$REPO_ROOT/core/router/route.sh"
-    export ZBUILD_SCOPE_OVERRIDE=1 ZBUILD_ROUTER_TIMEOUT=2 ZBUILD_ROUTER_RETRIES=0
+    export ZBUILD_SCOPE_OVERRIDE=1 ZBUILD_ROUTER_TIMEOUT=600 ZBUILD_ROUTER_RETRIES=0
     load_template "$TEST_TEMP_DIR/template.yaml" >/dev/null 2>&1
     export ZBUILD_CURRENT_STAGE=build
     route_to_model T2 "judge this"
 ) >/dev/null 2>&1
+}
+_MODE=hang; _stub hang; _timed s4 _single
 _SD="$(jq -c 'select(.type=="router.error.diagnostic")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
 assert_eq "[S5] the single-call diagnostic says 3 turns ran" "3" "$(jq -r '.data.num_turns // empty' <<< "$_SD" 2>/dev/null)"
 assert_eq "[S5] ...and names the last tool" "Bash" "$(jq -r '.data.last_tool // empty' <<< "$_SD" 2>/dev/null)"

@@ -4,6 +4,8 @@
 # sources it where this code stood.
 #
 # Sourced library: no set -euo pipefail.
+# shellcheck source=../../scripts/lib/timeout-cmd.sh
+declare -F zb_timer_wait >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/timeout-cmd.sh"
 
 # _lc_kill_tree <pid> <signal> — signal a process and everything under it,
 # children first, so nothing the stage started outlives it.
@@ -75,7 +77,7 @@ plugin_stop_running() {
     # shellcheck disable=SC2086  # a list of pids
     kill -TERM $tree 2>/dev/null || true
     # shellcheck disable=SC2086
-    ( sleep 2; kill -KILL $tree 2>/dev/null ) >/dev/null 2>&1 &
+    ( zb_timer_wait 2 grace; kill -KILL $tree 2>/dev/null ) >/dev/null 2>&1 &
     w=$!
     # The stage still gets its 2s. Once it is gone, `wait` only reads the rc
     # bash kept for it.

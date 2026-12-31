@@ -39,7 +39,7 @@ writes() { grep -c -E -e '-X PATCH' -e '^api repos/testuser/testrepo/issues/9000
 patches() { grep -c -- '-X PATCH' "$GH_LOG" 2>/dev/null || true; }
 size() { wc -c < "$1" | tr -d ' '; }
 
-export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=5
+export ZBUILD_STATUS_COMMENT_GH_TIMEOUT=600
 unset NO_GITHUB
 
 # A state dir as the runner leaves it: the run's events, a scope manifest (so

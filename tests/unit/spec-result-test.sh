@@ -228,19 +228,23 @@ assert_contains "[SR6] ...quoting the line it could not read" "$(
 # ── SR8: one run's time limit is its files' limits added up ──────────────────
 assert_eq "[SR8] two files with no measured time: twice the stage's limit" "120" \
     "$(ZBUILD_NEGCTL_TIMING_LOG="" _acceptance_files_timeout 60 tests/a-test.sh tests/b-test.sh)"
-# The acceptance check runs its files under that sum: a gtimeout that records
-# its arguments, then runs the command.
-TB="$TEST_TEMP_DIR/tbin"; mkdir -p "$TB"; TLOG="$TEST_TEMP_DIR/tlog"; : > "$TLOG"
-printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "%s"\n[[ "$1" == -k ]] && shift 2\nshift; exec "$@"\n' "$TLOG" > "$TB/gtimeout"
-chmod +x "$TB/gtimeout"
-S8="$(_repo sr8 "$RS" "$RES")"
+# The acceptance check runs its files under that sum, on the engine's timer: the
+# run command (outside the repo, so the old code has it too) waits for each new
+# arming of the `acceptance` limit and logs it.
+T8="$TEST_TEMP_DIR/sr8-timers"; mkdir -p "$T8"; TLOG="$TEST_TEMP_DIR/tlog"; : > "$TLOG"
+S8="$(_repo sr8 "bash $TEST_TEMP_DIR/sr8.sh {files}" "$RES")"
+cat > "$TEST_TEMP_DIR/sr8.sh" <<EOF
+for _i in {1..400}; do a="\$(cat "$T8/acceptance.armed" 2>/dev/null)"; [[ -n "\$a" ]] && ! grep -qxF "\$a" "$TLOG" && break; sleep 0.05; done
+printf '%s\n' "\$a" >> "$TLOG"
+exec bash .zbuild/run.sh "\$@"
+EOF
 _lines old failed '[DSSRES-1] it works' new passed '[DSSRES-1] it works' > "$S8/tests/sr-test.txt"
 _lines old failed '[DSSRES-1] it works' new passed '[DSSRES-1] it works' > "$S8/tests/sr2-test.txt"
 ( cd "$S8" && git add -A && git commit -q -m work ) >/dev/null 2>&1
 DM8="$(zb_test_design_specs "$TEST_TEMP_DIR/d8" "SRES|code|it works")"
-( PATH="$TB:$PATH" ZBUILD_NEGCTL_TIMEOUT=7 ZBUILD_NEGCTL_KILL_GRACE=3 ZBUILD_NEGCTL_TIMING_LOG="" _ACCEPTANCE_TIMEOUT_KILL_OK=yes \
+( _ZB_TEST_TIMER_DIR="$T8" ZBUILD_NEGCTL_TIMEOUT=70 ZBUILD_NEGCTL_KILL_GRACE=60 ZBUILD_NEGCTL_TIMING_LOG="" \
     acceptance_negctl_check "$DM8" "$S8" ) >/dev/null 2>&1
-assert_eq "[SR8] the acceptance check runs its two files under 7 + 7 s, on each side" "2" "$(grep -c '^-k 3 14 bash -c' "$TLOG")"
+assert_eq "[SR8] the acceptance check runs its two files under 70 + 70 s, on each side" "2" "$(grep -c ' 140$' "$TLOG")"
 
 # ── SR7: the acceptance check, as the test stage runs it ─────────────────────
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"

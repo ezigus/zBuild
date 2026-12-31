@@ -482,6 +482,8 @@ TIMEOUT_EOF
 source "${BASH_SOURCE[0]%/*}/test-helpers-mocks.sh"
 # shellcheck source=./test-helpers-run.sh
 source "${BASH_SOURCE[0]%/*}/test-helpers-run.sh"
+# shellcheck source=./test-timer.sh
+source "${BASH_SOURCE[0]%/*}/test-timer.sh"
 # shellcheck source=./test-helpers-repos.sh
 source "${BASH_SOURCE[0]%/*}/test-helpers-repos.sh"
 # shellcheck source=./record-fixtures.sh

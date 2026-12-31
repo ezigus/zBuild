@@ -66,11 +66,8 @@ _runner_status_comment_reap() {
     _RUNNER_STATUS_COMMENT_PID=""
     if kill -0 "$pid" 2>/dev/null; then
         kill -TERM "$pid" 2>/dev/null || true
-        local i
-        for (( i = 0; i < ${ZBUILD_STATUS_COMMENT_REAP_TIMEOUT:-45} * 10; i++ )); do
-            kill -0 "$pid" 2>/dev/null || break
-            sleep 0.1
-        done
+        local _rd=0; zb_timer_deadline_v _rd "${ZBUILD_STATUS_COMMENT_REAP_TIMEOUT:-45}" reap
+        while kill -0 "$pid" 2>/dev/null && ! zb_timer_due _rd reap; do sleep 0.1; done
         kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null || true
     fi
     wait "$pid" 2>/dev/null || true
