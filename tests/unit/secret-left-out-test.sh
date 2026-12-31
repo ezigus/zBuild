@@ -37,9 +37,11 @@ print_test_header "a refused file is left out and named; the rest is saved"
 setup_test_env "secret-left-out"
 
 # Made at run time, so this file holds none of the shapes it tests.
-_rand() { LC_ALL=C tr -dc "$1" < /dev/urandom | dd bs=1 count="$2" 2>/dev/null; }
-AWS="AK""IA$(_rand 'A-Z2-7' 16)"
-PW="pass""word = \"$(_rand 'A-Za-z0-9' 20)\""
+# In bash, with no pipe: a reader that stops early leaves its writer reading
+# for ever where SIGPIPE is ignored.
+_rand() { local set="$1" out="" i; for (( i = 0; i < $2; i++ )); do out+="${set:RANDOM % ${#set}:1}"; done; printf '%s' "$out"; }
+AWS="AK""IA$(_rand 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567' 16)"
+PW="pass""word = \"$(_rand 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789' 20)\""
 CODE='tok''en = response.json_value'
 
 # ── SL1 ──────────────────────────────────────────────────────────────────────
