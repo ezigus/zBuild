@@ -75,6 +75,10 @@
 # B25 [change] a secret-like value on a line the branch added to a test file is
 #             a finding for test-author, naming the file, line and rule, never
 #             the value; the same line marked secret-scan:allow is none
+# B32 [change] test-author's own check refuses a SPEC no test file writes the
+#              label of, naming the SPEC, in its own try: a label built at run
+#              time is refused the same way, and a [doc] SPEC needs none (the
+#              test stage's own function)
 # B27 [change] a helper the branch renamed, unchanged, is beside the test too
 # B28 [guard]  a secret-like line main already has, in a test file the branch
 #             edits elsewhere, is other work's: no finding
@@ -117,6 +121,9 @@ _body() {
         twotags) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds\\n" "%s [DSDOCS-1]"\nexit 1\n' "$2" ;;
         # B23: passes only with the helper the branch added earlier.
         sources) printf '#!/usr/bin/env bash\nsource tests/helper.sh && helper_ok && { printf "  ✓ %%s it holds\\n" "%s"; exit 0; }\nprintf "  ✗ %%s it holds\\n" "%s"\nexit 1\n' "$2" "$2" ;;
+        # B32: the label built at run time, so no file writes it out.
+        runtime) printf '#!/usr/bin/env bash\nt="%s""%s"\nprintf "  ✗ %%s it holds\\n" "$t"\nexit 1\n' "${2:0:3}" "${2:3}" ;;
+        nolabel) printf '#!/usr/bin/env bash\nprintf "  ✗ it holds\\n"\nexit 1\n' ;;
         failsays) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds — expected: 1, got: 2\\n" "%s"\nexit 1\n' "$2" ;;
         # B25: a fake token, its name and value put together here so no
         # matchable pattern sits in this file (build-secret-scan-test.sh).
@@ -165,7 +172,9 @@ _run() {
     [[ -z "${RENAMED:-}" ]] || git -C "$R" mv tests/old-helper.sh tests/helper.sh
     _body passes "$T2" > "$R/tests/b-test.sh"
     [[ -z "${HELPER:-}" ]] || printf 'helper_ok() { return 0; }\n' > "$R/tests/helper.sh"
-    ( cd "$R" && : > tests/a-test.sh && git add -A && git commit -q -m tests ) >/dev/null 2>&1
+    # SEED: a-test.sh as the branch already holds it (empty by default).
+    ( cd "$R" && if [[ -n "${SEED:-}" ]]; then _body "$SEED" "$T1" > tests/a-test.sh; else : > tests/a-test.sh; fi \
+        && git add -A && git commit -q -m tests ) >/dev/null 2>&1
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
     # Design's records (#2678), by design's own reply path; DESIGN_REPLY replaces the default.
     zb_test_design "$A" "${DESIGN_REPLY:-$'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: the tool runs with no input\nparts: Then: it returns rc 1\n\nDSDOCS: proposed — the docs say so\ntype: spec\ntag: no-code\nrequirements: RQEMPT-1\nparts: When: the docs are read\nparts: Then: they say so\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'}" > /dev/null
@@ -264,8 +273,9 @@ assert_eq "[B4] ...that guesses no cause: no \"stopped before\"" "0" "$(grep -c 
 
 # ── B5 ───────────────────────────────────────────────────────────────────────
 # b-test.sh passes on the old code, but it is [no-code] and the call did not
-# touch it; a-test.sh is unchanged by the call (seeded empty, "same").
-WRITE=(same); _run
+# touch it; a-test.sh, which passes on the old code too, is unchanged by the
+# call ("same"): neither is run.
+WRITE=(same); SEED=passes _run
 assert_eq "[B5] files the call left as they were are not run: no finding" "pass" "$OUTCOME"
 
 # ── B9 ───────────────────────────────────────────────────────────────────────
@@ -344,6 +354,17 @@ WRITE=(envfile); _run
 assert_contains "[#2875/B29] a .env file test-author added to the test folders is its finding" "$FINDINGS" "tests/fixtures/.env"
 assert_eq "[#2875/B29] ...and the try is unusable, for the next try to fix" "unusable" "$OUTCOME"
 unset DESIGN_REPLY
+# B32: a SPEC whose label no test file writes out is test-author's to fix.
+for _w in runtime nolabel; do
+    WRITE=("$_w"); _run
+    assert_contains "[B32] a SPEC with no test file writing its label is refused, naming it ($_w)" "$FINDINGS" \
+        "DSEMPT-1: no test file this branch added or changed in the test folders writes its label"
+    assert_eq "[B32] ...in test-author's own try ($_w)" "unusable" "$OUTCOME"
+done
+# A [doc] SPEC needs no test file, here as at the test stage.
+WRITE=(fails); DESIGN_REPLY=$'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: the tool runs with no input\nparts: Then: it returns rc 1\n\nDSREAD: proposed — the readme names it\ntype: spec\ntag: doc\nrequirements: RQEMPT-1\nparts: When: the readme is read\nparts: Then: it names the tool\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' _run
+assert_eq "[B32] a [doc] SPEC with no test file is no finding" "pass|0" "$OUTCOME|$(grep -c 'DSREAD-1' <<< "$FINDINGS" || true)"
+
 # B31: a file in the test folders already untracked when the run started (the
 # engine's list, by its own writer): test-author commits it, so its check scans it.
 WRITE=(passes); _run

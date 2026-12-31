@@ -399,7 +399,7 @@ EOF
     # #2445: the changed test files, run on the code from before this change; its findings are like the check's.
     _ta_before_run "$design" "$repo" "$_ta_sums_before"
     # #2554 (ADR-069): a tag names one SPEC, one a line; ADR-012 §3: no test lints the real checkout; #2830: no secret in its files.
-    _ta_tag_shape "$design" "$repo"; _ta_real_tree "$repo"; _ta_secrets "$repo"
+    _ta_tag_shape "$design" "$repo"; _ta_real_tree "$repo"; _ta_secrets "$repo"; _ta_coverage "$design" "$repo"
     [[ -z "$_TA_SECRET_WHY" ]] || { _ta_write_result "$art" broken "the change could not be scanned for secrets: $_TA_SECRET_WHY" "$n"; return 1; }
     # #2678: its test records first (each file's digest), then its check call —
     # its validator — on those it has not judged since their latest change.
@@ -426,7 +426,7 @@ EOF
         return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
     local -a _TA_CORR_FINDINGS=(${_TA_BEFORE_FINDINGS[@]+"${_TA_BEFORE_FINDINGS[@]}"} ${_TA_TAG_FINDINGS[@]+"${_TA_TAG_FINDINGS[@]}"})
-    _TA_CORR_FINDINGS+=(${_TA_TREE_FINDINGS[@]+"${_TA_TREE_FINDINGS[@]}"} ${_TA_SECRET_FINDINGS[@]+"${_TA_SECRET_FINDINGS[@]}"})
+    _TA_CORR_FINDINGS+=(${_TA_TREE_FINDINGS[@]+"${_TA_TREE_FINDINGS[@]}"} ${_TA_SECRET_FINDINGS[@]+"${_TA_SECRET_FINDINGS[@]}"} ${_TA_COVER_FINDINGS[@]+"${_TA_COVER_FINDINGS[@]}"})
     # #2460 (ADR-021 §4): what its own check found ends the try `unusable`,
     # the findings in its result: the engine runs test-author again, and the
     # next try is shown them under Records — as design is (ADR-069 §3).

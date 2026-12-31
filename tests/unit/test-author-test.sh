@@ -101,7 +101,9 @@ _setup() {
     _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; _R="$_S/repo"
     mkdir -p "$_A" "$_R/tests"
     export ZBUILD_REPO_ROOT="$_R" ZBUILD_ARTIFACT_DIR="$_A"
-    printf '%s\n' 'assert_eq "[DSSPEC-1] placeholder" "1" "$got"' > "$_R/tests/acc-test.sh"
+    # Every SPEC but the doc one has a labelled test, as the test stage's check requires.
+    printf '%s\n' 'assert_eq "[DSSPEC-1] placeholder" "1" "$got"' 'assert_eq "[DSSPEC-2] top-level keys" "1" "$k"' \
+        'assert_eq "[DSSPEC-3] schema_version" "1" "$v"' > "$_R/tests/acc-test.sh"
     ( cd "$_R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && git add -A && git commit -q -m seed ) >/dev/null 2>&1
     # Design's records (#2678), by design's own reply path.
