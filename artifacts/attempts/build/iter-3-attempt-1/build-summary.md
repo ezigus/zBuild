@@ -1,15 +1,13 @@
 ## build — unusable
 
-- changed .github/workflows/release.yml, docs/adr/ADR-005-claims.md, docs/adr/ADR-048-releases.md, scripts/lib/release-issue.sh, scripts/lib/release-notes.sh, scripts/lib/release-ship.sh, scripts/release-report-failure.sh, scripts/release.sh (+105 / -156)
+- changed .github/workflows/release.yml (+6 / -9)
 
 - over 1 pass(es), 1 iteration(s)
-- DSSTEP-1: done — code: scripts/lib/release-notes.sh | release_name() { printf '%s%s' "$_RN_NAME_PREFIX" "$1"; }
-- DSSTEP-2: done — code: scripts/lib/versioning/initiative-count.sh |     n=$(( n - own ))
-- DSSTEP-3: done — code: scripts/lib/release-issue.sh | release_issue_number() {
-- DSSTEP-4: done — code: scripts/release.sh |         if issue_num="$(release_issue_number "$version")" && [[ -z "$issue_num" ]]; then
-- DSSTEP-5: done — code: scripts/lib/release-ship.sh |         elif ! release_issue_close "$issue_num" "Published: https://github.com/$(_rn_repo_slug)/releases/tag/${tag}"; then
-- DSSTEP-6: done — code: scripts/release-report-failure.sh |         num="$(release_issue_number "$version")" || return 1
-- DSSTEP-7: done — code: .github/workflows/release.yml |           [[ -z "${ZBUILD_RELEASE_ISSUE:-}" ]] || body+=$'\n\n'"Release issue: #${ZBUILD_RELEASE_ISSUE}"
-- DSSTEP-8: done — code: .github/workflows/zbuild-release-scheduled.yml |   issues: write
-- DSSTEP-9: done — code: docs/adr/ADR-048-releases.md |   - *Opening.* `scripts/release.sh` opens it when it prepares the release in a release workflow run (`ZBUILD_RELEASE_LOCK_HELD=1`); `--ship`, a by-hand prepare and a dry run open none.
-- DSSTEP-10: not needed: docs/adr/ADR-005-claims.md now holds exactly its text from before this change (restored from the merge base), with no release claim statement
+- DSSTEP-1: done — code: scripts/lib/release-notes.sh | release_name() { printf '%s%s' "$_RN_NAME_PREFIX" "$1"; } (holds)
+- DSSTEP-2: done — code: scripts/lib/versioning/initiative-count.sh |     n=$(( n - own )) (holds)
+- DSSTEP-3: done — code: scripts/lib/release-issue.sh |     _relissue_gh pr edit "$n" --body "${body}"$'\n\n'"Release issue: #${2}" >/dev/null (holds)
+- DSSTEP-4: done — code: scripts/release.sh |             printf 'ZBUILD_RELEASE_ISSUE=%s\n' "$issue_num" >> "$GITHUB_ENV" (holds)
+- DSSTEP-5: done — code: scripts/lib/release-ship.sh |         elif ! release_issue_close "$issue_num" "Published: https://github.com/$(_rn_repo_slug)/releases/tag/${tag}"; then (holds)
+- DSSTEP-6: done — code: scripts/release-report-failure.sh |     release_issue_comment "$num" "The ${job} job failed: ${GITHUB_SERVER_URL:-}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}" (holds)
+- DSSTEP-8: done — code: .github/workflows/zbuild-release-scheduled.yml |   issues: write (holds)
+- DSSTEP-9: done — code: docs/adr/ADR-048-releases.md |   - *Number.* Kept as the line `Release issue: #<n>` in the Release PR's description; the job that opened the issue also hands it to its later steps. Reruns, publishing and failure reports read it from the newest Release PR of this repository (never a fork's) titled `Release v<version>`, never from a title. A list of pull requests that cannot be read opens nothing and says why. An issue opened when the Release PR already exists and names none is written into its description. (holds)

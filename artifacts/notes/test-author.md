@@ -1,3 +1,3 @@
-# test-author notes
-Every code/done SPEC has assertions on disk. TACHCK-14 and TACHCK-15 fixed in release-report-workflow-test.sh (not re-run: only told-failing files may be run); reply file written. Nothing left.
-Files: tests/integration/release-issue{,-publish}-test.sh, release-report-{failure,workflow}-test.sh, release-version-count-test.sh; helpers tests/lib/release-run.sh, release-gh-fake.sh.
+# test-author hand-off
+- Every code/no-code SPEC has tagged assertions in tests/integration/release-{issue,issue-publish,report-failure,report-workflow,version-count}-test.sh (helpers: tests/lib/release-run.sh, release-gh-fake.sh, release-gh-rest.sh). Doc SPECs (DSADR*) have no test.
+- All five files pass on the current working tree. All open findings answered fixed in scratch/test-author/test-author-reply.txt. Nothing left.

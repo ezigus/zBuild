@@ -1,7 +1,5 @@
 # build notes (#2535)
-DSSTEP-1..10 implemented and committed. Nothing left to change in code.
-Open, test-side (BUFIND-1..3): harness inputs.cadence=minor vs REL_VER patch; fake pr create lacks labels;
-DSRRUN-1 pr-list failure also breaks merged-PR notes. release-issue, -publish and -report-failure tests still fail.
-Open (BUCHCK-1): no test for "--ship / by-hand prepare opens none" or "no title mentions anyone";
-raised a finding (fix: design-part) asking for SPECs. Do not name nonexistent tests in the ADR.
-Reply file: scratch/build/build-reply.txt (records only, no prose; a finding of mine gets no fix: line).
+- Code for all 9 steps is done. IAVERS-1 and IACLOS-1 fixed in release.yml (PR title = committed VERSION; report step prefers the prepared version).
+- The release integration tests (issue, publish, report-failure, report-workflow, sim-runner, yml, lock, flow, sh-scheduled) pass.
+- No test covers a validate/prepare count mismatch (test folders are read-only here); probed in scratch/build/probe*.sh, red before, green after.
+- Records: scratch/build/build-reply.txt. Nothing left.

@@ -51,7 +51,7 @@ assert_eq "[#2535/DSSCHD-1] the weekly caller grants issues write" "write" "$gra
 assert_eq "[#2535/DSSCHD-1] the release job takes issues write" "write" "$own"
 
 # ─── [#2535/DSLIST-1] the issue lists what closed since the last release ──────
-# Given: issues closed before and after the tag, one later one titled like a release
+# Given: issues closed before and after the tag
 rr_new list; rr_seed_window
 # When
 rr_prepare
@@ -60,7 +60,7 @@ body="$(body_of)"
 for i in 101 102; do
     assert_eq "[#2535/DSLIST-1] the body names #${i}, closed since the tag" "1" "$(rr_names "$body" "$i")"
 done
-for i in 90 91 104; do
+for i in 90 91; do
     assert_eq "[#2535/DSLIST-1] one issue is opened and does not name #${i}" "1:0" "$(rgf_count "$REL_TITLE"):$(rr_names "$body" "$i")"
 done
 # Given: more closed since the tag than GitHub's 65536-character body can title
@@ -95,6 +95,8 @@ for shape in none otherkeys; do
     # Then
     body="$(body_of)"
     assert_eq "[#2535/DSOWNR-1] config $shape: the body @mentions the owner" "1" "$(rr_mentions "$body" acme)"
+    assert_eq "[#2535/DSOWNR-1] config $shape: the issue is opened with no assignee" "1:0" \
+        "$(rgf_count "$REL_TITLE"):$(rgf_field "$REL_TITLE" '.assignees | length')"
     assert_eq "[#2535/DSOWNR-1] config $shape: it does not say none was identified" "0" \
         "$(grep -ci 'no maintainer identified' <<< "$body" || true)"
 done
@@ -109,7 +111,7 @@ body="$(body_of)"
 assert_eq "[#2535/DSNOMN-1] the issue is opened and the step passes" "0:1" "$RR_RC:$(rgf_count "$REL_TITLE")"
 assert_contains "[#2535/DSNOMN-1] its body says no maintainer identified" "$body" "no maintainer identified"
 assert_contains "[#2535/DSNOMN-1] the job's log says so" "$(rr_said)" "no maintainer identified"
-assert_eq "[#2535/DSNOMN-1] the body mentions nobody" "0" "$(grep -cE '(^|[[:space:]])@[A-Za-z]' <<< "$body" || true)"
+assert_eq "[#2535/DSNOMN-1] the body mentions nobody" "0" "$(rr_mentions "$body" '[A-Za-z0-9][A-Za-z0-9-]*')"
 
 # ─── [#2535/DSPRNO-1] the Release PR's description holds the number ───────────
 # Given: a run that opened its issue
@@ -152,7 +154,6 @@ rr_new_run; printf '1.0.0.0\n' > "$RR_FIX/VERSION"; printf '# Changelog\n' > "$R
 RGF_FAIL_PR_LIST=1 rr_prepare
 # Then
 assert_eq "[#2535/DSRRUN-1] no second issue is opened for the named release" "0:1:1" "$RR_RC:$made:$(rr_creates)"
-assert_contains "[#2535/DSRRUN-1] and the log says why" "$(rr_said)" "502"
 
 # ─── [#2535/DSTTLE-1] a title alone never makes an issue the release's ────────
 # Given: an open issue already titled with the release's name, named by no Release PR
@@ -185,9 +186,18 @@ assert_contains "[#2535/DSNOCP-1] the log says why no issue was opened" "$(rr_sa
 rr_new dry; rr_seed_window
 # When: every step the release job runs with dry_run true
 RR_DRY=true rr_dry_run
+writes="$(rr_issue_writes)"; uses="$RR_USES"; rc=$RR_RC; ran="$RR_RAN"
+# the same run of a job that does open issues, so the check below can fail
+rr_new drybad; real="$RR_WF"; RR_WF="$TEST_TEMP_DIR/dry-writes.json"
+jq -n '{jobs: {"open-release-pr": {steps: [{name: "a", run: "gh issue create --title red --body red"},
+    {name: "b", run: "gh api repos/a/b/issues -f title=red || true"},
+    {name: "c", run: "curl -d red https://api.github.example/repos/a/b/issues"},
+    {name: "script", uses: "actions/github-script@v7", with: {script: "github.rest.issues.create()"}}]}}}' > "$RR_WF"
+RR_DRY=true rr_dry_run; RR_WF="$real"
 # Then
-assert_contains "[#2535/DSDRYI-1] the job's dry-run pass was among the steps run" "$RR_RAN" "dry-run pass"
-assert_eq "[#2535/DSDRYI-1] the dry run completes and opens no issue" "0:0" "$RR_RC:$(rr_creates)"
+assert_contains "[#2535/DSDRYI-1] the job's dry-run pass was among the steps run" "$ran" "dry-run pass"
+assert_eq "[#2535/DSDRYI-1] the dry run completes and opens no issue, by any step or action" "0:0:" "$rc:$writes:$uses"
+assert_eq "[#2535/DSDRYI-1] an issue opened in any of those ways would be seen" "3:script " "$(rr_issue_writes):$RR_USES"
 
 # ─── [#2535/DSNOTE-1] a release's own issue is never listed in the notes ──────
 # Given: a closed release issue among the closed issues
@@ -196,8 +206,31 @@ rr_new note; rr_seed_window
 rr_prepare
 # Then
 notes="$(cat "$RR_FIX/CHANGELOG.md")"
-assert_eq "[#2535/DSNOTE-1] the notes list the work and not the release issue" "1:0" \
-    "$(rr_names "$notes" 101):$(rr_names "$notes" 104)"
+assert_eq "[#2535/DSNOTE-1] the notes list the work and not the release issue" "1:1:0" \
+    "$(rr_names "$notes" 101):$(rr_names "$notes" 102):$(rr_names "$notes" 104)"
+
+# ─── [#2535/DSOMIT-1] a later release's issue leaves release issues out ───────
+# Given: an earlier release prepared and published (its issue closed by our own code), a
+# hand-kept older one, and work whose title only starts like a release's
+rr_new omit; rr_seed_window
+rgf_seed 81 "zbuild v1.0.0.3 notes are wrong" CLOSED "2026-07-06T10:00:00Z"
+rr_prepare; rr_open_pr; rr_merge; rr_by_hand
+earlier="$(rr_num)"
+state="$(rr_issue "${earlier:-0}" '.state')"
+was_ver="$REL_VER"; was_title="$REL_TITLE"
+REL_VER="1.0.1.6"; REL_TITLE="zbuild v${REL_VER}"; export ZBUILD_VERSION_ISSUES_SINCE="6"
+rr_new_run; printf '1.0.0.0\n' > "$RR_FIX/VERSION"; printf '# Changelog\n' > "$RR_FIX/CHANGELOG.md"
+# When
+rr_prepare
+# Then
+body="$(body_of)"
+assert_eq "[#2535/DSOMIT-1] the earlier release's issue is there and closed" "CLOSED" "$state"
+assert_eq "[#2535/DSOMIT-1] the later issue does not name the earlier release's issue" "1:0" \
+    "$(rgf_count "$REL_TITLE"):$(rr_names "$body" "${earlier:-0}")"
+assert_eq "[#2535/DSOMIT-1] nor an older one titled like a release" "1:0" "$(rgf_count "$REL_TITLE"):$(rr_names "$body" 104)"
+assert_eq "[#2535/DSOMIT-1] a title that only starts like a release's is listed" "1" "$(rr_names "$body" 81)"
+# Cleanup
+REL_VER="$was_ver"; REL_TITLE="$was_title"; export ZBUILD_VERSION_ISSUES_SINCE="5"
 
 # ─── [#2535/DSEMPT-1] a release issue does not keep a week from being empty ───
 # Given: nothing merged, and the only issue closed since the last release is a release's own

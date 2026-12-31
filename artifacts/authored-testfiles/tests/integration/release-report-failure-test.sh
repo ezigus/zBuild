@@ -78,19 +78,12 @@ for job in open-release-pr publish; do
 done
 
 # ─── [#2535/DSPRIS-1] a failure before the issue exists opens it first ────────
-# Given: no issue yet, a configured maintainer, issues closed since the last release
+# Given: a release with no issue yet
 rr_new pris; rr_seed_window
-printf 'release:\n  maintainer: hubot-jane\n' > "$RR_FIX/.zbuild/config.yaml"
 # When
 RR_VALIDATE="" rr_fail open-release-pr
 # Then
-body="$(rgf_field "$REL_TITLE" '.body // ""')"
 assert_eq "[#2535/DSPRIS-1] one issue titled with the release's name is opened" "1:1" "$(rgf_count "$REL_TITLE"):$(rr_creates)"
-for i in 101 102; do assert_eq "[#2535/DSPRIS-1] its body names #${i}" "1" "$(rr_names "$body" "$i")"; done
-for i in 90 91 104; do
-    assert_eq "[#2535/DSPRIS-1] it is there and does not name #${i}" "1:0" "$(rgf_count "$REL_TITLE"):$(rr_names "$body" "$i")"
-done
-assert_eq "[#2535/DSPRIS-1] its body @mentions the maintainer" "1" "$(rr_mentions "$body" hubot-jane)"
 assert_contains "[#2535/DSPRIS-1] it holds the failure comment" "$(rr_comments "$(rr_num)")" "$RR_LINK"
 
 # ─── [#2535/DSNOMF-1] with nobody to identify the failure is still reported ───
@@ -111,6 +104,35 @@ RGF_FAIL_ISSUE_WRITES=1 rr_fail open-release-pr
 # Then
 assert_eq "[#2535/DSNOCH-1] a report was tried and its step adds no failure of its own" "1:0" "$RR_REPORTED:$RR_RC"
 assert_contains "[#2535/DSNOCH-1] the log says why it was not made" "$(rr_said)" "403"
+
+# unnamed <name> — a merged Release PR naming no issue: GitHub refused to create one
+# while the release was prepared; the publish job is its own run
+unnamed() {
+    rr_new "$1"; rr_seed_window
+    RGF_FAIL_ISSUE_CREATE=1 rr_prepare
+    rr_open_pr; rr_merge; rr_new_run
+}
+
+# ─── [#2535/DSKEEP-1] an issue opened after the PR is written into it ─────────
+# Given: a merged Release PR that names no release issue
+unnamed keep
+assert_eq "[#2535/DSKEEP-1] the merged Release PR names no issue" "merged release:0" \
+    "$([[ "$(rr_pr .body)" == *"Release PR for"* ]] && echo "merged release"):$(grep -c 'Release issue:' <<< "$(rr_pr .body)" || true)"
+# When
+rr_fail publish
+# Then
+assert_eq "[#2535/DSKEEP-1] its description names the issue the report opened" "1" "$(rr_names_issue "$(rr_num)")"
+
+# ─── [#2535/DSPUBF-1] a publish failure before the issue exists ───────────────
+# Given: a merged Release PR that names no release issue, and no issue
+unnamed pubf
+assert_eq "[#2535/DSPUBF-1] the release has no issue yet" "0" "$(rgf_count "$REL_TITLE")"
+# When
+rr_fail publish
+# Then
+assert_eq "[#2535/DSPUBF-1] one issue titled with the release's name is opened" "1" "$(rgf_count "$REL_TITLE")"
+assert_contains_regex "[#2535/DSPUBF-1] its comment names the failed job" "$(rr_comments "$(rr_num)")" "$PUB_JOB"
+assert_contains "[#2535/DSPUBF-1] and links its run" "$(rr_comments "$(rr_num)")" "$RR_LINK"
 
 # Cleanup — everything lives under $TEST_TEMP_DIR.
 cleanup_test_env

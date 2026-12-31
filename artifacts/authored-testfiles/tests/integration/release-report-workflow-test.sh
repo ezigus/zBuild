@@ -17,8 +17,7 @@ source "$REPO_ROOT/tests/lib/release-run.sh"
 print_test_header "release.yml — runs that are never reported (#2535)"
 setup_test_env "release-report-workflow"
 rr_init
-# every way a step's text or action opens or comments on an issue
-WRITES='release-report-failure|gh issue (create|comment|reopen|edit)|issues\.(create|createComment|update)|(gh api|curl) [^|]*issues|createIssue|addComment|updateIssue|reopenIssue|create-an-issue|create-issue|issue-comment'
+WRITES="$RR_WRITES"
 # writing_jobs <workflow.json> <all: true|false> — the jobs that write to an issue; without
 # <all>, only those that wait on another job
 writing_jobs() {

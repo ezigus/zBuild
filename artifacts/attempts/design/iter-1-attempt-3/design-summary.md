@@ -1,0 +1,40 @@
+## design — pass
+
+- 36 SPEC(s): DSOPEN-1, DSSCHD-1, DSLIST-1, DSMENT-1, DSOWNR-1, DSNOMN-1, DSNOMF-1, DSPRNO-1, DSRRUN-1, DSKEEP-1, DSTTLE-1, DSFAIL-1, DSPFAL-1, DSCKOU-1, DSPRIS-1, DSLOST-1, DSCLOS-1, DSCLAU-1, DSHAND-1, DSNOCP-1, DSNOCH-1, DSNOCC-1, DSDRYI-1, DSDRYF-1, DSNOTE-1, DSOMIT-1, DSEMPT-1, DSDCNT-1, DSADRI-1, DSADRT-1, DSADRL-1, DSADRN-1, DSADRC-1, DSADRF-1, DSADRE-1, DSPUBF-1
+
+- DSOPEN-1 (covers RQISS-1, RQDRY-1, RQISS-4, RQTST-2): A hand-started release run that prepares a release opens one issue titled with the release's GitHub Release name
+- DSSCHD-1 (covers RQDRY-1, RQISS-4, RQTST-2): The weekly scheduled release run opens its own issue
+- DSLIST-1 (covers RQISS-2, RQTST-2): The release issue lists every issue closed since the last release
+- DSMENT-1 (covers RQISS-2, RQMNT-1, RQMNT-2, RQTST-2): The release issue mentions the configured maintainer without assigning anyone
+- DSOWNR-1 (covers RQMNT-1, RQTST-2): With no maintainer configured the release issue mentions the repository's owner without assigning anyone
+- DSNOMN-1 (covers RQMNT-3, RQTST-2): With no maintainer identified the release still opens its issue, saying so
+- DSNOMF-1 (covers RQMNT-3, RQTST-2): With no maintainer identified a failure is still reported on the release issue
+- DSPRNO-1 (covers RQISS-3, RQTST-2): The Release PR's description holds the release issue's number
+- DSRRUN-1 (covers RQISS-3, RQTST-1, RQTST-2): A rerun takes the issue the Release PR's description names
+- DSKEEP-1 (covers RQISS-3, RQTST-1, RQTST-2): An issue opened for a release whose Release PR names none is written into that PR's description
+- DSTTLE-1 (covers RQISS-3, RQTST-2): An issue is never taken as the release's because of its title
+- DSFAIL-1 (covers RQFLR-1, RQTST-2): A failed preparing job is commented on the release issue
+- DSPFAL-1 (covers RQFLR-1, RQISS-3, RQTST-1, RQTST-2): A failed publish job is commented on the issue the Release PR names
+- DSCKOU-1 (covers RQFLR-1, RQTST-2): A release job whose first step fails is still reported
+- DSPRIS-1 (covers RQFLR-2, RQTST-2): A failure that comes before the release issue exists opens it first
+- DSLOST-1 (covers RQFLR-3): A release job that loses its runner before any step runs is not reported
+- DSCLOS-1 (covers RQCLS-1, RQTST-1, RQTST-2): The publish job closes the release issue with a link to the release
+- DSCLAU-1 (covers RQCLS-1, RQTST-2): The auto-merging run closes the release issue with a link to the release
+- DSHAND-1 (covers RQCLS-1, RQTST-2): Publishing a release by hand closes its issue with a link to the release
+- DSNOCP-1 (covers RQSAF-1, RQTST-2): An issue that cannot be opened does not fail preparing the release
+- DSNOCH-1 (covers RQSAF-1, RQTST-2): A failure comment that cannot be made leaves the job's result as it was
+- DSNOCC-1 (covers RQSAF-1, RQTST-2): A release issue that cannot be closed does not fail publishing
+- DSDRYI-1 (covers RQDRY-2): A dry run gets no release issue
+- DSDRYF-1 (covers RQDRY-2): A failed dry run gets no failure report
+- DSNOTE-1 (covers RQWRK-1, RQTST-2): An issue titled like a release is not listed in a release's notes
+- DSOMIT-1 (covers RQWRK-1, RQTST-2): An issue titled like a release is not listed on a later release's issue
+- DSEMPT-1 (covers RQWRK-1, RQTST-2): A closed release issue does not keep a week from being empty
+- DSDCNT-1 (covers RQWRK-1, RQTST-2): An issue titled like a release is not counted in the version's issue number
+- DSADRI-1 (covers RQADR-1): ADR-048 tells a reader that each release has its own issue
+- DSADRT-1 (covers RQADR-1): ADR-048 tells a reader what a release issue is titled
+- DSADRL-1 (covers RQADR-1): ADR-048 tells a reader what a release issue lists
+- DSADRN-1 (covers RQADR-1): ADR-048 tells a reader where the release issue's number is kept
+- DSADRC-1 (covers RQADR-1): ADR-048 tells a reader when a release issue is closed
+- DSADRF-1 (covers RQADR-1): ADR-048 tells a reader that a release's failures are reported on its issue
+- DSADRE-1 (covers RQADR-2): ADR-048's Enforced by section names the tests of the release issue
+- DSPUBF-1 (covers RQFLR-1, RQFLR-2): A publish failure before the release issue exists is commented on the issue opened for it

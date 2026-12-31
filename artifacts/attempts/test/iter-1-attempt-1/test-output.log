@@ -1,0 +1,225 @@
+order (unit): 714 from cache, 0 from seed, 0 new
+unit: 714/714 passed (7 skipped)
+order (integration): 287 from cache, 0 from seed, 0 new
+integration: FAIL /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261231072951-68380/scratch/test/zbuild-test-stage.crDEuf/tests/integration/release-issue-publish-test.sh
+
+  release — publishing closes the release's issue (#2535)
+
+  ✗ [#2535/DSCLOS-1] the Release PR's description names the retitled issue
+    expected: 1, got: 0
+  ✗ [#2535/DSCLOS-1] publishing passes and the issue is closed
+    expected: 0:CLOSED, got: 1:
+  ✗ [#2535/DSCLOS-1] it holds a comment linking the published release
+    output missing: not published
+  ✗ [#2535/DSCLAU-1] publishing passes and the issue is closed
+    expected: 0:CLOSED, got: 1:
+  ✗ [#2535/DSCLAU-1] with a link to the release
+    output missing: not published
+  ✗ [#2535/DSHAND-1] the Release PR's description names the retitled issue
+    expected: 1, got: 0
+  ✗ [#2535/DSHAND-1] the issue was open and is now closed
+    expected: OPEN:0:CLOSED, got: :1:
+  ✗ [#2535/DSHAND-1] it holds a comment linking the published release
+    output missing: not published
+  ✗ [#2535/DSNOCC-1] the publish step passes
+    expected: 0, got: 1
+  ✗ [#2535/DSNOCC-1] the release is published
+    output missing: /releases/tag/v1.0.1.5
+  ✗ [#2535/DSNOCC-1] the log says why the issue was not closed
+    output missing: 403
+
+
+  11 of 11 tests failed
+
+  ✗ [#2535/DSCLOS-1] the Release PR's description names the retitled issue
+  ✗ [#2535/DSCLOS-1] publishing passes and the issue is closed
+  ✗ [#2535/DSCLOS-1] it holds a comment linking the published release
+  ✗ [#2535/DSCLAU-1] publishing passes and the issue is closed
+  ✗ [#2535/DSCLAU-1] with a link to the release
+  ✗ [#2535/DSHAND-1] the Release PR's description names the retitled issue
+  ✗ [#2535/DSHAND-1] the issue was open and is now closed
+  ✗ [#2535/DSHAND-1] it holds a comment linking the published release
+  ✗ [#2535/DSNOCC-1] the publish step passes
+  ✗ [#2535/DSNOCC-1] the release is published
+  ✗ [#2535/DSNOCC-1] the log says why the issue was not closed
+
+integration: FAIL /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261231072951-68380/scratch/test/zbuild-test-stage.crDEuf/tests/integration/release-issue-test.sh
+
+  release — each release's own issue is opened (#2535)
+
+  ✓ [#2535/DSOPEN-1] the prepare step exits 0
+  ✗ [#2535/DSOPEN-1] preparing opened exactly one issue, titled 'zbuild v1.0.1.5'
+    expected: 1:1, got: 0:1
+  ✗ [#2535/DSOPEN-1] its title is the name the GitHub Release is given
+    expected: zbuild v1.0.1.5, got: 
+  ✗ [#2535/DSSCHD-1] the run opens an issue titled with the release's name
+    expected: 0:1, got: 0:0
+  ✓ [#2535/DSSCHD-1] the weekly caller grants issues write
+  ✓ [#2535/DSSCHD-1] the release job takes issues write
+  ✗ [#2535/DSLIST-1] the body names #101, closed since the tag
+    expected: 1, got: 0
+  ✗ [#2535/DSLIST-1] the body names #102, closed since the tag
+    expected: 1, got: 0
+  ✗ [#2535/DSLIST-1] one issue is opened and does not name #90
+    expected: 1:0, got: 0:0
+  ✗ [#2535/DSLIST-1] one issue is opened and does not name #91
+    expected: 1:0, got: 0:0
+  ✗ [#2535/DSLIST-1] a list too long for titles still names every issue
+    expected: 1:0, got: 0:300
+  ✗ [#2535/DSMENT-1] the body @mentions the configured user
+    expected: 1, got: 0
+  ✓ [#2535/DSMENT-1] and not the owner in their place
+  ✗ [#2535/DSMENT-1] the issue has no assignee
+    expected: 1:0, got: 0:0
+  ✗ [#2535/DSOWNR-1] config none: the body @mentions the owner
+    expected: 1, got: 0
+  ✗ [#2535/DSOWNR-1] config none: the issue is opened with no assignee
+    expected: 1:0, got: 0:0
+  ✓ [#2535/DSOWNR-1] config none: it does not say none was identified
+  ✗ [#2535/DSOWNR-1] config otherkeys: the body @mentions the owner
+    expected: 1, got: 0
+  ✗ [#2535/DSOWNR-1] config otherkeys: the issue is opened with no assignee
+    expected: 1:0, got: 0:0
+  ✓ [#2535/DSOWNR-1] config otherkeys: it does not say none was identified
+  ✗ [#2535/DSNOMN-1] the issue is opened and the step passes
+    expected: 0:1, got: 0:0
+  ✗ [#2535/DSNOMN-1] its body says no maintainer identified
+    output missing: no maintainer identified
+  ✓ [#2535/DSNOMN-1] the job's log says so
+  ✓ [#2535/DSNOMN-1] the body mentions nobody
+  ✓ [#2535/DSPRNO-1] the Release PR is opened
+  ✗ [#2535/DSPRNO-1] the run opened an issue
+    output missing pattern: ^[0-9]+$
+  ✗ [#2535/DSPRNO-1] its description holds the line 'Release issue: #<n>'
+    expected: 1, got: 0
+  ✗ [#2535/DSRRUN-1] the first run opened one issue and the rerun none
+    expected: 1:1, got: 1:2
+  ✗ [#2535/DSRRUN-1] what the rerun reports goes to the issue the description names
+    output missing: https://github.example/acme/widgets/actions/runs/987654
+  ✓ [#2535/DSRRUN-1] nothing goes to the issue a fork's PR names
+  ✗ [#2535/DSRRUN-1] no second issue is opened for the named release
+    expected: 0:1:1, got: 1:1:1
+  ✓ [#2535/DSTTLE-1] the Release PR names an issue
+  ✗ [#2535/DSTTLE-1] a newly opened one, not the older
+    expected: 1:2, got: 1:1
+  ✓ [#2535/DSTTLE-1] the older issue is left untouched
+  ✓ [#2535/DSNOCP-1] preparing and the Release PR step pass
+  ✓ [#2535/DSNOCP-1] the Release PR is still opened, naming no issue
+  ✓ [#2535/DSNOCP-1] the log says why no issue was opened
+  ✓ [#2535/DSDRYI-1] the job's dry-run pass was among the steps run
+  ✓ [#2535/DSDRYI-1] the dry run completes and opens no issue, by any step or action
+  ✓ [#2535/DSDRYI-1] an issue opened in any of those ways would be seen
+  ✓ [#2535/DSNOTE-1] the notes list the work and not the release issue
+  ✗ [#2535/DSOMIT-1] the earlier release's issue is there and closed
+    expected: CLOSED, got: 
+  ✗ [#2535/DSOMIT-1] the later issue does not name the earlier release's issue
+    expected: 1:0, got: 0:0
+  ✗ [#2535/DSOMIT-1] nor an older one titled like a release
+    expected: 1:0, got: 0:0
+  ✗ [#2535/DSOMIT-1] a title that only starts like a release's is listed
+    expected: 1, got: 0
+  ✓ [#2535/DSEMPT-1] the run passes and cuts no version
+  ✓ [#2535/DSEMPT-1] the release is skipped
+  ✓ [#2535/DSEMPT-1] a title that only starts like a release's is work: not skipped
+
+
+  26 of 48 tests failed
+
+  ✗ [#2535/DSOPEN-1] preparing opened exactly one issue, titled 'zbuild v1.0.1.5'
+  ✗ [#2535/DSOPEN-1] its title is the name the GitHub Release is given
+  ✗ [#2535/DSSCHD-1] the run opens an issue titled with the release's name
+  ✗ [#2535/DSLIST-1] the body names #101, closed since the tag
+  ✗ [#2535/DSLIST-1] the body names #102, closed since the tag
+  ✗ [#2535/DSLIST-1] one issue is opened and does not name #90
+  ✗ [#2535/DSLIST-1] one issue is opened and does not name #91
+  ✗ [#2535/DSLIST-1] a list too long for titles still names every issue
+  ✗ [#2535/DSMENT-1] the body @mentions the configured user
+  ✗ [#2535/DSMENT-1] the issue has no assignee
+  ✗ [#2535/DSOWNR-1] config none: the body @mentions the owner
+  ✗ [#2535/DSOWNR-1] config none: the issue is opened with no assignee
+  ✗ [#2535/DSOWNR-1] config otherkeys: the body @mentions the owner
+  ✗ [#2535/DSOWNR-1] config otherkeys: the issue is opened with no assignee
+  ✗ [#2535/DSNOMN-1] the issue is opened and the step passes
+  ✗ [#2535/DSNOMN-1] its body says no maintainer identified
+  ✗ [#2535/DSPRNO-1] the run opened an issue
+  ✗ [#2535/DSPRNO-1] its description holds the line 'Release issue: #<n>'
+  ✗ [#2535/DSRRUN-1] the first run opened one issue and the rerun none
+  ✗ [#2535/DSRRUN-1] what the rerun reports goes to the issue the description names
+  ✗ [#2535/DSRRUN-1] no second issue is opened for the named release
+  ✗ [#2535/DSTTLE-1] a newly opened one, not the older
+  ✗ [#2535/DSOMIT-1] the earlier release's issue is there and closed
+  ✗ [#2535/DSOMIT-1] the later issue does not name the earlier release's issue
+  ✗ [#2535/DSOMIT-1] nor an older one titled like a release
+  ✗ [#2535/DSOMIT-1] a title that only starts like a release's is listed
+
+integration: FAIL /Users/ericziegler/.zbuild/repos/ezigus/zBuild/issues/2535/runs/20261231072951-68380/scratch/test/zbuild-test-stage.crDEuf/tests/integration/release-report-failure-test.sh
+
+  release — a failed job is reported on the release's issue (#2535)
+
+  ✓ [#2535/DSFAIL-1] before any failure the issue has no comment
+  ✗ [#2535/DSFAIL-1] the issue's comment names the failed job
+    output missing pattern: open-release-pr|Open Release PR
+  ✗ [#2535/DSFAIL-1] and links its run
+    output missing: https://github.example/acme/widgets/actions/runs/987654
+  ✓ [#2535/DSFAIL-1] open-release-pr: has a report step, skipped while nothing failed
+  ✗ [#2535/DSPFAL-1] the merged Release PR's description names the retitled issue
+    expected: 1, got: 0
+  ✓ [#2535/DSPFAL-1] publish has a report step, skipped while nothing failed
+  ✗ [#2535/DSPFAL-1] that issue's comment names the failed job
+    output missing pattern: Publish Release|(^|[^A-Za-z-])publish([^A-Za-z-]|$)
+  ✗ [#2535/DSPFAL-1] and links its run
+    output missing: https://github.example/acme/widgets/actions/runs/987654
+  ✗ [#2535/DSPFAL-1] no other issue is opened
+    expected: 1, got: 2
+  ✓ [#2535/DSCKOU-1] open-release-pr: the scripts are checked out again, before the report
+  ✗ [#2535/DSCKOU-1] open-release-pr: the issue's comment names the job
+    output missing pattern: open-release-pr|Open Release PR
+  ✓ [#2535/DSCKOU-1] publish: the scripts are checked out again, before the report
+  ✗ [#2535/DSCKOU-1] publish: the issue's comment names the job
+    output missing pattern: Publish Release|(^|[^A-Za-z-])publish([^A-Za-z-]|$)
+  ✗ [#2535/DSPRIS-1] one issue titled with the release's name is opened
+    expected: 1:1, got: 0:1
+  ✗ [#2535/DSPRIS-1] it holds the failure comment
+    output missing: https://github.example/acme/widgets/actions/runs/987654
+  ✗ [#2535/DSNOMF-1] the issue gets the failure comment
+    output missing: https://github.example/acme/widgets/actions/runs/987654
+  ✓ [#2535/DSNOCH-1] a report was tried and its step adds no failure of its own
+  ✓ [#2535/DSNOCH-1] the log says why it was not made
+  ✓ [#2535/DSKEEP-1] the merged Release PR names no issue
+  ✗ [#2535/DSKEEP-1] its description names the issue the report opened
+    expected: 1, got: 0
+  ✓ [#2535/DSPUBF-1] the release has no issue yet
+  ✗ [#2535/DSPUBF-1] one issue titled with the release's name is opened
+    expected: 1, got: 0
+  ✗ [#2535/DSPUBF-1] its comment names the failed job
+    output missing pattern: Publish Release|(^|[^A-Za-z-])publish([^A-Za-z-]|$)
+  ✗ [#2535/DSPUBF-1] and links its run
+    output missing: https://github.example/acme/widgets/actions/runs/987654
+
+
+  15 of 24 tests failed
+
+  ✗ [#2535/DSFAIL-1] the issue's comment names the failed job
+  ✗ [#2535/DSFAIL-1] and links its run
+  ✗ [#2535/DSPFAL-1] the merged Release PR's description names the retitled issue
+  ✗ [#2535/DSPFAL-1] that issue's comment names the failed job
+  ✗ [#2535/DSPFAL-1] and links its run
+  ✗ [#2535/DSPFAL-1] no other issue is opened
+  ✗ [#2535/DSCKOU-1] open-release-pr: the issue's comment names the job
+  ✗ [#2535/DSCKOU-1] publish: the issue's comment names the job
+  ✗ [#2535/DSPRIS-1] one issue titled with the release's name is opened
+  ✗ [#2535/DSPRIS-1] it holds the failure comment
+  ✗ [#2535/DSNOMF-1] the issue gets the failure comment
+  ✗ [#2535/DSKEEP-1] its description names the issue the report opened
+  ✗ [#2535/DSPUBF-1] one issue titled with the release's name is opened
+  ✗ [#2535/DSPUBF-1] its comment names the failed job
+  ✗ [#2535/DSPUBF-1] and links its run
+
+integration: 288/291 passed (6 skipped)
+order (e2e): 10 from cache, 0 from seed, 0 new
+e2e: 10/10 passed
+golden: 1/1 passed
+mutation: 20/20 passed
+lint: 1/1 passed
+
+total: 1034/1037 passed (13 skipped)

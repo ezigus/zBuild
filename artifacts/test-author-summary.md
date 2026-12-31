@@ -1,11 +1,11 @@
 ## test-author — pass
 
-- tests for DSOPEN-1, DSSCHD-1, DSLIST-1, DSMENT-1, DSOWNR-1, DSNOMN-1, DSNOMF-1, DSPRNO-1, DSRRUN-1, DSTTLE-1, DSFAIL-1, DSPFAL-1, DSCKOU-1, DSPRIS-1, DSLOST-1, DSCLOS-1, DSCLAU-1, DSNOCH-1, DSNOCP-1, DSNOCC-1, DSDRYI-1, DSDRYF-1, DSNOTE-1, DSDCNT-1, DSEMPT-1, DSADRA-1, DSADRE-1, DSHAND-1
+- tests for DSOPEN-1, DSSCHD-1, DSLIST-1, DSMENT-1, DSOWNR-1, DSNOMN-1, DSNOMF-1, DSPRNO-1, DSRRUN-1, DSKEEP-1, DSTTLE-1, DSFAIL-1, DSPFAL-1, DSCKOU-1, DSPRIS-1, DSLOST-1, DSCLOS-1, DSCLAU-1, DSHAND-1, DSNOCP-1, DSNOCH-1, DSNOCC-1, DSDRYI-1, DSDRYF-1, DSNOTE-1, DSOMIT-1, DSEMPT-1, DSDCNT-1, DSADRI-1, DSADRT-1, DSADRL-1, DSADRN-1, DSADRC-1, DSADRF-1, DSADRE-1, DSPUBF-1
 
 - the test files, and the requirements each covers:
-- tests/integration/release-issue-test.sh — DSOPEN-1, DSSCHD-1, DSLIST-1, DSMENT-1, DSOWNR-1, DSNOMN-1, DSPRNO-1, DSRRUN-1, DSTTLE-1, DSNOCP-1, DSDRYI-1, DSNOTE-1, DSEMPT-1
-- tests/integration/release-report-failure-test.sh — DSNOMF-1, DSFAIL-1, DSPFAL-1, DSCKOU-1, DSPRIS-1, DSNOCH-1
+- tests/integration/release-issue-test.sh — DSOPEN-1, DSSCHD-1, DSLIST-1, DSMENT-1, DSOWNR-1, DSNOMN-1, DSPRNO-1, DSRRUN-1, DSTTLE-1, DSNOCP-1, DSDRYI-1, DSNOTE-1, DSOMIT-1, DSEMPT-1
+- tests/integration/release-report-failure-test.sh — DSNOMF-1, DSKEEP-1, DSFAIL-1, DSPFAL-1, DSCKOU-1, DSPRIS-1, DSNOCH-1, DSPUBF-1
 - tests/integration/release-report-workflow-test.sh — DSLOST-1, DSDRYF-1
-- tests/integration/release-issue-publish-test.sh — DSCLOS-1, DSCLAU-1, DSNOCC-1, DSHAND-1
+- tests/integration/release-issue-publish-test.sh — DSCLOS-1, DSCLAU-1, DSHAND-1, DSNOCC-1
 - tests/integration/release-version-count-test.sh — DSDCNT-1
 - Each [code] requirement's test must fail on the code from before this change, and pass with the change.
