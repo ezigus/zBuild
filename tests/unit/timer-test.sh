@@ -21,6 +21,8 @@
 #             seconds, it ends no sooner than one more than asked
 # TM9 [change] a limit runs on real time: a `sleep` first on PATH (a stand-in
 #             that moves a simulated clock) is never what times it
+# TM10 [change] a bounded wait a trapped signal cuts short goes on to its caller
+#             under set -u: the wait that is cut short names no process
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -132,6 +134,26 @@ printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> %q\n' "$TEST_TEMP_DIR/fake-
 )
 assert_eq "[TM9] the timer never runs the sleep first on PATH" "" "$(cat "$TEST_TEMP_DIR/fake-sleep.log")"
 assert_eq "[TM9] ...and it is a real sleep of its seconds" "yes" "$(_a="$(cat "$TEST_TEMP_DIR/tm9.args")"; [[ "$_a" == *600* && "$_a" != *"$_fk"* ]] && echo yes || echo "no: $_a")"
+
+# ── TM10 ─────────────────────────────────────────────────────────────────────
+# A caller under set -u, as every stage runs, waits on a call with a limit; its
+# TERM handler ends the call, as the router's does. The signal itself is real.
+export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer"
+cat > "$TEST_TEMP_DIR/tm10.sh" <<TM10
+set -uo pipefail
+source "$REPO_ROOT/scripts/lib/timeout-cmd.sh"
+set -m; command -p sleep 600 & w=\$!; set +m
+trap 'kill -KILL -- "-\$w" 2>/dev/null; : > "$TEST_TEMP_DIR/tm10.handled"' TERM
+t=(600 none tm10)
+zb_bound_wait t "\$w"
+echo "after" > "$TEST_TEMP_DIR/tm10.out"
+TM10
+bash "$TEST_TEMP_DIR/tm10.sh" 2> "$TEST_TEMP_DIR/tm10.err" & _p=$!
+wait_for_file "$_ZB_TEST_TIMER_DIR/tm10.armed"
+kill -TERM "$_p" 2>/dev/null
+wait_for_exit "$_p" 200 >/dev/null 2>&1
+assert_eq "[TM10] cut short by a trapped TERM, the wait returns to its caller" "handled|after|" \
+    "$([[ -e "$TEST_TEMP_DIR/tm10.handled" ]] && echo handled)|$(cat "$TEST_TEMP_DIR/tm10.out" 2>/dev/null)|$(cat "$TEST_TEMP_DIR/tm10.err")"
 
 cleanup_test_env
 print_test_results

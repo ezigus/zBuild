@@ -92,7 +92,7 @@ zb_bound_wait() {
         _zbw_rc=0
         if [[ -n "$_zbw_tm" ]]; then
             _zbw_w=""; wait -n -p _zbw_w "$_zbw_pg" "$_zbw_tm" 2>/dev/null || _zbw_rc=$?
-            if [[ "$_zbw_w" == "$_zbw_tm" ]]; then
+            if [[ "${_zbw_w:-}" == "$_zbw_tm" ]]; then   # a wait a signal cuts short unsets it
                 # The limit is reached: TERM, then the grace's own limit; at that, KILL.
                 _zbw_tm=""
                 if [[ -z "$_zbw_f" ]]; then
