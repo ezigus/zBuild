@@ -149,7 +149,6 @@ _artifact_persist_push() {
         rule="${f##*:}"; f="${f%:*}"; out_f+="$f"$'\n'
         lo+="${lo:+, }$f ($rule)"
     done <<< "$found"
-    _ARTIFACT_PERSIST_LEFT_OUT="$found"
     commit=""
     [[ -z "$out_f" && "$tip_parent" == "$parent" ]] && commit="$tip"
     [[ -n "$commit" || -z "$out_f" ]] || _artifact_persist_tree_without_v tip_tree "$_gd" "$tip_tree" "$out_f" || {
@@ -168,6 +167,7 @@ _artifact_persist_push() {
     if GIT_DIR="$_gd" git push --force origin \
             "$commit:refs/heads/$branch" 2>"${_p_err:-/dev/null}"; then
         # Named once the push saved the rest: a failed push left nothing out.
+        _ARTIFACT_PERSIST_LEFT_OUT="$found"
         while IFS= read -r f; do
             [[ -n "$f" ]] && emit_event "artifact.save.left_out" "issue=$issue" "file=${f%:*}" "reason=${f##*:}" 2>/dev/null || true
         done <<< "$found"

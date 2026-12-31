@@ -58,6 +58,7 @@ _ZB_SECRET_CODE_RE='^[A-Za-z_][A-Za-z0-9_]*(((\.|::|->)[A-Za-z_][A-Za-z0-9_]*|\[
 zbuild_secret_value_counts() {
     local LC_ALL=C v="${1-}" n i o s=0 l t
     local -a cnt=()
+    [[ -n "$v" ]] || return 1
     case "$v" in \'*|\"*) return 0 ;; esac
     # Hex or digits alone: a key, whatever its entropy, which cannot reach 3.5.
     [[ "$v" =~ ^[0-9A-Fa-f]+$ ]] && return 0
@@ -88,8 +89,8 @@ _zb_log2_k() {
 _ZB_SECRET_CRED_JQ='def credbytes: explode | map(if . < 128 then [.] elif . < 2048 then [192 + (. / 64 | floor), 128 + . % 64]
   elif . < 65536 then [224 + (. / 4096 | floor), 128 + (. / 64 | floor) % 64, 128 + . % 64]
   else [240 + (. / 262144 | floor), 128 + (. / 4096 | floor) % 64, 128 + (. / 64 | floor) % 64, 128 + . % 64] end) | add // [];
-def credvalue: test("^[\"\\x27]") or test("^[0-9A-Fa-f]+$") or ((gsub("\\\\"; "") | test("^[A-Za-z_][A-Za-z0-9_]*(((\\.|::|->)[A-Za-z_][A-Za-z0-9_]*|\\[:?[A-Za-z0-9_]*\\])+(\\(|\\[)?|\\()$") and (test("[A-Za-z0-9]{20}") | not) | not)
-  and (credbytes | .[:128] | length as $n | (group_by(.) | map(length | . * log2) | add) as $s | ($n | log2) as $l | ($l - $s / $n) >= ([3.5, $l - 0.2] | min)));
+def credvalue: length > 0 and (test("^[\"\\x27]") or test("^[0-9A-Fa-f]+$") or ((gsub("\\\\"; "") | test("^[A-Za-z_][A-Za-z0-9_]*(((\\.|::|->)[A-Za-z_][A-Za-z0-9_]*|\\[:?[A-Za-z0-9_]*\\])+(\\(|\\[)?|\\()$") and (test("[A-Za-z0-9]{20}") | not) | not)
+  and (credbytes | .[:128] | length as $n | (group_by(.) | map(length | . * log2) | add) as $s | ($n | log2) as $l | ($l - $s / $n) >= ([3.5, $l - 0.2] | min))));
 # The shell masker step by step: a secret is masked and the search goes on past
 # it; a value that is no secret keeps its keyword, and is looked at again past it.
 def credmask($m; $re; $gh; $aws): (first(match($re; "i")) // null) as $x

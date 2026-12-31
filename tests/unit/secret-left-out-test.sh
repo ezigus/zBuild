@@ -96,7 +96,8 @@ _sl4() {
     local sd="$TEST_TEMP_DIR/sl4-$1" i; i="$(zb_test_issue)"; mkdir -p "$sd/artifacts"
     printf 'all good\n' > "$sd/artifacts/ok.txt"; printf 'aws %s\n' "$AWS" > "$sd/artifacts/$2"
     ( cd "$P/repo" && git remote set-url origin "$3" && _artifact_persist_snapshot "$sd" "$i" "$P/repo" \
-        && _artifact_persist_push "$i" "$P/repo"; printf '%s|%s|' "$?" "$_ARTIFACT_PERSIST_LAST_STATUS" > "$sd.rc" ) > /dev/null 2>&1
+        && _artifact_persist_push "$i" "$P/repo"; printf '%s|%s|' "$?" "$_ARTIFACT_PERSIST_LAST_STATUS" > "$sd.rc"
+        printf '%s' "$_ARTIFACT_PERSIST_LEFT_OUT" > "$sd.lo" ) > /dev/null 2>&1
     printf '%s%s|%s' "$(cat "$sd.rc")" "$(git -c core.quotepath=false --git-dir="$TEST_TEMP_DIR/remote.git" ls-tree -r --name-only "zbuild/state/issue-$i" 2>/dev/null \
         | grep -c '^artifacts/' || true)" "$(jq -r --arg i "$i" 'select(.type == "artifact.save.left_out" and .data.issue == $i) | .data.file' "$EVF" 2>/dev/null | wc -l | tr -d ' ')"
 }
@@ -104,6 +105,8 @@ assert_eq "[SL4] a refused file whose name holds a newline stops the push" "1|fa
 assert_eq "[SL4] a refused file named in decomposed Unicode is left out; the rest is saved" "0|saved|1|1" \
     "$(_sl4 nfd $'re\xcc\x81sume\xcc\x81.txt' "$TEST_TEMP_DIR/remote.git")"
 assert_eq "[SL4] a push that fails names no file as left out" "1|failed|0|0" "$(_sl4 fail leak.txt "$TEST_TEMP_DIR/no-such-remote.git")"
+assert_eq "[SL4] ...nor holds one as left out, which a saved push does" "|y" \
+    "$(cat "$TEST_TEMP_DIR/sl4-fail.lo" 2>/dev/null)|$([[ -s "$TEST_TEMP_DIR/sl4-nfd.lo" ]] && echo y)"
 git -C "$P/repo" remote set-url origin "$TEST_TEMP_DIR/remote.git"
 
 # ── SL5 ──────────────────────────────────────────────────────────────────────

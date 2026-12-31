@@ -58,6 +58,8 @@ done
 assert_eq "[EN1] unquoted, a random value is flagged and masked" "" "${_bad# }"
 assert_eq "[EN1] quoted, a value counts as it is" "credential_assignment" \
     "$(zbuild_scan_secret_content "$K = \"response.json_value\"" || true)"
+assert_eq "[EN1] an empty value is no secret, to the shell or to the drawing" "1|false" \
+    "$(zbuild_secret_value_counts "" && echo 0 || echo 1)|$(jq -rn "$_ZB_SECRET_CRED_JQ"' "" | credvalue' 2>/dev/null)"
 
 # ── EN3 ──────────────────────────────────────────────────────────────────────
 _P="Zq8kP2m""W9xaL4"
