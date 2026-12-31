@@ -154,6 +154,19 @@ _ta_before_run() {
     return 0
 }
 
+# _ta_coverage <design_md> <repo> — sets _TA_COVER_FINDINGS: each SPEC no test
+# file in the test folders writes the label of, found by the test stage's own
+# function (acceptance_coverage_check, ADR-069 §4), so the two never disagree
+# and test-author can fix it in its own try.
+_ta_coverage() {
+    local line
+    _TA_COVER_FINDINGS=()
+    while IFS= read -r line; do
+        [[ "$line" == "UNTAGGED "* ]] || continue
+        _TA_COVER_FINDINGS+=("${line#UNTAGGED }: no test file this branch added or changed in the test folders writes its label — add an assertion labelled with it, the label written out in the file: a label built at run time is not found")
+    done < <(acceptance_coverage_check "$1" "$2" 2>/dev/null || true)
+}
+
 # _ta_tag_shape <design_md> <repo> — sets _TA_TAG_FINDINGS (#2554, ADR-069): on
 # the lines this branch added to its test files (ADR-069 §3, the same lines
 # the stale-tag step reads), text shaped like a tag for more than one SPEC —

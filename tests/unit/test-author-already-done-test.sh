@@ -146,9 +146,10 @@ _OLDQ='code-before: scripts/x.sh | mode_of() { stat -f %Lp "$1" 2>/dev/null || s
 CHECK_UNC="TADONE-1: overturned — the fallback is not what DSMODE-1 asks"$'\nquote: '"$_OLDQ" REPLY_LINES="$REPORT_NEW" _run
 assert_contains "[D3] the report is kept unchecked, with a note saying why" "$(jq -r '.reason // ""' "$RES" 2>/dev/null)" \
     "TADONE's quote is not a whole line of scripts/x.sh as it was before this change: added_by_this_branch=1 — copy one line of it, whole — kept, marked unchecked"
-assert_eq "[D3] ...its check overturns it: no report record stays open" "" "$FINDINGS"
+assert_eq "[D3] ...its check overturns it: no report record stays open" "0" "$(grep -c 'already met by the code from before' <<< "$FINDINGS" || true)"
+assert_contains "[D3] ...and the overturned requirement's test is asked for" "$FINDINGS" "DSMODE-1: no test file this branch added or changed in the test folders writes its label"
 assert_eq "[D3] ...and does not end the round" "false" "$ENDS"
-assert_eq "[D3] ...and keeps no finding for the design" "" "$FIXES"
+assert_eq "[D3] ...and keeps no finding for the design" "0" "$(grep -c 'design' <<< "$FIXES" || true)"
 assert_contains "[D3] ...and the rest of the reply is kept: the other requirement's test is committed" "$COMMITTED" "tests: acceptance assertions"
 
 print_test_section "D4: a report for a requirement not marked [code]"
