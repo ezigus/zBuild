@@ -107,21 +107,25 @@ _ag_cheap_levels() {
     done < <(acceptance_coverage_check "$design_md" "$repo_root" || true)
 }
 
-# acceptance_quick_check <stage_id> <state_file> — the check's parts that need
-# no test run, before the suite (ADR-069 §6). A problem found is written as
-# the check's result and returns 1, so the try stops before any test runs;
-# anything else writes nothing and returns 0, and the full check runs later.
+# acceptance_quick_check <stage_id> <state_file> <repo_root> — the check's parts
+# that need no test run, before the suite (ADR-069 §6). A problem found is
+# written as the check's result and returns 1, so the try stops before any test
+# runs; anything else writes nothing and returns 0, and the full check runs
+# later, reusing the contract found (_TEST_AG_QUICK_DESIGN), the starting
+# commit once looked up (_TEST_AG_QUICK_BASE, _TEST_AG_QUICK_TRIED) and, when
+# these parts found nothing, not running them again (_TEST_AG_QUICK_CLEAN).
 acceptance_quick_check() {
-    local state_dir; state_dir="$(dirname "$2")"
-    local artifact_dir="$state_dir/artifacts" design_md repo_root
+    local state_dir="${2%/*}" repo_root="$3" design_md
+    local artifact_dir="$state_dir/artifacts"
     design_md="$(earlier_acceptance_contract "$artifact_dir" "$state_dir" 2>/dev/null || true)"
-    repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+    _TEST_AG_QUICK_DESIGN="$design_md"
     [[ -z "$(_ag_load_problems)" && -f "$design_md" ]] && zb_design_load "$design_md" \
         && zb_design_has_contract "$design_md" || return 0
-    [[ -n "$(zbuild_resolve_merge_base "$repo_root" 2>/dev/null)" ]] || return 0
+    _TEST_AG_QUICK_TRIED=1; zbuild_resolve_merge_base_v _TEST_AG_QUICK_BASE "$repo_root" 2>/dev/null || true
+    [[ -n "$_TEST_AG_QUICK_BASE" ]] || return 0
     local verdict="pass" untagged_ids=" " severity reason; local -a failures=()
     _ag_cheap_levels "$design_md" "$repo_root"
-    (( ${#failures[@]} )) || return 0
+    (( ${#failures[@]} )) || { _TEST_AG_QUICK_CLEAN=1; return 0; }
     severity="$(_ag_classify_disposition "${failures[@]}")"
     [[ "$severity" != advisory ]] || return 0
     reason="$(_ag_build_reason "${failures[@]}")"
@@ -144,7 +148,8 @@ acceptance_gate_run() {
     local artifact_dir="$state_dir/artifacts"
     local result_file="$artifact_dir/acceptance-gate-result.json"
     # #2364: the acceptance contract, found by what it contains.
-    local design_md; design_md="$(earlier_acceptance_contract "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    local design_md="${_TEST_AG_QUICK_DESIGN:-}"
+    [[ -n "$design_md" ]] || design_md="$(earlier_acceptance_contract "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
 
     # ADR-069 #1188: plumb the per-test timeout knob and a diagnostic-log dir to
     # the negctl/reachability libs (they read these two env vars).
@@ -211,7 +216,7 @@ acceptance_gate_run() {
     # shallow/non-git checkout resolves none, and since #1655 that is reported as
     # empty rather than papered over with a HEAD~1 guess; no-op rather than
     # hard-fail (a baseline-resolve miss is already an advisory disposition).
-    if [[ -z "$(zbuild_resolve_merge_base "$repo_root" 2>/dev/null)" ]]; then
+    if [[ -z "${_TEST_AG_QUICK_BASE:-}" ]] && { [[ -n "${_TEST_AG_QUICK_TRIED:-}" ]] || [[ -z "$(zbuild_resolve_merge_base "$repo_root" 2>/dev/null)" ]]; }; then
         _ag_noop_precondition_unmet "$result_file" "merge_base_resolvable"
         return 0
     fi
@@ -245,8 +250,8 @@ acceptance_gate_run() {
     # pattern `*" $sid "*`; simpler than declare -A for a small id set.
     local untagged_ids=" "
 
-    # Levels 0 and 1: what needs no test run.
-    _ag_cheap_levels "$design_md" "$repo_root"
+    # Levels 0 and 1: what needs no test run, unless the quick check found nothing there.
+    [[ -n "${_TEST_AG_QUICK_CLEAN:-}" ]] || _ag_cheap_levels "$design_md" "$repo_root"
 
     # ── Level 2: baseline negative-control ───────────────────────────────────
     # #1220: runs REGARDLESS of Level 1's outcome so every violation class (e.g.

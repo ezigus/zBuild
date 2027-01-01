@@ -39,9 +39,16 @@ zbuild_resolve_merge_base() {
 
 # zbuild_resolve_merge_base_v <var> [<repo_root>] — the same, into <var>: the
 # trunk is read with no subshell, and memoised (#2482, ADR-065).
+# Found once per repository and commit (ADR-065 §5): the commit is read with no
+# process, and a shell this one starts inherits what it found.
+declare -gA _ZB_MERGE_BASE_MEMO=()
 zbuild_resolve_merge_base_v() {
     local -n _zrmv="$1"; _zrmv=""
-    local repo_root="${2:-}"
+    local repo_root="${2:-}" _zrm_head="" _zrm_key=""
+    declare -F zb_branch_commit_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/branch-commit.sh"
+    zb_branch_commit_v _zrm_head "${repo_root:-$PWD}"
+    [[ -n "$_zrm_head" ]] && _zrm_key="${repo_root:-$PWD}"$'\034'"$_zrm_head"
+    [[ -n "$_zrm_key" && -n "${_ZB_MERGE_BASE_MEMO[$_zrm_key]:-}" ]] && { _zrmv="${_ZB_MERGE_BASE_MEMO[$_zrm_key]}"; return 0; }
     local -a git=(git)
     [[ -n "$repo_root" ]] && git=(git -C "$repo_root")
     local _zrm_trunk
@@ -56,6 +63,7 @@ zbuild_resolve_merge_base_v() {
         [[ -n "$_zrm_base" ]] && break
     done
     _zrmv="$_zrm_base"
+    [[ -z "$_zrm_key" || -z "$_zrm_base" ]] || _ZB_MERGE_BASE_MEMO[$_zrm_key]="$_zrm_base"
 }
 
 # zbuild_change_files_v <text_var> <fp_var> <patch_file> [<repo_root>] — what

@@ -136,3 +136,16 @@ stage_time_fits() {
     declare -F _zbuild_arm_abort_sentinel >/dev/null 2>&1 && _zbuild_arm_abort_sentinel timed_out
     return 1
 }
+
+# stage_time_limit_v <var> <stage> <times> — the seconds the engine lets a try
+# of the stage run: what it needs (stage_time_needed_v) and, as a call may
+# finish in its grace past its own limit, the same grace (ADR-021 §5); a stage
+# whose stage file lists no model calls makes none and gets no grace.
+stage_time_limit_v() {
+    local -n _stl="$1"; local _stl_grace="${ZBUILD_CALL_GRACE_S:-300}" _stl_sf="" _stl_calls=""
+    stage_time_needed_v _stl "$2" "$3"
+    [[ "$_stl_grace" =~ ^[0-9]+$ ]] || _stl_grace=300
+    zb_stage_file_v _stl_sf; manifest_calls_v _stl_calls "$_stl_sf"
+    [[ -n "$_stl_calls" ]] || _stl_grace=0
+    _stl=$(( _stl + _stl_grace ))
+}

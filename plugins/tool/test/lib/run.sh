@@ -149,18 +149,11 @@ _test_run_inner() {
     local passed=0 failed=0 _test_summary="" reason="" _findings_json="[]" _rel_paths=""
     # The suite's result lines stay in the run's folder after this try: the
     # acceptance check reads the new code's results from them (ADR-069 §6).
-    local _lines="$_runtime_dir/suite-lines" _target_files="" _zbt_tl_before=0 _reuse="" _st_tree="" _st_v=""
-    # A suite that passed on this commit is reused, not run again (ADR-069 §6):
-    # its lines are stamped with the tree and verdict once it has run whole.
-    if [[ -s "$_lines" && -s "$_lines.tree" ]]; then
-        IFS=' ' read -r _st_tree _st_v < "$_lines.tree" || true
-        [[ "$_st_v" == pass && -n "$_st_tree" && "$_st_tree" == "$(git -C "$repo_root" rev-parse 'HEAD^{tree}' 2>/dev/null)" ]] && _reuse=1
-    fi
-    [[ -n "$_reuse" ]] || : > "$_lines"
-    : > "$_lines.tree"; ZB_SUITE_LINES=""; ZB_SUITE_TREE=""
+    local _lines="$_runtime_dir/suite-lines" _target_files="" _zbt_tl_before=0 _reuse=""
+    _test_suite_reuse_v _reuse "$_lines" "$repo_root"
     local -a _tfs=()
     _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""; _test_lines_checks_v ZB_SUITE_CHECK_FILES /dev/null   # none yet (#2888)
-    _TEST_PASSED=(); _TEST_AG_DONE=""
+    _TEST_PASSED=(); _TEST_AG_DONE=""; _TEST_AG_QUICK_BASE=""; _TEST_AG_QUICK_CLEAN=""; _TEST_AG_QUICK_TRIED=""; _TEST_AG_QUICK_DESIGN=""
     if (( _cmds_ok == 0 )); then
         reason="test_commands_unusable: $ZB_RT_PROBLEM"; _test_summary="$ZB_RT_PROBLEM"
     elif [[ -n "$_reuse" ]]; then
@@ -169,7 +162,7 @@ _test_run_inner() {
         _test_summary="${_test_summary:+$_test_summary — }the suite that passed on this commit, reused"
         _test_checks_kept_v ZB_SUITE_CHECK_FILES "$_lines" "$run_mode"
         _test_lines_passed_v _TEST_PASSED "$_lines"
-    elif ! ( cd "$repo_root" && acceptance_quick_check "${ZBUILD_CURRENT_STAGE:-test}" "${output_json%/*/*}/pipeline-state.json" ) >/dev/null 2>&1; then
+    elif ! acceptance_quick_check "${ZBUILD_CURRENT_STAGE:-test}" "${output_json%/*/*}/pipeline-state.json" "$repo_root" >/dev/null 2>&1; then
         # ADR-069 §6: what the acceptance check sees with no test run comes
         # first; a problem there stops the try before the suite, and the check
         # has already written its result.
@@ -270,31 +263,7 @@ _test_run_inner() {
         [[ -n "$_te_block" ]] && stage_errors_append "${ZBUILD_CURRENT_STAGE:-test}" "$_te_block"
     fi
 
-    # ── ADR-069 / #846: write test-red-set.json from this run's failures ──────
-    # Stores the repo-relative paths of files that failed so the next iter can
-    # target them without re-running the full suite. Paths are made relative to
-    # $tmp (the rsync'd repo copy) by stripping the leading "$tmp/" prefix.
-    # Written as a JSON array ONLY when failures exist; absent when no failures
-    # ("missing == empty": absent red-set means clean run or no prior run).
-    local _red_set_path
-    _red_set_path="$(dirname "$output_json")/test-red-set.json"
-    # #1239: store DURABLE repo-relative paths so a valid hint survives across
-    # iterations (each iter runs in a fresh temp dir). The shared reader (#2573)
-    # writes them relative to $tmp whichever way the suite spelled the path —
-    # the logical staging path, its macOS /private/var form, or a targeted
-    # run's bare relative path.
-    # #2591: read once above, an already-failing file left out.
-    {
-        if [[ -n "$_rel_paths" ]]; then
-            printf '%s\n' "$_rel_paths" \
-                | jq -Rn '[inputs | select(. != "")]' 2>/dev/null \
-                | atomic_write "$_red_set_path" 2>/dev/null || true
-        else
-            # A clean run clears any STALE red-set so the next iter does not
-            # target already-fixed files (missing == empty, honestly applied).
-            rm -f "$_red_set_path" 2>/dev/null || true
-        fi
-    }
+    _test_write_red_set "$output_json" "$_rel_paths"   # #2591: read once above, an already-failing file left out
 
     # #1058 Phase A: parse the timing log into a compact `timing` object. Empty
     # when the log is absent/unparseable (the field is then omitted, never null).
@@ -344,4 +313,39 @@ _test_run_inner() {
     emit_event "plugin.result" "plugin=test" "verdict=${verdict}" "exit_code=${exit_code}" \
         "run_mode=${run_mode}"
     return 0
+}
+
+# _test_suite_reuse_v <var> <lines> <repo> — 1 into <var> when a suite that
+# passed on <repo>'s commit can be reused, not run again (ADR-069 §6): its
+# lines are stamped with the tree and verdict once it has run whole. Else the
+# lines are emptied for this try's suite. The stamp is cleared either way.
+_test_suite_reuse_v() {
+    local -n _tsr="$1"; local _st_tree="" _st_v=""
+    _tsr=""
+    if [[ -s "$2" && -s "$2.tree" ]]; then
+        IFS=' ' read -r _st_tree _st_v < "$2.tree" || true
+        [[ "$_st_v" == pass && -n "$_st_tree" && "$_st_tree" == "$(git -C "$3" rev-parse 'HEAD^{tree}' 2>/dev/null)" ]] && _tsr=1
+    fi
+    [[ -n "$_tsr" ]] || : > "$2"
+    : > "$2.tree"
+    # shellcheck disable=SC2034  # read by the acceptance check (scripts/lib/acceptance-run.sh)
+    { ZB_SUITE_LINES=""; ZB_SUITE_TREE=""; }
+}
+
+# _test_write_red_set <output_json> <rel_paths> — test-red-set.json beside the
+# output (ADR-069, #846): the repo-relative paths of the files that failed, so
+# the next round can run them without the full suite. Durable repo-relative
+# paths, so a hint survives across rounds, each in a fresh folder (#1239); the
+# shared reader (#2573) writes them relative to the staging copy however the
+# suite spelled them. Written only when a file failed; a clean run clears a
+# stale one (missing == empty).
+_test_write_red_set() {
+    local _red_set_path="${1%/*}/test-red-set.json"
+    if [[ -n "$2" ]]; then
+        printf '%s\n' "$2" \
+            | jq -Rn '[inputs | select(. != "")]' 2>/dev/null \
+            | atomic_write "$_red_set_path" 2>/dev/null || true
+    else
+        rm -f "$_red_set_path" 2>/dev/null || true
+    fi
 }

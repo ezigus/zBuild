@@ -328,15 +328,7 @@ _plugin_hook_call_once() {
         # No 2>/dev/null here: this runs in the runner's own shell, and a
         # signal trap that fires inside a redirected call writes its output
         # (the abort banner) to the redirect. It prints nothing anyway.
-        _tl_times="${2%/*}/artifacts/stage-times"; stage_time_needed_v _tl_secs "$ZBUILD_CURRENT_STAGE" "$_tl_times" || true
-        # #2517 (ADR-021): a call may finish in its grace past its own limit; the
-        # stage's limit gains the same grace, or it would stop that call first.
-        # A stage whose stage file lists no model calls makes none: no grace.
-        local _tl_grace="${ZBUILD_CALL_GRACE_S:-300}" _tl_sf="" _tl_calls=""
-        [[ "$_tl_grace" =~ ^[0-9]+$ ]] || _tl_grace=300
-        zb_stage_file_v _tl_sf; manifest_calls_v _tl_calls "$_tl_sf"
-        [[ -n "$_tl_calls" ]] || _tl_grace=0
-        _tl_secs=$(( _tl_secs + _tl_grace ))
+        _tl_times="${2%/*}/artifacts/stage-times"; stage_time_limit_v _tl_secs "$ZBUILD_CURRENT_STAGE" "$_tl_times" || true
         stage_time_fits "$_tl_secs" || { emit_event "plugin.$hook_name.error" "plugin=$plugin_id" "kind=$kind" "rc=1" "reason=no_time_left"; return 1; }
         # #2611: a map element's limit is its own (stage_time_limit_marker_path).
         zb_dirname_v _tl_marker "$2"
