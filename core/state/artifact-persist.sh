@@ -338,7 +338,11 @@ _artifact_persist_snapshot() {
         [[ -f "$state_dir/$extra" ]] || continue
         _abs+=("$state_dir/$extra"); _rel+=("$extra")
     done
-    local _code=""; _artifact_persist_code_commit_v _code "$repo_root"
+    # Outside the run (CI's backstop save, from the main checkout) the commit is
+    # the run's own worktree's, as the runner recorded it.
+    local _code="" _wt=""
+    [[ -z "${ZBUILD_REPO_ROOT:-}" && -s "$state_dir/run-worktree.txt" ]] && IFS= read -r _wt < "$state_dir/run-worktree.txt"
+    _artifact_persist_code_commit_v _code "${_wt:-$repo_root}"
     if (( ${#_abs[@]} > 0 )) && [[ -n "$_code" ]] && printf '%s\n' "$_code" > "$state_dir/code-commit" 2>/dev/null; then
         _abs+=("$state_dir/code-commit"); _rel+=("code-commit")
     fi

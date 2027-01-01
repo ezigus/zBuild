@@ -12,6 +12,10 @@
 #     saved work is used only at the commit it was saved at
 # CN4 [unknown code] a save that records no commit (one made before saves
 #     recorded it): nothing is put back, and the result says why
+# CN5 [backstop] a save made from outside the run's worktree (CI's backstop
+#     save, from the main checkout) records the commit of the run's worktree
+# CN6 [resumed] a run resumed before its hydrate finished, whose resume laid
+#     the saved outputs down: hydrate, not putting them back, takes them away
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -124,6 +128,29 @@ _hydrate "$TEST_TEMP_DIR/unknown" "$TEST_TEMP_DIR/unknown-state" "$_ZB_ID2"
 assert_file_not_exists "[CN4] no saved output is put back" "$TEST_TEMP_DIR/unknown-state/artifacts/plan.json"
 assert_contains "[CN4] the result says the saved work was taken at code it did not record" \
     "$(_reason "$TEST_TEMP_DIR/unknown-state")" "the saved work records no commit"
+
+# ─── CN5 ─────────────────────────────────────────────────────────────────────
+print_test_section "CN5: a save made from the main checkout records the run's worktree commit"
+_ZB_ID3="$(zb_test_issue)"
+_MAIN="$TEST_TEMP_DIR/main5"; _clone "$_MAIN"
+git -C "$_MAIN" worktree add -q -b "zbuild/issue-$_ZB_ID3" "$TEST_TEMP_DIR/wt5" >/dev/null 2>&1
+( cd "$TEST_TEMP_DIR/wt5" && printf 'work\n' > w && git add w && git commit -q -m work ) >/dev/null 2>&1
+_C_STATE="$TEST_TEMP_DIR/backstop-state"; mkdir -p "$_C_STATE/artifacts"
+printf 'backstop plan\n' > "$_C_STATE/artifacts/plan.json"
+printf '%s\n' "$TEST_TEMP_DIR/wt5" > "$_C_STATE/run-worktree.txt"   # the runner's own record of its worktree
+( cd "$_MAIN" && unset ZBUILD_REPO_ROOT && _artifact_persist_snapshot "$_C_STATE" "$_ZB_ID3" ) >/dev/null 2>&1 || true
+assert_eq "[CN5] the save records the run's worktree commit, not the main checkout's" \
+    "$(git -C "$TEST_TEMP_DIR/wt5" rev-parse HEAD)" \
+    "$(git -C "$_MAIN" show "zbuild/state/issue-$_ZB_ID3:code-commit" 2>/dev/null)"
+
+# ─── CN6 ─────────────────────────────────────────────────────────────────────
+print_test_section "CN6: a resumed run whose resume laid the saved outputs down"
+# The branch is past the saved commit (CN2's clone). The resume put the saved
+# plan into the run's folder before hydrate ran again.
+_R_STATE="$TEST_TEMP_DIR/resumed-state"; mkdir -p "$_R_STATE/artifacts"
+printf 'prior plan\n' > "$_R_STATE/artifacts/plan.json"
+_hydrate "$TEST_TEMP_DIR/newer" "$_R_STATE"
+assert_file_not_exists "[CN6] the saved output the resume laid down is taken away" "$_R_STATE/artifacts/plan.json"
 
 cleanup_test_env
 print_test_results
