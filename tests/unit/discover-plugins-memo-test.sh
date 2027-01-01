@@ -190,6 +190,12 @@ mkdir -p "$_long12"; ln -s "$REPO_ROOT" "$_long12/engine"
 _s12="$(cat "$TEST_TEMP_DIR/s12.out")"
 assert_eq "[SPEC-12] two plugin trees under a long engine path leave two memo files" "2" "${_s12%%|*}"
 assert_contains "[SPEC-12] ...one of them the first tree's, not overwritten by the second's" "${_s12#*|}" "$_ft10;"
+# The checksum is the shell's own: with no program to be found, each long key
+# still gets its own name.
+_s12n="$( PATH="$TEST_TEMP_DIR/no-programs"; _ZBUILD_ROOT="$_long12/engine"
+    _a="$(_discovery_memo_file "$_ft10"$'\034')"; _b="$(_discovery_memo_file "$_ftb"$'\034')"
+    [[ "${_a##*/}" =~ ^memo-[0-9a-f]{8}-[0-9]+$ && "$_a" != "$_b" ]] && printf named; true )"
+assert_eq "[SPEC-12] ...each named by the shell, with no program run" "named" "$_s12n"
 
 cleanup_test_env
 print_test_results
