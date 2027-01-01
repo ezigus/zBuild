@@ -275,7 +275,7 @@ _test_run_inner() {
     if [[ "$run_mode" == "full" || "$run_mode" == "targeted+full" || "$run_mode" == reused ]]; then
         _tree_sha="$(git -C "$repo_root" rev-parse 'HEAD^{tree}' 2>/dev/null || echo)"
     fi
-    [[ "$run_mode" == none || -n "$_TS_BUILD$_TS_BROKEN" ]] || _test_suite_hand_over "$_lines" "$repo_root" "$_tree_sha" "$verdict"
+    [[ "$run_mode" == none || -n "$_TS_BUILD$_TS_BROKEN" ]] || _test_suite_hand_over "$_lines" "$repo_root" "$_tree_sha" "$verdict" "$test_rc"
 
     # ── ADR-069 / #1133: opt-in shared framework result ───────────────────────
     # When opted in, record lint + coverage + mutation alongside the suite
@@ -342,12 +342,13 @@ _test_write_red_set() {
     fi
 }
 
-# _test_suite_hand_over <lines> <repo> <tree_sha> <verdict> — a suite that ran
-# hands the check its lines, at the commit it ran on, read with no process;
-# a whole one (a tree_sha) is also stamped for reuse (ADR-069 §6).
+# _test_suite_hand_over <lines> <repo> <tree_sha> <verdict> <rc> — a suite that
+# ran hands the check its lines, at the commit it ran on, read with no process;
+# a whole one (a tree_sha, and its command exited 0: a tier that aborted
+# leaves no lines) is also stamped for reuse (ADR-069 §6).
 _test_suite_hand_over() {
     [[ -n "$_TS_CMD" && -s "$1" ]] || return 0
     # shellcheck disable=SC2034  # read by the acceptance check (scripts/lib/acceptance-run.sh)
     ZB_SUITE_LINES="$1"; zb_branch_commit_v ZB_SUITE_COMMIT "$2"
-    [[ -z "$3" || -z "$ZB_SUITE_COMMIT" ]] || printf '%s %s\n' "$ZB_SUITE_COMMIT" "$4" > "$1.tree"
+    [[ -z "$3" || -z "$ZB_SUITE_COMMIT" || "$5" != 0 ]] || printf '%s %s\n' "$ZB_SUITE_COMMIT" "$4" > "$1.tree"
 }

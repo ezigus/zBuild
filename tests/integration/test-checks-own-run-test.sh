@@ -67,7 +67,7 @@ _run() {
     # The repository's test commands (ADR-078 §1): the result lines R_LINES,
     # by default one passed test.
     # Each command leaves a mark beside the repository, so a case can tell which ran.
-    printf 'test:\n  build: ""\n  run: "echo run >> %s/suite-runs; touch %s/suite-ran"\n  run_some: "pwd -P >> %s/some-dirs; touch %s/some-ran"\n  results: cat .res\n' "$d" "$d" "$d" "$d" > "$R/.zbuild/config.yaml"
+    printf 'test:\n  build: ""\n  run: "echo run >> %s/suite-runs; touch %s/suite-ran; exit %s"\n  run_some: "pwd -P >> %s/some-dirs; touch %s/some-ran"\n  results: cat .res\n' "$d" "$d" "${R_RUN_RC:-0}" "$d" "$d" > "$R/.zbuild/config.yaml"
     printf '%s\n' "${R_LINES:-$'passed\ttests/a-test.sh\tx'}" > "$R/.res"
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && git add -A && git commit -q -m seed \
@@ -193,6 +193,11 @@ _run againfail "" ""
 unset R_LINES
 _again
 assert_eq "[R12] a suite that failed runs again" "2" "$(_runs "$TEST_TEMP_DIR/againfail")"
+# A suite whose command failed (a tier that aborted leaves no lines, so the
+# lines it did leave may all pass) is not whole: it is never reused.
+R_RUN_RC=1 _run againabort "" ""
+_again
+assert_eq "[R12] a suite whose command failed runs again, whatever its lines say" "2" "$(_runs "$TEST_TEMP_DIR/againabort")"
 
 # ── R13 ──────────────────────────────────────────────────────────────────────
 A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"

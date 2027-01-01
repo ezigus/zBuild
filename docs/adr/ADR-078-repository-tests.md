@@ -51,7 +51,7 @@ A run started inside a run, in the same working folder, keeps no results, whatev
 The test stage runs the suite through the repository's commands, read from the committed tree it tests:
 
 - Commands that are not usable (§1) end the stage `broken`, its reason `test_commands_unusable` naming the problem; no command runs.
-- A try on a commit whose suite already passed reads that suite's saved result lines and runs no command; a problem the acceptance check sees with no test run ends the try before `build` (ADR-069 §6).
+- A try on a commit whose suite already passed, its command exiting 0, reads that suite's saved result lines and runs no command; a problem the acceptance check sees with no test run ends the try before `build` (ADR-069 §6).
 - Otherwise it runs `build` first. A build that fails fails the stage with one finding, about `.zbuild/config.yaml`, quoting the end of the build's output; no test runs.
 - Then `run`, or `run_some` with the files to re-run, then `results`.
 - The verdict is the result lines' alone: any `failed` or `not-built` line fails the stage; no line, or a result that is unusable (§2), is `broken`, its reason `results_unusable` naming why — or `interrupted` when the run itself was stopped (it exited 124, 130, 137 or 143), the one thing the run's exit code decides. The run's output is kept for the log and never read.

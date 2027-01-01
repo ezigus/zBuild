@@ -328,8 +328,8 @@ _plugin_hook_call_once() {
         # No 2>/dev/null here: this runs in the runner's own shell, and a
         # signal trap that fires inside a redirected call writes its output
         # (the abort banner) to the redirect. It prints nothing anyway.
-        _tl_times="${2%/*}/artifacts/stage-times"; stage_time_limit_v _tl_secs "$ZBUILD_CURRENT_STAGE" "$_tl_times" || true
-        stage_time_fits "$_tl_secs" || { emit_event "plugin.$hook_name.error" "plugin=$plugin_id" "kind=$kind" "rc=1" "reason=no_time_left"; return 1; }
+        _tl_times="${2%/*}/artifacts/stage-times"; stage_time_limit_v _tl_secs "$ZBUILD_CURRENT_STAGE"
+        stage_time_fits "$ZBUILD_CURRENT_STAGE" "$_tl_times" || { emit_event "plugin.$hook_name.error" "plugin=$plugin_id" "kind=$kind" "rc=1" "reason=no_time_left"; return 1; }
         # #2611: a map element's limit is its own (stage_time_limit_marker_path).
         zb_dirname_v _tl_marker "$2"
         _tl_marker+="/runtime/stage-time-limit.${ZBUILD_CURRENT_STAGE//[^A-Za-z0-9._-]/_}"
@@ -407,7 +407,7 @@ _plugin_hook_call_once() {
         kill -TERM "$_tl_wd" 2>/dev/null; wait "$_tl_wd" 2>/dev/null || true
         rm -f "$_tl_pidf" 2>/dev/null || true
         [[ -f "$_tl_marker" && $rc -eq 0 ]] && rc=1
-        stage_time_try_end "$ZBUILD_CURRENT_STAGE" "$_tl_t0" "$_tl_marker" "$rc" "$_tl_times" "${2%/*}"
+        stage_time_try_end "$ZBUILD_CURRENT_STAGE" "$_tl_t0" "$_tl_marker" "$_tl_times"
     fi
 
     [[ "$hook_name" != run ]] || zb_records_guard "$plugin_dir" "${2:-}" "${1:-}" || rc=1   # audit C3: every try
