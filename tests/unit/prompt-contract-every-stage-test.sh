@@ -354,7 +354,7 @@ _m() {  # <label> <stage capture> <text>
 }
 _m "[M1] test-author: test the case where a condition is false" test-author "the case where it is false"
 _m "[M1] ...the values at each boundary" test-author "at each boundary"
-_m "[M1] ...a test that finds nothing must fail" test-author "must fail when it finds nothing"
+_m "[M1] ...a test that finds nothing must fail" test-author "fails when it finds nothing"
 _m "[M1] ...derive what a test compares against" test-author "never hard-code a value that changes"
 _m "[M2] build: no more and no less than was decided" build "no more and no less"
 _m "[M2] ...the simplest way that works" build "the simplest change"
@@ -380,7 +380,7 @@ _ta="$(cat "$RAW/test-author.txt" 2>/dev/null)"
 assert_contains "[T1] test-author is told to check the new value or file itself" \
     "$_ta" "the new value or file itself"
 assert_contains "[T1] ...not only that the step finished without an error" \
-    "$_ta" "not only that the step finished without an error"
+    "$_ta" "never only that something ran"
 
 # ─── E7: one record form, worded once ───────────────────────────────────────
 # shellcheck source=../../scripts/lib/record-reply.sh

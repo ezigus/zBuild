@@ -202,10 +202,10 @@ assert_eq "[SPEC-9] the prompt does not exempt requirements about how the change
 assert_eq "[SPEC-9] the prompt does not tell the model to skip any requirement" \
     "0" "$(grep -cF "never judge it here" <<< "$_p9" || true)"
 assert_contains "[SPEC-9] the prompt says what the tests must catch is a requirement to judge" "$_p9" "including what its tests must catch"
-assert_contains "[SPEC-9] the prompt asks whether the tests would catch a broken change" "$_p9" "if the change were broken, would its tests catch it?"
+assert_contains "[SPEC-9] the prompt asks whether the tests would catch a broken change" "$_p9" "if the change were broken and its tests would not catch it, it is unmet"
 assert_contains "[SPEC-9] the narrowed-SPEC rule is kept" "$_p9" "a SPEC that narrowed a"
 assert_contains "[SPEC-12] a failing test it cannot trace to the change is unmet, not investigated" \
-    "$_p9" "A failing test you cannot trace to the change within a few reads: the requirement it bears on is unmet"
+    "$_p9" "one a failing test bears on that cannot be traced to the change within a few reads"
 assert_contains "[SPEC-12] ...and it does not work out why the test fails" "$_p9" "Do not work out why a test fails"
 
 print_test_section "SPEC-10: one finding per record, whole"

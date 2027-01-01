@@ -17,7 +17,9 @@ IFS= read -r -d '' _TA_JUDGED <<'EOF2' || true
 Each assertion tagged with a SPEC must test what that SPEC demands: its When, and each of its Thens, a check that fails when the code does not do it — never one that passes whatever the code does, and never one that tests something else.
 A check with no tag must test what a SPEC or a step of the plan asks for: a line changed for what a step changes is asked for by that step; a line that only checks a tagged test's own setup happened is part of that test.
 A line in a helper that a tagged assertion calls traces to that assertion's SPEC.
+An assertion must not pass when its requirement is not met: it checks the new value or file itself — the output, the field, the file's content — never only that something ran, which passes on the old code too.
 Each assertion tests its SPEC's Given, When and Thens, and nothing more: the case where its condition is false and the values at its boundaries are part of it; a check of anything else is not that SPEC's.
+For each condition its SPEC states, a test checks the case where it is false as well as the one where it is true, and the values at each boundary; a test that finds, extracts or lists things fails when it finds nothing.
 A test aimed at the right thing but narrower than its SPEC — fewer of its cases, a weaker check — does not do what the SPEC demands; nor does one that checks more than its SPEC's parts.
 A test is laid out in sections, marked with comments in the test's own language — in a shell test:
   # Given — the setup its Given lines name

@@ -32,7 +32,8 @@ EOF
 IFS= read -r -d '' _IREQ_JUDGED <<'EOF2' || true
 ### The rules each record is judged by
 A requirement is a thing the issue states the change must do or deliver, written in the issue as a checkbox, a numbered or bulleted item, or a sentence. Context, background, rationale, links and history are not requirements; nor is a note about how or when to do the work — the order to do it in, what not to run it alongside, when to start it: no change to the code can show it is met.
-The list holds every requirement the issue states, and every limit: something the issue says the change must not build, which no test can show was not built. A limit stays listed while the issue states it.
+The list holds every requirement the issue states, and every limit: something the issue says the change must not build, which no test can show was not built. A limit is removed only once the issue no longer states it.
+When the issue says not to do something, it is one of three: something the change must keep doing, which a test can show, is a requirement; a note that another issue covers something ("two runs at once is #2534") is not a requirement; something the change must not build is a limit.
 Each listed requirement is copied from the issue as it is written, whole sentences, never a paraphrase or a part of a sentence. Read the issue literally, not charitably: a listed requirement narrower than the issue's words — fewer of its cases, a weaker condition, some of its files — misses the rest.
 EOF2
 
@@ -57,12 +58,7 @@ record and the part's number (${_IREQ_PX}TEXT-1:3).
 
 $(_ireq_form_text)
 
-When the issue says not to do something, decide which it is:
-- Something the change must keep doing, which a test can show: a requirement.
-- A note that another issue covers something ("two runs at once is #2534"):
-  not a requirement. Leave it out.
-- Something the change must not build, which no test can show was not built:
-  a limit — a requirement with the line limit: true.
+A limit is a requirement with the line limit: true.
 
 When a sentence refers to another of the issue's items by the issue's own name
 for it (R1, R1–R5), copy it as written all the same: no requirement names the issue's items, so it is raised for the issue's author to reword, and the run stops.
@@ -71,8 +67,7 @@ Your records from earlier runs are under Records. They are a
 starting point, not the whole issue: read the whole issue for every requirement
 it states, and make each one they miss.
 - Leave each requirement the issue still states as it is: write nothing for it.
-- Move one the issue no longer asks for to removed, saying why. A limit is
-  removed only once the issue no longer states it.
+- Move one the issue no longer asks for to removed, saying why.
 - One in rejudge: the issue's words for it changed. Move it to open with its
   words as the issue now writes them, or to removed, saying why. Never move one
   to rejudge yourself: only your stage's code moves a requirement to rejudge,
@@ -137,10 +132,10 @@ the list; what the list misses is about no requirement: no about: line.
 
 - missing — a requirement or a limit the list misses. Its quote is the
   issue's whole sentence or item for it, as the issue writes it.
-- misread — a listed requirement not copied as the rules above say; its
+- misread — a listed requirement not copied as the rules below say; its
   quote is the issue's words it should be, and the finding names what the
   listed one misses.
-- not-asked — a listed item that is not a requirement by the rules above,
+- not-asked — a listed item that is not a requirement by the rules below,
   or an item no sentence of the issue asks for. It needs no quote: a not-asked
   has no field quote, so it has no quote: line.
 A quote that is not the issue's words is left out, with a note — copy the issue's own words.

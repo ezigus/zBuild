@@ -18,6 +18,12 @@ IFS= read -r -d '' _IA_JUDGED <<'EOF2' || true
 ### The rules each record is judged by
 A finding stands when it holds for the change as it is: the code it names falls short of the issue as the finding says, or does what no requirement asks.
 A finding is judged against the code it names and the issue's own words.
+A requirement is judged against the issue's own words, not the SPECs: a SPEC that narrowed a requirement does not make the narrowed version enough. A requirement met only partly — a subset of the cases, a weaker condition, some of the files — is unmet.
+A requirement is met only when the behaviour it asks for runs when the program runs: code that nothing calls, or a new file nothing uses, does not meet it.
+A requirement with a test the change puts off ("to be tested later"), or with behaviour the change makes optional (off by default, or skipped when a value is missing), is unmet unless the issue asks for it that way.
+An issue contains more than requirements — context, rationale, links, history: those are not requirements. A requirement is judged in full, including what its tests must catch (for example "putting the old code back turns the test red"): if the change were broken and its tests would not catch it, it is unmet.
+A requirement whose change rests on an outside assumption it does not handle is unmet.
+A requirement that cannot be told met is unmet, and so is one a failing test bears on that cannot be traced to the change within a few reads.
 EOF2
 
 # _ia_check_prompt <change> — the check's own three parts; the findings are

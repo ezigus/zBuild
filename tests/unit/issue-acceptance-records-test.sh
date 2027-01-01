@@ -152,7 +152,7 @@ assert_contains "[IAR2] each requirement shown as intake's record" "$_p" "RQINDX
 assert_contains "[IAR2] ...the limit too" "$_p" "RQPATH-1"
 assert_contains "[IAR2] holds asked, its why saying how the change meets it (the form is the engine's, #2887)" "$_p" "holds: its why says how"
 for _t in unmet broken-limit unasked question; do assert_contains "[IAR2] ...and a finding of type $_t" "$_p" "type: $_t"; done
-assert_contains "[IAR2] the judging rule: the issue's words, not the SPECs" "$_p" "Judge against the issue's own words, not the SPECs"
+assert_contains "[IAR2] the judging rule: the issue's words, not the SPECs" "$_p" "judged against the issue's own words, not the SPECs"
 assert_eq "[IAR2] no old verdict lines asked" "0" "$(grep -cE '^(MET|UNMET|UNASKED|KEPT|BROKEN):' <<< "$_p" || true)"
 
 print_test_section "IAR3: every requirement holds"
@@ -344,8 +344,10 @@ assert_eq "[IAR21] confirmed with a quote by its check (the third call): it stan
 _s31="$(zb_test_judged_section "$_IAR_PROMPT.1")"
 assert_eq "[IAR31] its main call is given the rules its check judges a finding by" "yes" "$([[ -n "${_s31// }" ]] && echo yes || echo no)"
 assert_eq "[IAR31] ...word for word the check's (the third call)" "$(zb_test_judged_section "$_IAR_PROMPT.3")" "$_s31"
+# The rules' own words, one or more for each rule.
+_IAR31_W=("falls short" "judged against" "not the SPECs" "met only" "nothing calls" "tests must catch" "tests would catch" "puts off" "makes optional" "are not requirements" "is unmet" "outside assumption it does not handle")
 assert_eq "[IAR31] neither prompt states one of those rules anywhere else" "|" \
-    "$(zb_test_judged_words_outside "$_IAR_PROMPT.1" "falls short" "judged against")|$(zb_test_judged_words_outside "$_IAR_PROMPT.3" "falls short" "judged against")"
+    "$(zb_test_judged_words_outside "$_IAR_PROMPT.1" "${_IAR31_W[@]}")|$(zb_test_judged_words_outside "$_IAR_PROMPT.3" "${_IAR31_W[@]}")"
 _setup s22; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ"
 _IAR_ANSWER_3=$'IAPUSH-1: overturned — the push is reported\nquote: p.sh | #!/usr/bin/env bash'; _run
 assert_eq "[IAR22] overturned with a quote by its check: dropped, and the stage passes" "3|pass|overturned" \

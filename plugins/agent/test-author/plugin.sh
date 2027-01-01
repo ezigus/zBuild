@@ -249,9 +249,7 @@ Your job: write the acceptance assertions for the requirements below, in the lan
 ## What you own
 An assertion for every requirement below${sup_block:+, and the existing checks listed below brought up to the new behaviour}. Write the tests, and any file they need, in the repository's test folders (${_ta_globs// /, }): put each test where it belongs — in the test files the issue names for it, when it names them; otherwise beside the tests of the same code, in an existing test file or a new one. Which cases each requirement needs, and which files hold them, is yours to decide. The test folders are yours; every file you change in them is kept for you.
 
-Each assertion must be able to FAIL: if the requirement were not met, your assertion must not pass. Check the new value or file itself — the output, the field, the file's content — not only that the step finished without an error: a test that only checks that something ran passes on the old code too.
-
-For every condition the code checks, test the case where it is false as well as the one where it is true: a test of only the true case still passes when the condition is deleted. Test the values at each boundary. A test that finds, extracts or lists things must fail when it finds nothing, never pass over an empty set. Derive what a test compares against (a commit, a count, a path) from the code or the setup: never hard-code a value that changes.
+Derive what a test compares against (a commit, a count, a path) from the code or the setup: never hard-code a value that changes.
 
 A [code] requirement may be one the code from before this change already does — by any route, a fallback included. Then no test of it can fail on that code, and no test you write can change that: do not write a test for it. Say so instead, as a finding in your records (below).
 

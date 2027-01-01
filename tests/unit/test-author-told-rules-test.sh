@@ -97,9 +97,10 @@ assert_eq "[AR6] the writer is given the rules its check judges a test by" "yes"
 assert_eq "[AR6] ...word for word the check's" "$_js_c" "$_js_w"
 _js_tr=""; zb_trace_rule_v _js_tr "a SPEC or a step's change" "a design part"
 assert_contains "[AR6] ...the check's trace rule among them" "$_js_w" "$_js_tr"
-# The rules' own words: what a test traces to, one narrower than its SPEC, its
-# sections, the sandbox its cleanup puts back.
-_JS_W=(trace narrower "# Given" sandbox)
+# The rules' own words, one or more for each rule: an assertion that must fail,
+# the false case and boundaries, an empty set, what a test traces to, one
+# narrower than its SPEC, its sections, the sandbox its cleanup puts back.
+_JS_W=("must not pass" "something ran" "is false" "boundar" "finds nothing" trace narrower "# Given" sandbox)
 assert_eq "[AR6] the writer is told none of those rules anywhere else" "" "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/author-prompt" "${_JS_W[@]}")"
 assert_eq "[AR6] ...nor does its check judge by one it states anywhere else" "" "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/check-prompt-1" "${_JS_W[@]}")"
 
