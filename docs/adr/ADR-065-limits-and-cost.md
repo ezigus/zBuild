@@ -25,7 +25,7 @@ A change to work zBuild already does never raises what it costs, and a change th
 
 - One write per step: one jq and one move; no process per record.
 - A memo is filled once, in the parent shell, before anything reads it from a subshell.
-- A memo kept in a file is named by a checksum of its whole key, taken by the shell: no length of key makes two keys share a file.
+- Plugin discovery's memo file is named by a checksum of its whole key, taken by the shell: no length of path makes two keys share a file.
 - A reader over many files forks once, never once per file or key.
 - Path and file idioms use the shell's own forms (`${p%/*}`, `${p##*/}`, `$(<f)`), never a process.
 - A record is read NUL-separated, never tab-separated. One writer puts text into markdown, escaped where it enters it; one writer and reader handle JSON strings in the shell.
