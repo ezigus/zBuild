@@ -198,11 +198,13 @@ Answer every step of the plan with a change record of yours, by the step's id:
 BUSTEP: done — <what you did>
 step: <the step's id>
 quote: code: <file> | <a line this change added>
+work: <one piece of code you wrote for it> — serves <the step's id>
 
 BUSTEP: done — not needed: <why, in terms the code shows: the file and what in it already does the step>
 step: <the step's id>
 
-The quote is a line this branch added, in a file in that step's areas, copied as
+Write only the pieces the step names (its work); a piece it does not name is
+not this change. The quote is a line this branch added, in a file in that step's areas, copied as
 it is. It is checked, and a check call reads the file around it: a line this
 branch did not add, a file outside the step's areas, a line that does not do what
 the step says, or a reason the code does not bear out sends you round again. A
@@ -216,6 +218,7 @@ When a step is wrong, or cannot be done as written, say so as a finding about it
 and move its change record to not-mine:
 BUFIND: open — <what is wrong with the step, and why>
 kind: finding
+type: handed
 about: <the step's id>
 fix: design-part
 
@@ -223,11 +226,12 @@ Answer each finding shown under FINDINGS FOR YOU, by its id:
 <its id>: fixed — <what you changed>
 quote: code: <file> | <a line this change added>
 <its id>: wrong — <why it does not hold>
-What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's. A finding that names an outcome is fixed only when every case of it is: not only the one it quotes.
+<its id>: not-required — <why nothing the issue asks for needs it>
+What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's; not-required — only to a finding drawn as one it may answer: it may hold, but no requirement and nothing the issue says asks for it: the check that raised it decides, and once it agrees, the issue's author does. A finding that names an outcome is fixed only when every case of it is: not only the one it quotes.
 Answer fixed for what you changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. A finding whose change is of your kind is yours, even when it needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.
 A finding for a kind you make may also be answered:
 <its id>: not-mine — <why your job cannot fix it>
-fix: <the kind that must change: change, design-part, issue-text, requirement or test; if you cannot tell which, each it could be, as words, and say so>
+fix: <the kind that must change: change, design-part, issue-text, requirement or test; if you cannot tell which, each it could be (such as change or test), and say so in your words, not on this line; a list has spaces, commas, "or" or "and" between>
 not-mine — it holds, and the change it needs is of another kind than yours: name that kind on the fix: line. The kinds, and what a record of each holds:
 - change: the code written for one step (a design part): the step and the files changed
 - design-part: how the change is made: each decision, each SPEC (a behaviour a test must show), each step of the work, the wiring, the checks it supersedes, and its title
@@ -263,7 +267,7 @@ A SPEC tagged doc has no test: make the doc say what it says.
 What has been done before you, by kind, as far as it is about what your
 job takes (ask, tests and change). Use what your job needs.
 
-Files this issue's work has changed so far: config/event-schema.json, config/file-size-always-shrink.txt, core/router/call-tools.sh, core/router/permissions.sh, core/router/route-loop-parts.sh, core/router/route.sh, core/router/tool-hook.sh, docs/adr/ADR-003-model-calls.md, docs/adr/ADR-004-redaction.md, scripts/lib/judge.sh, scripts/lib/secret-patterns.sh, tests/lib/read-fence-fixture.sh, tests/unit/read-fence-test.sh, tests/unit/read-redact-test.sh
+Files this issue's work has changed so far: config/event-schema.json, config/file-size-always-shrink.txt, core/router/call-tools.sh, core/router/permissions.sh, core/router/route-loop-parts.sh, core/router/route.sh, core/router/tool-hook.sh, docs/adr/ADR-003-model-calls.md, docs/adr/ADR-004-redaction.md, plugins/agent/review-lens/tests/review-lens-test.sh, scripts/lib/judge.sh, scripts/lib/secret-patterns.sh, tests/lib/read-fence-fixture.sh, tests/unit/issue-acceptance-test.sh, tests/unit/judge-change-list-test.sh, tests/unit/merge-base-default-branch-test.sh, tests/unit/read-fence-test.sh, tests/unit/read-record-test.sh, tests/unit/read-redact-test.sh, tests/unit/read-stopped-test.sh, … (21 in all)
 Record kinds and types in this run — what each is, and when to raise a finding about one (a finding names the kinds that must change and the ids of the records it is about):
 - design-part: how the change is made: each decision, each SPEC (a behaviour a test must show), each step of the work, the wiring, the checks it supersedes, and its title
   - words: proposed (one of the design parts in force), removed (taken out of the design parts), holds (checked and found right as it stands)
@@ -272,23 +276,37 @@ Record kinds and types in this run — what each is, and when to raise a finding
   - type wiring: the existing files where the new code joins the system, or none. Raise a finding about one when a file is missing, in a test folder, or not where the code joins. Fields: files.
   - type supersedes: a check of a test file the change makes wrong on purpose, with its tag and why. Raise a finding about one when the check is not one the change must break. Fields: path, tag.
   - type spec: a behaviour the change must show, with its tag (code, no-code, doc, done), the requirements it covers, its parts (Given, When, Then) and, when done, its evidence. Raise a finding about one when no test can show it, it misses or contradicts a requirement, or it is already true. Fields: tag, requirements, parts (optional), evidence (optional).
-  - type step: one piece of work, with the one file it changes (areas) and the SPECs it serves. Raise a finding about one when it touches the wrong code, serves no SPEC, or cannot be done as written. Fields: areas, serves.
+  - type step: the work on the one file it changes (areas), for the SPECs it serves, each piece of work naming the SPECs it serves (work). Raise a finding about one when it touches the wrong code, serves no SPEC, holds a piece no SPEC it names needs, or cannot be done as written. Fields: areas, serves, work.
 - test: a test file, and the requirements it proves
   - words: written (the test is written), removed (the test was taken out), holds (checked and found right as it stands)
   - type test-file: one test file, the requirements it proves, and the digest of its content (it moves when the file changes). Raise a finding about one when the test does not prove what it claims, or fails for a reason in the test itself. Fields: file, requirements, digest (optional).
 - change: the code written for one step (a design part): the step and the files changed
   - words: open (the step is being worked on), done (the step is done), wrong (the step cannot be done as written), not-mine (another kind must change before the step can be done), holds (checked and found right as it stands)
-  - type step-work: the answer to one step (a design part): done, quoting the line this change added that does it (or saying why it is not needed), or not-mine. Raise a finding about one when the change does not do what its step asks, or breaks a test. Fields: step, quote (optional), files (optional), digest (optional).
+  - type step-work: the answer to one step (a design part): done, quoting the line this change added that does it (or saying why it is not needed), each piece of code it wrote naming the step (work), or not-mine. Raise a finding about one when the change does not do what its step asks, or breaks a test. Fields: step, work (optional), quote (optional), files (optional), digest (optional).
 - finding: a problem with one record: what is wrong, the record it is about (about), the kinds that must change (fix: one, or several as words when you cannot tell which) and the files. Raise one when a record of a kind in this run is wrong by your own standard
-  - words: open (raised), confirmed (found again), overturned (found not to be so), closed (no longer found), fixed (answered: the change that settles it was made), wrong (answered: it is not so, with evidence), not-mine (answered: another kind must change, named on fix:)
-  - type own-check: one of your own checks found your try wrong. Fields: about, fix, check, quote (optional).
-  - type handed: a step (a design part) you cannot do as written, and what must change in the design parts for it. Fields: about, fix.
+  - words: open (raised), confirmed (found again), overturned (found not to be so), closed (no longer found), fixed (answered: the change that settles it was made), wrong (answered: it is not so, with evidence), not-mine (answered: another kind must change, named on fix:), not-required (answered: nothing the issue asks for needs it; once its check closes it, the author of the issue decides)
+  - type handed: a record you were shown that is wrong for what you make of it, and the kind that must change for it. Fields: about, fix.
 
 Answer each record shown in full by its id, with an answer word its section names (each word's meaning is under its kind above), giving your evidence for any answer that disputes it.
 
+### finding: a problem with one record: what is wrong, the record it is about (about), the kinds that must change (fix: one, or several as words when you cannot tell which) and the files. Raise one when a record of a kind in this run is wrong by your own standard
+Answer each by its id: fixed, wrong or not-mine
+- BUFIND-1: the branch's tests still require behaviour no current step or SPEC asks for, now taken out, so they fail: tests/unit/read-record-test.sh and tests/unit/read-stopped-test.sh should be removed, and tests/unit/judge-change-list-test.sh, tests/unit/merge-base-default-branch-test.sh, tests/unit/issue-acceptance-test.sh, tests/unit/review-lens-report-merge-base-bundle-test.sh and plugins/agent/review-lens/tests/review-lens-test.sh should go back to their base versions (all five base versions pass on this tree); type: handed; about DSSTEP-3; test must change
+- BUFIND-2: no step covers the patch fallback: with no starting commit, or no committed change, zbuild_change_files_v (scripts/lib/merge-base.sh) points a judge at a diff.patch in the run's artifact or input folders, which the fence refuses to a call with read-files, so that judge cannot open the change; the design must settle how it reaches it (a step for merge-base.sh, or a reason it is safe); type: handed; about DSSTEP-5; design-part must change
+- BUCHCK-2: you changed tests/unit/read-fence-test.sh, tests/unit/read-redact-test.sh in the test folders, which are not yours to change; it was put back — change the code instead, or, if a test should change, answer its finding: not-mine, fix: test, saying why; type: own-check; about DSSTEP-1; change must change; check: change-check; answered wrong: nothing more to change: tests/unit/read-fence-test.sh and tests/unit/read-redact-test.sh hold the restored author versions, which this try did not edit, and both pass on this tree
+- TEREAD-1: tests/unit/read-fence-test.sh fails: an assertion file changed after its tests were written — tests/unit/read-fence-test.sh | an assertion file changed after its tests were written — tests/unit/read-fence-test.sh was changed after its tests were written; the version its author wrote is restored; type: own-check; about TATEST-1; change must change; check: an assertion file changed after its tests were written; files: [1] tests/unit/read-fence-test.sh; answered wrong: nothing more to change: tests/unit/read-fence-test.sh holds the restored author version, which this try did not edit, and it passes on this tree
+- TEREAD-2: tests/unit/read-redact-test.sh fails: an assertion file changed after its tests were written — tests/unit/read-redact-test.sh | an assertion file changed after its tests were written — tests/unit/read-redact-test.sh was changed after its tests were written; the version its author wrote is restored; type: own-check; about TATEST-2; change must change; check: an assertion file changed after its tests were written; files: [1] tests/unit/read-redact-test.sh; answered wrong: nothing more to change: tests/unit/read-redact-test.sh holds the restored author version, which this try did not edit, and it passes on this tree
+- TEHOOK-1: core/plugin-registry/hook-call-once.sh: unasked change — core/plugin-registry/hook-call-once.sh | acceptance: unasked_change — core/plugin-registry/hook-call-once.sh was put back to its old version on its own and every test still passed, and the plan names it nowhere — not in a step, a SPEC, WIRING or its text: nothing asks for this change — take it out, or name what asks for it; type: acceptance; about HYTEXT-2; change must change; check: acceptance: unasked_change; files: [1] core/plugin-registry/hook-call-once.sh; source: acceptance; answered fixed: an earlier try of this round put core/plugin-registry/hook-call-once.sh back to its base version; it differs from the base in nothing
+- TESTAG-1: core/plugin-registry/stage-stop.sh: unasked change — core/plugin-registry/stage-stop.sh | acceptance: unasked_change — core/plugin-registry/stage-stop.sh was put back to its old version on its own and every test still passed, and the plan names it nowhere — not in a step, a SPEC, WIRING or its text: nothing asks for this change — take it out, or name what asks for it; type: acceptance; about HYTEXT-2; change must change; check: acceptance: unasked_change; files: [1] core/plugin-registry/stage-stop.sh; source: acceptance; answered fixed: an earlier try of this round put core/plugin-registry/stage-stop.sh back to its base version; it differs from the base in nothing
+- TEMERG-1: scripts/lib/merge-base.sh: unasked change — scripts/lib/merge-base.sh | acceptance: unasked_change — scripts/lib/merge-base.sh was put back to its old version on its own and every test still passed, and the plan names it nowhere — not in a step, a SPEC, WIRING or its text: nothing asks for this change — take it out, or name what asks for it; type: acceptance; about HYTEXT-2; change must change; check: acceptance: unasked_change; files: [1] scripts/lib/merge-base.sh; source: acceptance; answered fixed: an earlier try of this round put scripts/lib/merge-base.sh back to its base version; it differs from the base in nothing
+- IAPLCH-1: the change adds a new write and shell guard: once a read result was redacted, `_no_placeholder` refuses a `Write`, `Edit` or `Bash` call that would add `<secret>`. This covers the function, the `--mask-log` flag the router passes for it, its sentence in ADR-004 §6 and its DSPLCW, DSPLCE and DSPLCB tests. No requirement, issue text or plan SPEC asks for any write or command to be refused — ACCEPTED IF: the change without it — code: core/router/tool-hook.sh | [[ -n "$mask_log" && ( "$tool" == Write || "$tool" == Edit || "$tool" == Bash ) ]] && _no_placeholder "$tool"; type: unasked; about BUSTEP-3; change must change; answered fixed: an earlier try of this round removed _no_placeholder, the --mask-log flag, the router's passing of it and the ADR-004 §6 sentence about <secret>; no write or command is refused for it; may also be answered not-required
+
+An earlier output (verdict: fail)
+
 ### design-part: how the change is made: each decision, each SPEC (a behaviour a test must show), each step of the work, the wiring, the checks it supersedes, and its title
 Answer each by its id: holds, or raise a finding about it
-- DSTITL-1: Fence a stage's file reads to its places and mask secrets in what they return; type: title; answered holds: the diff fences Read, Grep and Glob to the call's places and masks secrets in their results; answered holds: names the fence and the masking the issue asks for; answered holds: names the fence and the masking the tests cover
+Judge each piece of work each of these names (its work lines, or its words when it has none) against the records it names; a piece, or any part of one, that none of them needs is a finding naming that piece
+- DSTITL-1: Fence a stage's file reads to its places and mask secrets in what they return; type: title; answered holds: the change fences Read, Grep and Glob to the call's places and masks secrets in what they return; answered holds: names the fence and the masking the issue asks for; answered holds: names the fence and the masking the tests cover
   · DSDECI-1 (design-part, decision): The fence belongs in the call's existing PreToolUse hook (core/router/tool-hook.sh), which already r…
   · DSDECI-2 (design-part, decision): The old copy is a place for every call with read-files in a run that has one, as the issue now says.…
   · DSDECI-3 (design-part, decision): A read result is redacted, not refused. Context: a PreToolUse refusal would have to scan every file …
@@ -372,9 +390,6 @@ Summary:
 ### change: the code written for one step (a design part): the step and the files changed
 Done, leave as is: BUSTEP-1, BUSTEP-2, BUSTEP-3, BUSTEP-4, BUSTEP-5, BUSTEP-6, BUSTEP-7, BUSTEP-8, BUSTEP-9, BUSTEP-10, BUSTEP-11, BUSTEP-12, BUSTEP-13
 
-### finding: a problem with one record: what is wrong, the record it is about (about), the kinds that must change (fix: one, or several as words when you cannot tell which) and the files. Raise one when a record of a kind in this run is wrong by your own standard
-- BUCHCK-1: BUSTEP-13's quote is in no line of plugins/agent/design/lib/run.sh: local -x ZBUILD_ROUTE_READ_BASE="$_base_dir" — quote the line you added that does step DSSTEP-13, copied as it is, or answer not needed and why; type: own-check; about BUSTEP-13; change must change; check: change-check; answered fixed: BUSTEP-13 is now answered as not needed, with no quote: step DSSTEP-13 asks for no added line in plugins/agent/design/lib/run.sh
-
 ### requirement: what the issue asks for, each with the part of the issue it came from; a limit is a requirement the change must not break
 
 An earlier output (verdict: pass)
@@ -393,19 +408,17 @@ Summary:
 - RQKEEP-1: No change to the token folder rule or to the web-search secret check.
 - the requirements are the same as the last run's
 
-### Your last output (verdict: unusable)
-
-Why your last try could not be used:
-design_steps_not_done
-
-Its last good output, from an earlier attempt (verdict: pass — build_complete)
+### Your last output (verdict: fail)
 
 Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
 # build notes (#2660) — hand-off
-State: all 13 plan steps are implemented to the current design (old copy = a place for every read-files call of a run that has one; no ZBUILD_ROUTE_READ_BASE; design's run.sh unchanged from base).
-read-fence (356) and read-redact (63) pass, as do call-tools, call-hook, judge-tools, read-github-tool, router-permissions-deny. Records are written in scratch/build/build-reply.txt.
-Left: nothing.
-Outside scope: the token-folder rule checks the unresolved path, so a ~ path to the token file inside the stage scratch passes it, as before this change.
+State: the tree matches the current plan (13 steps). Code that no step asks for is removed: placeholder-write guard, stop/signal report (hook-call-once.sh, stage-stop.sh back to base), patch copy (merge-base.sh back to base), @-attachment disable and the other later hardening.
+Checks: read-fence, read-redact, call-tools, call-hook, judge-tools, read-github-tool, router-permissions-deny, judge-base-code, sigpipe guard, fork budget, ADR Enforced-by lint pass.
+Still failing, for the test author (not mine to edit): tests/unit/read-record-test.sh and read-stopped-test.sh (remove); judge-change-list, merge-base-default-branch, issue-acceptance, review-lens-report-merge-base-bundle tests and plugins/agent/review-lens/tests/review-lens-test.sh (base versions pass).
+For design: the fence keeps a judge from opening the diff.patch that merge-base.sh falls back to (no step covers it).
+tests/unit/read-fence-test.sh and read-redact-test.sh in the working tree are the restored author versions: leave them.
+Records: scratch/build/build-reply.txt. Left for build: nothing.
+
 
 ## What you must not do
 
