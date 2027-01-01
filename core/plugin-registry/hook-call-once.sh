@@ -369,7 +369,8 @@ _plugin_hook_call_once() {
             _tl_p="$(cat "$_tl_pidf" 2>/dev/null)"
             [[ -n "$_tl_p" ]] && kill -0 "$_tl_p" 2>/dev/null || exit 0
             : > "$_tl_marker" 2>/dev/null
-            emit_event "stage.time_limit.reached" "stage=${ZBUILD_CURRENT_STAGE}" "seconds=$_tl_secs" 2>/dev/null || true
+            emit_event "stage.time_limit.reached" "stage=${ZBUILD_CURRENT_STAGE}" "seconds=$_tl_secs" "loop=${ZBUILD_CYCLE_ID:-}" "round=${ZBUILD_CYCLE_ITER:-}" "try=${ZBUILD_STAGE_TRY:-}" 2>/dev/null || true
+            warn "${ZBUILD_CURRENT_STAGE} ran out of time (${_tl_secs}s)${ZBUILD_CYCLE_ID:+ in loop $ZBUILD_CYCLE_ID, round ${ZBUILD_CYCLE_ITER:-?}}${ZBUILD_STAGE_TRY:+, try $ZBUILD_STAGE_TRY}: stopped"
             _lc_kill_tree "$_tl_p" TERM; zb_timer_wait 2 grace; _lc_kill_tree "$_tl_p" KILL
         ) &
         _tl_wd=$!

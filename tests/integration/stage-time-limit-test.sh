@@ -22,6 +22,8 @@
 # S5 [change] the stage is told its whole-stage limit in its rules
 # S6 [#2910] a stage whose stage file lists no model calls is stopped at its
 #             limit, with no call's grace added; one that lists calls gains it
+# S7 [#2910] a stage stopped at its limit in a loop says it ran out of time,
+#             naming the loop, its round and the try, in its event and its log
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -147,6 +149,16 @@ _s6() {   # <stage> — the seconds the engine stopped it at
 }
 assert_eq "[S6] a stage with no model calls is stopped at its own limit" "600 " "$(_s6 nocalls)"
 assert_eq "[S6] ...one with model calls gains the call grace" "900 " "$(_s6 withcalls)"
+
+# ── S7 ───────────────────────────────────────────────────────────────────────
+: > "$ZBUILD_EVENTS_JSONL"
+_s7_log="$( BLOCK=1 ZBUILD_STAGES_ROOT="$_SR" ZBUILD_CYCLE_ID=build_test_cycle ZBUILD_CYCLE_ITER=2 ZBUILD_STAGE_TRY=1 \
+    zb_test_run_firing "$S/artifacts/child.pid" time-limit \
+    plugin_hook_call "$P" run nocalls "$S/pipeline-state.json" 2>&1 >/dev/null || true )"
+assert_eq "[S7] the event names the loop, its round and the try" "build_test_cycle 2 1" \
+    "$(jq -r 'select(.type == "stage.time_limit.reached") | "\(.data.loop) \(.data.round) \(.data.try)"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null)"
+assert_contains "[S7] the log says it ran out of time" "$_s7_log" "nocalls ran out of time"
+assert_contains "[S7] ...in its loop, round and try" "$_s7_log" "loop build_test_cycle, round 2, try 1"
 
 # ── S4 ───────────────────────────────────────────────────────────────────────
 # shellcheck disable=SC2043  # one shipped template or stage since #2680
