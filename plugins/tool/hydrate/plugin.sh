@@ -94,18 +94,24 @@ _hydrate_put_back() {
 }
 
 # ─── _hydrate_code_moved <staging> ───────────────────────────────────────────
-# rc 0 when the save put in <staging> was taken at a commit other than the one
-# the branch is at now, with _HYDRATE_CODE_MOVED saying so: saved work is used
+# rc 0 when the outputs the save put in <staging> were not taken at the commit
+# the branch is at now, with _HYDRATE_CODE_MOVED saying why: saved work is used
 # only at the code it was saved at (ADR-021 §7). Newer commits, a rebase, an
-# amend or a commit that never reached this branch all start fresh. A save, or a
-# branch, whose commit cannot be read is put back as before. No process.
+# amend, a commit that never reached this branch, or a save that records no
+# commit (one made before saves recorded it) all start fresh. Only a branch
+# whose commit cannot be read has its outputs put back unchecked. No process.
 _hydrate_code_moved() {
-    local _saved="" _now=""
+    local _saved="" _now=""; local -a _any
     _HYDRATE_CODE_MOVED=""
-    [[ -s "$1/code-commit" ]] && IFS= read -r _saved < "$1/code-commit"
-    [[ "$_saved" =~ ^[0-9a-f]{40,64}$ ]] || return 1
+    _any=("$1"/artifacts/*); [[ -e "${_any[0]}" ]] || return 1
     _artifact_persist_code_commit_v _now
-    [[ -n "$_now" && "$_now" != "$_saved" ]] || return 1
+    [[ -n "$_now" ]] || return 1
+    [[ -s "$1/code-commit" ]] && IFS= read -r _saved < "$1/code-commit"
+    if [[ ! "$_saved" =~ ^[0-9a-f]{40,64}$ ]]; then
+        _HYDRATE_CODE_MOVED="the saved work records no commit, so the code it was taken at is unknown (the branch is at ${_now:0:12}): earlier work not put back, so every stage runs on the code as it is"
+        return 0
+    fi
+    [[ "$_now" != "$_saved" ]] || return 1
     _HYDRATE_CODE_MOVED="the saved work was taken at other code (saved at ${_saved:0:12}, the branch is at ${_now:0:12}): earlier work not put back, so every stage runs on the code as it is"
     return 0
 }

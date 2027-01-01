@@ -43,7 +43,7 @@ fi
 # _artifact_persist_code_commit_v <var> [repo_root] — the commit the run's code
 # is at (ZBUILD_REPO_ROOT, else the given root, else the checkout the shell is
 # in), read with no process; "" when none can be read. Each save keeps it as
-# `code-commit`, so a later run can tell saved work older than its code
+# `code-commit`, so a later run can tell saved work taken at other code than its own
 # (ADR-021 §7).
 _artifact_persist_code_commit_v() {
     local -n _apcc="$1"; local _r="${ZBUILD_REPO_ROOT:-${2:-}}"

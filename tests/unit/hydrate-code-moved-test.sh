@@ -10,6 +10,8 @@
 # CN3 [other history] the branch does not hold the saved commit (rebased,
 #     amended, or a commit that never reached it): nothing is put back either —
 #     saved work is used only at the commit it was saved at
+# CN4 [unknown code] a save that records no commit (one made before saves
+#     recorded it): nothing is put back, and the result says why
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,7 +26,7 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 # shellcheck source=../../plugins/tool/hydrate/plugin.sh
 source "$REPO_ROOT/plugins/tool/hydrate/plugin.sh"
 
-print_test_header "a run never works from saved outputs older than its code"
+print_test_header "a new run never works from saved outputs taken at other code"
 setup_test_env "zb-hydrate-code-moved"
 
 _ZB_ID="$(zb_test_issue)"
@@ -66,10 +68,10 @@ _clone() {
     git -C "$1" config user.email t@e.st
     git -C "$1" config user.name t
 }
-# _hydrate <clone> <state> — one run's hydrate, in the clone.
+# _hydrate <clone> <state> [issue] — one run's hydrate, in the clone.
 _hydrate() {
     mkdir -p "$2/artifacts"; : > "$ZBUILD_EVENTS_JSONL"
-    ( cd "$1" && ZBUILD_REPO_ROOT="$1" ZBUILD_ISSUE_NUMBER="$_ZB_ID" ZBUILD_STATE_DIR="$2" \
+    ( cd "$1" && ZBUILD_REPO_ROOT="$1" ZBUILD_ISSUE_NUMBER="${3:-$_ZB_ID}" ZBUILD_STATE_DIR="$2" \
         ZBUILD_ARTIFACT_DIR="$2/artifacts" hydrate_run hydrate "" ) >/dev/null 2>&1 || true
 }
 _reason() { jq -r '.reason' "$1/artifacts/hydrate-output.json" 2>/dev/null; }
@@ -103,6 +105,25 @@ _hydrate "$TEST_TEMP_DIR/other" "$TEST_TEMP_DIR/other-state"
 assert_file_not_exists "[CN3] no saved output is put back" "$TEST_TEMP_DIR/other-state/artifacts/plan.json"
 assert_contains "[CN3] the result says the saved work was taken at other code" \
     "$(_reason "$TEST_TEMP_DIR/other-state")" "the saved work was taken at other code"
+
+# ─── CN4 ─────────────────────────────────────────────────────────────────────
+print_test_section "CN4: a save that records no commit"
+# Saved by the writer where no commit can be read, as every save before saves
+# recorded one: its tree holds the outputs and no code-commit.
+_ZB_ID2="$(zb_test_issue)"
+_B_STATE="$TEST_TEMP_DIR/nocommit-state"; _NOGIT="$TEST_TEMP_DIR/nogit"
+mkdir -p "$_B_STATE/artifacts" "$_NOGIT"
+printf 'unstamped plan\n' > "$_B_STATE/artifacts/plan.json"
+( cd "$_AUTHOR" && git checkout -q main \
+    && ZBUILD_REPO_ROOT="$_NOGIT" _artifact_persist_snapshot "$_B_STATE" "$_ZB_ID2" \
+    && _artifact_persist_push "$_ZB_ID2" ) >"$TEST_TEMP_DIR/seed2.log" 2>&1 || true
+assert_eq "[CN4] (setup) the save holds the outputs and no commit" "plan|none" \
+    "$(git -C "$_REMOTE" cat-file -e "zbuild/state/issue-$_ZB_ID2:artifacts/plan.json" 2>/dev/null && echo plan)|$(git -C "$_REMOTE" cat-file -e "zbuild/state/issue-$_ZB_ID2:code-commit" 2>/dev/null && echo stamped || echo none)"
+_clone "$TEST_TEMP_DIR/unknown"
+_hydrate "$TEST_TEMP_DIR/unknown" "$TEST_TEMP_DIR/unknown-state" "$_ZB_ID2"
+assert_file_not_exists "[CN4] no saved output is put back" "$TEST_TEMP_DIR/unknown-state/artifacts/plan.json"
+assert_contains "[CN4] the result says the saved work was taken at code it did not record" \
+    "$(_reason "$TEST_TEMP_DIR/unknown-state")" "the saved work records no commit"
 
 cleanup_test_env
 print_test_results
