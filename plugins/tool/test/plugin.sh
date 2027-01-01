@@ -92,6 +92,11 @@ test_run() {
     local output_json="${artifact_dir}/test-output.json"
 
     mkdir -p "$artifact_dir"
+    # Until this try finishes its result says it ran out of time, its records
+    # kept, and no earlier try's check result is left: a try stopped at its
+    # limit is never read as an earlier one's result (ADR-021 §5).
+    stage_result_write "$output_json" timed_out "ran out of time: this try did not finish" '{}' 2>/dev/null || true
+    rm -f "$artifact_dir/acceptance-gate-result.json" "$artifact_dir/acceptance-summary.txt" 2>/dev/null || true
 
     _test_run_inner "" "$repo_root" "$output_json"
     _test_own_checks "$_stage" "$state_file" "$output_json" "$repo_root"

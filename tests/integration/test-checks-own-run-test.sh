@@ -32,6 +32,10 @@
 #             repository itself, only on the code from before the change
 # R12 [change] a try on the commit a suite passed on reuses that suite: it
 #             does not run again; a new commit, or a suite that failed, runs it
+# R13 [change] a try says it ran out of time until it finishes: while its
+#             suite runs (where a stop at the limit lands) its result reads
+#             "ran out of time", with its records, and no earlier check's
+#             result is left for a reader
 # R5 [change] shape-floor, acceptance-gate and assertion-integrity are no
 #             longer stages; test declares the checks' outputs
 set -uo pipefail
@@ -152,6 +156,24 @@ _run againfail "" ""
 unset R_LINES
 _again
 assert_eq "[R12] a suite that failed runs again" "2" "$(_runs "$TEST_TEMP_DIR/againfail")"
+
+# ── R13 ──────────────────────────────────────────────────────────────────────
+A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
+R_LINES=$'passed\ttests/a-test.sh\t[#1/DSAPPH-1] hi'
+_run midtry "$APP_DESIGN" ""
+unset A_TEST_BODY R_LINES
+assert_file_exists "[R13] (setup) the first try left its check's result" "$A/acceptance-gate-result.json"
+_R13="$TEST_TEMP_DIR/midtry"
+( cd "$R" && printf 'test:\n  build: ""\n  run: "cp %s/test-output.json %s/seen.json; ls %s > %s/seen-files"\n  run_some: "true"\n  results: cat .res\n' "$A" "$_R13" "$A" "$_R13" > .zbuild/config.yaml \
+    && printf 'echo bye\n' >> app.sh && git commit -qam more ) >/dev/null 2>&1
+_again
+assert_eq "[R13] mid-try, the result reads ran out of time" "timed_out" "$(jq -r '.outcome // ""' "$_R13/seen.json" 2>/dev/null)"
+assert_contains "[R13] ...and says so" "$(jq -r '.reason // ""' "$_R13/seen.json" 2>/dev/null)" "ran out of time"
+if grep -qx 'acceptance-gate-result.json' "$_R13/seen-files" 2>/dev/null; then
+    assert_fail "[R13] mid-try, no earlier check's result is left" "acceptance-gate-result.json was there"
+else
+    assert_pass "[R13] mid-try, no earlier check's result is left"
+fi
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 _run r4 "$APP_DESIGN" ""
