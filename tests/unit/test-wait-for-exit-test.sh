@@ -74,10 +74,13 @@ if started "$_m"; then
     _rc=0; wait_for_exit "$_p" 40 0.05 2> "$TEST_TEMP_DIR/ignore.report" || _rc=$?
     assert_eq "[#2639/SPEC-3] 124 comes back once the limit passes" "124" "$_rc"
     _rep="$(cat "$TEST_TEMP_DIR/ignore.report" 2>/dev/null)"
-    assert_contains_regex "[#2910/SPEC-W1] the report names the process, what it is" "$_rep" "(^|[^0-9])${_p}[^0-9].*bash"
-    assert_contains_regex "[#2910/SPEC-W1] ...and its child, which ignored the signal too" "$_rep" "(^|[^0-9])${_child}[^0-9].*bash"
-    assert_contains "[#2910/SPEC-W1] ...with what each is doing and its processor use" "$_rep" "state"
-    assert_contains "[#2910/SPEC-W1] ..." "$_rep" "cpu"
+    # A process's own line: its id first, then parent, group, state, processor use, command.
+    _own_line() { printf '^ +%s +[0-9]+ +[0-9]+ +[^ ]+ +[0-9.,]+ +.*bash' "$1"; }
+    assert_contains_regex "[#2910/SPEC-W1] the report gives the process its line: state, processor use, command" "$_rep" "$(_own_line "$_p")"
+    assert_contains_regex "[#2910/SPEC-W1] ...and its child, which ignored the signal too" "$_rep" "$(_own_line "$_child")"
+    if [[ -r "/proc/$_child/status" || -d /proc/self ]]; then
+        assert_contains "[#2910/SPEC-W1] ...and on Linux the signals each ignores and blocks" "$_rep" "SigIgn:"
+    fi
     _gone() { kill -0 "$1" 2>/dev/null && echo alive || echo gone; }
     assert_eq "[#2639/SPEC-3] the process is gone" "gone" "$(_gone "$_p")"
     assert_eq "[#2639/SPEC-3] …and so is its child, which ignored the signal too" "gone" "$(_gone "$_child")"

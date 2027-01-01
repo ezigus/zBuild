@@ -109,14 +109,7 @@ _test_run_inner() {
     # commits each iter to HEAD, so the actual work is already in the source
     # repo HEAD. rsync brings it to the tmpdir; `git checkout HEAD -- .` +
     # `clean -fdq` resets any stray working-tree state so tests run against
-    # exactly the committed state.
-    #
-    # The historic `git apply --check diff.patch` + `git apply` block lived
-    # here from Wave 1 #548 as scope-violation transport. Wave 12-B (#667)
-    # made diff.patch the CUMULATIVE branch delta since intake baseline —
-    # which describes work already committed to HEAD. Applying it would be a
-    # dup-apply guaranteed to fail. Removed entirely; diff.patch is now
-    # consumed only by review (LLM context) and operators (audit).
+    # exactly the committed state. diff.patch is not applied: the work is in HEAD.
     # #2605: the copy's git is its own, so it never moves the run's HEAD, branch
     # or staged state; reset builds its staged state and leaves out what the
     # run's folder leaves out. A cp fallback copies the run's .git;
@@ -145,7 +138,7 @@ _test_run_inner() {
     # On iter 2+ (ADR-069 / #846) a red set or changed files pick the test files
     # for run_some; a passing subset is confirmed by the full run (#2144). The
     # verdict is the result lines', never the run's exit code or output.
-    local run_mode="full" actual_test_cmd="" test_rc=0 raw_output="" _targeted_json=""
+    local run_mode="none" actual_test_cmd="" test_rc=0 raw_output="" _targeted_json=""   # run_mode: none until a suite runs
     local passed=0 failed=0 _test_summary="" reason="" _findings_json="[]" _rel_paths=""
     # The suite's result lines stay in the run's folder after this try: the
     # acceptance check reads the new code's results from them (ADR-069 §6).
@@ -169,6 +162,7 @@ _test_run_inner() {
         verdict="fail"; _TEST_AG_DONE=1
         _test_summary="the suite did not run: the acceptance check found a problem that needs no test run to see"
     else
+        run_mode="full"
         if [[ -n "$_zbtr_red_set" || -n "$_zbtr_changed" ]]; then
             _target_files="$(ZBUILD_TEST_RED_SET="$_zbtr_red_set" ZBUILD_TEST_CHANGED_FILES="$_zbtr_changed" \
                 _test_compute_target_files "$tmp")"
@@ -263,7 +257,7 @@ _test_run_inner() {
         [[ -n "$_te_block" ]] && stage_errors_append "${ZBUILD_CURRENT_STAGE:-test}" "$_te_block"
     fi
 
-    _test_write_red_set "$output_json" "$_rel_paths"   # #2591: read once above, an already-failing file left out
+    [[ "$run_mode" == none ]] || _test_write_red_set "$output_json" "$_rel_paths"   # #2591; kept when no suite ran
 
     # #1058 Phase A: parse the timing log into a compact `timing` object. Empty
     # when the log is absent/unparseable (the field is then omitted, never null).

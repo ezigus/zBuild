@@ -32,6 +32,8 @@
 #             repository itself, only on the code from before the change
 # R12 [change] a try on the commit a suite passed on reuses that suite: it
 #             does not run again; a new commit, or a suite that failed, runs it
+# R14 [change] a retry narrowed to some files closes the finding of a file it
+#             saw pass, through the test stage itself (ADR-069 §6)
 # R13 [change] a try says it ran out of time until it finishes: while its
 #             suite runs (where a stop at the limit lands) its result reads
 #             "ran out of time", with its records, and no earlier check's
@@ -127,6 +129,11 @@ assert_eq "[R10] an untagged requirement fails test" "fail" "$OUTCOME"
 assert_contains "[R10] ...naming it" "$FINDINGS" "DSAPPB-1: untagged spec"
 assert_file_not_exists "[R10] ...with no suite run" "$TEST_TEMP_DIR/quick/suite-ran"
 assert_file_not_exists "[R10] ...nor any of the check's runs of the tests" "$TEST_TEMP_DIR/quick/some-ran"
+assert_eq "[R10] ...and no record is answered as if the suite had run" "" \
+    "$(jq -r '.answers[]? | select((.text // "") | test("suite ran to its end")) | .id' "$A/test-output.json" 2>/dev/null)"
+printf '["tests/a-test.sh"]' > "$A/test-red-set.json"
+( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
+assert_file_exists "[R10] ...and the files still failing are kept for the next try" "$A/test-red-set.json"
 
 # ── R11 ──────────────────────────────────────────────────────────────────────
 A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
@@ -174,6 +181,32 @@ if grep -qx 'acceptance-gate-result.json' "$_R13/seen-files" 2>/dev/null; then
 else
     assert_pass "[R13] mid-try, no earlier check's result is left"
 fi
+
+# A try after one that left an open finding: mid-try, the finding is still there.
+R_LINES=$'failed\ttests/a-test.sh\tc1\t'
+_run midrec "" ""
+unset R_LINES
+_R13b="$TEST_TEMP_DIR/midrec"; _r13b_open="$(jq -r '[.records[]? | select(.state == "open") | .id] | sort | join(" ")' "$A/test-output.json" 2>/dev/null)"
+assert_contains "[R13] (setup) the first try left an open finding" "$_r13b_open" "-"
+( cd "$R" && printf 'test:\n  build: ""\n  run: "cp %s/test-output.json %s/seen.json"\n  run_some: "true"\n  results: cat .res\n' "$A" "$_R13b" > .zbuild/config.yaml \
+    && printf 'echo bye\n' >> app.sh && git commit -qam more ) >/dev/null 2>&1
+_again
+assert_eq "[R13] mid-try, the result that says ran out of time keeps the open findings" "$_r13b_open" \
+    "$(jq -r '[.records[]? | select(.state == "open") | .id] | sort | join(" ")' "$_R13b/seen.json" 2>/dev/null)"
+
+# ── R14 ──────────────────────────────────────────────────────────────────────
+# A retry narrowed to the files that failed: b now runs to its end and passes, a still fails.
+R_LINES=$'failed\ttests/a-test.sh\tc1\t\nfailed\ttests/b-test.sh\tb1\t'; EXTRA_TEST_FILE="tests/b-test.sh"
+_run narrow "" ""
+unset R_LINES EXTRA_TEST_FILE
+_checks_open() { jq -r '[.records[]? | select(.state == "open") | .fields.check // empty] | sort | join("|")' "$A/test-output.json" 2>/dev/null; }
+assert_eq "[R14] (setup) both files' findings open" "b1|c1" "$(_checks_open)"
+( cd "$R" && printf 'failed\ttests/a-test.sh\tc1\t\npassed\ttests/b-test.sh\tb1\t\npassed\ttests/b-test.sh\ttests/b-test.sh\t\n' > .res \
+    && git commit -qam "b fixed" ) >/dev/null 2>&1
+printf '["tests/a-test.sh","tests/b-test.sh"]' > "$A/test-red-set.json"
+( cd "$R" && ZBUILD_TEST_RED_SET="$A/test-red-set.json" test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
+assert_eq "[R14] (setup) the retry ran only those files" "targeted" "$(jq -r '.data.run_mode // ""' "$A/test-output.json" 2>/dev/null)"
+assert_eq "[R14] the file the narrowed retry saw pass has its finding closed; the failing one keeps its" "c1" "$(_checks_open)"
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 _run r4 "$APP_DESIGN" ""

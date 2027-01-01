@@ -123,12 +123,26 @@ stage_time_record() {
     printf '%s' "$_keep" > "$3" 2>/dev/null || true
 }
 
+# stage_time_try_end <stage> <start> <stopped-mark> <rc> <times> — notes how
+# long a try took: a try stopped at its limit as needing the template's whole
+# limit, so no short try can hold the limit below what a try needs; a try
+# that broke, not at all (ADR-021 §5).
+stage_time_try_end() {
+    local _tpl
+    if [[ -f "$3" ]]; then
+        template_stage_time_limit_v _tpl "$1"; stage_time_record "$1" "$_tpl" "$5"
+    elif [[ "$4" == 0 ]]; then
+        stage_time_record "$1" $(( EPOCHSECONDS - $2 )) "$5"
+    fi
+}
+
 # stage_time_fits <seconds> — 0 when the run (ZBUILD_RUN_DEADLINE) has time
-# left for a try of that long. Otherwise the try is not started: it says why,
-# and the run stops as at its own limit (ADR-021 §5).
+# left for a try of that long, and always for an end-of-run stage (the
+# always-run stages still run). Otherwise the try is not started: it says
+# why, and the run stops as at its own limit (ADR-021 §5).
 stage_time_fits() {
     local _left
-    [[ "${ZBUILD_RUN_DEADLINE:-}" =~ ^[0-9]+$ ]] || return 0
+    [[ -z "${ZBUILD_TEARDOWN_SCOPE:-}" && "${ZBUILD_RUN_DEADLINE:-}" =~ ^[0-9]+$ ]] || return 0
     _left=$(( ZBUILD_RUN_DEADLINE - EPOCHSECONDS ))
     (( _left >= $1 )) && return 0
     warn "not enough time left to finish ${ZBUILD_CURRENT_STAGE:-the stage} (it may take ${1}s, the run has ${_left}s left): it is not started, and the run stops here"

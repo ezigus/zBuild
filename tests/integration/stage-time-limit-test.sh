@@ -24,10 +24,12 @@
 #             limit, with no call's grace added; one that lists calls gains it
 # S7 [#2910] a stage stopped at its limit in a loop says it ran out of time,
 #             naming the loop, its round and the try, in its event and its log
-# S8 [#2910] a stage's limit follows its recent finished tries: twice the
-#             longest, at least 10 minutes, at most its template's timeout_s
+# S8 [#2910] a stage's limit follows its last five tries: twice the longest,
+#             at least 10 minutes, at most its template's timeout_s; a try
+#             stopped at its limit counts as needing the template's
 # S9 [#2910] a try the run has no time left to finish is not started: the
 #             run stops as at its own limit, and says why
+# S10 [#2910] an end-of-run stage runs whatever time the run has left
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -169,20 +171,26 @@ assert_contains "[S7] the log says it ran out of time" "$_s7_log" "nocalls ran o
 assert_contains "[S7] ...in its loop, round and try" "$_s7_log" "loop build_test_cycle, round 2, try 1"
 
 # ── S8 ───────────────────────────────────────────────────────────────────────
-_limit_of() {   # <stage> — the seconds the engine stops a blocked try of it at
+_limit_of() {   # <stage> — the seconds the engine stops a blocked first try of it at
     : > "$ZBUILD_EVENTS_JSONL"
     # Each try (the stage has one retry) is stopped at its limit.
     BLOCK=1 zb_test_run_firing "$S/artifacts/child.pid" time-limit,time-limit \
         plugin_hook_call "$P" run "$1" "$S/pipeline-state.json" >/dev/null 2>&1 || true
-    jq -r 'select(.type == "stage.time_limit.reached") | .data.seconds' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | sort -u
+    jq -rs '[.[] | select(.type == "stage.time_limit.reached") | .data.seconds][0] // empty' "$ZBUILD_EVENTS_JSONL" 2>/dev/null
 }
+_needed() { local v=""; stage_time_needed_v v "$1" "$S/artifacts/stage-times"; printf '%s' "$v"; }
+_T8="$S/artifacts/stage-times"
 assert_eq "[S8] with no finished try, the limit is the template's" "3600" "$(_limit_of big)"
-plugin_hook_call "$P" run big "$S/pipeline-state.json" >/dev/null 2>&1 || true
+: > "$_T8"; plugin_hook_call "$P" run big "$S/pipeline-state.json" >/dev/null 2>&1 || true
 assert_eq "[S8] after a quick finished try, the limit is the 10-minute floor" "600" "$(_limit_of big)"
-stage_time_record big 700 "$S/artifacts/stage-times"
-assert_eq "[S8] a 700-second try makes the limit twice that" "1400" "$(_limit_of big)"
-stage_time_record big 2000 "$S/artifacts/stage-times"
-assert_eq "[S8] ...never above the template's" "3600" "$(_limit_of big)"
+assert_eq "[S8] a try stopped at its limit brings back the template's limit" "3600" "$(_needed big)"
+: > "$_T8"; stage_time_record big 700 "$_T8"; stage_time_record big 100 "$_T8"
+assert_eq "[S8] the limit is twice the longest recent try, not the last" "1400" "$(_needed big)"
+stage_time_record big 2000 "$_T8"
+assert_eq "[S8] ...never above the template's" "3600" "$(_needed big)"
+: > "$_T8"; stage_time_record big 1500 "$_T8"
+for _i in 1 2 3 4 5; do stage_time_record big 1 "$_T8"; done
+assert_eq "[S8] ...of the last five tries only" "600" "$(_needed big)"
 
 # ── S9 ───────────────────────────────────────────────────────────────────────
 _s9_ran="$TEST_TEMP_DIR/s9-ran"
@@ -196,6 +204,13 @@ _sent="$(_zbuild_abort_sentinel_path 2>/dev/null)"; [[ -n "$_sent" ]] && rm -f "
 RAN_MARK="$_s9_ran" ZBUILD_RUN_DEADLINE=$(( EPOCHSECONDS + 5000 )) \
     plugin_hook_call "$P" run slow "$S/pipeline-state.json" >/dev/null 2>&1 || true
 assert_eq "[S9] with time left, the try starts" "yes" "$([[ -e "$_s9_ran" ]] && echo yes || echo no)"
+
+# ── S10 ──────────────────────────────────────────────────────────────────────
+_s10_ran="$TEST_TEMP_DIR/s10-ran"
+RAN_MARK="$_s10_ran" ZBUILD_TEARDOWN_SCOPE=release ZBUILD_RUN_DEADLINE="$EPOCHSECONDS" \
+    plugin_hook_call "$P" run slow "$S/pipeline-state.json" >/dev/null 2>&1 || true
+assert_eq "[S10] an end-of-run stage runs when the run has no time left" "yes" "$([[ -e "$_s10_ran" ]] && echo yes || echo no)"
+assert_eq "[S10] ...and does not stop the run" "" "$(_zbuild_abort_reason 2>/dev/null)"
 
 # ── S4 ───────────────────────────────────────────────────────────────────────
 # shellcheck disable=SC2043  # one shipped template or stage since #2680
