@@ -1,8 +1,9 @@
-# test-author notes, #2660 — tests complete for the current design parts
+# test-author notes, #2660 — tests complete; TACHCK-2..5 fixed and verified by running
 - tests/lib/read-fence-fixture.sh: stand-in claude runs the hooks the router writes into the call's settings.
-- tests/unit/read-fence-test.sh: fence SPECs. Old copy is allowed to EVERY read-files call of a run that has one (DSCOPY/DSGRCP/DSGLCP, includes design's own call); DSSCGR, DSSCGL, DSNTGR added.
+- tests/unit/read-fence-test.sh (491 lines, keep under 500): fence SPECs and DSPTCH-1/2, DSPTCF-1.
 - tests/unit/read-redact-test.sh: DSMASK, DSGRPM, DSGLBM, DSFAIL, DSSAYS, DSFSAY, DSWHLD.
-- DSADRR, DSADRT are doc: no test.
-- Every non-doc SPEC tag is written out literally (keep it that way).
-- Last run of read-fence-test.sh: 5 failures, all writing calls refused the copy. Expected until the change drops that condition (DSSTEP-5, DSSTEP-13); not a test bug.
-- No open findings for test-author. Records answered in the reply file.
+- tests/unit/read-stopped-test.sh: DSKILL, DSKLWH, DSSGNL, DSSGWH, DSMPSG, DSMPWH. About 100 s.
+- DSSUPR-1..5 checks are updated to the scratch copy.
+- DSADRR, DSADRT, DSADRP are doc: no test.
+- Failing now only for unbuilt or wrong code: DSSTEP-14 (patch copy), DSSTEP-15/16 (stopped reports), DSMASK escaped-quote tail in secret-patterns.sh.
+- Reply file written; ends LOOP_COMPLETE.

@@ -38,6 +38,8 @@ _refused() {
     assert_contains "$1 $2: told it is outside" "$why" "outside"
     assert_eq "$1 $2: the repository is named" "named" "$(_names "$why" "$RF_R")"
     assert_eq "$1 $2: the stage scratch is named" "named" "$(_names "$why" "$RF_SCRATCH")"
+    assert_eq "$1 $2: the old copy is named" "named" "$(_names "$why" "$TOLD_COPY")"
+    assert_eq "$1 $2: the notes file is named" "named" "$(_names "$why" "$TOLD_NOTES")"
 }
 
 # Links: from inside the repository to outside it, and one that stays inside.
@@ -49,8 +51,19 @@ ln -s "$RF_OUT" "$RF_R/out-dir"
 ln -s "$RF_R/scripts/a.sh" "$RF_R/in-link"
 mkdir -p "$RF_T/repo-other"; echo x > "$RF_T/repo-other/f"
 
+# The refused calls are of a run that has an old copy and a notes file, so a
+# reason naming the places has all of them to name.
 W="$(zb_rf_plugin writer 'read-files, edit-files, run-commands')"
+export ZBUILD_STATE_DIR="$RF_T/state-told"
+mkdir -p "$ZBUILD_STATE_DIR/artifacts/notes"
+# shellcheck source=../../scripts/lib/judge.sh
+source "$REPO_ROOT/scripts/lib/judge.sh"
+TOLD_COPY=""; judge_base_dir_v TOLD_COPY "$RF_R"
+TOLD_NOTES=""; stage_notes_path_v TOLD_NOTES "$ZBUILD_STATE_DIR" writer
+echo n > "$TOLD_NOTES"
+assert_file_exists "[#2660/DSABSL-1] the refused call's run has an old copy" "$TOLD_COPY/scripts/a.sh"
 H="$(zb_rf_pre "$W")"
+unset ZBUILD_STATE_DIR
 
 # ── DSABSL ──────────────────────────────────────────────────────────────────
 # Given — a call with read-files, its repository one of its places
@@ -226,8 +239,6 @@ unset ZBUILD_STATE_DIR
 # with read-files that are not given the copy by name: a judge's and writing ones
 export ZBUILD_STATE_DIR="$RF_T/state-copy"
 mkdir -p "$ZBUILD_STATE_DIR/artifacts"
-# shellcheck source=../../scripts/lib/judge.sh
-source "$REPO_ROOT/scripts/lib/judge.sh"
 COPY=""; judge_base_dir_v COPY "$RF_R"
 assert_file_exists "[#2660/DSCOPY-1] the run holds the copy" "$COPY/scripts/a.sh"
 for _words in 'read-files, read-git' 'read-files' 'read-files, edit-files, run-commands' \
@@ -311,11 +322,18 @@ _f="$(zb_rf_ask "$_h" WebFetch "$(jq -cn --arg u "https://example.com/?k=$_key" 
 # Then — refused
 assert_eq "[#2660/DSWEBS-1] the search is refused" "deny" "$(_dec "$_o")"
 assert_eq "[#2660/DSWEBF-1] the fetch is refused" "deny" "$(_dec "$_f")"
+# When — it asks for a search or a fetch that holds no secret
+_o="$(zb_rf_ask "$_h" WebSearch '{"query":"bash set -u"}')"
+_f="$(zb_rf_ask "$_h" WebFetch '{"url":"https://example.com/?k=docs","prompt":"x"}')"
+# Then — allowed
+assert_eq "[#2660/DSWEBS-1] a search with no secret is allowed" "allow" "$(_dec "$_o")"
+assert_eq "[#2660/DSWEBF-1] a fetch with no secret is allowed" "allow" "$(_dec "$_f")"
 
 # ── DSCOPY: design's call ──────────────────────────────────────────────────────────────────
 # Given — design's writing call, run by design's own code, whose prompt names
 # the copy of the code from before the change
 _sent="$(
+    # shellcheck disable=SC2030  # meant to stay in this subshell
     export ZBUILD_RUN_ID=rf ZBUILD_STAGE_TRY=1 ZBUILD_CURRENT_STAGE=design ZBUILD_STATE_DIR="$RF_T/state-design"
     A="$ZBUILD_STATE_DIR/artifacts"; mkdir -p "$A"
     # shellcheck source=../lib/intake-records-fixture.sh
@@ -339,6 +357,134 @@ if [[ "$_sent" == no-call ]]; then assert_fail "[#2660/DSCOPY-1] design's call a
 else assert_eq "[#2660/DSCOPY-1] design's writing call reads the copy" "allow" "$(_dec "$_sent")"; fi
 # Cleanup
 rm -f "$RF_MOCK/read-path"
+
+# ── DSDOTS DSGRDD DSGBDD DSGBPT: a link, then .. ────────────────────────────
+# Given — links whose .. lands elsewhere than the path's words say: out-dir
+# (inside, to outside), RF_OUT/into (outside, to inside), deep (inside, deeper)
+ln -s "$RF_R/scripts" "$RF_OUT/into"
+ln -s "$RF_R/plugins/agent" "$RF_R/deep"
+# When — the model asks to Read, Grep or Glob through one and then climbs
+# Then — refused when either way of resolving it lands outside the places
+for _p in "$RF_R/out-dir/../x" "$RF_OUT/into/../scripts/a.sh" "$RF_R/deep/../../scripts/a.sh"; do
+    _refused "[#2660/DSDOTS-1]" "Read $_p" "$(zb_rf_ask "$H" Read "$(_rd "$_p")")"
+    _refused "[#2660/DSGRDD-1]" "Grep $_p" "$(zb_rf_ask "$H" Grep "$(_gp "$_p")")"
+    _refused "[#2660/DSGBDD-1]" "Glob in $_p" "$(zb_rf_ask "$H" Glob "$(_gl "$_p")")"
+    _refused "[#2660/DSGBPT-1]" "Glob pattern $_p" "$(zb_rf_ask "$H" Glob "$(_pat "$_p")")"
+done
+
+# ── DSTILD DSABSL DSLINK: other forms of a path ─────────────────────────────
+# Given — a call with read-files, and a link loop inside the repository
+ln -s "$RF_R/loop-b" "$RF_R/loop-a"; ln -s "$RF_R/loop-a" "$RF_R/loop-b"
+# When — the model asks for a ~user path, a path led by blanks, or the loop
+# Then — refused
+# shellcheck disable=SC2088
+assert_eq "[#2660/DSTILD-1] Read ~root/.bashrc" "deny" "$(_dec "$(zb_rf_ask "$H" Read "$(_rd '~root/.bashrc')")")"
+# shellcheck disable=SC2088
+for _p in ' /etc/hosts' $'\t/etc/hosts' ' ~/.config/gh/hosts.yml'; do
+    assert_eq "[#2660/DSABSL-1] Read a path led by a blank: '$_p'" "deny" "$(_dec "$(zb_rf_ask "$H" Read "$(_rd "$_p")")")"
+done
+assert_eq "[#2660/DSLINK-1] Read a link loop" "deny" "$(_dec "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/loop-a")")")"
+
+# ── DSDOTS DSINSD: the call's folder is not the hook's ───────────────────────
+# _ask_from <call folder> <hook folder> <path> — a relative Read
+_ask_from() {
+    jq -cn --arg f "$3" --arg c "$1" '{tool_name:"Read", tool_input:{file_path:$f}, cwd:$c}' | ( cd "$2" && eval "$H" )
+}
+# Given — a call working in one folder while its hook runs in another
+# When — the model asks to Read a relative path
+# Then — judged from the call's folder
+assert_eq "[#2660/DSDOTS-1] outside from the call's folder, inside from the hook's: refused" "deny" \
+    "$(_dec "$(_ask_from "$RF_R" "$RF_R/plugins/agent/x/tests" ../elsewhere/file.txt)")"
+assert_eq "[#2660/DSINSD-1] inside from the call's folder, outside from the hook's: allowed" "allow" \
+    "$(_dec "$(_ask_from "$RF_R/scripts" "$RF_OUT" a.sh)")"
+
+# ── DSCOPY DSGRCP DSGLCP: the copy made after an earlier call ────────────────
+# Given — a call made, in this shell, before the run has its copy
+# shellcheck disable=SC2031  # design's subshell changed only its own
+export ZBUILD_STATE_DIR="$RF_T/state-late"
+mkdir -p "$ZBUILD_STATE_DIR/artifacts"
+_late="$(zb_rf_plugin build 'read-files, edit-files, run-commands')"
+zb_rf_call "$_late" || true
+_before="$(jq -r '.hooks.PreToolUse[0].hooks[0].command // ""' "$RF_MOCK/settings.json")"
+_c2=""; judge_base_dir_v _c2 "$RF_R"
+assert_eq "[#2660/DSCOPY-1] before the copy exists, its file is not a place" "deny" \
+    "$(_dec "$(zb_rf_ask "$_before" Read "$(_rd "$_c2/scripts/a.sh")")")"
+# When — the same stage calls again, and reads, searches and lists the copy
+zb_rf_call "$_late" || true
+_after="$(jq -r '.hooks.PreToolUse[0].hooks[0].command // ""' "$RF_MOCK/settings.json")"
+# Then — allowed
+assert_eq "[#2660/DSCOPY-1] a later call reads the copy" "allow" "$(_dec "$(zb_rf_ask "$_after" Read "$(_rd "$_c2/scripts/a.sh")")")"
+assert_eq "[#2660/DSGRCP-1] a later call searches the copy" "allow" "$(_dec "$(zb_rf_ask "$_after" Grep "$(_gp "$_c2/scripts")")")"
+assert_eq "[#2660/DSGLCP-1] a later call lists the copy" "allow" "$(_dec "$(zb_rf_ask "$_after" Glob "$(_gl "$_c2/scripts")")")"
+# Cleanup
+unset ZBUILD_STATE_DIR
+
+# ── DSPTCH DSPTCF ───────────────────────────────────────────────────────────
+# shellcheck source=../../scripts/lib/merge-base.sh
+source "$REPO_ROOT/scripts/lib/merge-base.sh"
+_h="$(zb_rf_pre "$(zb_rf_plugin judge 'read-files, read-git')")"
+# _patched <tag> <repo> <patch> — the file the change's description names is in
+# the stage scratch, holds the patch, and may be read by the call.
+_patched() {
+    # shellcheck disable=SC2034  # fp: filled by the call, not read
+    local d="" fp="" named
+    zbuild_change_files_v d fp "$3" "$2" 2>/dev/null
+    named="$(grep -oE "$RF_SCRATCH/[A-Za-z0-9_./-]+" <<< "$d" || true)"
+    named="${named%%$'\n'*}"; named="${named%.}"
+    assert_contains "[#2660/$1] the file named lies in the stage scratch" "$named" "$RF_SCRATCH/"
+    assert_eq "[#2660/$1] that file holds the round's patch" "$(cat "$3")" "$(cat "$named" 2>/dev/null)"
+    assert_eq "[#2660/$1] the call may Read it" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "${named:-$3}")")")"
+}
+# Given — no starting commit is known and the round's patch is not empty
+_nb="$RF_T/nobase"; git init -q -b work "$_nb"
+( cd "$_nb" && git config user.email t@t && git config user.name t && echo x > inc.sh && git add -A && git commit -qm only \
+    && echo CHANGED_LINE_SENTINEL >> inc.sh )
+_art="$RF_T/ptch/artifacts"; mkdir -p "$_art"
+git -C "$_nb" diff HEAD > "$_art/diff.patch"
+_base=""; zbuild_resolve_merge_base_v _base "$_nb"
+assert_eq "[#2660/DSPTCH-1] no starting commit is known" "" "$_base"
+# When — the change is described for a check call
+# Then
+_patched DSPTCH-1 "$_nb" "$_art/diff.patch"
+# Given — the starting commit is known, no change is committed since it
+_un="$RF_T/uncommitted"; git init -q -b main "$_un"
+( cd "$_un" && git config user.email t@t && git config user.name t && echo x > inc.sh && git add -A && git commit -qm base \
+    && git checkout -qb feature && echo UNCOMMITTED_LINE >> inc.sh )
+_art2="$RF_T/ptch2/artifacts"; mkdir -p "$_art2"
+git -C "$_un" diff HEAD > "$_art2/diff.patch"
+zbuild_resolve_merge_base_v _base "$_un"
+assert_eq "[#2660/DSPTCH-2] the starting commit is known" "$(git -C "$_un" rev-parse main)" "$_base"
+# When — the change is described for a check call
+# Then
+_patched DSPTCH-2 "$_un" "$_art2/diff.patch"
+
+# Given — the same patch, and a stage scratch that cannot be written (it would
+# lie under a file)
+: > "$RF_T/a-file"
+export ZBUILD_STAGE_SCRATCH="$RF_T/a-file/scratch"
+_d=""; _fp=""
+# When — the change is described for the check call
+zbuild_change_files_v _d _fp "$_art/diff.patch" "$_nb" 2>"$RF_T/ptch.stderr"
+# Then
+_NOCOPY='([Cc]ould not|[Cc]annot|[Ff]ailed)[^.]*cop|cop[^.]*(could not|cannot|failed)'
+assert_contains_regex "[#2660/DSPTCF-1] the description says the patch could not be copied" "$_d" "$_NOCOPY"
+# Any file to open, whatever its name or folder: an absolute path (the scratch
+# folder and the repository themselves aside), a relative path to a file, or a
+# patch's name. The changed files are listed bare (inc.sh).
+_said_paths="$(tr -s '[:space:]"`()<>=,;'"'" '\n' <<< "$_d")"
+_files=""
+while IFS= read -r _p; do
+    while [[ "$_p" == *[.:] ]]; do _p="${_p%?}"; done
+    [[ "$_p" == "$ZBUILD_STAGE_SCRATCH" || "$_p" == "$_nb" ]] && continue
+    if [[ "$_p" == /?* || "$_p" == */*.* || "$_p" == *?.patch || "$_p" == *?.diff ]]; then _files+="$_p "; fi
+done <<< "$_said_paths"
+assert_eq "[#2660/DSPTCF-1] it names no patch file to open" "" "$_files"
+assert_contains "[#2660/DSPTCF-1] it lists the changed files" "$_d" "inc.sh"
+if [[ "$_d" == *CHANGED_LINE_SENTINEL* ]]; then assert_fail "[#2660/DSPTCF-1] it holds none of the patch's changed lines" "$_d"
+else assert_pass "[#2660/DSPTCF-1] it holds none of the patch's changed lines"; fi
+assert_contains_regex "[#2660/DSPTCF-1] the run prints that the patch could not be copied" "$(cat "$RF_T/ptch.stderr")" "$_NOCOPY"
+# Cleanup
+export ZBUILD_STAGE_SCRATCH="$RF_SCRATCH"
 
 cleanup_test_env
 print_test_results

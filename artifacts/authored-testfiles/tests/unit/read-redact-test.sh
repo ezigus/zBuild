@@ -63,12 +63,30 @@ _o="$(_seen Read "$(_read_resp $'head\n'"$BEGIN"$'\n'"$BODY1"$'\n'"$BODY2")")"
 assert_eq "[#2660/DSMASK-1] a key with no END line is masked to the end" "$(_want "$(_read_resp $'head\n<secret>')")" "$_o"
 _o="$(_seen Read "$(_read_resp "one $GH two $GH2 three $AWS four")")"
 assert_eq "[#2660/DSMASK-1] every value in one string" "$(_want "$(_read_resp 'one <secret> two <secret> three <secret> four')")" "$_o"
-_o="$(_seen Read "$(_read_resp $'a\nPASS''WORD = "s3cretvalue tail words"\nAPI_''KEY=Zx9Qw8Er7Ty6\nz')")"
+_o="$(_seen Read "$(_read_resp $'a\nPASS'$'WORD = "s3cretvalue tail words"\nAPI_'$'KEY=Zx9Qw8Er7Ty6\nz')")"
 assert_contains "[#2660/DSMASK-1] a credential is masked" "$_o" "<secret>"
+_c="$(jq -r '.file.content' <<< "$_o" 2>/dev/null)"
+_lines=(); while IFS= read -r _l; do _lines+=("$_l"); done <<< "$_c"
+assert_eq "[#2660/DSMASK-1] masking a credential removes no line" "4" "${#_lines[@]}"
+assert_eq "[#2660/DSMASK-1] the line before a credential is as it was" "a" "${_lines[0]:-}"
+assert_eq "[#2660/DSMASK-1] the line after a credential is as it was" "z" "${_lines[3]:-}"
+assert_contains "[#2660/DSMASK-1] the first credential's name is kept" "${_lines[1]:-}" "PASSWORD"
+assert_contains "[#2660/DSMASK-1] the second credential's name is kept" "${_lines[2]:-}" "API_KEY"
+assert_eq "[#2660/DSMASK-1] nothing but the content changes" \
+    "$(jq -cS 'del(.file.content)' <<< "$(_read_resp x)")" "$(jq -cS 'del(.file.content)' <<< "$_o" 2>/dev/null)"
 for _v in s3cretvalue 'tail words' Zx9Qw8Er7Ty6; do
     if [[ "$_o" == *"$_v"* ]]; then assert_fail "[#2660/DSMASK-1] no part of a credential is left: $_v" "$_o"
     else assert_pass "[#2660/DSMASK-1] no part of a credential is left: $_v"; fi
 done
+# A JSON-style quoted key, and a value holding an escaped quote
+_o="$(_seen Read "$(_read_resp $'{\n  "api_''key": "Zx9Qw8Er7Ty6uI",\n  "pass''word": "abcd1234XY\\"EfGh1234tail",\n  "keep": 1\n}')")"
+_c="$(jq -r '.file.content' <<< "$_o" 2>/dev/null)"
+for _v in Zx9Qw8Er7Ty6uI abcd1234XY EfGh1234tail; do
+    if [[ -z "$_c" || "$_c" == *"$_v"* ]]; then assert_fail "[#2660/DSMASK-1] a quoted-key credential leaves no part: $_v" "$_c"
+    else assert_pass "[#2660/DSMASK-1] a quoted-key credential leaves no part: $_v"; fi
+done
+assert_contains "[#2660/DSMASK-1] ...the field after it is as it was" "$_c" $'\n  "keep": 1\n}'
+assert_contains "[#2660/DSMASK-1] ...and so is the line before it" "$_c" $'{\n  "api_key'
 _clean="$(_read_resp $'plain line\nsecrets are discussed here\ntoken: ${{ secrets.X }}')"
 assert_eq "[#2660/DSMASK-1] a result with no secret value is unchanged" "$(_want "$_clean")" "$(_seen Read "$_clean")"
 
@@ -177,24 +195,42 @@ for _how in zb_rf_call zb_rf_loop; do
         fi
         assert_gt "[#2660/DSFSAY-1] $_how, claude rc $_rc: a router.read.redacted event" "$(_events)" 0
         _said DSFSAY-1 "$_how, claude rc $_rc"
+
+        # Given — a read that held no secret
+        _fresh; _post Read "$(_read_resp 'plain')"; echo "$_rc" > "$RF_MOCK/rc"
+        : > "$RF_MOCK/stderr"
+        # When — the model call fails the same way
+        _got=0; ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || _got=$?
+        # Then — nothing is said about a read
+        assert_file_exists "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: the model was called" "$RF_MOCK/calls"
+        if [[ "$_how" == zb_rf_loop && "$_rc" == 124 ]]; then
+            assert_contains "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: the try timed out" \
+                "$(grep '"loop\.timeout_yield"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)" "router_timeout"
+        else
+            assert_gt "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: the call failed" "$_got" 0
+        fi
+        assert_eq "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: no event" "0" "$(_events)"
+        assert_eq "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: no warning" "" "$(_warned redacted)"
     done
     # Cleanup
     rm -f "$RF_MOCK/rc"
 done
 
-# Given — a model call whose read result could not be masked
-mkdir -p "$RF_MOCK/badjq"; printf '#!/usr/bin/env bash\nexit 5\n' > "$RF_MOCK/badjq/jq"; chmod +x "$RF_MOCK/badjq/jq"
-_fresh; _post Read "$(_read_resp "$_leak")"
-# When — the router finishes that call
-( zb_rf_call "$R_PLUGIN" ) >/dev/null 2>&1 || true
-# Then — the event and the warning say it was withheld
-assert_eq "[#2660/DSWHLD-1] one router.read.redacted event" "1" "$(_events)"
-assert_contains "[#2660/DSWHLD-1] ...saying the result was withheld" "$(_event_lines)" "withheld"
-assert_contains "[#2660/DSWHLD-1] a warning says a result was withheld" "$(_warned withheld)" "withheld"
-assert_contains_regex "[#2660/DSWHLD-1] ...a read's" "$(_warned withheld)" "[Rr]ead"
-_no_value DSWHLD-1 "withheld"
-# Cleanup
-rm -rf "${RF_MOCK:?}/badjq" "$RF_MOCK/post.json"
+for _how in zb_rf_call zb_rf_loop; do
+    # Given — a model call whose read result could not be masked
+    mkdir -p "$RF_MOCK/badjq"; printf '#!/usr/bin/env bash\nexit 5\n' > "$RF_MOCK/badjq/jq"; chmod +x "$RF_MOCK/badjq/jq"
+    _fresh; _post Read "$(_read_resp "$_leak")"
+    # When — the router finishes that call
+    ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || true
+    # Then — the event and the warning say it was withheld
+    assert_eq "[#2660/DSWHLD-1] $_how: one router.read.redacted event" "1" "$(_events)"
+    assert_contains "[#2660/DSWHLD-1] $_how: ...saying the result was withheld" "$(_event_lines)" "withheld"
+    assert_contains "[#2660/DSWHLD-1] $_how: a warning says a result was withheld" "$(_warned withheld)" "withheld"
+    assert_contains_regex "[#2660/DSWHLD-1] $_how: ...a read's" "$(_warned withheld)" "[Rr]ead"
+    _no_value DSWHLD-1 "$_how, withheld"
+    # Cleanup
+    rm -rf "${RF_MOCK:?}/badjq"
+done
 
 cleanup_test_env
 print_test_results
