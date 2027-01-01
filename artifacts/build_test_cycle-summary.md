@@ -1,7 +1,7 @@
-## build_test_cycle — round 2
+## build_test_cycle — round 3
 
-- design: skipped — nothing waits on it
-- test-author: skipped — nothing waits on it
-- build: fail — scope_violation
-- test: fail — 76 of 22004 tests failed; the acceptance check failed: the acceptance check failed — DSMASK-1/tests/unit/read-redact-test.sh: its test does not pass on the new code — the code or the test is wrong;assertion files were changed after their tests were written
-- issue-acceptance: fail — judged the change against the issue: 3 finding(s) — RQREDA-1 unmet, RQPATH-1 unmet, IAXTST-1 (a part nothing asks for); notes: line 3: a finding's about is the id of one record; the reply asked again could not be used (RQREDA-1 has more than one finding about it), so the first was kept; 
+- design: pass — design_produced
+- test-author: pass — 3 test file(s) hold its assertions (tests/unit/read-fence-test.sh, tests/unit/read-redact-test.sh, tests/unit/read-stopped-test.sh), 2 changed this try; acceptance assertions for 48 SPEC(s) from the plan's SPECs
+- build: pass — build_complete
+- test: fail — 1 of 3103 tests failed; the acceptance check failed: the acceptance check failed — config/file-size-always-shrink.txt (step DSSTEP-12) was put back to its old version on its own and every test still passed, so no test checks what this change does to it — add a test that fails without the change to it
+- issue-acceptance: fail — judged the change against the issue: 2 finding(s) — RQREDA-1 unmet, RQOUTS-1 unmet
