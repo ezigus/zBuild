@@ -206,6 +206,10 @@ _L_ERR="$( mkdir -p "$TEST_TEMP_DIR/link-state-y/artifacts"
             cd "$_R_REPO" && ZBUILD_REPO_ROOT="$_R_REPO" _runner_resume_rehydrate "$_ZB_ID5" "$TEST_TEMP_DIR/link-state-y" run-y 2>&1 >/dev/null )"
 assert_not_contains_text() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "$2"; else assert_pass "$1"; fi; }
 assert_not_contains_text "[CN6] ...nor is what it points at shown" "$_L_ERR" "run-secret"
+_L_ERR="$( mkdir -p "$TEST_TEMP_DIR/link-state-z/artifacts"
+            cd "$_R_REPO" && ZBUILD_REPO_ROOT="$_R_REPO" _runner_resume_rehydrate "$_ZB_ID5" "$TEST_TEMP_DIR/link-state-z" "" 2>&1 >/dev/null )"
+assert_contains "[CN6] a resume with no run id of its own is told the saved work is not put back" "$_L_ERR" "not put back"
+assert_not_contains_text "[CN6] ...with no empty run id shown" "$_L_ERR" "()"
 
 # A run-id with no final newline (a hand-written branch): the resume goes on.
 _ZB_ID6="$(zb_test_issue)"
