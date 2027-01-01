@@ -347,7 +347,7 @@ _artifact_persist_snapshot() {
         _abs+=("$state_dir/code-commit"); _rel+=("code-commit")
     fi
     # The run that saved it: a resume carries on only its own (ADR-021 §6).
-    if [[ -n "$_code" && -n "${ZBUILD_RUN_ID:-}" ]] && printf '%s\n' "$ZBUILD_RUN_ID" > "$state_dir/run-id" 2>/dev/null; then
+    if (( ${#_abs[@]} > 0 )) && [[ -n "${ZBUILD_RUN_ID:-}" ]] && printf '%s\n' "$ZBUILD_RUN_ID" > "$state_dir/run-id" 2>/dev/null; then
         _abs+=("$state_dir/run-id"); _rel+=("run-id")
     fi
 

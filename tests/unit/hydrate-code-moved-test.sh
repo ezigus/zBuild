@@ -170,6 +170,7 @@ assert_file_not_exists "[CN6] a resume of another run lays none of run x's save 
 _N_STATE="$TEST_TEMP_DIR/unnamed-state"; mkdir -p "$_N_STATE/artifacts"
 printf 'unnamed plan\n' > "$_N_STATE/artifacts/plan.json"
 ( cd "$_R_REPO" && unset ZBUILD_RUN_ID && ZBUILD_REPO_ROOT="$_R_REPO" _artifact_persist_snapshot "$_N_STATE" "$_ZB_ID4" ) >/dev/null 2>&1 || true
+: > "$ZBUILD_EVENTS_JSONL"
 _resume run-x "$TEST_TEMP_DIR/run-x-unnamed"
 assert_file_not_exists "[CN6] a save that names no run is not laid down" "$TEST_TEMP_DIR/run-x-unnamed/artifacts/plan.json"
 assert_contains "[CN6] ...and an event says so" "$(cat "$ZBUILD_EVENTS_JSONL" 2>/dev/null)" '"pipeline.resume.not_put_back"'
@@ -178,6 +179,12 @@ assert_contains "[CN6] ...and an event says so" "$(cat "$ZBUILD_EVENTS_JSONL" 2>
 _resume run-x "$TEST_TEMP_DIR/run-x-resumed"
 assert_eq "[CN6] a resume of run x carries on with its own save" "run x plan" \
     "$(cat "$TEST_TEMP_DIR/run-x-resumed/artifacts/plan.json" 2>/dev/null)"
+
+# A save with no outputs leaves the saved ones standing, run named or not.
+_E_STATE="$TEST_TEMP_DIR/empty-state"; mkdir -p "$_E_STATE/artifacts"
+( cd "$_R_REPO" && ZBUILD_REPO_ROOT="$_R_REPO" ZBUILD_RUN_ID=run-x _artifact_persist_snapshot "$_E_STATE" "$_ZB_ID4" ) >/dev/null 2>&1 || true
+assert_eq "[CN6] a save with no outputs keeps the saved outputs on the branch" "run x plan" \
+    "$(git -C "$_R_REPO" show "zbuild/state/issue-$_ZB_ID4:artifacts/plan.json" 2>/dev/null)"
 
 # A state branch whose run-id is a link (only a hand-pushed branch holds one):
 # the file it points at is neither read as the run nor shown.
