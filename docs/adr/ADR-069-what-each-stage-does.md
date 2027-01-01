@@ -9,7 +9,7 @@ The job of each shipped stage: what it makes, what it checks, and what it may ch
 
 ### §1 — hydrate
 
-First in every run, with no model call. It puts the issue's earlier outputs back from the issue's state branch (ADR-021 §7), unless they were saved at other code than the branch's, then reads the issue's title and body and keeps each version as an issue-text record (types `body`, or `goal` for a `--goal` run), split into numbered parts; a changed part supersedes the old one. Its result says whether this run read the issue (`data.issue_read`); intake takes the issue only from a result that says so. Findings about its records stop the run.
+First in every run, with no model call. It puts the issue's earlier outputs back from the issue's state branch (ADR-021 §7), unless they were saved at other code than the branch's or record no commit, then reads the issue's title and body and keeps each version as an issue-text record (types `body`, or `goal` for a `--goal` run), split into numbered parts; a changed part supersedes the old one. Its result says whether this run read the issue (`data.issue_read`); intake takes the issue only from a result that says so. Findings about its records stop the run.
 
 ### §2 — intake: one fixed list of requirements per issue
 

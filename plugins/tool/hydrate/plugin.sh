@@ -95,24 +95,26 @@ _hydrate_put_back() {
 
 # ─── _hydrate_code_moved <staging> ───────────────────────────────────────────
 # rc 0 when the outputs the save put in <staging> were not taken at the commit
-# the branch is at now, with _HYDRATE_CODE_MOVED saying why: saved work is used
-# only at the code it was saved at (ADR-021 §7). Newer commits, a rebase, an
-# amend, a commit that never reached this branch, or a save that records no
-# commit (one made before saves recorded it) all start fresh. Only a branch
-# whose commit cannot be read has its outputs put back unchecked. No process.
+# the branch is at now, with _HYDRATE_CODE_MOVED saying why: saved work is put
+# back only when both commits are known and the same (ADR-021 §7). Newer
+# commits, a rebase, an amend, a commit that never reached this branch, or a
+# save that records no commit all start fresh. No process.
 _hydrate_code_moved() {
     local _saved="" _now=""; local -a _any
     _HYDRATE_CODE_MOVED=""
     _any=("$1"/artifacts/*); [[ -e "${_any[0]}" ]] || return 1
     _artifact_persist_code_commit_v _now
-    [[ -n "$_now" ]] || return 1
     [[ -s "$1/code-commit" ]] && IFS= read -r _saved < "$1/code-commit"
-    if [[ ! "$_saved" =~ ^[0-9a-f]{40,64}$ ]]; then
-        _HYDRATE_CODE_MOVED="the saved work records no commit, so the code it was taken at is unknown (the branch is at ${_now:0:12}): earlier work not put back, so every stage runs on the code as it is"
-        return 0
+    [[ "$_saved" =~ ^[0-9a-f]{40,64}$ ]] || _saved=""
+    [[ -n "$_now" && "$_now" == "$_saved" ]] && return 1
+    if [[ -z "$_saved" ]]; then
+        _HYDRATE_CODE_MOVED="the saved work records no commit, so the code it was taken at is unknown"
+    elif [[ -z "$_now" ]]; then
+        _HYDRATE_CODE_MOVED="the branch's commit cannot be read, so the saved work (taken at ${_saved:0:12}) cannot be matched to it"
+    else
+        _HYDRATE_CODE_MOVED="the saved work was taken at other code (saved at ${_saved:0:12}, the branch is at ${_now:0:12})"
     fi
-    [[ "$_now" != "$_saved" ]] || return 1
-    _HYDRATE_CODE_MOVED="the saved work was taken at other code (saved at ${_saved:0:12}, the branch is at ${_now:0:12}): earlier work not put back, so every stage runs on the code as it is"
+    _HYDRATE_CODE_MOVED+=": earlier work not put back"
     return 0
 }
 
