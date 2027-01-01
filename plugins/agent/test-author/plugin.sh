@@ -175,16 +175,14 @@ test_author_run() {
     # (ADR-067 §2): this text names none and copies none; Records draws and
     # marks each SPEC it writes a test for, with its tag, words and parts.
     local sid n=0 n_done=0 _ta_blk _ta_need="" _ta_code=""
-    # #2467: the block read once; each SPEC's status from it.
-    _ta_blk="$design"; zb_design_load "$design" || true
+    _ta_blk="$design"; zb_design_load "$design" || true   # #2467: read once
     while IFS= read -r sid; do
         [[ -n "$sid" ]] || continue
         local _st=""
         _acceptance_spec_line "$_ta_blk" "$sid" && _st="$_ACC_SPEC_STATUS"
         # #2525 (ADR-069 §4): a doc has no test; issue-acceptance reads it.
         [[ "$_st" == "doc" ]] && continue
-        # #2517 (ADR-069): a done requirement gets a test too — it proves the
-        # finished change still does what the old code did.
+        # #2517 (ADR-069): a done requirement's test proves the old behaviour holds.
         [[ "$_st" == "done" ]] && n_done=$(( n_done + 1 ))
         _ta_need+="$sid "
         [[ -z "$_st" || "$_st" == code ]] && _ta_code+="$sid "
@@ -242,7 +240,7 @@ The commit this branch started from is a copy at ${_ta_base}. When a test needs 
     _ta_records_instructions_v _ta_rec_ask "$_ta_reply_file"
     # #2308: the stage's own text in three parts (ADR-067 §2). A tag's form,
     # with no SPEC named (#2678: its ids are design's).
-    local _spec_tag1; _spec_tag1="$(acceptance_spec_tag "<its id>")"
+    local _spec_tag1 _ta_judged=""; _spec_tag1="$(acceptance_spec_tag "<its id>")"; _ta_judged_rules_v _ta_judged
     local _ta_globs; zb_test_path_globs_v _ta_globs "$repo"
     local prompt
     prompt="$(cat <<EOF
@@ -266,9 +264,10 @@ Each assertion tests its SPEC's Given, When and Thens, and nothing more: the cas
 
 A test that needs data another part of the code writes — a file, a record, a field, a message — makes it with that code, never by hand: hand-made data holds whatever its author assumed. Find how the existing tests and test helpers already make it, and do the same. A test never reads the real checkout, and never runs a lint over it: it runs a lint only on fixtures of its own; npm run lint runs each lint over the tree. No file you add or change in the test folders holds a secret-like value or is an environment file: a test makes a fake secret at run time from pieces, or its line carries the comment secret-scan:allow; a test makes the file it needs at run time, in its own temporary folder.
 
-Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a step of the plan changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
+What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check judges each test by these rules:
+${_ta_judged}
 
-Tag each assertion in its label. Each tag names one SPEC by its id, in the form ${_spec_tag1}, and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier plan — remove the tag and keep the assertion.
+Tag each assertion that tests a SPEC in its label. Each tag names one SPEC by its id, in the form ${_spec_tag1}, and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier plan — remove the tag and keep the assertion.
 Some test files may already hold assertions from an earlier attempt at this contract — search the test folders for each SPEC's tag: keep what is right, finish what is missing, fix what is wrong.
 If every requirement below already has its test and no finding is open for you, do not rewrite them: confirm they test what their requirement demands and end with LOOP_COMPLETE.
 

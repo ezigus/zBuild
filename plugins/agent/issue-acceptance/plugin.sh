@@ -90,8 +90,9 @@ You are checking whether a finished CHANGE does what an issue asked for.
 ${_none}One judgement for every record marked answer this under Records, by its id:
 for a requirement or limit, does THE CHANGE meet it, in full — including what
 its tests must catch? A change record holds when it is the change you judged.
-Answer only with records, one block each, a blank line after each.
-
+Answer only with records, one block each, a blank line after each. Your check
+judges each finding of yours by these rules:
+${_IA_JUDGED}
 Each SPEC of the plan under Records has a tag, which says what was checked:
 - tag code: its test failed on the old code and passes now
 - tag no-code: nothing checked it mechanically; judge it yourself, and say whether its tests would catch it broken

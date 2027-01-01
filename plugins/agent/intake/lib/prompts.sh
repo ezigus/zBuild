@@ -27,16 +27,29 @@ Answer only with records, one block each, a blank line after each:
 EOF
 }
 
+# The rules intake's check judges the list by, written once: both calls are
+# given this text (ADR-067 §7). No blank line inside: the section ends at its first.
+IFS= read -r -d '' _IREQ_JUDGED <<'EOF2' || true
+### The rules each record is judged by
+A requirement is a thing the issue states the change must do or deliver, written in the issue as a checkbox, a numbered or bulleted item, or a sentence. Context, background, rationale, links and history are not requirements; nor is a note about how or when to do the work — the order to do it in, what not to run it alongside, when to start it: no change to the code can show it is met.
+The list holds every requirement the issue states, and every limit: something the issue says the change must not build, which no test can show was not built. A limit stays listed while the issue states it.
+Each listed requirement is copied from the issue as it is written, whole sentences, never a paraphrase or a part of a sentence. Read the issue literally, not charitably: a listed requirement narrower than the issue's words — fewer of its cases, a weaker condition, some of its files — misses the rest.
+EOF2
+
+# _ireq_judged_v <var> — that text, the shared trace rule last.
+_ireq_judged_v() {
+    local -n _ijr="$1"; local _t=""
+    zb_trace_list_rule_v _t "a sentence of the issue" "the issue's text"
+    _ijr="${_IREQ_JUDGED}${_t}"
+}
+
 _ireq_write_own() {
-    local _q="" _a="" _c=""; zb_question_record_rules_v _q "$_IREQ_PX" intake; zb_question_close_form_v _c intake
+    local _q="" _a="" _c="" _jr=""; zb_question_record_rules_v _q "$_IREQ_PX" intake; zb_question_close_form_v _c intake; _ireq_judged_v _jr
     zb_record_answer_form_v _a "requirement" "" own "A question of yours is never answered fixed or wrong. When the issue now answers it, or it is not needed, close it. $_c"
     cat <<EOF
-Your job: list every requirement this issue states — each thing the change must
-do or deliver, in the issue's own words. A requirement may be written as a
-checkbox, a numbered or bulleted item, or a sentence. Context, background,
-rationale, links and history are not requirements. Nor is a note about how or
-when to do the work — the order to do it in, what not to run it alongside, when
-to start it: no change to the code can show it is met.
+Your job: list every requirement this issue states. Your check judges the list
+by these rules:
+${_jr}
 
 The issue's text records are under Records, each part numbered; a body's part
 [1] is the issue's title. Each requirement names the parts it came from, by the
@@ -50,9 +63,6 @@ When the issue says not to do something, decide which it is:
   not a requirement. Leave it out.
 - Something the change must not build, which no test can show was not built:
   a limit — a requirement with the line limit: true.
-
-Copy each requirement from the issue as it is written, whole sentences, never
-a paraphrase or a part of a sentence.
 
 When a sentence refers to another of the issue's items by the issue's own name
 for it (R1, R1–R5), copy it as written all the same: no requirement names the issue's items, so it is raised for the issue's author to reword, and the run stops.
@@ -94,7 +104,7 @@ EOF
 # _ireq_check_own [owed ids] — the check's own part; with ids owed, it asks an answer on each record marked.
 _ireq_check_own() {
     # #2629 (ADR-069 §3): the list traces to the issue, in the rule's words.
-    local _trace="" _rf="" _end _c; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf; zb_question_close_form_v _c intake
+    local _trace="" _rf="" _end _c; _ireq_judged_v _trace; zb_record_form_v _rf; zb_question_close_form_v _c intake
     local _qm="" _q=""; zb_quote_form_v _qm intake finding.missing; zb_question_record_rules_v _q "$_IREQ_PX" intake
     _end="When the list misses nothing and holds nothing that is not a requirement,
 answer only: LOOP_COMPLETE"
@@ -104,9 +114,7 @@ Your job: check the list of requirements against the issue it was taken from.
 Never change the list yourself: say what is wrong as a finding of type
 missing, misread or not-asked, and the writing call changes the list (audit
 F15): the check raises a finding about the list, states holds on a requirement,
-or closes a question; nothing else. A requirement may be written in the
-issue as a checkbox, a numbered or bulleted item, or a sentence. Context,
-background, rationale, links and history are not requirements.
+or closes a question; nothing else. Judge the list by the rules below.
 
 The list is under Records, one record
 each: its id, its state once it is no longer open, and its words, then source:
@@ -148,9 +156,9 @@ Leave it as it is while it stands.
 
 ${_q}
 
-Read the issue literally, not charitably: a listed requirement narrower than the issue's words —
-fewer of its cases, a weaker condition, some of its files — misses the rest. Name what it misses as
-a misread finding. $_trace
+A listed requirement narrower than the issue's words is a misread finding, naming what it misses.
+
+$_trace
 
 ${_end}
 EOF

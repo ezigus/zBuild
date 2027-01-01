@@ -34,6 +34,8 @@
 # K13 [change] a trigger that is filler ("unknown", "n/a") is no trigger
 # K14 [change] a knock-down whose line the model wrapped is read whole
 # K15 [change] a knock-down with no quote is asked again, not read as confirmed
+# K20 [change] the lens is given the rules its check judges a finding by,
+#              word for word the check's (ADR-067 §7)
 # K17 [change] (#2556, #2569, #2679) a finding the code must fix names the
 #              change, one a test must fix names the test: each reaches its stage
 # K18 [change] (review on #2556) a lens finding the issue wrong is not a pass,
@@ -235,6 +237,14 @@ _lens
   zb_test_dispatch_blocks lens-red-team "${ART%/artifacts}" build
   cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" ) >/dev/null 2>&1
 assert_eq "[K7] the same findings on the same change: checked again" "1" "$(_n check)"
+
+# ── K20 ──────────────────────────────────────────────────────────────────────
+print_test_section "K20: the lens and its check are given the same rules"
+# shellcheck source=../lib/judged-section.sh
+source "$REPO_ROOT/tests/lib/judged-section.sh"
+_k20="$(zb_test_judged_section "$TEST_TEMP_DIR/prompt-lens")"
+assert_eq "[K20] the lens is given the rules its check judges a finding by" "yes" "$([[ -n "${_k20// }" ]] && echo yes || echo no)"
+assert_eq "[K20] ...word for word the check's" "$(zb_test_judged_section "$TEST_TEMP_DIR/prompt-check")" "$_k20"
 
 # ── K8 ───────────────────────────────────────────────────────────────────────
 print_test_section "K8: the lens's wording"

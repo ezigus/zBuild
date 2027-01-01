@@ -57,8 +57,9 @@ _rl_build_lens_prompt() {
     cat <<PROMPT
 ## What you own
 A report, as this lens judges: each problem in the change you can say what
-makes happen, and quote the code that shows it — each a record of yours.
-
+makes happen, and quote the code that shows it — each a record of yours. Your
+check judges each finding by these rules:
+${_RL_JUDGED}
 ${job}
 
 A problem the change introduced at a severity the template names sends the

@@ -12,16 +12,24 @@ _IA_CHECK_LOADED=1
 # shellcheck source=../../../../scripts/lib/check-hold.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 
+# The rules the check judges a finding by, written once: the main call and its
+# check are both given this text (ADR-067 §7). No blank line inside.
+IFS= read -r -d '' _IA_JUDGED <<'EOF2' || true
+### The rules each record is judged by
+A finding stands when it holds for the change as it is: the code it names falls short of the issue as the finding says, or does what no requirement asks.
+A finding is judged against the code it names and the issue's own words.
+EOF2
+
 # _ia_check_prompt <change> — the check's own three parts; the findings are
 # under Records, marked answer this (ADR-067 §2).
 _ia_check_prompt() {
     local _IA_CHK_RULES=""; zb_check_rules_text_v _IA_CHK_RULES
     cat <<PROMPT
 ## What you own
-Your job: for each finding marked answer this under Records, judge whether the
-change really falls short of the issue as it says. Read the code it names and
-the issue's words. Judge only these findings: add none of your own.
+Your job: for each finding marked answer this under Records, judge whether it
+stands, by the rules below. Judge only these findings: add none of your own.
 
+${_IA_JUDGED}
 ${_IA_CHK_RULES}
 
 ## What you judge against

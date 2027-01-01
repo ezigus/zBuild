@@ -55,6 +55,8 @@
 #   IAR30 [guard]  a records file it cannot read for those answers ends the stage broken,
 #                 naming why, never a pass that skipped the check
 #   IAR24 [change] a confirm quoting the finding's own quote is refused
+#   IAR31 [change] its main call is given the rules its check judges a finding
+#                 by, word for word the check's (ADR-067 §7)
 #   IAR25 [change] a check call whose reply cannot be used ends the stage
 #                  unusable, as every stage's check does, never a judged fail
 #   IAR18 [change] it sees the change (#2737, ADR-077 amended): shown build's change
@@ -71,6 +73,8 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+# shellcheck source=../lib/judged-section.sh
+source "$REPO_ROOT/tests/lib/judged-section.sh"
 # shellcheck source=../lib/intake-records-fixture.sh
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 
@@ -337,6 +341,9 @@ _setup s21; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ"
 _IAR_ANSWER_3=$'IAPUSH-1: confirmed — the push is never reported\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'; _run
 assert_eq "[IAR21] confirmed with a quote by its check (the third call): it stands, checked, and the stage fails" "3|fail|confirmed|" \
     "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.state)|\(.fields.unchecked // "")"')"
+_s31="$(zb_test_judged_section "$_IAR_PROMPT.1")"
+assert_eq "[IAR31] its main call is given the rules its check judges a finding by" "yes" "$([[ -n "${_s31// }" ]] && echo yes || echo no)"
+assert_eq "[IAR31] ...word for word the check's (the third call)" "$(zb_test_judged_section "$_IAR_PROMPT.3")" "$_s31"
 _setup s22; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ"
 _IAR_ANSWER_3=$'IAPUSH-1: overturned — the push is reported\nquote: p.sh | #!/usr/bin/env bash'; _run
 assert_eq "[IAR22] overturned with a quote by its check: dropped, and the stage passes" "3|pass|overturned" \
