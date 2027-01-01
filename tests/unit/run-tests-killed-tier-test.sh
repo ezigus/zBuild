@@ -165,6 +165,63 @@ fi
 assert_eq "[SPEC-4] a signal as a tier starts: the runner still ends at once, rc 143" "143" "$_sig4_rc"
 assert_contains "[SPEC-4] ...saying it was interrupted" "$(cat "$TEST_TEMP_DIR/sig4.err" 2>/dev/null)" "total: ABORTED — interrupted"
 
+# ─── [#2910/SPEC-K1] the stop is said at once ─────────────────────────────────
+# The runner says it was interrupted as soon as it is told to stop, before it
+# waits for its parts, so a runner that then hangs still shows the stop routine
+# ran. The hook holds the runner after it has signalled its parts and before
+# it waits for them, until the test has looked.
+HOLD="$TEST_TEMP_DIR/hold"; mkdir -p "$HOLD/unit" "$HOLD/integration" "$HOLD/e2e" "$HOLD/golden"
+_K1_REL="$TEST_TEMP_DIR/k1.hold"; mkdir -p "$_K1_REL"; rm -f "$_ZB_SIG_MARKER"
+printf '#!/usr/bin/env bash\ntouch "$_ZB_SIG_MARKER"\nsleep 30\nexit 0\n' > "$HOLD/unit/hold-test.sh"
+for t in integration e2e golden; do printf '#!/usr/bin/env bash\nexit 0\n' > "$HOLD/$t/p-test.sh"; done
+chmod +x "$HOLD"/*/*.sh
+env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_TIER_CONCURRENCY -u ZBUILD_TIER_BUDGET -u UPDATE_GOLDEN \
+    ZBUILD_TESTS_DIR="$HOLD" ZBUILD_PLUGINS_DIR="$EMPTY_DIR" ZBUILD_MUTATION_DIR="$EMPTY_MUT" ZBUILD_LINT_CMD=true \
+    ZBUILD_PARALLEL_SAFE_TIERS="unit integration e2e golden" _ZBUILD_TEST_HOLD_IN_STOP="$_K1_REL" \
+    bash "$RUN_TESTS" --tier all >"$TEST_TEMP_DIR/k1.out" 2>"$TEST_TEMP_DIR/k1.err" &
+_k1_pid=$!
+_waited=0
+while [[ ! -e "$_ZB_SIG_MARKER" && "$_waited" -lt 200 ]]; do sleep 0.1; _waited=$((_waited + 1)); done
+if [[ ! -e "$_ZB_SIG_MARKER" ]]; then
+    : > "$_K1_REL/hold-in-stop"; zb_test_kill_tree "$_k1_pid"; wait "$_k1_pid" 2>/dev/null || true
+    assert_fail "[#2910/SPEC-K1] the holding tier test started before the signal" "no start marker after 20 s"
+else
+    kill -TERM "$_k1_pid" 2>/dev/null
+    _k1_said=no; wait_for_event "$TEST_TEMP_DIR/k1.err" "total: ABORTED — interrupted" 200 0.05 && _k1_said=yes
+    : > "$_K1_REL/hold-in-stop"
+    wait_for_exit "$_k1_pid" 200 0.05 >/dev/null 2>&1 || true
+    assert_eq "[#2910/SPEC-K1] told to stop, the runner says so while its parts are still running" "yes" "$_k1_said"
+fi
+
+# ─── [#2910/SPEC-K2] the parts are stopped before anything is said ──────────
+# The runner's error output may be a pipe nobody reads any more: saying it was
+# interrupted then ends the runner at once, so it signals its parts first.
+# The tier that runs the test is the test's grandparent (the runner's child).
+K2="$TEST_TEMP_DIR/k2"; mkdir -p "$K2/unit" "$K2/integration" "$K2/e2e" "$K2/golden"
+_K2_START="$TEST_TEMP_DIR/k2.started"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$(ps -o ppid= -p "$PPID")" > %q\nsleep 30\n' "$_K2_START" > "$K2/unit/k2-test.sh"
+for t in integration e2e golden; do printf '#!/usr/bin/env bash\nexit 0\n' > "$K2/$t/p-test.sh"; done
+chmod +x "$K2"/*/*.sh
+exec {_k2_fd}> >(exec true); _k2_reader=$!; wait "$_k2_reader" 2>/dev/null || true
+env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_TIER_CONCURRENCY -u ZBUILD_TIER_BUDGET -u UPDATE_GOLDEN \
+    ZBUILD_TESTS_DIR="$K2" ZBUILD_PLUGINS_DIR="$EMPTY_DIR" ZBUILD_MUTATION_DIR="$EMPTY_MUT" ZBUILD_LINT_CMD=true \
+    ZBUILD_PARALLEL_SAFE_TIERS="unit integration e2e golden" \
+    bash "$RUN_TESTS" --tier all >"$TEST_TEMP_DIR/k2.out" 2>&"$_k2_fd" &
+_k2_pid=$!
+exec {_k2_fd}>&-
+_waited=0
+while [[ ! -s "$_K2_START" && "$_waited" -lt 200 ]]; do sleep 0.1; _waited=$((_waited + 1)); done
+if [[ ! -s "$_K2_START" ]]; then
+    zb_test_kill_tree "$_k2_pid"; wait "$_k2_pid" 2>/dev/null || true
+    assert_fail "[#2910/SPEC-K2] the tier test started before the signal" "no start marker after 20 s"
+else
+    _k2_tier=""; read -r _k2_tier < "$_K2_START"
+    kill -TERM "$_k2_pid" 2>/dev/null
+    wait_for_exit "$_k2_pid" 200 0.05 >/dev/null 2>&1 || true
+    _k2_left=no; wait_for_gone "$_k2_tier" 100 0.1 || { _k2_left=yes; zb_test_kill_tree "$_k2_tier"; }
+    assert_eq "[#2910/SPEC-K2] with its error output closed, the runner still stops its tiers" "no" "$_k2_left"
+fi
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

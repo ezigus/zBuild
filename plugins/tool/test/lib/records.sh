@@ -30,8 +30,8 @@ zb_reader_load change; zb_reader_load test; zb_reader_load issue-text
 # once, which of them it is: one no record holds is new; one held keeps its id
 # and its why (quote) is the current one; a closed one is raised anew. A record
 # closes only when its check is seen to pass: its file ran to its end (printed
-# its own tally) without it, or its file did not
-# fail in a run of the whole suite with no group aborted; only a suite that ran to its end (pass or
+# its own tally) without it, or its file ran and passed (_TEST_PASSED) in
+# any run, or did not fail in a run of the whole suite, with no group aborted; only a suite that ran to its end (pass or
 # fail) closes any, and an own check's record only when that check measured its
 # file (_TEST_FP_CHECKED, _TEST_SLOW_TIMED). A file failing with no failing check is one
 # record (the check "the file"), whatever its reason says. Each names the
@@ -63,6 +63,8 @@ _test_records_write() {
     # The files each own check measured this try: only those close its records.
     for _f in ${_TEST_FP_CHECKED[@]+"${_TEST_FP_CHECKED[@]}"}; do fpchk+="$_f"$'\x1f'; done
     for _f in ${_TEST_SLOW_TIMED[@]+"${_TEST_SLOW_TIMED[@]}"}; do slowtimed+="$_f"$'\x1f'; done
+    # The files that ran and passed this try (_TEST_PASSED): each closes its findings, in any run.
+    local passedf=""; for _f in ${_TEST_PASSED[@]+"${_TEST_PASSED[@]}"}; do passedf+="$_f"$'\x1f'; done
     # The acceptance check's problems, one a line: <who fixes> US <id> US <kind> US <why>.
     local ag="" _a
     for _a in ${_TEST_AG[@]+"${_TEST_AG[@]}"}; do ag+="$_a"$'\n'; done
@@ -90,7 +92,7 @@ _test_records_write() {
     # their closed states, from the kinds' rules (named inputs, ZB_REC_RULES_ARGS).
     ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
         --arg pre "$_tpx" --arg log "$art/test-output.log" \
-        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_JQ$_ZB_REC_JQ_BASE$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ$ZB_ISSUE_TEXT_JQ"'
+        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg passedf "$passedf" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_JQ$_ZB_REC_JQ_BASE$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ$ZB_ISSUE_TEXT_JQ"'
       ([range(0; $no) | . as $i | store($ARGS.named["o\($i)"])
         | if . != null then . else "record-file: the records file \($ARGS.named["p\($i)"]) cannot be read\n" | halt_error(7) end
         | (.records // [])[] | objects]) as $oth
@@ -117,7 +119,7 @@ _test_records_write() {
       | ($res[0].data // {}) as $d
       # Only a suite that ran to its end shows a check passing.
       | (($res[0].outcome // "") | IN("pass", "fail")) as $done
-      | ((($d.run_mode // "full") | IN("full", "targeted+full")) and $aborted != "1") as $whole
+      | ((($d.run_mode // "full") | IN("full", "targeted+full", "reused")) and $aborted != "1") as $whole
       | ($d.failures // []) as $fails
       | ($fails | map({key: .file, value: .}) | from_entries) as $failing
       # Each failure: {file, check, about, quote}; a check text printed again in
@@ -168,7 +170,7 @@ _test_records_write() {
             elif ($done | not) then false
             elif $c == $owncheck[0] then ($fpchk | split("\u001f") | index($f)) != null
             elif $c == $owncheck[1] then ($slowtimed | split("\u001f") | index($f)) != null
-            elif $x == null then $whole
+            elif $x == null then $whole or ($aborted != "1" and (($passedf | split("\u001f")) | index($f)) != null)
             else ($x.finished == true) end;
       [ ($match[] | .w as $w | .r as $r
           # A closed or overturned one is never matched: a new record (audit A2, D-3).

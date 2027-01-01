@@ -26,6 +26,9 @@
 #   [MB-9] the CI pipeline workflow checks out full history (fetch-depth: 0)
 #   [MB-10] the change a judge is pointed at degrades to diff.patch when no baseline resolves,
 #           and still spans the whole branch when one does
+#   [MB-11] the starting commit is found once per commit: a shell that found it
+#           (and every shell it starts) finds it again with no git, and a new
+#           commit finds it afresh
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -354,5 +357,19 @@ assert_eq "[MB-10] resolvable baseline → the starting commit is the merge-base
 assert_contains "[MB-10] ...named to the judge" "$_cf" "started at commit $EXPECT_MASTER"
 assert_contains "[MB-10] ...with the file the branch changed" "$_cf" "file.txt"
 assert_contains "[MB-10] ...and what it is now, for a kept answer" "$_cfp" "$(git -C "$R_MASTER" rev-parse HEAD:file.txt)"
+
+# ─── [MB-11] found once per commit ──────────────────────────────────────────
+print_test_section "[MB-11] the starting commit is found once per commit"
+R_ONCE="$TEST_TEMP_DIR/once-repo"
+_make_trunk_repo "$R_ONCE" main
+_mb1=""; zbuild_resolve_merge_base_v _mb1 "$R_ONCE"
+assert_eq "[MB-11] (setup) found" "$(git -C "$R_ONCE" rev-parse main)" "$_mb1"
+# shellcheck disable=SC2123  # no git on PATH is the point
+assert_eq "[MB-11] found again with no git, in a shell this one starts" "$_mb1" \
+    "$( PATH=/nonexistent; zbuild_resolve_merge_base "$R_ONCE" 2>/dev/null )"
+printf 'three\n' >> "$R_ONCE/file.txt"; git -C "$R_ONCE" commit -qam "work 3"
+# shellcheck disable=SC2123  # no git on PATH is the point
+assert_eq "[MB-11] a new commit is not answered from what was found before" "" \
+    "$( PATH=/nonexistent; zbuild_resolve_merge_base "$R_ONCE" 2>/dev/null )"
 
 print_test_results

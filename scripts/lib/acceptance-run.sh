@@ -77,6 +77,10 @@ acceptance_spec_run() {
             return "${rc:-1}"
         fi
     fi
+    if _acceptance_suite_lines "$repo" "$out" "$@"; then   # kept as a run's is: read once per key (ADR-065)
+        [[ -z "$id" ]] || { cat "$out" > "$dir/$id.out" 2>/dev/null; printf '0\t\n' > "$dir/$id.rc"; }
+        return 0
+    fi
     zb_repo_tests_cmd_v c run_some "$@"; zb_repo_tests_cmd_v r results
     printf -v lq '%q' "$out"; printf -v rq '%q' "$out.rc"
     : > "$out"; : > "$out.rc"
@@ -123,6 +127,27 @@ acceptance_spec_run() {
 }
 
 # acceptance_spec_result_v <var> <lines> <spec_id> [file] [run_rc] — failed, passed, skipped or untested (ADR-078 §5); interrupted when run_rc 2 left it unmeasured.
+# _acceptance_suite_lines <repo> <out> <file>... — the lines of the given test
+# files from the suite that just ran (ZB_SUITE_LINES, at commit ZB_SUITE_COMMIT, read with no process),
+# when <repo> holds that tree with nothing uncommitted and the suite ran every
+# file asked for (ADR-069 §6). Returns 1, writing nothing, otherwise.
+_acceptance_suite_lines() {
+    local repo="$1" out="$2" tree="" st f id m; shift 2
+    [[ -n "${ZB_SUITE_LINES:-}" && -s "$ZB_SUITE_LINES" && -n "${ZB_SUITE_COMMIT:-}" && $# -gt 0 ]] || return 1
+    declare -F zb_branch_commit_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/branch-commit.sh"
+    zb_branch_commit_v tree "$repo"; [[ "$tree" == "$ZB_SUITE_COMMIT" ]] || return 1
+    [[ -z "$(git -C "$repo" status --porcelain --untracked-files=no 2>/dev/null)" ]] || return 1
+    local -A want=() seen=(); for f in "$@"; do want[$f]=1; done
+    local kept=""
+    while IFS=$'\t' read -r st f id m || [[ -n "$st" ]]; do
+        [[ -n "${want[$f]:-}" ]] || continue
+        seen[$f]=1; kept+="$st"$'\t'"$f"$'\t'"$id${m:+$'\t'$m}"$'\n'
+    done < "$ZB_SUITE_LINES"
+    (( ${#seen[@]} == ${#want[@]} )) || return 1
+    printf '%s' "$kept" > "$out"; ACC_RUN_PROBLEM=""
+    return 0
+}
+
 acceptance_spec_result_v() {
     local -n _asr="$1"; local st f id _m t hit p=0 s=0 x=0 nb=0
     local -a mk=(); acceptance_spec_tags_v mk "$3"

@@ -8,6 +8,13 @@
 
 [[ -n "${_ZBUILD_STAGE_TIME_LIMIT_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_TIME_LIMIT_LOADED=1
+_ZB_STL_ROOT="${BASH_SOURCE[0]%/*}/../.."   # the checkout, with no process
+[[ "$_ZB_STL_ROOT" == /* ]] || _ZB_STL_ROOT="$PWD/$_ZB_STL_ROOT"
+# stage_time_limit_v reads the stage file's calls: loaded here, not left to a caller.
+# shellcheck source=item-ids.sh
+declare -F zb_stage_file_v >/dev/null 2>&1 || source "$_ZB_STL_ROOT/scripts/lib/item-ids.sh"
+# shellcheck source=../../core/plugin-registry/manifest-calls.sh
+declare -F manifest_calls_v >/dev/null 2>&1 || source "$_ZB_STL_ROOT/core/plugin-registry/manifest-calls.sh"
 
 # Per-stage `timeout_s:` — how long the engine lets the WHOLE stage run before
 # it stops it (every model call, check and retry inside it). Not router.timeout_s,
@@ -91,4 +98,70 @@ stage_time_limit_marker_path_v() {
     local -n _stlmv="$1"; local _sd="${2%/*}"
     [[ "$_sd" == "$2" ]] && _sd="."
     _stlmv="$_sd/runtime/stage-time-limit.${3//[^A-Za-z0-9._-]/_}"
+}
+
+# Each stage's longest try that ended is a file of its own, <times>.<stage>,
+# written only by that stage: the stages of a map finish at once, and none
+# rewrites another's. It only decides whether a try is started, never when
+# one is stopped: no try is cut short by a number learned from a shorter one
+# (ADR-021 §5).
+# stage_time_needed_v <var> <stage> <times> — the time a try of the stage
+# needs: its longest try that ended, at most its timeout_s; its timeout_s
+# when none has.
+stage_time_needed_v() {
+    local -n _stn="$1"; local _tpl _max=""
+    template_stage_time_limit_v _tpl "$2"; _stn="$_tpl"
+    [[ -f "$3.$2" && ! -L "$3.$2" ]] && IFS= read -r _max < "$3.$2"
+    [[ "$_max" =~ ^[0-9]{1,9}$ ]] || return 0
+    (( 10#$_max < _tpl )) && _stn=$(( 10#$_max ))
+    return 0
+}
+
+# stage_time_record <stage> <seconds> <times> — notes a try that ended: kept
+# only when it is the stage's longest, so no run of short tries lowers it.
+stage_time_record() {
+    local _f="$3.$1" _old=""
+    [[ "$2" =~ ^[0-9]{1,9}$ && "$1" =~ ^[A-Za-z0-9._-]+$ && ! -L "$_f" ]] || return 0
+    [[ -f "$_f" ]] && IFS= read -r _old < "$_f"
+    [[ "$_old" =~ ^[0-9]{1,9}$ ]] && (( 10#$_old >= 10#$2 )) && return 0
+    printf '%s\n' "$(( 10#$2 ))" > "$_f" 2>/dev/null || true
+}
+
+# stage_time_try_end <stage> <start> <stopped-mark> <times> — notes how long a
+# try took: one stopped at its limit as needing the template's whole limit.
+stage_time_try_end() {
+    local _took=$(( EPOCHSECONDS - $2 ))
+    [[ -f "$3" ]] && template_stage_time_limit_v _took "$1"
+    stage_time_record "$1" "$_took" "$4"
+}
+
+# stage_time_fits <stage> <times> — 0 when the run (ZBUILD_RUN_DEADLINE) has
+# time left for what a try of the stage needs (stage_time_needed_v), and always for an end-of-run stage (the
+# always-run stages still run). Otherwise the try is not started: it says
+# why, and the run stops as at its own limit (ADR-021 §5).
+stage_time_fits() {
+    local _left _need
+    [[ -z "${ZBUILD_TEARDOWN_SCOPE:-}" && "${ZBUILD_RUN_DEADLINE:-}" =~ ^[0-9]+$ ]] || return 0
+    stage_time_needed_v _need "$1" "$2"; _left=$(( ZBUILD_RUN_DEADLINE - EPOCHSECONDS ))
+    (( _left >= _need )) && return 0
+    warn "not enough time left to finish $1 (it may take ${_need}s, the run has ${_left}s left): it is not started, and the run stops here"
+    emit_event "stage.not_started.no_time" "stage=$1" "seconds=$_need" "left=$_left" 2>/dev/null || true
+    # A map member's own script loads no stop code: load it, so the run stops.
+    declare -F _zbuild_arm_abort_sentinel >/dev/null 2>&1 \
+        || source "$_ZB_STL_ROOT/scripts/lib/abort-propagation.sh" 2>/dev/null || true
+    declare -F _zbuild_arm_abort_sentinel >/dev/null 2>&1 && _zbuild_arm_abort_sentinel timed_out
+    return 1
+}
+
+# stage_time_limit_v <var> <stage> — the seconds the engine lets a try of the
+# stage run: its timeout_s and, as a call may finish in its grace past its own
+# limit, the same grace (ADR-021 §5); a stage whose stage file lists no model
+# calls makes none and gets no grace.
+stage_time_limit_v() {
+    local -n _stl="$1"; local _stl_grace="${ZBUILD_CALL_GRACE_S:-300}" _stl_sf="" _stl_calls=""
+    template_stage_time_limit_v _stl "$2"
+    [[ "$_stl_grace" =~ ^[0-9]+$ ]] || _stl_grace=300
+    zb_stage_file_v _stl_sf; manifest_calls_v _stl_calls "$_stl_sf"
+    [[ -n "$_stl_calls" ]] || _stl_grace=0
+    _stl=$(( _stl + _stl_grace ))
 }

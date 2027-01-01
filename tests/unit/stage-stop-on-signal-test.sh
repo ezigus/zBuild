@@ -34,7 +34,7 @@
 #             `wait` in that trap on a child it had just KILLed blocked until
 #             another child changed state (#2489; the run stalled ~10s, until
 #             its watchdog's KILL)
-# S12 [change] a stage's time limit gains the call grace: its watchdog sleeps the
+# S12 [change] a stage's time limit (one whose stage file lists model calls) gains the call grace: its watchdog sleeps the
 #             stage's limit plus ZBUILD_CALL_GRACE_S, so a last call finishing in
 #             its grace is not stopped by the stage's limit first (#2517)
 set -uo pipefail
@@ -150,12 +150,15 @@ fi
 unset _TPL_SOURCE_FILE
 
 print_test_section "S12: a stage's limit gains the call grace"
+# A stage that makes model calls (its stage file lists them); one that lists
+# none gets no grace (tests/integration/stage-time-limit-test.sh S6).
+mkdir -p "$TEST_TEMP_DIR/s12-stages"; printf 'id: slow\ncalls:\n  main: [read-files]\n' > "$TEST_TEMP_DIR/s12-stages/slow.yaml"
 _WD12=$(( _WD + 4 ))
 printf 'stages:\n  - slow\nslow:\n  timeout_s: %s\n' "$_WD12" > "$TPL"
 export _TPL_SOURCE_FILE="$TPL" SLOW_SECS=600 SLOW_RC=0
 rm -f "$SLOW_PID_FILE"
 export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-s12"; mkdir -p "$_ZB_TEST_TIMER_DIR"
-( export ZBUILD_CALL_GRACE_S=70; trap 'plugin_stop_running; exit 143' TERM
+( export ZBUILD_CALL_GRACE_S=70 ZBUILD_STAGES_ROOT="$TEST_TEMP_DIR/s12-stages"; trap 'plugin_stop_running; exit 143' TERM
   ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1 ) &
 _s12=$!
 for _ in $(seq 1 100); do [[ -s "$SLOW_PID_FILE" ]] && break; sleep 0.05; done

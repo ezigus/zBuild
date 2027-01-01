@@ -160,6 +160,7 @@
     "strategy.unit_name_conflict",
     "cycle.round.ended_early",
     "cycle.run.stopped_on_fail",
+    "stage.not_started.no_time",
     "stage.time_limit.reached"
   ]
 }

@@ -6,6 +6,8 @@
 # Sourced library: no set -euo pipefail.
 # shellcheck source=../../scripts/lib/timeout-cmd.sh
 declare -F zb_timer_start >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/timeout-cmd.sh"
+declare -F zb_stage_file_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/item-ids.sh"
+declare -F manifest_calls_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-calls.sh"
 
 _plugin_hook_call_once() {
     local plugin_dir="$1"
@@ -321,18 +323,13 @@ _plugin_hook_call_once() {
     # The engine bounds the WHOLE stage (the template's per-stage `timeout_s:`,
     # 15 minutes by default): it cannot trust a stage to stop itself. Only a
     # flow stage's run — one with a stage name and a job folder — is bounded.
-    local _tl_marker="" _tl_secs=""
+    local _tl_marker="" _tl_secs="" _tl_t0="$EPOCHSECONDS" _tl_times=""
     if [[ "$hook_name" == "run" && -n "${ZBUILD_CURRENT_STAGE:-}" && "${2:-}" == /* ]]; then
         # No 2>/dev/null here: this runs in the runner's own shell, and a
         # signal trap that fires inside a redirected call writes its output
         # (the abort banner) to the redirect. It prints nothing anyway.
-        template_stage_time_limit_v _tl_secs "$ZBUILD_CURRENT_STAGE" || true
-        [[ "$_tl_secs" =~ ^[1-9][0-9]*$ ]] || _tl_secs=900
-        # #2517 (ADR-021): a call may finish in its grace past its own limit; the
-        # stage's limit gains the same grace, or it would stop that call first.
-        local _tl_grace="${ZBUILD_CALL_GRACE_S:-300}"
-        [[ "$_tl_grace" =~ ^[0-9]+$ ]] || _tl_grace=300
-        _tl_secs=$(( _tl_secs + _tl_grace ))
+        _tl_times="${2%/*}/artifacts/stage-times"; stage_time_limit_v _tl_secs "$ZBUILD_CURRENT_STAGE"
+        stage_time_fits "$ZBUILD_CURRENT_STAGE" "$_tl_times" || { emit_event "plugin.$hook_name.error" "plugin=$plugin_id" "kind=$kind" "rc=1" "reason=no_time_left"; return 1; }
         # #2611: a map element's limit is its own (stage_time_limit_marker_path).
         zb_dirname_v _tl_marker "$2"
         _tl_marker+="/runtime/stage-time-limit.${ZBUILD_CURRENT_STAGE//[^A-Za-z0-9._-]/_}"
@@ -364,7 +361,8 @@ _plugin_hook_call_once() {
             _tl_p="$(cat "$_tl_pidf" 2>/dev/null)"
             [[ -n "$_tl_p" ]] && kill -0 "$_tl_p" 2>/dev/null || exit 0
             : > "$_tl_marker" 2>/dev/null
-            emit_event "stage.time_limit.reached" "stage=${ZBUILD_CURRENT_STAGE}" "seconds=$_tl_secs" 2>/dev/null || true
+            emit_event "stage.time_limit.reached" "stage=${ZBUILD_CURRENT_STAGE}" "seconds=$_tl_secs" "loop=${ZBUILD_CYCLE_ID:-}" "round=${ZBUILD_CYCLE_ITER:-}" "try=${ZBUILD_STAGE_TRY:-}" 2>/dev/null || true
+            warn "${ZBUILD_CURRENT_STAGE} ran out of time (${_tl_secs}s)${ZBUILD_CYCLE_ID:+ in loop $ZBUILD_CYCLE_ID, round ${ZBUILD_CYCLE_ITER:-?}}${ZBUILD_STAGE_TRY:+, try $ZBUILD_STAGE_TRY}: stopped"
             _lc_kill_tree "$_tl_p" TERM; zb_timer_wait 2 grace; _lc_kill_tree "$_tl_p" KILL
         ) &
         _tl_wd=$!
@@ -409,6 +407,7 @@ _plugin_hook_call_once() {
         kill -TERM "$_tl_wd" 2>/dev/null; wait "$_tl_wd" 2>/dev/null || true
         rm -f "$_tl_pidf" 2>/dev/null || true
         [[ -f "$_tl_marker" && $rc -eq 0 ]] && rc=1
+        stage_time_try_end "$ZBUILD_CURRENT_STAGE" "$_tl_t0" "$_tl_marker" "$_tl_times"
     fi
 
     [[ "$hook_name" != run ]] || zb_records_guard "$plugin_dir" "${2:-}" "${1:-}" || rc=1   # audit C3: every try

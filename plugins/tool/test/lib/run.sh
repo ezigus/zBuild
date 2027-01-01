@@ -73,7 +73,7 @@ _test_run_inner() {
     # process bookkeeping, not stage outputs, and their contents differ by
     # machine, which would break the local-vs-CI parity contract by construction.
     local _runtime_dir; _runtime_dir="$(_test_runtime_dir "$(dirname "$(dirname "$output_json")")")"
-    mkdir -p "$_runtime_dir" 2>/dev/null || true
+    mkdir -p "$_runtime_dir/scratch" 2>/dev/null || true
     local _staging_path_file="$_runtime_dir/test-staging-path"
     local _pid_file="$_runtime_dir/test-stage.pid"
     local _pgid_file="$_runtime_dir/test-stage.pgid"
@@ -82,7 +82,7 @@ _test_run_inner() {
     # rm -rf the staging dir — that is test_cleanup(purge)'s responsibility.
     # shellcheck disable=SC2064
     # #2591: and the starting-code copy an already-failing check makes.
-    trap "_test_kill_staging_pg '$_pid_file' '$_pgid_file'; rm -rf '$tmp-base' '$tmp.lines' '$tmp.lines.rc'; trap - RETURN" RETURN
+    trap "_test_kill_staging_pg '$_pid_file' '$_pgid_file'; rm -rf '$tmp-base'; trap - RETURN" RETURN
     local verdict="error"
     local exit_code=2
     local diff_applied=false
@@ -109,14 +109,7 @@ _test_run_inner() {
     # commits each iter to HEAD, so the actual work is already in the source
     # repo HEAD. rsync brings it to the tmpdir; `git checkout HEAD -- .` +
     # `clean -fdq` resets any stray working-tree state so tests run against
-    # exactly the committed state.
-    #
-    # The historic `git apply --check diff.patch` + `git apply` block lived
-    # here from Wave 1 #548 as scope-violation transport. Wave 12-B (#667)
-    # made diff.patch the CUMULATIVE branch delta since intake baseline —
-    # which describes work already committed to HEAD. Applying it would be a
-    # dup-apply guaranteed to fail. Removed entirely; diff.patch is now
-    # consumed only by review (LLM context) and operators (audit).
+    # exactly the committed state. diff.patch is not applied: the work is in HEAD.
     # #2605: the copy's git is its own, so it never moves the run's HEAD, branch
     # or staged state; reset builds its staged state and leaves out what the
     # run's folder leaves out. A cp fallback copies the run's .git;
@@ -145,14 +138,31 @@ _test_run_inner() {
     # On iter 2+ (ADR-069 / #846) a red set or changed files pick the test files
     # for run_some; a passing subset is confirmed by the full run (#2144). The
     # verdict is the result lines', never the run's exit code or output.
-    local run_mode="full" actual_test_cmd="" test_rc=0 raw_output="" _targeted_json=""
+    local run_mode="none" actual_test_cmd="" test_rc=0 raw_output="" _targeted_json=""   # run_mode: none until a suite runs
     local passed=0 failed=0 _test_summary="" reason="" _findings_json="[]" _rel_paths=""
-    local _lines="$tmp.lines" _target_files="" _zbt_tl_before=0
+    # The suite's lines outlast this try for the acceptance check (ADR-069 §6),
+    # in scratch, which no upload takes: they hold what tests print.
+    local _lines="$_runtime_dir/scratch/suite-lines" _target_files="" _zbt_tl_before=0 _reuse=""
+    _test_suite_reuse_v _reuse "$_lines" "$repo_root"
     local -a _tfs=()
     _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""; _test_lines_checks_v ZB_SUITE_CHECK_FILES /dev/null   # none yet (#2888)
+    _TEST_PASSED=(); _TEST_AG_DONE=""; _TEST_AG_QUICK_BASE=""; _TEST_AG_QUICK_CLEAN=""; _TEST_AG_QUICK_TRIED=""; _TEST_AG_QUICK_DESIGN=""
     if (( _cmds_ok == 0 )); then
         reason="test_commands_unusable: $ZB_RT_PROBLEM"; _test_summary="$ZB_RT_PROBLEM"
+    elif [[ -n "$_reuse" ]]; then
+        run_mode="reused"; _TS_CMD="${ZB_RT[run]:-}"
+        _test_read_result "$_lines" "$tmp"
+        _test_summary="${_test_summary:+$_test_summary — }the suite that passed on this commit, reused"
+        _test_checks_kept_v ZB_SUITE_CHECK_FILES "$_lines" "$run_mode"
+        _test_lines_passed_v _TEST_PASSED "$_lines"
+    elif ! acceptance_quick_check "${ZBUILD_CURRENT_STAGE:-test}" "${output_json%/*/*}/pipeline-state.json" "$repo_root" >/dev/null 2>&1; then
+        # ADR-069 §6: what the acceptance check sees with no test run comes
+        # first; a problem there stops the try before the suite, and the check
+        # has already written its result.
+        verdict="fail"; _TEST_AG_DONE=1
+        _test_summary="the suite did not run: the acceptance check found a problem that needs no test run to see"
     else
+        run_mode="full"
         if [[ -n "$_zbtr_red_set" || -n "$_zbtr_changed" ]]; then
             _target_files="$(ZBUILD_TEST_RED_SET="$_zbtr_red_set" ZBUILD_TEST_CHANGED_FILES="$_zbtr_changed" \
                 _test_compute_target_files "$tmp")"
@@ -174,6 +184,7 @@ _test_run_inner() {
             run_mode="targeted+full"
         fi
         raw_output="$_TS_OUT"; test_rc="$_TS_RC"; actual_test_cmd="$_TS_CMD"; _test_checks_kept_v ZB_SUITE_CHECK_FILES "$_lines" "$run_mode"
+        [[ -n "$_TS_BUILD$_TS_BROKEN" ]] || _test_lines_passed_v _TEST_PASSED "$_lines"
     fi
     test_output="$(_zbuild_sanitize_test_output <<< "$raw_output")"
     test_output="${test_output:0:10240}"
@@ -246,31 +257,7 @@ _test_run_inner() {
         [[ -n "$_te_block" ]] && stage_errors_append "${ZBUILD_CURRENT_STAGE:-test}" "$_te_block"
     fi
 
-    # ── ADR-069 / #846: write test-red-set.json from this run's failures ──────
-    # Stores the repo-relative paths of files that failed so the next iter can
-    # target them without re-running the full suite. Paths are made relative to
-    # $tmp (the rsync'd repo copy) by stripping the leading "$tmp/" prefix.
-    # Written as a JSON array ONLY when failures exist; absent when no failures
-    # ("missing == empty": absent red-set means clean run or no prior run).
-    local _red_set_path
-    _red_set_path="$(dirname "$output_json")/test-red-set.json"
-    # #1239: store DURABLE repo-relative paths so a valid hint survives across
-    # iterations (each iter runs in a fresh temp dir). The shared reader (#2573)
-    # writes them relative to $tmp whichever way the suite spelled the path —
-    # the logical staging path, its macOS /private/var form, or a targeted
-    # run's bare relative path.
-    # #2591: read once above, an already-failing file left out.
-    {
-        if [[ -n "$_rel_paths" ]]; then
-            printf '%s\n' "$_rel_paths" \
-                | jq -Rn '[inputs | select(. != "")]' 2>/dev/null \
-                | atomic_write "$_red_set_path" 2>/dev/null || true
-        else
-            # A clean run clears any STALE red-set so the next iter does not
-            # target already-fixed files (missing == empty, honestly applied).
-            rm -f "$_red_set_path" 2>/dev/null || true
-        fi
-    }
+    [[ "$run_mode" == none ]] || _test_write_red_set "$output_json" "$_rel_paths"   # #2591; kept when no suite ran
 
     # #1058 Phase A: parse the timing log into a compact `timing` object. Empty
     # when the log is absent/unparseable (the field is then omitted, never null).
@@ -285,9 +272,10 @@ _test_run_inner() {
     # tree_sha empty so the gate fails closed (re-runs) for those. Empty on any
     # git failure → same fail-closed fallback.
     local _tree_sha=""
-    if [[ "$run_mode" == "full" || "$run_mode" == "targeted+full" ]]; then
+    if [[ "$run_mode" == "full" || "$run_mode" == "targeted+full" || "$run_mode" == reused ]]; then
         _tree_sha="$(git -C "$repo_root" rev-parse 'HEAD^{tree}' 2>/dev/null || echo)"
     fi
+    [[ "$run_mode" == none || -n "$_TS_BUILD$_TS_BROKEN" ]] || _test_suite_hand_over "$_lines" "$repo_root" "$_tree_sha" "$verdict" "$test_rc"
 
     # ── ADR-069 / #1133: opt-in shared framework result ───────────────────────
     # When opted in, record lint + coverage + mutation alongside the suite
@@ -315,4 +303,52 @@ _test_run_inner() {
     emit_event "plugin.result" "plugin=test" "verdict=${verdict}" "exit_code=${exit_code}" \
         "run_mode=${run_mode}"
     return 0
+}
+
+# _test_suite_reuse_v <var> <lines> <repo> — 1 into <var> when a suite that
+# passed on <repo>'s commit can be reused, not run again (ADR-069 §6): its
+# lines are stamped with the commit and verdict once it has run whole. Else
+# the lines are emptied for this try's suite. The stamp is cleared either way.
+_test_suite_reuse_v() {
+    local -n _tsr="$1"; local _st_c="" _st_v="" _now=""
+    _tsr=""
+    declare -F zb_branch_commit_v >/dev/null 2>&1 || source "$_ZBUILD_TEST_STAGE_ROOT/scripts/lib/branch-commit.sh"
+    if [[ -s "$2" && -s "$2.tree" ]]; then
+        IFS=' ' read -r _st_c _st_v < "$2.tree" || true
+        zb_branch_commit_v _now "$3"
+        [[ "$_st_v" == pass && -n "$_st_c" && "$_st_c" == "$_now" ]] && _tsr=1
+    fi
+    [[ -n "$_tsr" ]] || : > "$2"
+    : > "$2.tree"
+    # shellcheck disable=SC2034  # read by the acceptance check (scripts/lib/acceptance-run.sh)
+    { ZB_SUITE_LINES=""; ZB_SUITE_COMMIT=""; }
+}
+
+# _test_write_red_set <output_json> <rel_paths> — test-red-set.json beside the
+# output (ADR-069, #846): the repo-relative paths of the files that failed, so
+# the next round can run them without the full suite. Durable repo-relative
+# paths, so a hint survives across rounds, each in a fresh folder (#1239); the
+# shared reader (#2573) writes them relative to the staging copy however the
+# suite spelled them. Written only when a file failed; a clean run clears a
+# stale one (missing == empty).
+_test_write_red_set() {
+    local _red_set_path="${1%/*}/test-red-set.json"
+    if [[ -n "$2" ]]; then
+        printf '%s\n' "$2" \
+            | jq -Rn '[inputs | select(. != "")]' 2>/dev/null \
+            | atomic_write "$_red_set_path" 2>/dev/null || true
+    else
+        rm -f "$_red_set_path" 2>/dev/null || true
+    fi
+}
+
+# _test_suite_hand_over <lines> <repo> <tree_sha> <verdict> <rc> — a suite that
+# ran hands the check its lines, at the commit it ran on, read with no process;
+# a whole one (a tree_sha, and its command exited 0: a tier that aborted
+# leaves no lines) is also stamped for reuse (ADR-069 §6).
+_test_suite_hand_over() {
+    [[ -n "$_TS_CMD" && -s "$1" ]] || return 0
+    # shellcheck disable=SC2034  # read by the acceptance check (scripts/lib/acceptance-run.sh)
+    ZB_SUITE_LINES="$1"; zb_branch_commit_v ZB_SUITE_COMMIT "$2"
+    [[ -z "$3" || -z "$ZB_SUITE_COMMIT" || "$5" != 0 ]] || printf '%s %s\n' "$ZB_SUITE_COMMIT" "$4" > "$1.tree"
 }

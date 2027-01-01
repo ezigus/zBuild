@@ -370,6 +370,22 @@ zb_test_clip() { printf '%s' "${2:0:$1}"; }
 # it is waited for. A bare `wait` on a process that ignores its signal hangs the
 # test until CI kills the job, with nothing saying why. Call it from the shell
 # that started the process: `wait` knows only its own children (127 for any other).
+# _zb_test_report_running <pid> — to stderr, every process still running under
+# <pid> (its tree and its group) when wait_for_exit reaches its limit: its id,
+# parent, state, processor use and command, and on Linux the signals it ignores
+# and blocks, so a run that would not stop says what held it.
+_zb_test_report_running() {
+    local -a t; local p l g
+    mapfile -t t < <(_zb_test_tree "$1")
+    printf 'wait_for_exit: still running under %s at the limit (pid ppid pgid state cpu command):\n' "$1" >&2
+    while IFS= read -r l; do
+        read -r p _ g _ <<< "$l"
+        [[ " ${t[*]} " == *" $p "* || "$g" == "$1" ]] || continue
+        printf '  %s\n' "$l" >&2
+        [[ -r "/proc/$p/status" ]] && printf '    %s\n' "$(grep -E '^Sig(Ign|Blk):' "/proc/$p/status" | tr '\n' ' ')" >&2
+    done < <(ps -A -o pid=,ppid=,pgid=,stat=,pcpu=,command= 2>/dev/null)
+    return 0
+}
 _zb_test_running() { kill -0 "$1" 2>/dev/null || kill -0 -- -"$1" 2>/dev/null; }
 wait_for_exit() {
     local pid="$1" max_iters="${2:-600}" interval="${3:-0.05}" i rc=0
@@ -382,6 +398,7 @@ wait_for_exit() {
         fi
         sleep "$interval"
     done
+    _zb_test_report_running "$pid"
     zb_test_kill_tree "$pid"
     kill -KILL -- -"$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true

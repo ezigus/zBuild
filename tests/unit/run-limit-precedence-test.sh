@@ -49,6 +49,11 @@ fi
 
 print_test_section "[#1944/SPEC-2] precedence: template max_run_s > ZBUILD_MAX_RUN_S > 20700"
 
+# _deadline_is <limit> — yes when the run's deadline is that limit from now.
+_deadline_is() {
+    local _dl="${ZBUILD_RUN_DEADLINE:-0}"; [[ "$_dl" =~ ^[0-9]+$ ]] || _dl=0
+    (( _dl >= EPOCHSECONDS + $1 - 5 && _dl <= EPOCHSECONDS + $1 )) && echo yes || echo "no: $_dl"
+}
 if declare -F _runner_resolve_run_limit_s >/dev/null 2>&1; then
     # Case 1: no template value, no env → falls back to default 20700
     _RUNNER_MAX_RUN_S=""
@@ -56,6 +61,7 @@ if declare -F _runner_resolve_run_limit_s >/dev/null 2>&1; then
     unset ZBUILD_MAX_RUN_S
     _runner_resolve_run_limit_s 2>/dev/null || true
     assert_eq "[#1944/SPEC-2] no template, no env → default 20700" "20700" "${_RUNNER_MAX_RUN_S:-}"
+    assert_eq "[#2910] ...and the run's deadline is the default limit from now" "yes" "$(_deadline_is 20700)"; unset ZBUILD_RUN_DEADLINE
 
     # Case 2: env only → uses env
     _RUNNER_MAX_RUN_S=""
@@ -63,7 +69,8 @@ if declare -F _runner_resolve_run_limit_s >/dev/null 2>&1; then
     ZBUILD_MAX_RUN_S=3600
     _runner_resolve_run_limit_s 2>/dev/null || true
     assert_eq "[#1944/SPEC-2] env ZBUILD_MAX_RUN_S=3600 used when no template value" "3600" "${_RUNNER_MAX_RUN_S:-}"
-    unset ZBUILD_MAX_RUN_S
+    assert_eq "[#2910] the run's deadline is its limit from now, for a try that could not finish before it" "yes" "$(_deadline_is 3600)"
+    unset ZBUILD_MAX_RUN_S ZBUILD_RUN_DEADLINE
 
     # Case 3: template value > env → template wins
     _RUNNER_MAX_RUN_S=""
@@ -71,6 +78,7 @@ if declare -F _runner_resolve_run_limit_s >/dev/null 2>&1; then
     ZBUILD_MAX_RUN_S=3600
     _runner_resolve_run_limit_s 2>/dev/null || true
     assert_eq "[#1944/SPEC-2] template value wins over ZBUILD_MAX_RUN_S" "7200" "${_RUNNER_MAX_RUN_S:-}"
+    assert_eq "[#2910] ...and the run's deadline is the template's limit from now" "yes" "$(_deadline_is 7200)"; unset ZBUILD_RUN_DEADLINE
     unset ZBUILD_MAX_RUN_S
 
     # Case 4: template value only (no env) → template wins over default

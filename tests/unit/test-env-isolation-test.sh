@@ -18,6 +18,9 @@
 # I3 [guard]  a code/config location (e.g. ZBUILD_PLUGINS_ROOT) is inherited
 # I4 [change] the event bus's paths point into the test's own folder (it
 #             resolves them when sourced, before setup, from the real $HOME)
+# I5 [change] the deadline of the run whose test stage runs the suite does not
+#             reach a test: a test's own runs get a try started only by their
+#             own time left (ADR-021 §5)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,7 +41,9 @@ for v in ZBUILD_STATE_ROOT ZBUILD_COST_LEDGER ZBUILD_CACHE_DIR "${_written[@]}";
     export "$v=$SHARED"
 done
 export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
+export ZBUILD_RUN_DEADLINE=1
 setup_test_env "test-env-isolation"
+assert_eq "[I5] the running engine's run deadline does not reach a test" "" "${ZBUILD_RUN_DEADLINE:-}"
 for v in ZBUILD_STATE_ROOT ZBUILD_COST_LEDGER ZBUILD_CACHE_DIR "${_written[@]}"; do
     if [[ "${!v:-}" == "$SHARED" || ( -n "${!v:-}" && "${!v}" != "$TEST_TEMP_DIR"* ) ]]; then
         assert_fail "[I1] $v is cleared per test" "still $SHARED"

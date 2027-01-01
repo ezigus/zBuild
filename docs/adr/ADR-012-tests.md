@@ -9,7 +9,7 @@ How zBuild's own tests are laid out, run and kept trustworthy.
 ### §1 — Tiers and the runner
 
 - Tiers: `tests/unit/` (one module, under a second a test), `tests/integration/` (several modules, outside services replaced), `tests/e2e/` (the whole CLI, in a sandbox, no network), `tests/golden/` (snapshot diffs; `UPDATE_GOLDEN=1` regenerates) and `tests/mutation/`. A plugin keeps its own tests in `plugins/<kind>/<plugin>/tests/`. A test file is named `<area>-test.sh`; only those are run.
-- `scripts/run-tests.sh --tier <tier>` runs a tier and prints `<tier>: N/M passed`; `--tier all` (`npm test`) runs every tier and lint, and ends with a `total:` line. Sent TERM, it ends at once: `total: ABORTED — interrupted`, exit 143.
+- `scripts/run-tests.sh --tier <tier>` runs a tier and prints `<tier>: N/M passed`; `--tier all` (`npm test`) runs every tier and lint, and ends with a `total:` line. Sent TERM, it stops its tiers and ends at once: `total: ABORTED — interrupted`, exit 143; the tiers are sent their stop before anything is printed, so a closed error output cannot leave them running.
 - A tier runs every one of its files and counts each, even when a signal the runner traps cuts short its wait for one.
 - Each test file runs with stdin from `/dev/null` under a time limit (`ZBUILD_TEST_FILE_TIMEOUT`, then killed after a grace, `ZBUILD_TEST_KILL_GRACE`), and one stopped so is reported `TIMEOUT`.
 - In mutation testing, a mutant that could not be set up (`infra`) is not a failure and is left out of the score; one whose patch no longer applies anywhere (`stale`) is a failure. A tier with no tests passes, `0/0`.
@@ -37,7 +37,7 @@ Test helpers live in the test folders (`config/test-helper-place-waiting.txt` li
 
 ### §4 — Flakes
 
-A flake is a test that fails at least 1 of 10 full runs on an unloaded host. The fix, in order: make it hermetic; assert on events, not time; skip when a capability is missing; pin it serial as a stopgap, with an open issue named beside the pin. A failing test is never retried automatically. The serial pin list holds at most 7 entries. The unit and integration CI jobs record each file's time (`ZBUILD_TEST_TIMING_FILE`).
+A flake is a test that fails at least 1 of 10 full runs on an unloaded host. The fix, in order: make it hermetic; assert on events, not time; skip when a capability is missing; pin it serial as a stopgap, with an open issue named beside the pin. A failing test is never retried automatically. The serial pin list holds at most 7 entries. The unit and integration CI jobs record each file's time (`ZBUILD_TEST_TIMING_FILE`). So a flake that hangs says what held it: the test runner says it was interrupted as soon as it is told to stop, before it waits for its parts, and a test's bounded wait for a process it stopped writes out, at its limit, every process still running under it.
 
 ## Why
 
@@ -45,7 +45,7 @@ A test that passes or fails with the machine's load, or that tests a stand-in fo
 
 ## Enforced by
 
-- §1 → `tests/unit/run-tests-parallel-test.sh` SPEC-19, SPEC-20, SPEC-21; `tests/unit/run-tests-files-guard-test.sh`; `tests/unit/run-tests-timeout-report-test.sh`; `tests/unit/run-tests-total-note-test.sh`; `tests/unit/run-tests-killed-tier-test.sh` [SPEC-3], [SPEC-4]; `tests/unit/run-all-sweep-test.sh`; `tests/integration/mutation-infra-nonfatal-test.sh`; `tests/unit/run-mutation-stale-anchor-test.sh`; `tests/unit/run-mutation-empty-dir-clean-gate-test.sh` SPEC-1
+- §1 → `tests/unit/run-tests-parallel-test.sh` SPEC-19, SPEC-20, SPEC-21; `tests/unit/run-tests-files-guard-test.sh`; `tests/unit/run-tests-timeout-report-test.sh`; `tests/unit/run-tests-total-note-test.sh`; `tests/unit/run-tests-killed-tier-test.sh` [SPEC-3], [SPEC-4], SPEC-K2; `tests/unit/run-all-sweep-test.sh`; `tests/integration/mutation-infra-nonfatal-test.sh`; `tests/unit/run-mutation-stale-anchor-test.sh`; `tests/unit/run-mutation-empty-dir-clean-gate-test.sh` SPEC-1
 - §2 → `tests/unit/coverage-untraced-file-test.sh`
 - §3 → `tests/unit/lint-test-determinism-test.sh` T16, T17; `tests/unit/timer-test.sh` TM1, TM2, TM3, TM4, TM5, TM6, TM7, TM8, TM9, TM11, TM12, TM13, TM14; `tests/unit/run-tests-timeout-report-test.sh` SPEC-7; `tests/unit/timeout-group-run-test.sh` G9, G10, G11, G12, G13; `tests/integration/stage-time-limit-test.sh` S1; `tests/integration/release-sh-ship-test.sh` SPEC-15, SPEC-16; `tests/unit/gh-get-wrapper-test.sh` GW7; `tests/unit/run-status-comment-gh-test.sh` SPEC-6; `tests/integration/run-timed-out-test.sh`; `tests/integration/always-run-exit-paths-test.sh`; `tests/integration/orch-timeout-applies-test.sh`; `tests/integration/router-loop-stream-capture-test.sh`; `tests/unit/test-folders-test.sh` F1, F8; `tests/unit/fixture-cd-escape-guard-test.sh` SPEC-5, SPEC-6; `tests/unit/lint-grep-c-test.sh`; `tests/unit/sigpipe-antipattern-guard-test.sh`; `tests/unit/test-wait-for-exit-test.sh` SPEC-1, SPEC-2, SPEC-3, SPEC-4; `tests/unit/tests-lens-and-rules-test.sh` R3; `tests/unit/tests-signal-only-their-own-test.sh`; `tests/unit/test-env-no-credentials-test.sh`; `tests/unit/lint-test-real-tree-test.sh`; `tests/unit/scripts-lib-atomic-replace-test.sh` SPEC-3; `tests/unit/test-wait-for-exit-test.sh` SPEC-G1
-- §4 → `tests/unit/run-tests-parallel-test.sh` SPEC-17, SPEC-17c
+- §4 → `tests/unit/run-tests-parallel-test.sh` SPEC-17, SPEC-17c; `tests/unit/run-tests-killed-tier-test.sh` SPEC-K1; `tests/unit/test-wait-for-exit-test.sh` SPEC-W1

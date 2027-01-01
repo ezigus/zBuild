@@ -23,6 +23,30 @@
 # R9 [change] (#2677) a records file test cannot use fails the run as
 #             terminal: the setup's to fix, never a round for build; records
 #             that cannot be written (rc 3) fail it, saying why
+# R10 [change] the check's quick part runs before the suite: a requirement
+#             no test carries the label of fails test with no suite run and
+#             none of the check's runs of the tests; with every label there,
+#             the suite runs
+# R11 [change] the check reads the new code's results from the suite: with
+#             the suite run on the same commit, the check runs no test in the
+#             repository itself, only on the code from before the change
+# R12 [change] a try on the commit a suite passed on reuses that suite: it
+#             does not run again; a new commit, or a suite that failed, runs it
+# R15 [change] a retry narrowed to some files hands the check their results:
+#             the check runs none of them again in the repository
+# R16 [change] the suite's results are refused for a copy at another commit
+#             with no process
+# R14 [change] a retry narrowed to some files closes the finding of a file it
+#             saw pass, through the test stage itself (ADR-069 §6)
+# R17 [change] the suite's results, kept for the next try, are kept where a
+#     run's upload leaves out (a scratch folder): a secret a failing test
+#     prints gains no copy there (ADR-004 §6)
+# R18 [change] the check's later runs of the same files read the first one's
+#     result: the suite's lines are read once, not once per target (ADR-065)
+# R13 [change] a try says it ran out of time until it finishes: while its
+#             suite runs (where a stop at the limit lands) its result reads
+#             "ran out of time", with its records, and no earlier check's
+#             result is left for a reader
 # R5 [change] shape-floor, acceptance-gate and assertion-integrity are no
 #             longer stages; test declares the checks' outputs
 set -uo pipefail
@@ -47,7 +71,8 @@ _run() {
     mkdir -p "$A" "$R/tests" "$R/.zbuild"
     # The repository's test commands (ADR-078 §1): the result lines R_LINES,
     # by default one passed test.
-    printf 'test:\n  build: ""\n  run: "true"\n  run_some: "true"\n  results: cat .res\n' > "$R/.zbuild/config.yaml"
+    # Each command leaves a mark beside the repository, so a case can tell which ran.
+    printf 'test:\n  build: ""\n  run: "echo run >> %s/suite-runs; touch %s/suite-ran; exit %s"\n  run_some: "pwd -P >> %s/some-dirs; touch %s/some-ran"\n  results: cat .res\n' "$d" "$d" "${R_RUN_RC:-0}" "$d" "$d" > "$R/.zbuild/config.yaml"
     printf '%s\n' "${R_LINES:-$'passed\ttests/a-test.sh\tx'}" > "$R/.res"
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && git add -A && git commit -q -m seed \
@@ -102,6 +127,152 @@ assert_eq "[R3] no fingerprints: test still passes" "pass" "$OUTCOME"
 assert_contains "[R3] ...with a warning that the assertions were not checked" \
     "$(cat "$A/test-failures-summary.md" 2>/dev/null)" "not fingerprinted"
 assert_contains "[R3] ...and an event saying so" "$(cat "$ZBUILD_EVENTS_JSONL")" '"test.assertions.unchecked"'
+
+# ── R10 ──────────────────────────────────────────────────────────────────────
+# One requirement a test carries the label of, one none does: the check's
+# slow part would run the tests of the first.
+A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
+_run quick "$APP_DESIGN"$'\n\nDSAPPB: proposed — the app says bye\ntype: spec\ntag: code\nrequirements: RQAPPH-1\nparts: When: the app runs\nparts: Then: it says bye' ""
+unset A_TEST_BODY
+assert_eq "[R10] an untagged requirement fails test" "fail" "$OUTCOME"
+assert_contains "[R10] ...naming it" "$FINDINGS" "DSAPPB-1: untagged spec"
+assert_file_not_exists "[R10] ...with no suite run" "$TEST_TEMP_DIR/quick/suite-ran"
+assert_file_not_exists "[R10] ...nor any of the check's runs of the tests" "$TEST_TEMP_DIR/quick/some-ran"
+assert_eq "[R10] ...and no record is answered as if the suite had run" "" \
+    "$(jq -r '.answers[]? | select((.text // "") | test("suite ran to its end")) | .id' "$A/test-output.json" 2>/dev/null)"
+printf '["tests/a-test.sh"]' > "$A/test-red-set.json"
+( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
+assert_file_exists "[R10] ...and the files still failing are kept for the next try" "$A/test-red-set.json"
+
+# ── R11 ──────────────────────────────────────────────────────────────────────
+A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
+R_LINES=$'passed\ttests/a-test.sh\t[#1/DSAPPH-1] hi'
+_run reuse "$APP_DESIGN" ""
+unset A_TEST_BODY R_LINES
+_R11_REPO="$(cd "$R" && pwd -P)"
+assert_file_exists "[R11] (setup) the check ran the tests on the code from before the change" "$TEST_TEMP_DIR/reuse/some-dirs"
+if grep -qxF -- "$_R11_REPO" "$TEST_TEMP_DIR/reuse/some-dirs" 2>/dev/null; then
+    assert_fail "[R11] the check runs no test in the repository itself: the suite's results are read" "$(cat "$TEST_TEMP_DIR/reuse/some-dirs")"
+else
+    assert_pass "[R11] the check runs no test in the repository itself: the suite's results are read"
+fi
+
+# ── R16 ──────────────────────────────────────────────────────────────────────
+# The check's run of the tests on the code from before the change (a copy at
+# another commit) cannot use the suite's results: it is told so with no process.
+_R16_OLD="$TEST_TEMP_DIR/r16-old"; git -C "$R" worktree add -q --detach "$_R16_OLD" main >/dev/null 2>&1
+pushd "$R" >/dev/null && test_run test "$S/pipeline-state.json" >/dev/null 2>&1; popd >/dev/null || true
+_R16_BIN="$TEST_TEMP_DIR/r16-bin"; mkdir -p "$_R16_BIN"; : > "$TEST_TEMP_DIR/r16-git.log"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> %q\nexec %q "$@"\n' "$TEST_TEMP_DIR/r16-git.log" "$(command -v git)" > "$_R16_BIN/git"; chmod +x "$_R16_BIN/git"
+_r16_rc=0; ( PATH="$_R16_BIN:$PATH"; _acceptance_suite_lines "$_R16_OLD" "$TEST_TEMP_DIR/r16.out" tests/a-test.sh ) || _r16_rc=$?
+assert_eq "[R16] (setup) the suite's results do not stand for the code from before the change" "1" "$_r16_rc"
+assert_eq "[R16] ...which is told with no git process" "" "$(cat "$TEST_TEMP_DIR/r16-git.log")"
+
+# ── R18 ──────────────────────────────────────────────────────────────────────
+(
+    ZB_SUITE_LINES="$TEST_TEMP_DIR/r18.lines"; zb_branch_commit_v ZB_SUITE_COMMIT "$R"
+    _ACCEPTANCE_RUN_CACHE_DIR="$TEST_TEMP_DIR/r18.memo"; mkdir -p "$_ACCEPTANCE_RUN_CACHE_DIR"
+    printf 'passed\ttests/a-test.sh\tx\n' > "$ZB_SUITE_LINES"
+    acceptance_spec_run "$R" "$TEST_TEMP_DIR/r18.a" /dev/null 60 tests/a-test.sh
+    printf 'failed\ttests/a-test.sh\tx\n' > "$ZB_SUITE_LINES"
+    acceptance_spec_run "$R" "$TEST_TEMP_DIR/r18.b" /dev/null 60 tests/a-test.sh
+) >/dev/null 2>&1
+assert_eq "[R18] (setup) the first run read the suite's lines" "passed"$'\t'"tests/a-test.sh"$'\t'"x" "$(cat "$TEST_TEMP_DIR/r18.a" 2>/dev/null)"
+assert_eq "[R18] a later run of the same files reads the first one's result, not the lines again" \
+    "$(cat "$TEST_TEMP_DIR/r18.a" 2>/dev/null)" "$(cat "$TEST_TEMP_DIR/r18.b" 2>/dev/null)"
+
+# ── R15 ──────────────────────────────────────────────────────────────────────
+# A retry narrowed to the failing file: the check reads that file's results from it too.
+A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
+R_LINES=$'failed\ttests/a-test.sh\t[#1/DSAPPH-1] hi\tboom'
+_run tgt "$APP_DESIGN" ""
+unset A_TEST_BODY R_LINES
+: > "$TEST_TEMP_DIR/tgt/some-dirs"
+( cd "$R" && printf 'echo bye\n' >> app.sh && git commit -qam more ) >/dev/null 2>&1
+printf '["tests/a-test.sh"]' > "$A/test-red-set.json"
+( cd "$R" && ZBUILD_TEST_RED_SET="$A/test-red-set.json" test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
+assert_eq "[R15] (setup) the retry ran only the failing file" "targeted" "$(jq -r '.data.run_mode // ""' "$A/test-output.json" 2>/dev/null)"
+_R15_REPO="$(cd "$R" && pwd -P)"; _r15_n=0
+while IFS= read -r _l; do [[ "$_l" == "$_R15_REPO" ]] && _r15_n=$((_r15_n + 1)); done < "$TEST_TEMP_DIR/tgt/some-dirs"
+assert_eq "[R15] the check runs that file in the repository not at all: the retry ran it in its own copy" "0" "$_r15_n"
+
+# ── R17 ──────────────────────────────────────────────────────────────────────
+_r17_sec="q8Zr2LkP9x""Vt4NwYb7HsJd3Fm6Gc1Re5"   # secret-scan:allow — a fake key, made from pieces
+R_LINES="failed"$'\t'"tests/a-test.sh"$'\t'"exited 1: API_KEY=\"$_r17_sec\""
+_run leak "" ""
+unset R_LINES
+assert_contains "[R17] (setup) the failing test's line was read" "$FINDINGS" "tests/a-test.sh"
+_r17_at=""
+while IFS= read -r -d '' _f; do
+    [[ "$_f" == */scratch/* ]] && continue
+    grep -qF "$_r17_sec" "$_f" 2>/dev/null && _r17_at+="${_f#"$S"/} "
+done < <(find "$S/runtime" -type f -print0)
+assert_eq "[R17] the kept results are nowhere a run's upload takes" "" "$_r17_at"
+
+# ── R12 ──────────────────────────────────────────────────────────────────────
+_again() { ( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1; }
+_runs() { local n=0; while IFS= read -r _; do n=$((n + 1)); done < "$1/suite-runs"; printf '%s' "$n"; }
+_run again "" ""
+_again
+assert_eq "[R12] a second try on the same commit reuses the suite that passed" "1" "$(_runs "$TEST_TEMP_DIR/again")"
+assert_eq "[R12] ...and reads the same outcome" "pass" "$(jq -r '.outcome // ""' "$A/test-output.json")"
+( cd "$R" && printf 'echo bye\n' >> app.sh && git commit -qam more ) >/dev/null 2>&1
+_again
+assert_eq "[R12] a new commit runs the suite again" "2" "$(_runs "$TEST_TEMP_DIR/again")"
+R_LINES=$'failed\ttests/a-test.sh\tx'
+_run againfail "" ""
+unset R_LINES
+_again
+assert_eq "[R12] a suite that failed runs again" "2" "$(_runs "$TEST_TEMP_DIR/againfail")"
+# A suite whose command failed (a tier that aborted leaves no lines, so the
+# lines it did leave may all pass) is not whole: it is never reused.
+R_RUN_RC=1 _run againabort "" ""
+_again
+assert_eq "[R12] a suite whose command failed runs again, whatever its lines say" "2" "$(_runs "$TEST_TEMP_DIR/againabort")"
+
+# ── R13 ──────────────────────────────────────────────────────────────────────
+A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
+R_LINES=$'passed\ttests/a-test.sh\t[#1/DSAPPH-1] hi'
+_run midtry "$APP_DESIGN" ""
+unset A_TEST_BODY R_LINES
+assert_file_exists "[R13] (setup) the first try left its check's result" "$A/acceptance-gate-result.json"
+_R13="$TEST_TEMP_DIR/midtry"
+( cd "$R" && printf 'test:\n  build: ""\n  run: "cp %s/test-output.json %s/seen.json; ls %s > %s/seen-files"\n  run_some: "true"\n  results: cat .res\n' "$A" "$_R13" "$A" "$_R13" > .zbuild/config.yaml \
+    && printf 'echo bye\n' >> app.sh && git commit -qam more ) >/dev/null 2>&1
+_again
+assert_eq "[R13] mid-try, the result reads ran out of time" "timed_out" "$(jq -r '.outcome // ""' "$_R13/seen.json" 2>/dev/null)"
+assert_contains "[R13] ...and says so" "$(jq -r '.reason // ""' "$_R13/seen.json" 2>/dev/null)" "ran out of time"
+if grep -qx 'acceptance-gate-result.json' "$_R13/seen-files" 2>/dev/null; then
+    assert_fail "[R13] mid-try, no earlier check's result is left" "acceptance-gate-result.json was there"
+else
+    assert_pass "[R13] mid-try, no earlier check's result is left"
+fi
+
+# A try after one that left an open finding: mid-try, the finding is still there.
+R_LINES=$'failed\ttests/a-test.sh\tc1\t'
+_run midrec "" ""
+unset R_LINES
+_R13b="$TEST_TEMP_DIR/midrec"; _r13b_open="$(jq -r '[.records[]? | select(.state == "open") | .id] | sort | join(" ")' "$A/test-output.json" 2>/dev/null)"
+assert_contains "[R13] (setup) the first try left an open finding" "$_r13b_open" "-"
+( cd "$R" && printf 'test:\n  build: ""\n  run: "cp %s/test-output.json %s/seen.json"\n  run_some: "true"\n  results: cat .res\n' "$A" "$_R13b" > .zbuild/config.yaml \
+    && printf 'echo bye\n' >> app.sh && git commit -qam more ) >/dev/null 2>&1
+_again
+assert_eq "[R13] mid-try, the result that says ran out of time keeps the open findings" "$_r13b_open" \
+    "$(jq -r '[.records[]? | select(.state == "open") | .id] | sort | join(" ")' "$_R13b/seen.json" 2>/dev/null)"
+
+# ── R14 ──────────────────────────────────────────────────────────────────────
+# A retry narrowed to the files that failed: b now runs to its end and passes, a still fails.
+R_LINES=$'failed\ttests/a-test.sh\tc1\t\nfailed\ttests/b-test.sh\tb1\t'; EXTRA_TEST_FILE="tests/b-test.sh"
+_run narrow "" ""
+unset R_LINES EXTRA_TEST_FILE
+_checks_open() { jq -r '[.records[]? | select(.state == "open") | .fields.check // empty] | sort | join("|")' "$A/test-output.json" 2>/dev/null; }
+assert_eq "[R14] (setup) both files' findings open" "b1|c1" "$(_checks_open)"
+( cd "$R" && printf 'failed\ttests/a-test.sh\tc1\t\npassed\ttests/b-test.sh\tb1\t\npassed\ttests/b-test.sh\ttests/b-test.sh\t\n' > .res \
+    && git commit -qam "b fixed" ) >/dev/null 2>&1
+printf '["tests/a-test.sh","tests/b-test.sh"]' > "$A/test-red-set.json"
+( cd "$R" && ZBUILD_TEST_RED_SET="$A/test-red-set.json" test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
+assert_eq "[R14] (setup) the retry ran only those files" "targeted" "$(jq -r '.data.run_mode // ""' "$A/test-output.json" 2>/dev/null)"
+assert_eq "[R14] the file the narrowed retry saw pass has its finding closed; the failing one keeps its" "c1" "$(_checks_open)"
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 _run r4 "$APP_DESIGN" ""
@@ -166,6 +337,7 @@ A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
 EXTRA_TEST_FILE=tests/other-test.sh
 _run r8 "$APP_DESIGN" ""
 unset A_TEST_BODY EXTRA_TEST_FILE R_LINES
+assert_file_exists "[R10] every label there: the suite runs" "$TEST_TEMP_DIR/r8/suite-ran"
 # #2677: each failing check is one of test's records.
 assert_contains "[R8] the design's test file's failing check is a record" "$FINDINGS" "tests/a-test.sh fails: A-CHECK — expected: 1, got: 2"
 assert_contains "[R8] another test file's too" "$FINDINGS" "tests/other-test.sh fails: OTHER-CHECK — expected: 1, got: 3"

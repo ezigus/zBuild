@@ -339,7 +339,8 @@ assert_file_not_exists() {
 # ledger and a cache dir for the suite it runs; clearing only STATE_DIR and
 # ARTIFACT_DIR let every test file share one stage-io folder and seq counter
 # (#2032 run 36969130031). tests/unit/test-env-isolation-test.sh fails on any
-# location variable the engine reads that is in neither list.
+# location variable the engine reads that is in neither list. The run's
+# deadline is cleared too: a test's own runs have their own (ADR-021 §5).
 _ZB_TEST_ISOLATED_VARS=(
     ZBUILD_STATE_ROOT ZBUILD_STATE_DIR ZBUILD_ARTIFACT_DIR ZBUILD_STATE_FILE
     ZBUILD_DATA_ROOT ZBUILD_RUN_ROOT ZBUILD_POOL_ROOT ZBUILD_SCRATCH_ROOT
@@ -348,6 +349,7 @@ _ZB_TEST_ISOLATED_VARS=(
     ZBUILD_RUN_START_MARKER ZBUILD_EVENTS_DIR ZBUILD_EVENTS_JSONL
     ZBUILD_MEMORY_DB ZBUILD_CACHE_DIR ZBUILD_COST_LEDGER ZBUILD_ROUTER_TOOL_USES_FILE ZBUILD_ROUTER_OPENED_FILE ZBUILD_ROUTE_CALL ZBUILD_ROUTE_BASE_CODE
     ZBUILD_WIKI_ROOT ZBUILD_INSTALL_DIR ZBUILD_BIN_DIR ZBUILD_RSC_REPO_ROOT
+    ZBUILD_RUN_DEADLINE
 )
 # Code, config and the test runner's own channels: read, or deliberately shared
 # by run-tests.sh across files (the timing file).
