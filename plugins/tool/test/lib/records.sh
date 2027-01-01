@@ -119,7 +119,7 @@ _test_records_write() {
       | ($res[0].data // {}) as $d
       # Only a suite that ran to its end shows a check passing.
       | (($res[0].outcome // "") | IN("pass", "fail")) as $done
-      | ((($d.run_mode // "full") | IN("full", "targeted+full")) and $aborted != "1") as $whole
+      | ((($d.run_mode // "full") | IN("full", "targeted+full", "reused")) and $aborted != "1") as $whole
       | ($d.failures // []) as $fails
       | ($fails | map({key: .file, value: .}) | from_entries) as $failing
       # Each failure: {file, check, about, quote}; a check text printed again in

@@ -149,13 +149,26 @@ _test_run_inner() {
     local passed=0 failed=0 _test_summary="" reason="" _findings_json="[]" _rel_paths=""
     # The suite's result lines stay in the run's folder after this try: the
     # acceptance check reads the new code's results from them (ADR-069 §6).
-    local _lines="$_runtime_dir/suite-lines" _target_files="" _zbt_tl_before=0
-    : > "$_lines"; ZB_SUITE_LINES=""; ZB_SUITE_TREE=""
+    local _lines="$_runtime_dir/suite-lines" _target_files="" _zbt_tl_before=0 _reuse="" _st_tree="" _st_v=""
+    # A suite that passed on this commit is reused, not run again (ADR-069 §6):
+    # its lines are stamped with the tree and verdict once it has run whole.
+    if [[ -s "$_lines" && -s "$_lines.tree" ]]; then
+        IFS=' ' read -r _st_tree _st_v < "$_lines.tree" || true
+        [[ "$_st_v" == pass && -n "$_st_tree" && "$_st_tree" == "$(git -C "$repo_root" rev-parse 'HEAD^{tree}' 2>/dev/null)" ]] && _reuse=1
+    fi
+    [[ -n "$_reuse" ]] || : > "$_lines"
+    : > "$_lines.tree"; ZB_SUITE_LINES=""; ZB_SUITE_TREE=""
     local -a _tfs=()
     _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""; _test_lines_checks_v ZB_SUITE_CHECK_FILES /dev/null   # none yet (#2888)
     _TEST_PASSED=(); _TEST_AG_DONE=""
     if (( _cmds_ok == 0 )); then
         reason="test_commands_unusable: $ZB_RT_PROBLEM"; _test_summary="$ZB_RT_PROBLEM"
+    elif [[ -n "$_reuse" ]]; then
+        run_mode="reused"; _TS_CMD="${ZB_RT[run]:-}"
+        _test_read_result "$_lines" "$tmp"
+        _test_summary="${_test_summary:+$_test_summary — }the suite that passed on this commit, reused"
+        _test_checks_kept_v ZB_SUITE_CHECK_FILES "$_lines" "$run_mode"
+        _test_lines_passed_v _TEST_PASSED "$_lines"
     elif ! ( cd "$repo_root" && acceptance_quick_check "${ZBUILD_CURRENT_STAGE:-test}" "${output_json%/*/*}/pipeline-state.json" ) >/dev/null 2>&1; then
         # ADR-069 §6: what the acceptance check sees with no test run comes
         # first; a problem there stops the try before the suite, and the check
@@ -296,12 +309,13 @@ _test_run_inner() {
     # tree_sha empty so the gate fails closed (re-runs) for those. Empty on any
     # git failure → same fail-closed fallback.
     local _tree_sha=""
-    if [[ "$run_mode" == "full" || "$run_mode" == "targeted+full" ]]; then
+    if [[ "$run_mode" == "full" || "$run_mode" == "targeted+full" || "$run_mode" == reused ]]; then
         _tree_sha="$(git -C "$repo_root" rev-parse 'HEAD^{tree}' 2>/dev/null || echo)"
     fi
     # shellcheck disable=SC2034  # read by the acceptance check (scripts/lib/acceptance-run.sh)
     if [[ -n "$_tree_sha" && -n "$_TS_CMD" && -z "$_TS_BUILD$_TS_BROKEN" && -s "$_lines" ]]; then
         ZB_SUITE_LINES="$_lines"; ZB_SUITE_TREE="$_tree_sha"
+        printf '%s %s\n' "$_tree_sha" "$verdict" > "$_lines.tree"
     fi
 
     # ── ADR-069 / #1133: opt-in shared framework result ───────────────────────

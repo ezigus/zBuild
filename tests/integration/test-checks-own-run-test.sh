@@ -30,6 +30,8 @@
 # R11 [change] the check reads the new code's results from the suite: with
 #             the suite run on the same commit, the check runs no test in the
 #             repository itself, only on the code from before the change
+# R12 [change] a try on the commit a suite passed on reuses that suite: it
+#             does not run again; a new commit, or a suite that failed, runs it
 # R5 [change] shape-floor, acceptance-gate and assertion-integrity are no
 #             longer stages; test declares the checks' outputs
 set -uo pipefail
@@ -55,7 +57,7 @@ _run() {
     # The repository's test commands (ADR-078 §1): the result lines R_LINES,
     # by default one passed test.
     # Each command leaves a mark beside the repository, so a case can tell which ran.
-    printf 'test:\n  build: ""\n  run: "touch %s/suite-ran"\n  run_some: "pwd -P >> %s/some-dirs; touch %s/some-ran"\n  results: cat .res\n' "$d" "$d" "$d" > "$R/.zbuild/config.yaml"
+    printf 'test:\n  build: ""\n  run: "echo run >> %s/suite-runs; touch %s/suite-ran"\n  run_some: "pwd -P >> %s/some-dirs; touch %s/some-ran"\n  results: cat .res\n' "$d" "$d" "$d" "$d" > "$R/.zbuild/config.yaml"
     printf '%s\n' "${R_LINES:-$'passed\ttests/a-test.sh\tx'}" > "$R/.res"
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && git add -A && git commit -q -m seed \
@@ -134,6 +136,22 @@ if grep -qxF -- "$_R11_REPO" "$TEST_TEMP_DIR/reuse/some-dirs" 2>/dev/null; then
 else
     assert_pass "[R11] the check runs no test in the repository itself: the suite's results are read"
 fi
+
+# ── R12 ──────────────────────────────────────────────────────────────────────
+_again() { ( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1; }
+_runs() { local n=0; while IFS= read -r _; do n=$((n + 1)); done < "$1/suite-runs"; printf '%s' "$n"; }
+_run again "" ""
+_again
+assert_eq "[R12] a second try on the same commit reuses the suite that passed" "1" "$(_runs "$TEST_TEMP_DIR/again")"
+assert_eq "[R12] ...and reads the same outcome" "pass" "$(jq -r '.outcome // ""' "$A/test-output.json")"
+( cd "$R" && printf 'echo bye\n' >> app.sh && git commit -qam more ) >/dev/null 2>&1
+_again
+assert_eq "[R12] a new commit runs the suite again" "2" "$(_runs "$TEST_TEMP_DIR/again")"
+R_LINES=$'failed\ttests/a-test.sh\tx'
+_run againfail "" ""
+unset R_LINES
+_again
+assert_eq "[R12] a suite that failed runs again" "2" "$(_runs "$TEST_TEMP_DIR/againfail")"
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 _run r4 "$APP_DESIGN" ""
