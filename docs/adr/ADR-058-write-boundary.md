@@ -21,7 +21,7 @@ Each stage has a scratch folder, `<state dir>/scratch/<stage>` (mode 700, reused
 
 ### §4 — What a stage's process inherits
 
-A stage's plugin runs in a fresh shell with a scrubbed environment: no `_TPL_*` and no engine-private `_ZB_*` variables, no inherited stdin or extra descriptors. The model's CLI is started in a fresh shell too, with every `ZBUILD_*`, `_TPL_*` and `_ZB_*` variable removed, and fd 3 closed. The `ZBUILD_*` variables the engine sets at dispatch are its trusted inputs.
+A stage's plugin runs in a fresh shell with a scrubbed environment: no `_TPL_*` and no engine-private `_ZB_*` variables, no inherited stdin or extra descriptors. The model's CLI is started in a fresh shell too, with every `ZBUILD_*`, `_TPL_*` and `_ZB_*` variable removed, and fd 3 closed. It loads only the repository's settings and no auto-memory, so a local run sees nothing of the personal setup of whoever runs it (its CLAUDE.md files still load, as on GitHub). The `ZBUILD_*` variables the engine sets at dispatch are its trusted inputs.
 
 The test stage's runner strips every `ZBUILD_*` variable from the suite it runs and re-exports only a fixed few (the state root, cost ledger, cache dir, timing file, results file). `ZBUILD_PLUGINS_ROOT` is never among them: a test's fixture plugins tree must not leak into a runner it starts; a test that needs one sets it in its own subshell.
 
@@ -34,4 +34,4 @@ A stage that writes where nothing expects it leaves work no one can attribute, c
 - §1 → `tests/integration/write-boundary-dispatch-test.sh`
 - §2 → `tests/unit/stage-scratch-test.sh`; `tests/integration/stage-scratch-dispatch-test.sh`
 - §3 → `tests/unit/router-permissions-test.sh` PW1; `tests/integration/write-boundary-ownership-test.sh`; `tests/integration/write-boundary-revert-test.sh` (D8: a failed dispatch is checked too); `tests/unit/write-boundary-sweep-test.sh`; `tests/integration/artifacts-write-ownership-test.sh`
-- §4 → `tests/unit/env-scrub-test.sh`; `tests/integration/retry-mark-boundary-test.sh` B1; `tests/unit/plugins-root-hermeticity-test.sh` SPEC-2, SPEC-3
+- §4 → `tests/unit/env-scrub-test.sh`; `tests/integration/retry-mark-boundary-test.sh` B1; `tests/unit/plugins-root-hermeticity-test.sh` SPEC-2, SPEC-3; `tests/unit/router-call-isolation-test.sh` RI1, RI2

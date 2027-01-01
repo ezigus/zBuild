@@ -352,7 +352,7 @@ _route_call_claude() {
     # The prompt goes on stdin, never argv: one argv string over 128 KiB
     # (Linux MAX_ARG_STRLEN) cannot be exec'd at all — run 36238164552 lost
     # every review lens to "Argument list too long" on a 1,600-line diff.
-    local -a _claude_args=(--print --model "$_ROUTE_MODEL_ID")
+    local -a _claude_args=(--print --model "$_ROUTE_MODEL_ID" --setting-sources project)
     if [[ "$max_turns" -gt 0 ]]; then
         _claude_args+=(--max-turns "$max_turns")
     else
@@ -812,7 +812,7 @@ _route_to_model_loop_run() {
     printf '%s' "$final_prompt" > "$_prompt_in"
     # #2443: the list of a cut-off call is only ever about the call just before.
     declare -F stage_cutoff_clear >/dev/null 2>&1 && stage_cutoff_clear
-    local -a _claude_args=(--print --model "$_ROUTE_MODEL_ID")
+    local -a _claude_args=(--print --model "$_ROUTE_MODEL_ID" --setting-sources project)
     # ADR-027 Amendment N (#762): omit --max-turns when sentinel mt=0.
     if [[ "$mt" -gt 0 ]]; then
         _claude_args+=(--max-turns "$mt")

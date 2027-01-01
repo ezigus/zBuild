@@ -119,9 +119,13 @@ _route_call_gh_read() {
 }
 
 # _route_call_env — in the shell that starts the model, after the fresh-shell
-# scrub: for a read-github call, zbuild-gh-get first on PATH, its token's file
-# named, and no GitHub token in the environment (#2584).
+# scrub. Every call: a command past its tool limit is stopped, never left
+# running in the background for the CLI to wait on after the answer, and no
+# auto-memory of whoever runs zBuild is loaded (ADR-003 §5, ADR-058 §4). For a
+# read-github call: zbuild-gh-get first on PATH, its token's file named, and no
+# GitHub token in the environment (#2584).
 _route_call_env() {
+    export CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
     [[ -n "${_ROUTE_GH_BIN:-}" ]] || return 0
     PATH="$_ROUTE_GH_BIN:$PATH"
     unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
