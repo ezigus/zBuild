@@ -72,7 +72,7 @@ printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
 
 _s12_snap_rc=0
 ( export ZBUILD_STATE_DIR="$S12_STATE_DIR"
-  cd "$S12_WORK_REPO" && _artifact_persist_snapshot "$S12_STATE_DIR" "$_S12_ID" ) \
+  cd "$S12_WORK_REPO" && ZBUILD_RUN_ID="s12-fresh-1805" _artifact_persist_snapshot "$S12_STATE_DIR" "$_S12_ID" ) \
     >"$TEST_TEMP_DIR/s12-snap.log" 2>&1 || _s12_snap_rc=$?
 if [[ "$_s12_snap_rc" -ne 0 ]]; then
     assert_fail "[#1805/DSFRSH-1] setup: snapshot to state branch failed" \
@@ -243,7 +243,7 @@ printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
 
 _frsh2_snap_rc=0
 ( export ZBUILD_STATE_DIR="$_S_FRSH2_STATE_DIR"
-  cd "$_S_FRSH2_WORK_REPO" && _artifact_persist_snapshot "$_S_FRSH2_STATE_DIR" "$_S_FRSH2_ID" ) \
+  cd "$_S_FRSH2_WORK_REPO" && ZBUILD_RUN_ID="frsh2-fresh-1805" _artifact_persist_snapshot "$_S_FRSH2_STATE_DIR" "$_S_FRSH2_ID" ) \
     >"$TEST_TEMP_DIR/frsh2-snap.log" 2>&1 || _frsh2_snap_rc=$?
 if [[ "$_frsh2_snap_rc" -ne 0 ]]; then
     assert_fail "[#1805/DSFRSH-2] setup: snapshot to state branch failed" \

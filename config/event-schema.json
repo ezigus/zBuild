@@ -5,6 +5,7 @@
     "pipeline.init",
     "pipeline.start",
     "pipeline.resume",
+    "pipeline.resume.not_put_back",
     "pipeline.end",
     "pipeline.abort",
     "pipeline.preflight.fail",

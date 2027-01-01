@@ -119,9 +119,13 @@ _route_call_gh_read() {
 }
 
 # _route_call_env — in the shell that starts the model, after the fresh-shell
-# scrub: for a read-github call, zbuild-gh-get first on PATH, its token's file
-# named, and no GitHub token in the environment (#2584).
+# scrub. Every call: a command past its tool limit is stopped, never left
+# running in the background for the CLI to wait on after the answer, and no
+# auto-memory of whoever runs zBuild is loaded (ADR-003 §5, ADR-058 §4). For a
+# read-github call: zbuild-gh-get first on PATH, its token's file named, and no
+# GitHub token in the environment (#2584).
 _route_call_env() {
+    export CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
     [[ -n "${_ROUTE_GH_BIN:-}" ]] || return 0
     PATH="$_ROUTE_GH_BIN:$PATH"
     unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
@@ -195,4 +199,26 @@ route_calls_unsupported_v() {
         done <<< "$calls"
     done
     return 0
+}
+
+# _route_claude_args_v <array> <max_turns> <tier> — every call's arguments up to
+# its permissions: the model, project settings only (ADR-058 §4), the turn cap
+# (0 omits it, ADR-027), no plan mode, the manifest's tools (ADR-003 §3), its
+# effort (ADR-003 §5) and the stage's persona (ADR-054).
+_route_claude_args_v() {
+    local -n _rca="$1"; local _rca_mt="$2" _rca_tier="$3" _rca_effort
+    _rca=(--print --model "$_ROUTE_MODEL_ID" --setting-sources project)
+    if [[ "$_rca_mt" -gt 0 ]]; then
+        _rca+=(--max-turns "$_rca_mt")
+    else
+        eb_emit_event "router.max_turns.flag_omitted" \
+            "tier=$_rca_tier" "model_id=$_ROUTE_MODEL_ID" \
+            "resolved=0" "source=$(_route_classify_max_turns_source)" 2>/dev/null || true
+    fi
+    _rca+=(--disallowed-tools "EnterPlanMode,ExitPlanMode")
+    _rca+=("${_ROUTE_TOOL_ARGS[@]+"${_ROUTE_TOOL_ARGS[@]}"}")
+    _route_manifest_effort_v _rca_effort
+    _rca+=(--effort "$_rca_effort")
+    _route_persona_prepare
+    _rca+=("${_ROUTE_PERSONA_ARGS[@]+"${_ROUTE_PERSONA_ARGS[@]}"}")
 }

@@ -225,9 +225,6 @@ _build_stage_run_inner() {
     _build_tests_committed "$output_summary_json" "$repo_root" || return 0
     _build_round_open "$output_summary_json" "$repo_root"   # #2323: a re-dispatch continues the round
 
-    _build_restore_authored_testfiles "$artifact_dir" "$repo_root" >/dev/null 2>&1   # #2163: before the model runs
-    [[ "${_BUILD_RESTORED:-0}" -gt 0 ]] && warn "build: restored ${_BUILD_RESTORED} authored acceptance testfile(s) modified by a previous iteration"
-
     local router_rc=0
     # #491: do NOT redirect route_to_model_loop's stderr — the per-iteration
     # stage-io input banner writes to fd 2 (ZBUILD_STAGE_IO_FD default) and

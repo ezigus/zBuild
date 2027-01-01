@@ -283,7 +283,7 @@ _runner_latest_run_dir_v() {
 # a still-absent artifact is caught by the dispatch loop's stale-artifact
 # check which now exits 1 instead of warning-and-continuing (SPEC-2 / SPEC-9).
 _runner_resume_rehydrate() {
-    local _rr_issue="$1" _rr_state_dir="$2"
+    local _rr_issue="$1" _rr_state_dir="$2" _rr_run_id="${3:-}" _rr_saved_by=""
     local _rr_artifacts_dir="$_rr_state_dir/artifacts"
     local _rr_staging="$_rr_state_dir/resume-rehydrate.staging"
     rm -rf "$_rr_staging" 2>/dev/null || true
@@ -292,7 +292,14 @@ _runner_resume_rehydrate() {
         rm -rf "${_rr_staging:?}" 2>/dev/null || true
         return 0
     }
-    if [[ -d "$_rr_staging/artifacts" ]]; then
+    # A resume carries on only its own run's save: another run's (or one that
+    # names no run) may hold work taken at other code (ADR-021 §6).
+    # Read only from a plain file (a pushed branch can hold a link), and never shown.
+    [[ -f "$_rr_staging/run-id" && ! -L "$_rr_staging/run-id" ]] && { IFS= read -r _rr_saved_by < "$_rr_staging/run-id" || true; }
+    if [[ -d "$_rr_staging/artifacts" && ( -z "$_rr_run_id" || "$_rr_saved_by" != "$_rr_run_id" ) ]]; then
+        warn "resume-rehydrate: the saved work is not this run's${_rr_run_id:+ ($_rr_run_id)} — not put back; start a fresh run with --no-resume if a finished stage now lacks its output"
+        eb_emit_event "pipeline.resume.not_put_back" "run_id=$_rr_run_id" 2>/dev/null || true
+    elif [[ -d "$_rr_staging/artifacts" ]]; then
         _artifact_persist_put_back "$_rr_staging/artifacts" "$_rr_artifacts_dir" \
             || warn "resume-rehydrate: put_back failed for $_rr_artifacts_dir — partial restoration; dispatch loop will exit 1 for any missing primary artifact"
     fi

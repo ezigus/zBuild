@@ -73,12 +73,14 @@
 ./artifacts/test-failures-summary.md
 ./artifacts/test-output.json
 ./artifacts/test-output.log
+./code-commit
 ./intake.md
 ./mock-repo/.zbuild/config.yaml
 ./mock-repo/fixtures/parity-fixture.txt
 ./mock-repo/seed.txt
 ./pipeline-state.json
 ./platforms.json
+./run-id
 ./saved/build-output.json
 ./saved/design-output.json
 ./saved/lens-correctness-output.json
