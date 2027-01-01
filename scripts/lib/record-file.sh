@@ -484,7 +484,7 @@ zb_rec_keep_kinds() {
 # given twice (ADR-077 §4). Rc 1 when the file cannot be read or written.
 zb_rec_keep_numbering() {
     local _f="$1" _o
-    _o="$(jq -c "$_ZB_REC_JQ_DEFS"'fixnext | {output: 1, by, records: [], answers: [], next}' "$_f" 2>/dev/null)" \
+    _o="$(jq -c "$_ZB_REC_JQ_DEFS"'fixnext | {output: 1, by, next, records: [], answers: []}' "$_f" 2>/dev/null)" \
         && [[ -n "$_o" ]] && printf '%s\n' "$_o" > "$_f.keep.$$" && mv -f "$_f.keep.$$" "$_f"
 }
 

@@ -9,6 +9,10 @@
 #     writes takes the number after the highest its code had; no other saved
 #     output is put back
 # FN2 [other code] a new run whose saved work was taken at other code: the same
+# Both: the file kept is a records file every reader reads as one (its records
+#     part found after the next record), and the result counts nothing restored.
+# FN3 [unreadable] --no-resume with saved work that cannot be read: the run still
+#     passes, nothing put back, and says why
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,6 +29,8 @@ source "$REPO_ROOT/plugins/tool/hydrate/plugin.sh"
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
+# shellcheck source=../../scripts/lib/manifest-records.sh
+source "$REPO_ROOT/scripts/lib/manifest-records.sh"
 
 print_test_header "a run that starts from nothing keeps each stage's record numbering"
 setup_test_env "zb-hydrate-fresh-numbering"
@@ -38,12 +44,14 @@ mkdir -p "$ZBUILD_STAGE_SCRATCH" "$ZBUILD_EVENTS_DIR"
 # shellcheck source=../lib/gh-issue-fake.sh
 source "$REPO_ROOT/tests/lib/gh-issue-fake.sh"; _set_gh_mock "an issue" "its body" 0
 
-# One stage of the run, mk, whose records file is its output.
-export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins" ZBUILD_INPUTS_FLOW="mk"
-mkdir -p "$ZBUILD_PLUGINS_ROOT/mk"
-printf 'id: mk\nkind: agent\nid_prefix: MK\nrecords:\n  creates: [requirement]\noutputs:\n  - id: mk_records\n    path: "${artifact_dir}/mk-output.json"\n    type: stage-output.json@1\n' \
-    > "$ZBUILD_PLUGINS_ROOT/mk/manifest.yaml"
-zb_test_stage_of "$ZBUILD_PLUGINS_ROOT/mk/manifest.yaml"
+# Two stages of the run, ot then mk, whose records files are their outputs.
+export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins" ZBUILD_INPUTS_FLOW="ot mk"
+for _s in ot:OT:finding mk:MK:requirement; do
+    IFS=: read -r _n _p _k <<< "$_s"; mkdir -p "$ZBUILD_PLUGINS_ROOT/$_n"
+    printf 'id: %s\nkind: agent\nid_prefix: %s\nrecords:\n  creates: [%s]\noutputs:\n  - id: %s_records\n    path: "${artifact_dir}/%s-output.json"\n    type: stage-output.json@1\n' \
+        "$_n" "$_p" "$_k" "$_n" "$_n" > "$ZBUILD_PLUGINS_ROOT/$_n/manifest.yaml"
+    zb_test_stage_of "$ZBUILD_PLUGINS_ROOT/$_n/manifest.yaml"
+done
 
 # Real repositories and a real bare remote: the subject is what git holds.
 _REMOTE="$TEST_TEMP_DIR/remote.git"; _AUTHOR="$TEST_TEMP_DIR/author"
@@ -58,13 +66,16 @@ mkdir -p "$_AUTHOR"
     git push -q -u origin main
 ) >/dev/null 2>&1
 
-# The earlier run: mk wrote three records and its result, and a plan was kept.
+# The earlier run: mk wrote three records, answered one of ot's, and wrote its
+# result; a plan was kept.
 _A="$TEST_TEMP_DIR/author-state/artifacts"; mkdir -p "$_A"
 ( for _t in one two three; do zb_rec_new_v _i "$_A/mk-output.json" mk requirement MKREQ "requirement $_t" '{}' >/dev/null 2>&1; done
+  zb_rec_new_v _o "$_A/ot-output.json" ot finding OTFND "a finding" '{}' >/dev/null 2>&1
+  zb_rec_answer "$_A/mk-output.json" mk "$(zb_rec_message engine mk "$_o" "$_o" "$_A/ot-output.json")" "$_o" not-mine "not mk's" '{}' "$_A/ot-output.json" >/dev/null 2>&1
   stage_result_write "$_A/mk-output.json" pass "three requirements" '{}' >/dev/null 2>&1 )
 printf 'prior plan\n' > "$_A/plan.json"
-assert_eq "[SETUP] the saved file holds three records and its result" "MKREQ-1 MKREQ-2 MKREQ-3|pass" \
-    "$(jq -r '([.records[].id] | join(" ")) + "|" + (.outcome // "")' "$_A/mk-output.json" 2>/dev/null)"
+assert_eq "[SETUP] the saved file holds three records, an answer and its result" "MKREQ-1 MKREQ-2 MKREQ-3|1|pass" \
+    "$(jq -r '([.records[].id] | join(" ")) + "|\(.answers | length)|" + (.outcome // "")' "$_A/mk-output.json" 2>/dev/null)"
 _seed_rc=0
 ( cd "$_AUTHOR" && ZBUILD_REPO_ROOT="$_AUTHOR" _artifact_persist_snapshot "${_A%/*}" "$_ZB_ID" \
     && _artifact_persist_push "$_ZB_ID" ) >"$TEST_TEMP_DIR/seed.log" 2>&1 || _seed_rc=$?
@@ -82,12 +93,16 @@ _hydrate() {
 }
 # _fresh <label> <state> — what a run that starts from nothing holds.
 _fresh() {
-    local f="$2/artifacts/mk-output.json" id=""
-    assert_eq "[$1] the saved records file holds no record and no result" "0|none" \
-        "$(jq -r '"\(.records | length)|\(.outcome // "none")"' "$f" 2>/dev/null)"
+    local f="$2/artifacts/mk-output.json" id="" part=""
+    assert_eq "[$1] the saved records file holds no record, answer or result: its numbering alone" '{"records":[],"answers":[]}' \
+        "$(jq -c 'del(.next, .by, .output)' "$f" 2>/dev/null)"
+    assert_eq "[$1] ...and the result counts nothing restored" "0" \
+        "$(jq -r '.data.restored' "$2/artifacts/hydrate-output.json" 2>/dev/null)"
     assert_file_not_exists "[$1] ...and no other saved output is put back" "$2/artifacts/plan.json"
     ( zb_rec_new_v id "$f" mk requirement MKREQ "a new requirement" '{}' >/dev/null 2>&1; printf '%s' "$id" ) > "$TEST_TEMP_DIR/$1.id"
     assert_eq "[$1] the next record takes the number after the highest its code had" "MKREQ-4" "$(cat "$TEST_TEMP_DIR/$1.id")"
+    zb_output_records_part_v part "$(cat "$f" 2>/dev/null)"
+    assert_contains "[$1] ...and the file is read as a records file after it" "$part" '"by":"mk","next":{'
 }
 
 # ─── FN1 ─────────────────────────────────────────────────────────────────────
@@ -105,4 +120,18 @@ assert_contains "[FN2] (setup) the saved work was taken at other code" \
     "$(jq -r '.reason' "$TEST_TEMP_DIR/newer-state/artifacts/hydrate-output.json" 2>/dev/null)" "the saved work was taken at other code"
 _fresh FN2 "$TEST_TEMP_DIR/newer-state"
 
+# ─── FN3 ─────────────────────────────────────────────────────────────────────
+print_test_section "FN3: --no-resume with saved work that cannot be read"
+_clone "$TEST_TEMP_DIR/bad"
+# The clone's own state branch names a commit it does not hold.
+_br=""; _artifact_persist_branch_v _br "$_ZB_ID"
+mkdir -p "$TEST_TEMP_DIR/bad/.git/refs/heads/${_br%/*}"
+git -C "$TEST_TEMP_DIR/bad" hash-object --stdin <<< "a commit never made" > "$TEST_TEMP_DIR/bad/.git/refs/heads/$_br"
+_hydrate "$TEST_TEMP_DIR/bad" "$TEST_TEMP_DIR/bad-state" 0
+assert_eq "[FN3] the run still passes, saying the saved work could not be read" "pass|yes" \
+    "$(jq -r '.outcome + "|" + (if (.reason | test("--no-resume.*could not be read")) then "yes" else "no" end)' "$TEST_TEMP_DIR/bad-state/artifacts/hydrate-output.json" 2>/dev/null)"
+assert_file_not_exists "[FN3] ...and nothing is put back" "$TEST_TEMP_DIR/bad-state/artifacts/mk-output.json"
+
 cleanup_test_env
+print_test_results
+exit $((FAIL > 0))

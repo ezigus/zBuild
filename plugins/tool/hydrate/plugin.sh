@@ -164,7 +164,7 @@ hydrate_run() {
 
     rm -rf "$_staging" 2>/dev/null || true
     # #2366: pass, or fail when prior work exists but could not be put back.
-    local _verdict="pass" _reason="" _status="empty" _count=0 _source=""
+    local _verdict="pass" _reason="" _status="empty" _count=0 _source="" _kept=""
     _HYDRATE_CODE_MOVED=""
 
     if _artifact_persist_restore "$_issue" "$_staging"; then
@@ -199,10 +199,10 @@ hydrate_run() {
     # Either way, a run that starts from nothing keeps each stage's numbering.
     if [[ "$_status" != "failed" && -n "$_fresh" ]]; then
         _status="no_resume"; _reason="fresh start (--no-resume): prior work not restored, each stage's record numbering kept"
-        _artifact_persist_keep_numbering "$_staging/artifacts"
+        _artifact_persist_keep_numbering "$_staging/artifacts"; _kept=1
     elif [[ "$_status" != "failed" ]] && _hydrate_code_moved "$_staging"; then
         _status="code_moved"; _reason="$_HYDRATE_CODE_MOVED"
-        _artifact_persist_keep_numbering "$_staging/artifacts"
+        _artifact_persist_keep_numbering "$_staging/artifacts"; _kept=1
     elif [[ -n "$_fresh" ]]; then
         # --no-resume is also the way past saved work that cannot be read.
         _verdict="pass"; _status="no_resume"; _reason="fresh start (--no-resume): the saved work could not be read; nothing put back"
@@ -213,7 +213,8 @@ hydrate_run() {
     [[ "$_status" != "failed" ]] && _artifact_persist_drop_outdated_records "$_staging/artifacts"
     if [[ "$_status" != "failed" && -d "$_staging/artifacts" ]] \
        && [[ -n "$(ls -A "$_staging/artifacts" 2>/dev/null)" ]]; then
-        _count="$(find "$_staging/artifacts" -type f 2>/dev/null | /usr/bin/grep -c . || true)"
+        # Numbering alone is no work restored.
+        [[ -n "$_kept" ]] || _count="$(find "$_staging/artifacts" -type f 2>/dev/null | /usr/bin/grep -c . || true)"
         if _artifact_persist_put_back "$_staging/artifacts" "$_artifacts_dir"; then
             [[ -n "$_reason" ]] || _reason="restored $_count artifact(s) from zbuild/state/issue-$_issue"
         else
