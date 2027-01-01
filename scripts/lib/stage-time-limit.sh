@@ -8,6 +8,8 @@
 
 [[ -n "${_ZBUILD_STAGE_TIME_LIMIT_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_TIME_LIMIT_LOADED=1
+_ZB_STL_ROOT="${BASH_SOURCE[0]%/*}/../.."   # the checkout, with no process
+[[ "$_ZB_STL_ROOT" == /* ]] || _ZB_STL_ROOT="$PWD/$_ZB_STL_ROOT"
 
 # Per-stage `timeout_s:` — how long the engine lets the WHOLE stage run before
 # it stops it (every model call, check and retry inside it). Not router.timeout_s,
@@ -118,17 +120,27 @@ stage_time_record() {
     printf '%s\n' "$(( 10#$2 ))" > "$_f" 2>/dev/null || true
 }
 
-# stage_time_try_end <stage> <start> <stopped-mark> <rc> <times> — notes how
-# long a try took: a try stopped at its limit as needing the template's whole
-# limit, so no short try can hold the limit below what a try needs; a try
-# that broke, not at all (ADR-021 §5).
+# stage_time_try_end <stage> <start> <stopped-mark> <rc> <times> <state_dir>
+# — notes how long a try took: a try stopped at its limit as
+# needing the template's whole limit; a try that passed, as long as it took;
+# any other try, not at all, so no short try holds the limit below what a
+# whole try needs (ADR-021 §5).
 stage_time_try_end() {
-    local _tpl
+    local _tpl _m="" _p="" _h=""
     if [[ -f "$3" ]]; then
         template_stage_time_limit_v _tpl "$1"; stage_time_record "$1" "$_tpl" "$5"
-    elif [[ "$4" == 0 ]]; then
-        stage_time_record "$1" $(( EPOCHSECONDS - $2 )) "$5"
+        return 0
     fi
+    zb_stage_file_v _m; [[ "$4" == 0 && -f "$_m" ]] || return 0
+    # Only a try that passed did its whole work: one that stopped early (a
+    # check that ended it before its main step) never lowers the limit.
+    declare -F _verdict_primary_output_path_v >/dev/null 2>&1 \
+        || source "$_ZB_STL_ROOT/core/pipeline/verdict.sh" 2>/dev/null || return 0
+    _verdict_primary_output_path_v _p "$_m"; [[ -n "$_p" ]] || return 0
+    _verdict_resolve_path_v _p "$_p" "$6"
+    [[ -f "$_p" && ! -L "$_p" ]] && IFS= read -r -n 64 _h < "$_p"
+    [[ "$_h" =~ ^\{\"output\":[0-9]+,\"outcome\":\"pass\" ]] || return 0
+    stage_time_record "$1" $(( EPOCHSECONDS - $2 )) "$5"
 }
 
 # stage_time_fits <seconds> — 0 when the run (ZBUILD_RUN_DEADLINE) has time
@@ -142,6 +154,9 @@ stage_time_fits() {
     (( _left >= $1 )) && return 0
     warn "not enough time left to finish ${ZBUILD_CURRENT_STAGE:-the stage} (it may take ${1}s, the run has ${_left}s left): it is not started, and the run stops here"
     emit_event "stage.not_started.no_time" "stage=${ZBUILD_CURRENT_STAGE:-}" "seconds=$1" "left=$_left" 2>/dev/null || true
+    # A map member's own script loads no stop code: load it, so the run stops.
+    declare -F _zbuild_arm_abort_sentinel >/dev/null 2>&1 \
+        || source "$_ZB_STL_ROOT/scripts/lib/abort-propagation.sh" 2>/dev/null || true
     declare -F _zbuild_arm_abort_sentinel >/dev/null 2>&1 && _zbuild_arm_abort_sentinel timed_out
     return 1
 }

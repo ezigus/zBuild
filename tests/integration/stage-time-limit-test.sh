@@ -31,6 +31,7 @@
 # S9 [#2910] a try the run has no time left to finish is not started: the
 #             run stops as at its own limit, and says why
 # S10 [#2910] an end-of-run stage runs whatever time the run has left
+# S11 [#2910] a map member not started for want of time stops the run too
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -108,7 +109,7 @@ sleeper_run() {
         wait
     fi
     source "@RESULT_LIB@"
-    stage_result_write "$art/sleeper-output.json" pass "slept"
+    stage_result_write "$art/sleeper-output.json" "${OUTCOME:-pass}" "slept"
 }
 PL
 sed -i.bak "s|@RESULT_LIB@|$REPO_ROOT/scripts/lib/stage-result.sh|" "$P/plugin.sh"
@@ -180,12 +181,19 @@ _limit_of() {   # <stage> — the seconds the engine stops a blocked first try o
     jq -rs '[.[] | select(.type == "stage.time_limit.reached") | .data.seconds][0] // empty' "$ZBUILD_EVENTS_JSONL" 2>/dev/null
 }
 _T8="$S/artifacts/stage-times"
+# The stage's output is named by its stage file, as every stage's is.
+printf 'id: big\nruns: sleeper\noutputs:\n  - id: big_result\n    path: "${artifact_dir}/sleeper-output.json"\n    type: json\n    primary: true\n' > "$_SR/big.yaml"
+export ZBUILD_STAGES_ROOT="$_SR"
 _needed() { local v=""; stage_time_needed_v v "$1" "$_T8"; printf '%s' "$v"; }
 _t8_reset() { local f; for f in "$_T8".*; do [[ ! -e "$f" ]] || rm -f "$f"; done; }
 assert_eq "[S8] with no finished try, the limit is the template's" "3600" "$(_limit_of big)"
 _t8_reset; plugin_hook_call "$P" run big "$S/pipeline-state.json" >/dev/null 2>&1 || true
 assert_eq "[S8] after a quick finished try, the limit is the 10-minute floor" "600" "$(_limit_of big)"
 assert_eq "[S8] a try stopped at its limit brings back the template's limit" "3600" "$(_needed big)"
+# A try that did not pass may have stopped early, before its whole work: its
+# few seconds never lower the limit.
+_t8_reset; OUTCOME=fail plugin_hook_call "$P" run big "$S/pipeline-state.json" >/dev/null 2>&1 || true
+assert_eq "[S8] a try that did not pass leaves the limit where it was" "3600" "$(_needed big)"
 _t8_reset; stage_time_record big 700 "$_T8"; stage_time_record big 100 "$_T8"
 assert_eq "[S8] the limit is twice the longest try, not the last" "1400" "$(_needed big)"
 stage_time_record big 2000 "$_T8"
@@ -197,6 +205,7 @@ assert_eq "[S8] ...and no run of short tries lowers it" "3000" "$(_needed big)"
 # file, so one stage's record never rewrites another's.
 _t8_reset; stage_time_record big 700 "$_T8"; stage_time_record slow 90 "$_T8"
 assert_eq "[S8] each stage's longest try is kept on its own" "700|90" "$(cat "$_T8.big" 2>/dev/null)|$(cat "$_T8.slow" 2>/dev/null)"
+unset ZBUILD_STAGES_ROOT
 
 # ── S9 ───────────────────────────────────────────────────────────────────────
 _s9_ran="$TEST_TEMP_DIR/s9-ran"
@@ -210,6 +219,17 @@ _sent="$(_zbuild_abort_sentinel_path 2>/dev/null)"; [[ -n "$_sent" ]] && rm -f "
 RAN_MARK="$_s9_ran" ZBUILD_RUN_DEADLINE=$(( EPOCHSECONDS + 5000 )) \
     plugin_hook_call "$P" run slow "$S/pipeline-state.json" >/dev/null 2>&1 || true
 assert_eq "[S9] with time left, the try starts" "yes" "$([[ -e "$_s9_ran" ]] && echo yes || echo no)"
+
+# ── S11 ──────────────────────────────────────────────────────────────────────
+# A member of a map runs in a script of its own, with only what that script
+# loads: not started there, it still stops the run.
+source "$REPO_ROOT/core/pipeline/strategies/common.sh"
+_s11_ran="$TEST_TEMP_DIR/s11-ran"
+_s11_wu="$(_ZBUILD_ROOT="$REPO_ROOT" _strategy_make_work_unit "$P" slow "$S/pipeline-state.json")"
+RAN_MARK="$_s11_ran" ZBUILD_RUN_DEADLINE=$(( EPOCHSECONDS + 100 )) bash "$_s11_wu" >/dev/null 2>&1 || true
+assert_eq "[S11] (setup) a map member the run cannot finish does not start" "no" "$([[ -e "$_s11_ran" ]] && echo yes || echo no)"
+assert_eq "[S11] ...and the run stops as at its own limit" "timed_out" "$(_zbuild_abort_reason 2>/dev/null)"
+_sent="$(_zbuild_abort_sentinel_path 2>/dev/null)"; [[ -n "$_sent" ]] && rm -f "$_sent"; unset _ZB_ABORT_REASON
 
 # ── S10 ──────────────────────────────────────────────────────────────────────
 _s10_ran="$TEST_TEMP_DIR/s10-ran"

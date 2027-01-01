@@ -407,7 +407,7 @@ _plugin_hook_call_once() {
         kill -TERM "$_tl_wd" 2>/dev/null; wait "$_tl_wd" 2>/dev/null || true
         rm -f "$_tl_pidf" 2>/dev/null || true
         [[ -f "$_tl_marker" && $rc -eq 0 ]] && rc=1
-        stage_time_try_end "$ZBUILD_CURRENT_STAGE" "$_tl_t0" "$_tl_marker" "$rc" "$_tl_times"
+        stage_time_try_end "$ZBUILD_CURRENT_STAGE" "$_tl_t0" "$_tl_marker" "$rc" "$_tl_times" "${2%/*}"
     fi
 
     [[ "$hook_name" != run ]] || zb_records_guard "$plugin_dir" "${2:-}" "${1:-}" || rc=1   # audit C3: every try

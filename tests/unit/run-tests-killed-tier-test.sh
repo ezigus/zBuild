@@ -193,6 +193,37 @@ else
     assert_eq "[#2910/SPEC-K1] told to stop, the runner says so while its parts are still running" "yes" "$_k1_said"
 fi
 
+# ─── [#2910/SPEC-K2] the parts are stopped before anything is said ──────────
+# The runner's error output may be a pipe nobody reads any more: saying it was
+# interrupted then ends the runner at once, so it signals its parts first.
+# The tier that runs the test is the test's grandparent (the runner's child).
+K2="$TEST_TEMP_DIR/k2"; mkdir -p "$K2/unit" "$K2/integration" "$K2/e2e" "$K2/golden"
+_K2_START="$TEST_TEMP_DIR/k2.started"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$(ps -o ppid= -p "$PPID")" > %q\nsleep 30\n' "$_K2_START" > "$K2/unit/k2-test.sh"
+for t in integration e2e golden; do printf '#!/usr/bin/env bash\nexit 0\n' > "$K2/$t/p-test.sh"; done
+chmod +x "$K2"/*/*.sh
+exec {_k2_fd}> >(exec true); _k2_reader=$!; wait "$_k2_reader" 2>/dev/null || true
+env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_TIER_CONCURRENCY -u ZBUILD_TIER_BUDGET -u UPDATE_GOLDEN \
+    ZBUILD_TESTS_DIR="$K2" ZBUILD_PLUGINS_DIR="$EMPTY_DIR" ZBUILD_MUTATION_DIR="$EMPTY_MUT" ZBUILD_LINT_CMD=true \
+    ZBUILD_PARALLEL_SAFE_TIERS="unit integration e2e golden" \
+    bash "$RUN_TESTS" --tier all >"$TEST_TEMP_DIR/k2.out" 2>&"$_k2_fd" &
+_k2_pid=$!
+exec {_k2_fd}>&-
+_waited=0
+while [[ ! -s "$_K2_START" && "$_waited" -lt 200 ]]; do sleep 0.1; _waited=$((_waited + 1)); done
+if [[ ! -s "$_K2_START" ]]; then
+    zb_test_kill_tree "$_k2_pid"; wait "$_k2_pid" 2>/dev/null || true
+    assert_fail "[#2910/SPEC-K2] the tier test started before the signal" "no start marker after 20 s"
+else
+    _k2_tier=""; read -r _k2_tier < "$_K2_START"
+    kill -TERM "$_k2_pid" 2>/dev/null
+    wait_for_exit "$_k2_pid" 200 0.05 >/dev/null 2>&1 || true
+    _waited=0
+    while kill -0 "$_k2_tier" 2>/dev/null && [[ "$_waited" -lt 100 ]]; do sleep 0.1; _waited=$((_waited + 1)); done
+    _k2_left=no; kill -0 "$_k2_tier" 2>/dev/null && { _k2_left=yes; zb_test_kill_tree "$_k2_tier"; }
+    assert_eq "[#2910/SPEC-K2] with its error output closed, the runner still stops its tiers" "no" "$_k2_left"
+fi
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
