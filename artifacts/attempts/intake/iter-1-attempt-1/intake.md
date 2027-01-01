@@ -20,7 +20,7 @@ These are facts of `.github/workflows/release.yml`; the change builds on them.
 
 ## Outcomes
 
-- **O1. One issue per release.** When a release is prepared, it opens its own issue, titled with the name the release already gives itself (its GitHub Release title, today `zbuild v<version>`). The issue lists the issues closed since the last release and mentions the maintainer. The issue's number is written in the Release PR's description; publishing and any rerun read it from there, so a release never opens a second issue and never looks for its issue by title.
+- **O1. One issue per release.** When a release is prepared, it opens its own issue, titled with the name the release already gives itself (its GitHub Release title, today `zbuild v<version>`). The issue lists the issues closed since the last release and mentions the maintainer. The issue's number is written in the Release PR's description; publishing and any rerun read it from there, so a release never opens a second issue. A release looks for its issue by title in one case only: a run that opened its issue and failed before its Release PR existed leaves the number in no description, so the next run of that release reuses the open issue titled with the same release name instead of opening another. Once a Release PR exists, the number in its description is the one used.
 
 - **O2. A failure is reported on it.** When a job of the release fails at or after its first step, the release's issue gets a comment naming the failed job and linking to its run. A failure that comes before the issue exists opens it first. A run that loses its runner before any step runs is not reported: its failed Actions run is its trace.
 
@@ -30,7 +30,7 @@ These are facts of `.github/workflows/release.yml`; the change builds on them.
 
 ## Decisions
 
-- **D1. What a release is.** A release is any run of the release workflow, scheduled or started by hand. Both get an issue. A dry run is not a release: it publishes nothing, so it gets no issue and no failure report.
+- **D1. What a release is.** A release is any run of the release workflow, scheduled or started by hand. Both get an issue; a run after one that failed before its Release PR existed reuses that run's open issue (O1). A dry run is not a release: it publishes nothing, so it gets no issue and no failure report.
 
 - **D2. Who is notified, and how.** The maintainer is the user named in config (default: the repository's owner). They are notified by an @mention in the issue body, never by assigning the issue. When no maintainer is identified, the release still opens its issue and reports on it; the issue body, where the mention would be, and the job's log say "no maintainer identified".
 

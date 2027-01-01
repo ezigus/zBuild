@@ -1,5 +1,5 @@
 ## delivery_loop — round 1
 
-- intake: pass — took in the goal for issue #2535: each weekly release has its own issue, and its failures are 
-- build_test_cycle: fail
+- intake: fail — the issue's sentence "Both get an issue; a run after one that failed before its Release PR existed reuses that run's open issue (O1)." names another item by its label (O1): reword it to say what it means
+- build_test_cycle: missing
 - review_lenses: missing
