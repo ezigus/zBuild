@@ -7,9 +7,8 @@
 # Level 1: every SPEC in the design's records must have ≥1
 #          [SPEC-n]-tagged assertion in the test folders (#2508).
 # Level 2: each code SPEC-n's tagged test must fail at the merge-base baseline
-#          and pass at HEAD (negative control — rejects tautological "green but
-#          inert" tests, the #844 defect class). Done and no-code SPECs are not
-#          run (ADR-069 §6).
+#          and pass at HEAD (a negative control: no "green but inert" test).
+#          Done and no-code SPECs are not run (ADR-069 §6).
 # Level 3: each changed code file is put back to merge-base on its own
 #          (all other changes kept at HEAD), and ≥1 test file must flip
 #          pass→fail — proving the change is load-bearing.
