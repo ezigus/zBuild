@@ -10,6 +10,11 @@
 _ZBUILD_STAGE_TIME_LIMIT_LOADED=1
 _ZB_STL_ROOT="${BASH_SOURCE[0]%/*}/../.."   # the checkout, with no process
 [[ "$_ZB_STL_ROOT" == /* ]] || _ZB_STL_ROOT="$PWD/$_ZB_STL_ROOT"
+# stage_time_limit_v reads the stage file's calls: loaded here, not left to a caller.
+# shellcheck source=item-ids.sh
+declare -F zb_stage_file_v >/dev/null 2>&1 || source "$_ZB_STL_ROOT/scripts/lib/item-ids.sh"
+# shellcheck source=../../core/plugin-registry/manifest-calls.sh
+declare -F manifest_calls_v >/dev/null 2>&1 || source "$_ZB_STL_ROOT/core/plugin-registry/manifest-calls.sh"
 
 # Per-stage `timeout_s:` — how long the engine lets the WHOLE stage run before
 # it stops it (every model call, check and retry inside it). Not router.timeout_s,

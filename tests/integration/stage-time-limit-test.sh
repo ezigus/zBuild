@@ -33,6 +33,8 @@
 #             have been quick starts in the time they need
 # S10 [#2910] an end-of-run stage runs whatever time the run has left
 # S11 [#2910] a map member not started for want of time stops the run too
+# S12 [#2910] the limit is the same whatever else is loaded: the library alone
+#             gives a stage with model calls its grace
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -256,6 +258,11 @@ assert_contains "[S5] the stage is told its whole-stage limit" \
     "$(_stage_block_rules slow "$S" "$P/manifest.yaml")" "The whole stage has 600 seconds."
 assert_contains "[S5] ...the default too" \
     "$(_stage_block_rules quick "$S" "$P/manifest.yaml")" "The whole stage has 900 seconds."
+
+# ── S12 ──────────────────────────────────────────────────────────────────────
+_s12="$(ZBUILD_CALL_GRACE_S=300 ZBUILD_STAGES_ROOT="$_SR" ZBUILD_CURRENT_STAGE=withcalls _TPL_SOURCE_FILE="" \
+    bash -c 'set -u; source "$1/scripts/lib/stage-time-limit.sh"; stage_time_limit_v t withcalls; printf %s "$t"' _ "$REPO_ROOT" 2>/dev/null)"
+assert_eq "[S12] the library alone gives a stage with model calls the default limit and its grace" "1200" "$_s12"
 
 cleanup_test_env
 print_test_results
