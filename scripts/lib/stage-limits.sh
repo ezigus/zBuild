@@ -292,7 +292,7 @@ _runner_resolve_run_limit_s() {
     fi
     if [[ -n "$_tpl_v" ]]; then
         if [[ "$_tpl_v" =~ ^[0-9]+$ ]] && [[ "$_tpl_v" -gt 0 ]]; then
-            _RUNNER_MAX_RUN_S="$_tpl_v"
+            _RUNNER_MAX_RUN_S="$_tpl_v"; _runner_run_deadline
             return 0
         else
             printf 'run limit misconfigured: template max_run_s must be a positive integer (got: %s)\n' \
@@ -304,7 +304,7 @@ _runner_resolve_run_limit_s() {
     _env_v="${ZBUILD_MAX_RUN_S:-}"
     if [[ -n "$_env_v" ]]; then
         if [[ "$_env_v" =~ ^[0-9]+$ ]] && [[ "$_env_v" -gt 0 ]]; then
-            _RUNNER_MAX_RUN_S="$_env_v"
+            _RUNNER_MAX_RUN_S="$_env_v"; _runner_run_deadline
             return 0
         else
             printf 'run limit misconfigured: ZBUILD_MAX_RUN_S must be a positive integer (got: %s)\n' \
@@ -313,9 +313,12 @@ _runner_resolve_run_limit_s() {
         fi
     fi
     # Default.
-    _RUNNER_MAX_RUN_S=20700
+    _RUNNER_MAX_RUN_S=20700; _runner_run_deadline
     return 0
 }
+# The time the run's limit ends, for a try that could not finish before it
+# (stage_time_fits, ADR-021 §5).
+_runner_run_deadline() { export ZBUILD_RUN_DEADLINE=$(( EPOCHSECONDS + _RUNNER_MAX_RUN_S )); }
 
 # ─── zb_call_grace_s_v <var> — #2517 (ADR-021) ──────────────────────────────
 # How long a model call may run past its time limit to write its notes and give

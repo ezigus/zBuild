@@ -92,3 +92,47 @@ stage_time_limit_marker_path_v() {
     [[ "$_sd" == "$2" ]] && _sd="."
     _stlmv="$_sd/runtime/stage-time-limit.${3//[^A-Za-z0-9._-]/_}"
 }
+
+# stage_time_needed_v <var> <stage> <times> — the stage's limit: twice its
+# longest recent finished try (the <times> file), at least 600 s and at most
+# its timeout_s; its timeout_s when it has finished none (ADR-021 §5).
+stage_time_needed_v() {
+    local -n _stn="$1"; local _tpl _st _sec _max=-1
+    template_stage_time_limit_v _tpl "$2"; _stn="$_tpl"
+    [[ -f "$3" && ! -L "$3" ]] || return 0
+    while IFS=$'\t' read -r _st _sec || [[ -n "$_st" ]]; do
+        [[ "$_st" == "$2" && "$_sec" =~ ^[0-9]+$ ]] && (( _sec > _max )) && _max=$_sec
+    done < "$3"
+    (( _max >= 0 )) || return 0
+    _stn=$(( _max * 2 )); (( _stn >= 600 )) || _stn=600; (( _stn <= _tpl )) || _stn=$_tpl
+}
+
+# stage_time_record <stage> <seconds> <times> — notes a finished try: the
+# stage's last five are kept, every other stage's as they are.
+stage_time_record() {
+    [[ "$2" =~ ^[0-9]+$ && ! -L "$3" ]] || return 0
+    local _st _sec _keep="" ; local -a _own=()
+    if [[ -f "$3" ]]; then
+        while IFS=$'\t' read -r _st _sec || [[ -n "$_st" ]]; do
+            [[ -n "$_st" ]] || continue
+            if [[ "$_st" == "$1" ]]; then _own+=("$_sec"); else _keep+="$_st"$'\t'"$_sec"$'\n'; fi
+        done < "$3"
+    fi
+    _own+=("$2"); (( ${#_own[@]} <= 5 )) || _own=("${_own[@]: -5}")
+    for _sec in "${_own[@]}"; do _keep+="$1"$'\t'"$_sec"$'\n'; done
+    printf '%s' "$_keep" > "$3" 2>/dev/null || true
+}
+
+# stage_time_fits <seconds> — 0 when the run (ZBUILD_RUN_DEADLINE) has time
+# left for a try of that long. Otherwise the try is not started: it says why,
+# and the run stops as at its own limit (ADR-021 §5).
+stage_time_fits() {
+    local _left
+    [[ "${ZBUILD_RUN_DEADLINE:-}" =~ ^[0-9]+$ ]] || return 0
+    _left=$(( ZBUILD_RUN_DEADLINE - EPOCHSECONDS ))
+    (( _left >= $1 )) && return 0
+    warn "not enough time left to finish ${ZBUILD_CURRENT_STAGE:-the stage} (it may take ${1}s, the run has ${_left}s left): it is not started, and the run stops here"
+    emit_event "stage.not_started.no_time" "stage=${ZBUILD_CURRENT_STAGE:-}" "seconds=$1" "left=$_left" 2>/dev/null || true
+    declare -F _zbuild_arm_abort_sentinel >/dev/null 2>&1 && _zbuild_arm_abort_sentinel timed_out
+    return 1
+}

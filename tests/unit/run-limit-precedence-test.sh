@@ -63,6 +63,9 @@ if declare -F _runner_resolve_run_limit_s >/dev/null 2>&1; then
     ZBUILD_MAX_RUN_S=3600
     _runner_resolve_run_limit_s 2>/dev/null || true
     assert_eq "[#1944/SPEC-2] env ZBUILD_MAX_RUN_S=3600 used when no template value" "3600" "${_RUNNER_MAX_RUN_S:-}"
+    _dl="${ZBUILD_RUN_DEADLINE:-0}"; [[ "$_dl" =~ ^[0-9]+$ ]] || _dl=0
+    assert_eq "[#2910] the run's deadline is its limit from now, for a try that could not finish before it" "yes" \
+        "$( (( _dl >= EPOCHSECONDS + 3600 - 5 && _dl <= EPOCHSECONDS + 3600 )) && echo yes || echo "no: $_dl")"
     unset ZBUILD_MAX_RUN_S
 
     # Case 3: template value > env → template wins

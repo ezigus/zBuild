@@ -323,13 +323,12 @@ _plugin_hook_call_once() {
     # The engine bounds the WHOLE stage (the template's per-stage `timeout_s:`,
     # 15 minutes by default): it cannot trust a stage to stop itself. Only a
     # flow stage's run — one with a stage name and a job folder — is bounded.
-    local _tl_marker="" _tl_secs=""
+    local _tl_marker="" _tl_secs="" _tl_t0="$EPOCHSECONDS" _tl_times="${2%/*}/artifacts/stage-times"
     if [[ "$hook_name" == "run" && -n "${ZBUILD_CURRENT_STAGE:-}" && "${2:-}" == /* ]]; then
         # No 2>/dev/null here: this runs in the runner's own shell, and a
         # signal trap that fires inside a redirected call writes its output
         # (the abort banner) to the redirect. It prints nothing anyway.
-        template_stage_time_limit_v _tl_secs "$ZBUILD_CURRENT_STAGE" || true
-        [[ "$_tl_secs" =~ ^[1-9][0-9]*$ ]] || _tl_secs=900
+        stage_time_needed_v _tl_secs "$ZBUILD_CURRENT_STAGE" "$_tl_times" || true
         # #2517 (ADR-021): a call may finish in its grace past its own limit; the
         # stage's limit gains the same grace, or it would stop that call first.
         # A stage whose stage file lists no model calls makes none: no grace.
@@ -338,6 +337,7 @@ _plugin_hook_call_once() {
         zb_stage_file_v _tl_sf; manifest_calls_v _tl_calls "$_tl_sf"
         [[ -n "$_tl_calls" ]] || _tl_grace=0
         _tl_secs=$(( _tl_secs + _tl_grace ))
+        stage_time_fits "$_tl_secs" || { emit_event "plugin.$hook_name.error" "plugin=$plugin_id" "kind=$kind" "rc=1" "reason=no_time_left"; return 1; }
         # #2611: a map element's limit is its own (stage_time_limit_marker_path).
         zb_dirname_v _tl_marker "$2"
         _tl_marker+="/runtime/stage-time-limit.${ZBUILD_CURRENT_STAGE//[^A-Za-z0-9._-]/_}"
@@ -415,6 +415,7 @@ _plugin_hook_call_once() {
         kill -TERM "$_tl_wd" 2>/dev/null; wait "$_tl_wd" 2>/dev/null || true
         rm -f "$_tl_pidf" 2>/dev/null || true
         [[ -f "$_tl_marker" && $rc -eq 0 ]] && rc=1
+        [[ -f "$_tl_marker" || $rc -ne 0 ]] || stage_time_record "$ZBUILD_CURRENT_STAGE" $(( EPOCHSECONDS - _tl_t0 )) "$_tl_times"
     fi
 
     [[ "$hook_name" != run ]] || zb_records_guard "$plugin_dir" "${2:-}" "${1:-}" || rc=1   # audit C3: every try
