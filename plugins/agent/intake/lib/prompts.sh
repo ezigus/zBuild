@@ -32,8 +32,8 @@ EOF
 IFS= read -r -d '' _IREQ_JUDGED <<'EOF2' || true
 ### The rules each record is judged by
 A requirement is a thing the issue states the change must do or deliver, written in the issue as a checkbox, a numbered or bulleted item, or a sentence. Context, background, rationale, links and history are not requirements; nor is a note about how or when to do the work — the order to do it in, what not to run it alongside, when to start it: no change to the code can show it is met.
-The list holds every requirement the issue states, and every limit: something the issue says the change must not build, which no test can show was not built. A limit is removed only once the issue no longer states it.
-When the issue says not to do something, it is one of three: something the change must keep doing, which a test can show, is a requirement; a note that another issue covers something ("two runs at once is #2534") is not a requirement; something the change must not build is a limit.
+The list holds every requirement the issue states, and every limit: something the issue says the change must not build, which no test can show was not built. A limit is removed only once the issue no longer states it, and is never not-asked while the issue states it.
+When the issue says not to do something, it is one of three: something the change must keep doing, which a test can show, is a requirement; a note that another issue covers something ("two runs at once is #2534") is not a requirement; what the change must not build is a limit.
 Each listed requirement is copied from the issue as it is written, whole sentences, never a paraphrase or a part of a sentence. Read the issue literally, not charitably: a listed requirement narrower than the issue's words — fewer of its cases, a weaker condition, some of its files — misses the rest.
 EOF2
 

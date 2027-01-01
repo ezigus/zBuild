@@ -292,7 +292,7 @@ print_test_section "T7: issue-acceptance's reverse question"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
 source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
 _t7p="$(_flat "$(_ia_prompt "ISSUE-TEXT" "" "" "DIFF-TEXT" "pass" "")")"
-assert_contains "[T7] the reverse question gives the rule" "$_t7p" "Everything here must trace to a requirement of the issue."
+assert_contains "[T7] the reverse question gives the rule" "$_t7p" "Everything here must trace to one of the issue's requirements."
 _rev="${_t7p#*Then answer the reverse question}"; _rev="${_rev%%type: unasked*}"
 # A sentence that says what a test needs is asked for — not the rule's own,
 # which says it is asked for only when a requirement asks for it.

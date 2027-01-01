@@ -169,11 +169,8 @@ if [[ -n "${_tb6// }" ]]; then assert_pass "[TB6] build's prompt holds the rules
 else assert_fail "[TB6] build's prompt holds the rules its step judge judges an answer by" "no such section"; fi
 assert_eq "[TB6] ...word for word the judge's" "$(zb_test_judged_section "$TEST_TEMP_DIR/jp")" "$_tb6"
 assert_contains "[TB6] ...a wrong step not being not needed among them" "$_tb6" "a reason that the step is wrong does not hold"
-# The rules' own words: a line that does something else, what not needed means,
-# a reason that only says the tests pass, the step as it is now, a SPEC it breaks.
-_TB6_W=("does something else" "Not needed means only" "tests pass" "as it is now" "breaks one of those SPECs" "does not do what the step says")
 assert_eq "[TB6] neither prompt states one of those rules anywhere else" "|" \
-    "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/prompt" "${_TB6_W[@]}")|$(zb_test_judged_words_outside "$TEST_TEMP_DIR/jp" "${_TB6_W[@]}")"
+    "$(zb_test_judged_repeats "$TEST_TEMP_DIR/prompt")|$(zb_test_judged_repeats "$TEST_TEMP_DIR/jp")"
 
 cleanup_test_env
 print_test_results

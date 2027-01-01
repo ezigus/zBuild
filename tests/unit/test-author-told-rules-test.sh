@@ -100,9 +100,8 @@ assert_contains "[AR6] ...the check's trace rule among them" "$_js_w" "$_js_tr"
 # The rules' own words, one or more for each rule: an assertion that must fail,
 # the false case and boundaries, an empty set, what a test traces to, one
 # narrower than its SPEC, its sections, the sandbox its cleanup puts back.
-_JS_W=("must not pass" "something ran" "is false" "boundar" "finds nothing" trace narrower "# Given" sandbox)
-assert_eq "[AR6] the writer is told none of those rules anywhere else" "" "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/author-prompt" "${_JS_W[@]}")"
-assert_eq "[AR6] ...nor does its check judge by one it states anywhere else" "" "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/check-prompt-1" "${_JS_W[@]}")"
+assert_eq "[AR6] the writer is told none of those rules anywhere else" "" "$(zb_test_judged_repeats "$TEST_TEMP_DIR/author-prompt")"
+assert_eq "[AR6] ...nor does its check judge by one it states anywhere else" "" "$(zb_test_judged_repeats "$TEST_TEMP_DIR/check-prompt-1")"
 
 # ── AR1 ──────────────────────────────────────────────────────────────────────
 print_test_section "AR1: a [done] SPEC's test passes on the old code"

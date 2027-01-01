@@ -205,7 +205,7 @@ assert_contains "[SPEC-9] the prompt says what the tests must catch is a require
 assert_contains "[SPEC-9] the prompt asks whether the tests would catch a broken change" "$_p9" "if the change were broken and its tests would not catch it, it is unmet"
 assert_contains "[SPEC-9] the narrowed-SPEC rule is kept" "$_p9" "a SPEC that narrowed a"
 assert_contains "[SPEC-12] a failing test it cannot trace to the change is unmet, not investigated" \
-    "$_p9" "one a failing test bears on that cannot be traced to the change within a few reads"
+    "$_p9" "is unmet, and so is one a failing test bears on that cannot be traced to the change within a few reads"
 assert_contains "[SPEC-12] ...and it does not work out why the test fails" "$_p9" "Do not work out why a test fails"
 
 print_test_section "SPEC-10: one finding per record, whole"

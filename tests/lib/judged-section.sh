@@ -21,14 +21,27 @@ zb_test_judged_section() {
     tr -s '[:space:]' ' ' <<< "$out"
 }
 
-# zb_test_judged_words_outside <prompt file> <word>... — the words the prompt
-# holds outside that section, space separated: a rule the check judges by is
-# said only in the section, in either call's prompt.
-zb_test_judged_words_outside() {
-    local f="$1" out w hit=""; shift
-    out="$(zb_test_outside_judged "$f")"
-    for w in "$@"; do [[ "$out" == *"$w"* ]] && hit+="${hit:+ }$w"; done
-    printf '%s' "$hit"
+# zb_test_judged_repeats <prompt file> — each run of five words of that section
+# the prompt holds outside it, one a line: a rule the check judges by is said
+# only in the section, in either call's prompt. Words are compared lowercased,
+# without punctuation; a rewording sharing no five-word run is not seen.
+zb_test_judged_repeats() {
+    local sec out i run hits="" w=()
+    sec="$(_zb_test_words "$(zb_test_judged_section "$1")")"
+    out=" $(_zb_test_words "$(zb_test_outside_judged "$1")") "
+    read -r -a w <<< "$sec"
+    for (( i = 0; i + 5 <= ${#w[@]}; i++ )); do
+        run="${w[*]:i:5}"
+        [[ "$out" == *" $run "* && $'\n'"$hits" != *$'\n'"$run"$'\n'* ]] && hits+="$run"$'\n'
+    done
+    printf '%s' "$hits"
+}
+
+# _zb_test_words <text> — its words lowercased, without punctuation, one space apart.
+_zb_test_words() {
+    local t="${1,,}"
+    t="${t//[^a-z0-9\']/ }"
+    tr -s ' ' <<< "$t"
 }
 
 # zb_test_outside_judged <prompt file> — the prompt without that section.

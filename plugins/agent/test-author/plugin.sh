@@ -175,14 +175,16 @@ test_author_run() {
     # (ADR-067 §2): this text names none and copies none; Records draws and
     # marks each SPEC it writes a test for, with its tag, words and parts.
     local sid n=0 n_done=0 _ta_blk _ta_need="" _ta_code=""
-    _ta_blk="$design"; zb_design_load "$design" || true   # #2467: read once
+    # #2467: the block read once; each SPEC's status from it.
+    _ta_blk="$design"; zb_design_load "$design" || true
     while IFS= read -r sid; do
         [[ -n "$sid" ]] || continue
         local _st=""
         _acceptance_spec_line "$_ta_blk" "$sid" && _st="$_ACC_SPEC_STATUS"
         # #2525 (ADR-069 §4): a doc has no test; issue-acceptance reads it.
         [[ "$_st" == "doc" ]] && continue
-        # #2517 (ADR-069): a done requirement's test proves the old behaviour holds.
+        # #2517 (ADR-069): a done requirement gets a test too — it proves the
+        # finished change still does what the old code did.
         [[ "$_st" == "done" ]] && n_done=$(( n_done + 1 ))
         _ta_need+="$sid "
         [[ -z "$_st" || "$_st" == code ]] && _ta_code+="$sid "
@@ -255,7 +257,7 @@ A [code] requirement may be one the code from before this change already does �
 
 A test that needs data another part of the code writes — a file, a record, a field, a message — makes it with that code, never by hand: hand-made data holds whatever its author assumed. Find how the existing tests and test helpers already make it, and do the same. A test never reads the real checkout, and never runs a lint over it: it runs a lint only on fixtures of its own; npm run lint runs each lint over the tree. No file you add or change in the test folders holds a secret-like value or is an environment file: a test makes a fake secret at run time from pieces, or its line carries the comment secret-scan:allow; a test makes the file it needs at run time, in its own temporary folder.
 
-What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC and no step asks for this change, and what nothing asks for is taken out. Your own check judges each test by these rules:
+A finding that asks for a test of a change no SPEC and no step asks for is answered not-mine with fix: change — no SPEC and no step asks for this change. Your own check judges each test by these rules:
 ${_ta_judged}
 
 Tag each assertion that tests a SPEC in its label. Each tag names one SPEC by its id, in the form ${_spec_tag1}, and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier plan — remove the tag and keep the assertion.

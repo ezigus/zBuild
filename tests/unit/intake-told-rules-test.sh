@@ -102,9 +102,8 @@ assert_eq "[TR6] the writing call is given the rules its check judges the list b
 assert_eq "[TR6] ...word for word the check's" "$(zb_test_judged_section "$TEST_TEMP_DIR/c6")" "$_s6w"
 _t6=""; zb_trace_list_rule_v _t6 "a sentence of the issue" "the issue's text"
 assert_contains "[TR6] ...the check's trace rule among them" "$_s6w" "$_t6"
-_TR6_W=("are not requirements" "how or when" "another issue covers" "which a test can show" "which no test can show" "never a paraphrase" "literally" "narrower" "states it")
-assert_eq "[TR6] the writing call is told none of those rules anywhere else" "" "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/w6" "${_TR6_W[@]}")"
-assert_eq "[TR6] ...nor does its check judge by one it states anywhere else" "" "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/c6" "${_TR6_W[@]}")"
+assert_eq "[TR6] the writing call is told none of those rules anywhere else" "" "$(zb_test_judged_repeats "$TEST_TEMP_DIR/w6")"
+assert_eq "[TR6] ...nor does its check judge by one it states anywhere else" "" "$(zb_test_judged_repeats "$TEST_TEMP_DIR/c6")"
 
 # ── TR2: the writing call ────────────────────────────────────────────────────
 print_test_section "TR2: the writing call's rules"

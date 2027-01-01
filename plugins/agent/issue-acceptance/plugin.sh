@@ -70,10 +70,10 @@ _ia_issue_is_placeholder() {
 # record form, and what it judges against. The records are drawn in Records
 # alone (ADR-067 §2): this text names none.
 _ia_prompt() {
-    local _rf="" _trace="" _ans=""; zb_record_form_v _rf
+    local _rf="" _ij="" _ans=""; zb_record_form_v _rf
     zb_record_answer_form_v _ans finding
     local _fk="" _fl="" _fd=""; zb_run_fix_kinds_v _fk _fl _fd
-    zb_trace_rule_v _trace "a requirement of the issue" "the issue's text"
+    _ia_rules_v _ij
     local P="${_IA_PREFIX:-IA}" _none=""
     [[ -n "${_IA_NONE:-}" ]] && _none="There are no requirement records: judge
 THE CHANGE against the issue's own words, its text under Records. If it does not do what the issue asks,
@@ -92,7 +92,7 @@ for a requirement or limit, does THE CHANGE meet it, in full? A change record
 holds when it is the change you judged.
 Answer only with records, one block each, a blank line after each. Your check
 judges each finding of yours by these rules:
-${_IA_JUDGED}
+${_ij}
 Each SPEC of the plan under Records has a tag, which says what was checked:
 - tag code: its test failed on the old code and passes now
 - tag no-code: nothing checked it mechanically; judge it yourself
@@ -116,14 +116,12 @@ fix names the kind that must change, by what a record of each holds:
 ${_fd}
 
 Then answer the reverse question: each part of the change that no requirement
-asks for — not the issue's text, not a requirement record, not the plan's SPECs. $_trace
+asks for — not the issue's text, not a requirement record, not the plan's SPECs.
 Each is a finding of yours, quoting the code that does it; it is taken out of
 the change:
 ${P}CODE: open — <what the change does, and why no requirement asks for it> — ACCEPTED IF: the change without it
 type: unasked
 ${_qn}
-When words of the issue could be read as asking for it, it is not one of these:
-ask about them instead.
 
 Words of the issue that could be read two ways are a question, quoting them;
 judge the requirement by the reading you assumed, and say which in the finding:
@@ -134,9 +132,8 @@ A question is never a verdict: the requirement is still judged.
 A finding raised about one of your records is answered by its id:
 ${_ans}
 
-${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}
-A requirement that rests on an outside assumption: say which assumption in the
-finding. To see whether one about GitHub
+For an assumption a change does not handle, say which in the finding. To see
+whether one about GitHub
 holds — that a label, a branch or a setting exists — check it, read-only, with
 zbuild-gh-get <endpoint> [jq-filter] rather than guess it.
 
@@ -166,8 +163,8 @@ it. For one already done, open the file its evidence names and check the claim
 against the code. For one you cannot tell is met, say in the finding what you
 cannot tell, and in its ACCEPTED IF what would settle it.
 
-For a failing test you cannot trace to the change within a few reads, the
-finding names the test and that you could not tell whether the change broke it.
+For a failing test you could not trace to the change, the finding names the
+test and that you could not tell whether the change broke it.
 Do not work out why a test fails: your answer is lost if your time runs out first.
 
 THE CHANGE:

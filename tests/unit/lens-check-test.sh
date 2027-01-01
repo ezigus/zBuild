@@ -246,7 +246,7 @@ _k20="$(zb_test_judged_section "$TEST_TEMP_DIR/prompt-lens")"
 assert_eq "[K20] the lens is given the rules its check judges a finding by" "yes" "$([[ -n "${_k20// }" ]] && echo yes || echo no)"
 assert_eq "[K20] ...word for word the check's" "$(zb_test_judged_section "$TEST_TEMP_DIR/prompt-check")" "$_k20"
 assert_eq "[K20] neither prompt states one of those rules anywhere else" "|" \
-    "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/prompt-lens" worded "cannot on a real run")|$(zb_test_judged_words_outside "$TEST_TEMP_DIR/prompt-check" worded "cannot on a real run")"
+    "$(zb_test_judged_repeats "$TEST_TEMP_DIR/prompt-lens")|$(zb_test_judged_repeats "$TEST_TEMP_DIR/prompt-check")"
 
 # ── K8 ───────────────────────────────────────────────────────────────────────
 print_test_section "K8: the lens's wording"

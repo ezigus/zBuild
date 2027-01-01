@@ -153,8 +153,8 @@ assert_contains "[A2] every test and assertion traces to a SPEC or a step's chan
 # change — the change no SPEC asks for, taken out (audit B: a
 # not-mine re-points by kind, never names a stage; ADR-069 §3).
 _nw="$(jq -r '.answers[] | select(test("not"))' "$REPO_ROOT/config/records/finding.json")"
-assert_contains "[A2] ...a test for a change no SPEC asks for is not yours: not mine, by kind" "$_ap" \
-    "What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer $_nw with fix: change"
+assert_contains "[A2] ...a test for a change no SPEC and no step asks for is not yours: not mine, by kind" "$_ap" \
+    "A finding that asks for a test of a change no SPEC and no step asks for is answered $_nw with fix: change"
 
 print_test_section "A3: the check refuses an untagged assertion nothing asks for"
 EXTRA='assert_contains "lists the design plugin" "$(cat config/shape-change-paths.txt)" "plugins/agent/design/plugin.sh"'
