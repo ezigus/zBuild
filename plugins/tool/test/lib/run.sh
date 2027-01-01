@@ -82,7 +82,7 @@ _test_run_inner() {
     # rm -rf the staging dir — that is test_cleanup(purge)'s responsibility.
     # shellcheck disable=SC2064
     # #2591: and the starting-code copy an already-failing check makes.
-    trap "_test_kill_staging_pg '$_pid_file' '$_pgid_file'; rm -rf '$tmp-base' '$tmp.lines' '$tmp.lines.rc'; trap - RETURN" RETURN
+    trap "_test_kill_staging_pg '$_pid_file' '$_pgid_file'; rm -rf '$tmp-base'; trap - RETURN" RETURN
     local verdict="error"
     local exit_code=2
     local diff_applied=false
@@ -147,7 +147,10 @@ _test_run_inner() {
     # verdict is the result lines', never the run's exit code or output.
     local run_mode="full" actual_test_cmd="" test_rc=0 raw_output="" _targeted_json=""
     local passed=0 failed=0 _test_summary="" reason="" _findings_json="[]" _rel_paths=""
-    local _lines="$tmp.lines" _target_files="" _zbt_tl_before=0
+    # The suite's result lines stay in the run's folder after this try: the
+    # acceptance check reads the new code's results from them (ADR-069 §6).
+    local _lines="$_runtime_dir/suite-lines" _target_files="" _zbt_tl_before=0
+    : > "$_lines"; ZB_SUITE_LINES=""; ZB_SUITE_TREE=""
     local -a _tfs=()
     _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""; _test_lines_checks_v ZB_SUITE_CHECK_FILES /dev/null   # none yet (#2888)
     _TEST_PASSED=(); _TEST_AG_DONE=""
@@ -295,6 +298,10 @@ _test_run_inner() {
     local _tree_sha=""
     if [[ "$run_mode" == "full" || "$run_mode" == "targeted+full" ]]; then
         _tree_sha="$(git -C "$repo_root" rev-parse 'HEAD^{tree}' 2>/dev/null || echo)"
+    fi
+    # shellcheck disable=SC2034  # read by the acceptance check (scripts/lib/acceptance-run.sh)
+    if [[ -n "$_tree_sha" && -n "$_TS_CMD" && -z "$_TS_BUILD$_TS_BROKEN" && -s "$_lines" ]]; then
+        ZB_SUITE_LINES="$_lines"; ZB_SUITE_TREE="$_tree_sha"
     fi
 
     # ── ADR-069 / #1133: opt-in shared framework result ───────────────────────

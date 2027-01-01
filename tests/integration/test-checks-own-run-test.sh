@@ -27,6 +27,9 @@
 #             no test carries the label of fails test with no suite run and
 #             none of the check's runs of the tests; with every label there,
 #             the suite runs
+# R11 [change] the check reads the new code's results from the suite: with
+#             the suite run on the same commit, the check runs no test in the
+#             repository itself, only on the code from before the change
 # R5 [change] shape-floor, acceptance-gate and assertion-integrity are no
 #             longer stages; test declares the checks' outputs
 set -uo pipefail
@@ -52,7 +55,7 @@ _run() {
     # The repository's test commands (ADR-078 §1): the result lines R_LINES,
     # by default one passed test.
     # Each command leaves a mark beside the repository, so a case can tell which ran.
-    printf 'test:\n  build: ""\n  run: "touch %s/suite-ran"\n  run_some: "touch %s/some-ran"\n  results: cat .res\n' "$d" "$d" > "$R/.zbuild/config.yaml"
+    printf 'test:\n  build: ""\n  run: "touch %s/suite-ran"\n  run_some: "pwd -P >> %s/some-dirs; touch %s/some-ran"\n  results: cat .res\n' "$d" "$d" "$d" > "$R/.zbuild/config.yaml"
     printf '%s\n' "${R_LINES:-$'passed\ttests/a-test.sh\tx'}" > "$R/.res"
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && git add -A && git commit -q -m seed \
@@ -118,6 +121,19 @@ assert_eq "[R10] an untagged requirement fails test" "fail" "$OUTCOME"
 assert_contains "[R10] ...naming it" "$FINDINGS" "DSAPPB-1: untagged spec"
 assert_file_not_exists "[R10] ...with no suite run" "$TEST_TEMP_DIR/quick/suite-ran"
 assert_file_not_exists "[R10] ...nor any of the check's runs of the tests" "$TEST_TEMP_DIR/quick/some-ran"
+
+# ── R11 ──────────────────────────────────────────────────────────────────────
+A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
+R_LINES=$'passed\ttests/a-test.sh\t[#1/DSAPPH-1] hi'
+_run reuse "$APP_DESIGN" ""
+unset A_TEST_BODY R_LINES
+_R11_REPO="$(cd "$R" && pwd -P)"
+assert_file_exists "[R11] (setup) the check ran the tests on the code from before the change" "$TEST_TEMP_DIR/reuse/some-dirs"
+if grep -qxF -- "$_R11_REPO" "$TEST_TEMP_DIR/reuse/some-dirs" 2>/dev/null; then
+    assert_fail "[R11] the check runs no test in the repository itself: the suite's results are read" "$(cat "$TEST_TEMP_DIR/reuse/some-dirs")"
+else
+    assert_pass "[R11] the check runs no test in the repository itself: the suite's results are read"
+fi
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 _run r4 "$APP_DESIGN" ""
