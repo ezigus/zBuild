@@ -93,6 +93,31 @@ _hydrate_put_back() {
     _artifact_persist_put_back "$1" "$2"
 }
 
+# ─── _hydrate_code_moved <staging> ───────────────────────────────────────────
+# rc 0 when the outputs the save put in <staging> were not taken at the commit
+# the branch is at now, with _HYDRATE_CODE_MOVED saying why: saved work is put
+# back only when both commits are known and the same (ADR-021 §7). Newer
+# commits, a rebase, an amend, a commit that never reached this branch, or a
+# save that records no commit all start fresh. No process.
+_hydrate_code_moved() {
+    local _saved="" _now=""; local -a _any
+    _HYDRATE_CODE_MOVED=""
+    _any=("$1"/artifacts/*); [[ -e "${_any[0]}" ]] || return 1
+    _artifact_persist_code_commit_v _now
+    [[ -f "$1/code-commit" && ! -L "$1/code-commit" ]] && IFS= read -r _saved < "$1/code-commit"
+    [[ "$_saved" =~ ^[0-9a-f]{40,64}$ ]] || _saved=""
+    [[ -n "$_now" && "$_now" == "$_saved" ]] && return 1
+    if [[ -z "$_saved" ]]; then
+        _HYDRATE_CODE_MOVED="the saved work records no commit, so the code it was taken at is unknown"
+    elif [[ -z "$_now" ]]; then
+        _HYDRATE_CODE_MOVED="the branch's commit cannot be read, so the saved work (taken at ${_saved:0:12}) cannot be matched to it"
+    else
+        _HYDRATE_CODE_MOVED="the saved work was taken at other code (saved at ${_saved:0:12}, the branch is at ${_now:0:12})"
+    fi
+    _HYDRATE_CODE_MOVED+=": earlier work not put back"
+    return 0
+}
+
 # ─── hydrate_run <stage_id> <state_file> ─────────────────────────────────────
 hydrate_run() {
     local _stage_id="${1:-hydrate}"
@@ -153,6 +178,7 @@ hydrate_run() {
     rm -rf "$_staging" 2>/dev/null || true
     # #2366: pass, or fail when prior work exists but could not be put back.
     local _verdict="pass" _reason="" _status="empty" _count=0 _source=""
+    _HYDRATE_CODE_MOVED=""
 
     if _artifact_persist_restore "$_issue" "$_staging"; then
         _status="${_ARTIFACT_PERSIST_LAST_STATUS:-unknown}"
@@ -180,6 +206,13 @@ hydrate_run() {
     # file is this run's own, and newer.
     # #2611 (ADR-021 §7): an earlier run's hand-offs and old per-item logs are
     # that run's alone — dropped before anything is counted or put back.
+    # ADR-021 §7: saved work taken at other code is not put back: a plan, a
+    # test's fingerprints or a stage's answers there may describe code that is
+    # not the branch's.
+    if [[ "$_status" != "failed" ]] && _hydrate_code_moved "$_staging"; then
+        _status="code_moved"; _reason="$_HYDRATE_CODE_MOVED"
+        rm -rf "${_staging:?}/artifacts" 2>/dev/null || true
+    fi
     [[ "$_status" != "failed" ]] && _artifact_persist_drop_run_only "$_staging/artifacts"
     # A records file its maker could no longer write to is started over (audit D-2).
     [[ "$_status" != "failed" ]] && _artifact_persist_drop_outdated_records "$_staging/artifacts"
@@ -213,7 +246,8 @@ hydrate_run() {
     _hydrate_issue_or_stop "$_artifacts_dir" "$_issue" || return 1
     _hydrate_write_result "$_artifacts_dir" "$_verdict" "$_reason" "$_status" "$_count" "$_source"
     emit_event "hydrate.complete" "stage=$_stage_id" "issue=$_issue" \
-        "restored=$_count" "status=$_status" "source=${_source:-none}" 2>/dev/null || true
+        "restored=$_count" "status=$_status" "source=${_source:-none}" \
+        ${_HYDRATE_CODE_MOVED:+"reason=code_moved"} 2>/dev/null || true
     # 0 unless the issue stopped the run (above). Prior work is an
     # optimisation: a run that cannot find any still has everything it needs.
     return 0

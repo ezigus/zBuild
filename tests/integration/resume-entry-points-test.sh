@@ -66,7 +66,7 @@ _setup_path_state() {
     # Snapshot onto the state branch.
     local _snap_rc=0
     ( export ZBUILD_STATE_DIR="$P_STATE_DIR"
-      cd "$P_WORK_REPO" && _artifact_persist_snapshot "$P_STATE_DIR" "$issue_id" ) \
+      cd "$P_WORK_REPO" && ZBUILD_RUN_ID="$run_id" _artifact_persist_snapshot "$P_STATE_DIR" "$issue_id" ) \
         >"$TEST_TEMP_DIR/${label}-snap.log" 2>&1 || _snap_rc=$?
     if [[ "$_snap_rc" -ne 0 ]]; then
         assert_fail "setup-${label}: snapshot to state branch failed" \

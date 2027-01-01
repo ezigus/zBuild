@@ -8,6 +8,8 @@
 # CS2 [baseline] an untracked file there since the run started does not stop it
 # CS3 [control] committed test folders: build calls its model
 # CS5 [commit] build's commit that fails ends it broken, with git's error
+# CS7 [latest] a saved copy of a test file older than the committed one is
+#     never laid over it: the committed file is the one build leaves
 # CS6 [rename] a file build renames is committed whole: the old path removed,
 #     the new one added, nothing left uncommitted
 set -uo pipefail
@@ -99,6 +101,20 @@ _run clean _clean
 assert_eq "[CS3] control: build calls its model" "1" "$(_calls)"
 if [[ "$(_out .reason)" == *"not committed at the start"* ]]; then assert_fail "[CS3] ...and is not stopped" "$(_out .reason)"
 else assert_pass "[CS3] ...and is not stopped"; fi
+
+# ── CS7 ──────────────────────────────────────────────────────────────────────
+print_test_section "CS7: a saved copy of a test file older than the committed one"
+_oldcopy() {
+    : > "$ZB_T/mode"
+    mkdir -p "$AD/authored-testfiles/tests"
+    printf '#!/usr/bin/env bash\n# an older version\n' > "$AD/authored-testfiles/tests/name-test.sh"
+}
+_run oldcopy _oldcopy
+assert_eq "[CS7] setup: build calls its model" "1" "$(_calls)"
+assert_eq "[CS7] the committed test file is the one build leaves" "# a test" "$(sed -n 2p "$R/tests/name-test.sh")"
+assert_eq "[CS7] ...with nothing in the test folders changed" "" "$(git -C "$R" status --porcelain -- tests 2>/dev/null)"
+if grep -rqs 'tests/name-test.sh' "$AD/build-output.json"; then assert_fail "[CS7] ...and build is not told it changed that file" "$(_out .reason)"
+else assert_pass "[CS7] ...and build is not told it changed that file"; fi
 
 # ── CS5 ──────────────────────────────────────────────────────────────────────
 print_test_section "CS5: build's commit that fails"

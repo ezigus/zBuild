@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/test-author/lib/record.sh — test-author records the assertions it
-# wrote: a digest of each testfile and a copy of its bytes (#2022, #2163), so a
-# later edit can be undone. (#2372: the check that compared them was the
+# wrote: a digest of each testfile (#2022). (#2372: the check that compared them was the
 # assertion-integrity stage; test now compares the testfiles' content against the
 # fingerprints test-author's own result carries, data.testfiles.)
 #
@@ -13,7 +12,6 @@ _ZBUILD_TA_RECORD_LOADED=1
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../../../.." && pwd)/scripts/lib/earlier-output.sh"
 
 _AI_DIGESTS="assertion-digests.txt"
-_AI_COPIES="authored-testfiles"
 
 _ai_digest_of() {
     [[ -f "$1" ]] || { printf 'ABSENT'; return 0; }
@@ -32,17 +30,9 @@ assertion_integrity_record() {
     [[ -n "$design" && -f "$design" ]] || return 0
     declare -f acceptance_list_testfiles >/dev/null 2>&1 || return 0
     local tf out=""
-    # #2163: keep the authored BYTES too, under authored-testfiles/<path>, so a
-    # modified file can be restored (by the stage that owns repo writes) instead
-    # of only being reported. A digest can prove a change; only a copy can undo it.
-    rm -rf "${art:?}/${_AI_COPIES:?}" 2>/dev/null || true
     while IFS= read -r tf; do
         [[ -n "$tf" ]] || continue
         out="${out}$(_ai_digest_of "$repo/$tf")  $tf"$'\n'
-        if [[ -f "$repo/$tf" ]]; then
-            mkdir -p "$art/$_AI_COPIES/$(dirname "$tf")" 2>/dev/null || true
-            cp -p "$repo/$tf" "$art/$_AI_COPIES/$tf" 2>/dev/null || true
-        fi
     done < <(acceptance_list_testfiles "$design" "$repo" 2>/dev/null || true)
     [[ -n "$out" ]] || return 0
     # #2180: record WHICH stage authored these files. The engine resolves the
