@@ -1,5 +1,5 @@
-order (unit): 0 from cache, 622 from seed, 84 new
-unit: 706/706 passed (7 skipped)
+order (unit): 0 from cache, 622 from seed, 86 new
+unit: 708/708 passed (7 skipped)
 order (integration): 0 from cache, 247 from seed, 36 new
 integration: 287/287 passed
 order (e2e): 0 from cache, 10 from seed, 0 new
@@ -8,4 +8,4 @@ golden: 1/1 passed
 mutation: 20/20 passed
 lint: 1/1 passed
 
-total: 1025/1025 passed (7 skipped)
+total: 1027/1027 passed (7 skipped)

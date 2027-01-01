@@ -1,146 +1,6 @@
-[… 103098 of 168567 bytes truncated — the tail is kept, it is where a run says why]
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 28 in url: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 29 in url: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 30 in url: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 31 in url: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 0 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 9 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 10 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 28 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 29 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 30 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 31 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 0 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 9 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 10 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 28 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 29 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 30 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGREP-1] Grep /etc, character 31 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 0 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 9 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 10 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 28 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 29 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 30 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 31 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 0 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 9 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 10 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 28 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 29 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 30 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 31 in glob: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGLOB-1] Glob in /etc, character 0 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGLOB-1] Glob in /etc, character 9 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGLOB-1] Glob in /etc, character 10 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGLOB-1] Glob in /etc, character 28 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGLOB-1] Glob in /etc, character 29 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGLOB-1] Glob in /etc, character 30 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGLOB-1] Glob in /etc, character 31 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 0 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 9 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 10 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 28 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 29 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 30 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 31 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 0 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 9 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 10 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 28 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 29 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 30 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 31 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 1 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 2 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 3 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 4 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 5 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 6 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 7 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 8 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 11 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 12 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 13 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 14 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 15 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 16 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 17 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 18 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 19 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 20 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 21 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 22 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 23 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 24 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 25 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 26 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 27 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 127 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 1 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 2 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 3 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 4 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 5 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 6 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 7 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 8 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 11 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 12 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 13 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 14 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 15 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 16 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 17 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 18 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 19 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 20 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 21 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 22 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 23 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 24 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 25 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 26 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 27 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRDD-1] Grep ../elsewhere, character 127 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 1 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 2 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 3 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 4 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 5 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 6 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 7 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 8 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 11 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 12 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 13 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 14 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 15 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 16 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 17 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 18 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 19 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 20 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 21 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 22 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 23 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 24 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 25 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 26 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 27 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSGBDD-1] Glob in ../elsewhere, character 127 in pattern: refused
-  [38;2;248;113;113m✗[0m [#2660/DSEVRY-1] a single call's hook refuses /etc/hosts
-  [38;2;248;113;113m✗[0m [#2660/DSEVRY-1] a loop call's hook refuses /etc/hosts
-  [38;2;248;113;113m✗[0m [#2660/DSSCGR-1] Grep a sibling of the scratch
-  [38;2;248;113;113m✗[0m [#2660/DSSCGL-1] Glob in a sibling of the scratch
-  [38;2;248;113;113m✗[0m [#2660/DSNTGR-1] Grep another stage's notes
-  [38;2;248;113;113m✗[0m [#2660/DSNTGR-1] Grep the notes folder
-  [38;2;248;113;113m✗[0m [#2660/DSCOPY-1] with no copy, a read there is refused
-  [38;2;248;113;113m✗[0m [#2660/DSGRCP-1] with no copy, a search there is refused
-  [38;2;248;113;113m✗[0m [#2660/DSGLCP-1] with no copy, a listing there is refused
-  [38;2;248;113;113m✗[0m [#2660/DSCLOS-1] the read is refused
-  [38;2;248;113;113m✗[0m [#2660/DSCLOS-1] ...saying the secret check is missing
+[… 139850 of 205363 bytes truncated — the tail is kept, it is where a run says why]
+  [38;2;248;113;113m✗[0m [#2660/DSDOTS-1] outside from the call's folder, inside from the hook's: refused
+  [38;2;248;113;113m✗[0m [#2660/DSCOPY-1] before the copy exists, its file is not a place
 
 unit: FAIL tests/unit/read-redact-test.sh
 
@@ -153,36 +13,36 @@ the CI value is <secret> here
 before key
 <secret>
 after key
-last line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}, got: {"file":{"content":"first line
+last line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}, got: {"file":{"content":"first line
 the CI value is <secret> here
 before key
 <secret>
 after key
-last line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}[0m
+last line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}[0m
   [38;2;248;113;113m✗[0m [#2660/DSMASK-1] the value is gone: ghp_aaaa
     [2m{"file":{"content":"first line
 the CI value is <secret> here
 before key
 <secret>
 after key
-last line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}[0m
+last line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}[0m
   [38;2;248;113;113m✗[0m [#2660/DSMASK-1] the value is gone: MIIEowIB
     [2m{"file":{"content":"first line
 the CI value is <secret> here
 before key
 <secret>
 after key
-last line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}[0m
+last line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}[0m
   [38;2;248;113;113m✗[0m [#2660/DSMASK-1] the value is gone: c2Vjb25k
     [2m{"file":{"content":"first line
 the CI value is <secret> here
 before key
 <secret>
 after key
-last line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}[0m
+last line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}[0m
   [38;2;248;113;113m✗[0m [#2660/DSMASK-1] a key with no END line is masked to the end
     [2mexpected: {"file":{"content":"head
-<secret>","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}, got: {"file":{"content":"head
+<secret>","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}, got: {"file":{"content":"head
 <secret>passed	scripts/run-tests.sh	run
 failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts: refused	expected: deny, got: allow
 failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read /etc/hosts: told it is outside	output missing: outside
@@ -488,22 +348,22 @@ failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in ../elsewhere, char
 failed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-1] a single call's hook refuses /etc/hosts	expected: deny, got: allow
 passed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-1] the loop call asked to read
 failed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-1] a loop call's hook refuses /etc/hosts	expected: deny, got: allow
-passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-fence.bUhVdx/repo/scripts/a.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/scripts/a.sh
 passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read scripts/a.sh
-passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-fence.bUhVdx/repo/scripts/../scripts/a.sh
-passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-fence.bUhVdx/repo/in-link
-passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-fence.bUhVdx/repo/no-such-file
-passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-fence.bUhVdx/repo
-passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-fence.bUhVdx/repo/scripts
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/scripts/../scripts/a.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/in-link
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/no-such-file
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/scripts
 passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep scripts
 passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-1] Grep with no folder: the working folder
 passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-1] Glob in a repository folder
 passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-1] Glob pattern **/*.sh
-passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-fence.bUhVdx/repo/scripts/*.sh
-passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-fence.bUhVdx/scratch
-passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-fence.bUhVdx/scratch
-passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-fence.bUhVdx/scratch/sub
-passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-fence.bUhVdx/scratch/sub
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/scripts/*.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/scratch/sub
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/scratch/sub
 passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob pattern naming the scratch
 failed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-1] Grep a sibling of the scratch	expected: deny, got: allow
 failed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-1] Glob in a sibling of the scratch	expected: deny, got: allow
@@ -540,9 +400,81 @@ passed	tests/unit/read-fence-test.sh	[#2660/DSWEBS-1] the search is refused
 passed	tests/unit/read-fence-test.sh	[#2660/DSWEBF-1] the fetch is refused
 passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] design's prompt names the copy
 passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] design's writing call reads the copy
-failed	tests/unit/read-fence-test.sh	tests/unit/read-fence-test.sh	exited 56:   ✗ [#2660/DSNTGR-1] Grep the notes folder ⏎   ✗ [#2660/DSCOPY-1] with no copy, a read there is refused ⏎   ✗ [#2660/DSGRCP-1] with no copy, a search there is refused ⏎   ✗ [#2660/DSGLCP-1] with no copy, a listing there is refused ⏎   ✗ [#2660/DSCLOS-1] the read is refused ⏎   ✗ [#2660/DSCLOS-1] ...saying the secret check is missing
-failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] each value is <secret>; the rest and the shape are unchanged	expected: {"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}, got: {"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
-failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: ghp_aaaa	{"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
-failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: MIIEowIB	{"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
-failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: c2Vjb25k	{"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
-failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] a key with no END line is masked to the end	expected: {"file":{"content":"head\n<secret>","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.wSLb56/tmp/read-redact.mX1DdF/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}, got: {"file":{"content":"head\n<secret>
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/out-dir/../x: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/elsewhere/into/../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-fence.TKL9Jl/repo/deep/../../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSTILD-1] Read ~root/.bashrc	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read a path led by a blank: ' /etc/hosts'	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read a path led by a blank: ' /etc/hosts' (2)	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-1] Read a path led by a blank: ' ~/.config/gh/hosts.yml'	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSLINK-1] Read a link loop	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-1] outside from the call's folder, inside from the hook's: refused	expected: deny, got: allow
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-1] inside from the call's folder, outside from the hook's: allowed
+failed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] before the copy exists, its file is not a place	expected: deny, got: allow
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-1] a later call reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRCP-1] a later call searches the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLCP-1] a later call lists the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-1] no starting commit is known
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-1] the file named lies in the stage scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-1] that file holds the round's patch
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-1] the call may Read it
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-2] the starting commit is known
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-2] the file named lies in the stage scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-2] that file holds the round's patch
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-2] the call may Read it
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCF-1] the description says the patch could not be copied
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCF-1] it names no patch file to open
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCF-1] it lists the changed files
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCF-1] it holds none of the patch's changed lines
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCF-1] the run prints that the patch could not be copied
+failed	tests/unit/read-fence-test.sh	tests/unit/read-fence-test.sh	exited 111:   ✗ [#2660/DSABSL-1] Read a path led by a blank: ' /etc/hosts' ⏎   ✗ [#2660/DSABSL-1] Read a path led by a blank: ' /etc/hosts' ⏎   ✗ [#2660/DSABSL-1] Read a path led by a blank: ' ~/.config/gh/hosts.yml' ⏎   ✗ [#2660/DSLINK-1] Read a link loop ⏎   ✗ [#2660/DSDOTS-1] outside from the call's folder, inside from the hook's: refused ⏎   ✗ [#2660/DSCOPY-1] before the copy exists, its file is not a place
+failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] each value is <secret>; the rest and the shape are unchanged	expected: {"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}, got: {"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
+failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: ghp_aaaa	{"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
+failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: MIIEowIB	{"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
+failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] the value is gone: c2Vjb25k	{"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
+failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-1] a key with no END line is masked to the end	expected: {"file":{"content":"head\n<secret>","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.CK5ap0/tmp/read-redact.9YbBSo/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}, got: {"file":{"content":"head\n<secret>
