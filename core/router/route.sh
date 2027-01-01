@@ -352,24 +352,7 @@ _route_call_claude() {
     # The prompt goes on stdin, never argv: one argv string over 128 KiB
     # (Linux MAX_ARG_STRLEN) cannot be exec'd at all — run 36238164552 lost
     # every review lens to "Argument list too long" on a 1,600-line diff.
-    local -a _claude_args=(--print --model "$_ROUTE_MODEL_ID")
-    if [[ "$max_turns" -gt 0 ]]; then
-        _claude_args+=(--max-turns "$max_turns")
-    else
-        eb_emit_event "router.max_turns.flag_omitted" \
-            "tier=$tier" "model_id=$_ROUTE_MODEL_ID" \
-            "resolved=0" "source=$(_route_classify_max_turns_source)" 2>/dev/null || true
-    fi
-    _claude_args+=(--disallowed-tools "EnterPlanMode,ExitPlanMode")
-    # #2507 (ADR-003 §3): the tools the stage's manifest lists for this call,
-    # as the provider gives them; no MCP server.
-    _claude_args+=("${_ROUTE_TOOL_ARGS[@]+"${_ROUTE_TOOL_ARGS[@]}"}")
-    # #2454 (ADR-003 §5): how hard the model thinks — the plugin's, else medium.
-    local _rt_effort; _route_manifest_effort_v _rt_effort
-    _claude_args+=(--effort "$_rt_effort")
-    # ADR-054: the stage's persona, as the provider takes it.
-    _route_persona_prepare
-    _claude_args+=("${_ROUTE_PERSONA_ARGS[@]+"${_ROUTE_PERSONA_ARGS[@]}"}")
+    local -a _claude_args=(); _route_claude_args_v _claude_args "$max_turns" "$tier"
     # Ensure scratch dir is set before permissions.sh runs; in test/golden
     # contexts ZBUILD_STAGE_SCRATCH may be unset and the fallback warning event
     # would appear in the golden sequence. Pick the engine tmpdir as the default
@@ -812,24 +795,7 @@ _route_to_model_loop_run() {
     printf '%s' "$final_prompt" > "$_prompt_in"
     # #2443: the list of a cut-off call is only ever about the call just before.
     declare -F stage_cutoff_clear >/dev/null 2>&1 && stage_cutoff_clear
-    local -a _claude_args=(--print --model "$_ROUTE_MODEL_ID")
-    # ADR-027 Amendment N (#762): omit --max-turns when sentinel mt=0.
-    if [[ "$mt" -gt 0 ]]; then
-        _claude_args+=(--max-turns "$mt")
-    else
-        eb_emit_event "router.max_turns.flag_omitted" \
-            "tier=$tier" "model_id=$_ROUTE_MODEL_ID" \
-            "resolved=0" "source=$(_route_classify_max_turns_source)" 2>/dev/null || true
-    fi
-    _claude_args+=(--disallowed-tools "EnterPlanMode,ExitPlanMode")
-    # #2507 (ADR-003 §3): the tools the manifest lists for this call.
-    _claude_args+=("${_ROUTE_TOOL_ARGS[@]+"${_ROUTE_TOOL_ARGS[@]}"}")
-    # #2454 (ADR-003 §5): how hard the model thinks — the plugin's, else medium.
-    local _rtl_effort; _route_manifest_effort_v _rtl_effort
-    _claude_args+=(--effort "$_rtl_effort")
-    # ADR-054: the stage's persona, as the provider takes it.
-    _route_persona_prepare
-    _claude_args+=("${_ROUTE_PERSONA_ARGS[@]+"${_ROUTE_PERSONA_ARGS[@]}"}")
+    local -a _claude_args=(); _route_claude_args_v _claude_args "$mt" "$tier"
     : "${ZBUILD_STAGE_SCRATCH:="$_rt_tmp"}"
     # #1919 (C10): abort iteration on settings build failure (SPEC-3).
     # #2543 (ADR-021): the call's hook is given its done word, to tell it at
