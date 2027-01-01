@@ -13,16 +13,12 @@
 #   zb_rf_loop <plugin dir>          — the same, one route_to_model_loop call
 #   zb_rf_pre <plugin dir>           → the call's PreToolUse hook command
 #   zb_rf_ask <command> <tool> <input json> → the hook's answer
-#   zb_rf_mask_log <settings file>   → the record its PostToolUse hook names
 #
 # The stand-in reads, from RF_MOCK: read-path (ask the PreToolUse hook to Read
 # it; the answer goes to decision-N), post.json (a PostToolUse input for the
 # settings' matching hooks; the answer goes to answer), badjq/ (put before PATH
-# for those hooks), after.jsonl (tool calls, one {tool_name, tool_input} a line,
-# asked of the PreToolUse hook after the PostToolUse one, in the same call; the
-# answers go to after-1, after-2, …), during.sh (run after those, before the
-# call ends, with ZB_RF_SETTINGS naming the call's settings), rc (the call's
-# exit code). The call's reply is kept in RF_MOCK/stdout.
+# for those hooks), during.sh (run after those, before the call ends), rc (the
+# call's exit code).
 #
 # Sourced by tests: no set -euo pipefail.
 
@@ -83,16 +79,8 @@ if [[ -f "$m/post.json" ]]; then
         ( [[ -d "$m/badjq" ]] && PATH="$m/badjq:$PATH"; eval "$cmd" < "$m/post.json" ) > "$m/answer"
     fi
 fi
-if [[ -f "$m/after.jsonl" ]]; then
-    i=0
-    while IFS= read -r line; do
-        i=$(( i + 1 ))
-        cmd="$(_hooks PreToolUse "$(jq -r .tool_name <<< "$line")")"
-        jq -c --arg c "$PWD" '. + {cwd:$c}' <<< "$line" | eval "${cmd:-cat >/dev/null}" > "$m/after-$i"
-    done < "$m/after.jsonl"
-fi
 if [[ -f "$m/during.sh" ]]; then
-    ZB_RF_SETTINGS="$s" bash "$m/during.sh"
+    bash "$m/during.sh"
 fi
 rc="$(cat "$m/rc" 2>/dev/null || echo 0)"
 (( rc )) && exit "$rc"
@@ -117,7 +105,7 @@ zb_rf_plugin() {
 zb_rf_call() {
     rm -f "$RF_MOCK/settings.json"
     ZBUILD_ROUTER_TIMEOUT=600 ZBUILD_PLUGIN_DIR="$1" ZBUILD_CURRENT_STAGE="${1##*/}" \
-        route_to_model T1 "ping" --skip-precondition >"$RF_MOCK/stdout" 2>"$RF_MOCK/stderr"
+        route_to_model T1 "ping" --skip-precondition >/dev/null 2>"$RF_MOCK/stderr"
 }
 
 # No ZBUILD_PLUGIN_DIR: the call's words come from its stage file, and the
@@ -132,12 +120,6 @@ zb_rf_loop() {
 zb_rf_pre() {
     ( zb_rf_call "$1" ) || true
     jq -r '.hooks.PreToolUse[0].hooks[0].command // "<none>"' "$RF_MOCK/settings.json" 2>/dev/null || echo "<no call>"
-}
-
-zb_rf_mask_log() {
-    local c; c="$(jq -r '.hooks.PostToolUse[0].hooks[0].command // ""' "$1" 2>/dev/null)"
-    [[ "$c" == *"--mask-reads "* ]] || return 0
-    c="${c#*--mask-reads }"; printf '%s' "${c%%[[:space:];|&)]*}"
 }
 
 zb_rf_ask() {
