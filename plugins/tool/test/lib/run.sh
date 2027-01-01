@@ -73,7 +73,7 @@ _test_run_inner() {
     # process bookkeeping, not stage outputs, and their contents differ by
     # machine, which would break the local-vs-CI parity contract by construction.
     local _runtime_dir; _runtime_dir="$(_test_runtime_dir "$(dirname "$(dirname "$output_json")")")"
-    mkdir -p "$_runtime_dir" 2>/dev/null || true
+    mkdir -p "$_runtime_dir/scratch" 2>/dev/null || true
     local _staging_path_file="$_runtime_dir/test-staging-path"
     local _pid_file="$_runtime_dir/test-stage.pid"
     local _pgid_file="$_runtime_dir/test-stage.pgid"
@@ -140,9 +140,9 @@ _test_run_inner() {
     # verdict is the result lines', never the run's exit code or output.
     local run_mode="none" actual_test_cmd="" test_rc=0 raw_output="" _targeted_json=""   # run_mode: none until a suite runs
     local passed=0 failed=0 _test_summary="" reason="" _findings_json="[]" _rel_paths=""
-    # The suite's result lines stay in the run's folder after this try: the
-    # acceptance check reads the new code's results from them (ADR-069 §6).
-    local _lines="$_runtime_dir/suite-lines" _target_files="" _zbt_tl_before=0 _reuse=""
+    # The suite's lines outlast this try for the acceptance check (ADR-069 §6),
+    # in scratch, which no upload takes: they hold what tests print.
+    local _lines="$_runtime_dir/scratch/suite-lines" _target_files="" _zbt_tl_before=0 _reuse=""
     _test_suite_reuse_v _reuse "$_lines" "$repo_root"
     local -a _tfs=()
     _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""; _test_lines_checks_v ZB_SUITE_CHECK_FILES /dev/null   # none yet (#2888)

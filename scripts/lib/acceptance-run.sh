@@ -77,7 +77,10 @@ acceptance_spec_run() {
             return "${rc:-1}"
         fi
     fi
-    _acceptance_suite_lines "$repo" "$out" "$@" && return 0
+    if _acceptance_suite_lines "$repo" "$out" "$@"; then   # kept as a run's is: read once per key (ADR-065)
+        [[ -z "$id" ]] || { cat "$out" > "$dir/$id.out" 2>/dev/null; printf '0\t\n' > "$dir/$id.rc"; }
+        return 0
+    fi
     zb_repo_tests_cmd_v c run_some "$@"; zb_repo_tests_cmd_v r results
     printf -v lq '%q' "$out"; printf -v rq '%q' "$out.rc"
     : > "$out"; : > "$out.rc"

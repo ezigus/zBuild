@@ -38,6 +38,11 @@
 #             with no process
 # R14 [change] a retry narrowed to some files closes the finding of a file it
 #             saw pass, through the test stage itself (ADR-069 §6)
+# R17 [change] the suite's results, kept for the next try, are kept where a
+#     run's upload leaves out (a scratch folder): a secret a failing test
+#     prints gains no copy there (ADR-004 §6)
+# R18 [change] the check's later runs of the same files read the first one's
+#     result: the suite's lines are read once, not once per target (ADR-065)
 # R13 [change] a try says it ran out of time until it finishes: while its
 #             suite runs (where a stop at the limit lands) its result reads
 #             "ran out of time", with its records, and no earlier check's
@@ -163,6 +168,19 @@ _r16_rc=0; ( PATH="$_R16_BIN:$PATH"; _acceptance_suite_lines "$_R16_OLD" "$TEST_
 assert_eq "[R16] (setup) the suite's results do not stand for the code from before the change" "1" "$_r16_rc"
 assert_eq "[R16] ...which is told with no git process" "" "$(cat "$TEST_TEMP_DIR/r16-git.log")"
 
+# ── R18 ──────────────────────────────────────────────────────────────────────
+(
+    ZB_SUITE_LINES="$TEST_TEMP_DIR/r18.lines"; zb_branch_commit_v ZB_SUITE_COMMIT "$R"
+    _ACCEPTANCE_RUN_CACHE_DIR="$TEST_TEMP_DIR/r18.memo"; mkdir -p "$_ACCEPTANCE_RUN_CACHE_DIR"
+    printf 'passed\ttests/a-test.sh\tx\n' > "$ZB_SUITE_LINES"
+    acceptance_spec_run "$R" "$TEST_TEMP_DIR/r18.a" /dev/null 60 tests/a-test.sh
+    printf 'failed\ttests/a-test.sh\tx\n' > "$ZB_SUITE_LINES"
+    acceptance_spec_run "$R" "$TEST_TEMP_DIR/r18.b" /dev/null 60 tests/a-test.sh
+) >/dev/null 2>&1
+assert_eq "[R18] (setup) the first run read the suite's lines" "passed"$'\t'"tests/a-test.sh"$'\t'"x" "$(cat "$TEST_TEMP_DIR/r18.a" 2>/dev/null)"
+assert_eq "[R18] a later run of the same files reads the first one's result, not the lines again" \
+    "$(cat "$TEST_TEMP_DIR/r18.a" 2>/dev/null)" "$(cat "$TEST_TEMP_DIR/r18.b" 2>/dev/null)"
+
 # ── R15 ──────────────────────────────────────────────────────────────────────
 # A retry narrowed to the failing file: the check reads that file's results from it too.
 A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
@@ -177,6 +195,19 @@ assert_eq "[R15] (setup) the retry ran only the failing file" "targeted" "$(jq -
 _R15_REPO="$(cd "$R" && pwd -P)"; _r15_n=0
 while IFS= read -r _l; do [[ "$_l" == "$_R15_REPO" ]] && _r15_n=$((_r15_n + 1)); done < "$TEST_TEMP_DIR/tgt/some-dirs"
 assert_eq "[R15] the check runs that file in the repository not at all: the retry ran it in its own copy" "0" "$_r15_n"
+
+# ── R17 ──────────────────────────────────────────────────────────────────────
+_r17_sec="q8Zr2LkP9x""Vt4NwYb7HsJd3Fm6Gc1Re5"   # secret-scan:allow — a fake key, made from pieces
+R_LINES="failed"$'\t'"tests/a-test.sh"$'\t'"exited 1: API_KEY=\"$_r17_sec\""
+_run leak "" ""
+unset R_LINES
+assert_contains "[R17] (setup) the failing test's line was read" "$FINDINGS" "tests/a-test.sh"
+_r17_at=""
+while IFS= read -r -d '' _f; do
+    [[ "$_f" == */scratch/* ]] && continue
+    grep -qF "$_r17_sec" "$_f" 2>/dev/null && _r17_at+="${_f#"$S"/} "
+done < <(find "$S/runtime" -type f -print0)
+assert_eq "[R17] the kept results are nowhere a run's upload takes" "" "$_r17_at"
 
 # ── R12 ──────────────────────────────────────────────────────────────────────
 _again() { ( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1; }
