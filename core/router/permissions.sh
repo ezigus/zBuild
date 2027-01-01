@@ -164,7 +164,9 @@ _zbuild_build_permissions_settings() {
     # #2888: one mark a call, emptied before it, that its hook writes (ADR-003 §5).
     _ROUTE_TIME_UP_MARK="${_scratch_dir}/claude-time-up.mark"; : > "$_ROUTE_TIME_UP_MARK" 2>/dev/null || _ROUTE_TIME_UP_MARK=""
     local _hook_cmd; _zbuild_tool_hook_cmd_v _hook_cmd "$_secs"
-    _json="{\"permissions\":{\"deny\":[$_rules]}"
+    # ADR-003 §5, ADR-058 §4: set here too, as these settings win over the
+    # repository's own .claude/settings.json and the environment does not.
+    _json="{\"env\":{\"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS\":\"1\",\"CLAUDE_CODE_DISABLE_AUTO_MEMORY\":\"1\"},\"permissions\":{\"deny\":[$_rules]}"
     if [[ -n "$_hook_cmd" ]]; then
         zb_json_str_v _j "$_hook_cmd"
         _json+=",\"hooks\":{\"PreToolUse\":[{\"matcher\":\"*\",\"hooks\":[{\"type\":\"command\",\"command\":$_j}]}]}"

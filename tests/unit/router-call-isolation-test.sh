@@ -6,6 +6,8 @@
 #     auto-memory, only the repository's settings — whatever the caller's
 #     environment says
 # RI2 [loop] a stage's call through route_to_model_loop: the same
+# Each also sets both in the settings it passes with --settings, which win
+# over a repository's own .claude/settings.json.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -45,7 +47,12 @@ mkdir -p "$TEST_TEMP_DIR/bin"
 cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
 {
-    for a in "$@"; do printf 'arg=%s\n' "$a"; done
+    prev=""
+    for a in "$@"; do
+        printf 'arg=%s\n' "$a"
+        [[ "$prev" == --settings && -f "$a" ]] && jq -r '"sbg=\(.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS // "unset")", "smem=\(.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY // "unset")"' "$a"
+        prev="$a"
+    done
     printf 'bg=%s\n' "${CLAUDE_CODE_DISABLE_BACKGROUND_TASKS-unset}"
     printf 'mem=%s\n' "${CLAUDE_CODE_DISABLE_AUTO_MEMORY-unset}"
 } > "$SEEN"
@@ -63,6 +70,8 @@ _started_right() {   # <label> — the call's argv and environment, as the model
     assert_contains "[$1] background tasks are off" "$s" "bg=1"
     assert_contains "[$1] auto-memory is off" "$s" "mem=1"
     assert_contains "[$1] only the repository's settings are loaded" "$s" $'arg=--setting-sources\narg=project'
+    assert_contains "[$1] the engine's own settings turn background tasks off" "$s" "sbg=1"
+    assert_contains "[$1] ...and auto-memory off, over the repository's" "$s" "smem=1"
 }
 
 # shellcheck source=../../core/pipeline/template.sh
