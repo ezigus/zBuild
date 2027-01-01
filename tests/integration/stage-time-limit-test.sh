@@ -20,6 +20,8 @@
 #             coverage call per run)
 #             (simple.yaml)
 # S5 [change] the stage is told its whole-stage limit in its rules
+# S6 [#2910] a stage whose stage file lists no model calls is stopped at its
+#             limit, with no call's grace added; one that lists calls gains it
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -53,9 +55,15 @@ defaults:
 flow:
   - slow
   - quick
+  - nocalls
+  - withcalls
 slow:
   timeout_s: 600
 quick:
+nocalls:
+  timeout_s: 600
+withcalls:
+  timeout_s: 600
 YAML
 load_template "$TPL" >/dev/null 2>&1
 
@@ -123,6 +131,22 @@ assert_eq "[S2] a stage that hit its limit before runs clean the next time" "com
 # ── S3 ───────────────────────────────────────────────────────────────────────
 assert_eq "[S3] the limit is the stage's timeout_s" "600" "$(template_stage_time_limit slow)"
 assert_eq "[S3] ...or 900 seconds when unset" "900" "$(template_stage_time_limit quick)"
+
+# ── S6 ───────────────────────────────────────────────────────────────────────
+# The limit it is stopped at, as the engine says it: with a call grace set, a
+# stage file that lists no calls gets none; one that lists calls gets it.
+_SR="$TEST_TEMP_DIR/stages"; mkdir -p "$_SR"
+printf 'id: nocalls\nruns: sleeper\n' > "$_SR/nocalls.yaml"
+printf 'id: withcalls\nruns: sleeper\ncalls:\n  main: [read-files]\n' > "$_SR/withcalls.yaml"
+_s6() {   # <stage> — the seconds the engine stopped it at
+    : > "$ZBUILD_EVENTS_JSONL"
+    BLOCK=1 ZBUILD_CALL_GRACE_S=300 ZBUILD_STAGES_ROOT="$_SR" \
+        zb_test_run_firing "$S/artifacts/child.pid" time-limit,time-limit \
+        plugin_hook_call "$P" run "$1" "$S/pipeline-state.json" >/dev/null 2>&1 || true
+    jq -r 'select(.type == "stage.time_limit.reached") | .data.seconds' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | sort -u | tr '\n' ' '
+}
+assert_eq "[S6] a stage with no model calls is stopped at its own limit" "600 " "$(_s6 nocalls)"
+assert_eq "[S6] ...one with model calls gains the call grace" "900 " "$(_s6 withcalls)"
 
 # ── S4 ───────────────────────────────────────────────────────────────────────
 # shellcheck disable=SC2043  # one shipped template or stage since #2680
