@@ -128,10 +128,12 @@ _orch_local_dispatch_workunit "$_s6rt_pool" "pids" "$_s6rt_unit" "spec6rt" >/dev
 for _ in $(seq 1 50); do [[ -s "$_s6rt_child_file" ]] && break; sleep 0.1; done
 _s6rt_child_pid="$(head -n 1 "$_s6rt_child_file" 2>/dev/null || true)"
 
-# Collect with 2 s timeout. The wrapper never writes .exit, so collect fires the
-# kill path. After collect returns, the child should be dead (new code) or alive (old).
+# Collect's limit, then the kill's grace, are fired: the wrapper never writes .exit,
+# so collect takes the kill path. After it returns the child should be dead (new code) or alive (old).
 _s6rt_rc=0
-_orch_local_collect_results "$_s6rt_pool" "pids" 2 || _s6rt_rc=$?
+_s6rt_collect() { : > "$TEST_TEMP_DIR/s6rt.go"; _orch_local_collect_results "$@"; }
+zb_test_run_firing "$TEST_TEMP_DIR/s6rt.go" orch,grace _s6rt_collect "$_s6rt_pool" "pids" 600 || _s6rt_rc=$?
+[[ "$_s6rt_rc" != 125 && "$_s6rt_rc" != 124 ]] || assert_fail "[#1801/SPEC-6] collect's limit and the kill's grace are each reached by their fire" "rc=$_s6rt_rc"
 
 # Poll briefly: the KILL signal needs a moment to be processed.
 _s6rt_alive=1

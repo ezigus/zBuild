@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # plugins/agent/issue-acceptance/lib/check.sh — issue-acceptance's check call
 # (ADR-069 §7): a finding of its own kept unchecked (its quote could not be
-# found, ADR-077 §9) is judged by a second call, as a lens's are, with the
-# rules every check holds (scripts/lib/check-hold.sh): confirmed with a quote it
-# stands, overturned with one it is dropped. It runs only when one is unchecked.
+# found, ADR-077 §9), or one another stage answered not-required (ADR-068 §4), is
+# judged by a second call, as a lens's are, with the rules every check holds
+# (scripts/lib/check-hold.sh). It runs only when one is.
 #
 # Sourced library: inherits the caller's pipefail/errexit; do not set them here.
 
@@ -34,22 +34,62 @@ $1
 PROMPT
 }
 
-# _ia_check <records> <tier> <change> — the check of its findings kept
-# unchecked, through the call take. No process runs unless the records file
-# holds one (ADR-065). _IA_CHECK_NOTE says when the check could not be used:
-# its findings then stand, unchecked, and fail the stage.
+# _ia_nr_any <records> <file…> — whether a file besides its own holds a
+# not-required answer: read in this shell, no process (ADR-065).
+_ia_nr_any() {
+    local rec="$1" _f body; shift
+    for _f in "$@"; do
+        [[ "$_f" != "$rec" && -s "$_f" ]] || continue
+        body=""; IFS= read -r -d '' body < "$_f" || true
+        [[ "$body" == *'"not-required"'* ]] && return 0
+    done
+    return 1
+}
+
+# _ia_judged_v <var> <only-not-required: 0|1> <file…> — its live findings its check
+# judges: each holding a current not-required answer (given since its raiser last
+# moved it: the view's statuses), and, unless only those, each kept unchecked.
+_ia_judged_v() {
+    local -n _ijv="$1"; local _nro="$2"; shift 2
+    _ijv=""
+    _zb_rec_view_run 'def viewtail: [.[] | select(.by == "issue-acceptance" and rec_isfinding and rec_live
+        and ((($nro == "0") and (.fields.unchecked // "") != "") or any(.statuses[]; .state == "not-required"))) | .id] | join(" ");' \
+        --arg nro "$_nro" -- "$@" 2>/dev/null || return 1
+    _ijv="$_ZB_REC_VIEW_OUT"
+}
+
+# _ia_nr_ids_v <var> <records> <file…> — its live findings holding a current
+# not-required answer; none, with no process, when no other file holds one.
+# 1 when the records cannot be read (_ZB_REC_ERR says why): never taken for none.
+_ia_nr_ids_v() {
+    local -n _inv="$1"; _inv=""
+    _ia_nr_any "${@:2}" || return 0
+    _ia_judged_v _inv 1 "${@:3}"
+}
+
+# _ia_check <records> <tier> <change> <not-required ids> [file…] — the check of
+# its findings kept unchecked or answered not-required (<ids>: _ia_nr_ids_v's),
+# through the call take, shown the files (<file…>: the ones the stage reads, its
+# own among them; its own alone when none). No process runs unless its file holds
+# an unchecked one or <ids> names one (ADR-065). _IA_CHECK_NOTE says when the
+# check could not be used: its findings then stand, and fail the stage;
+# _IA_CHECK_DISP, when it could not run (records it cannot read: broken).
 _ia_check() {
-    local rec="$1" tier="$2" change="$3" body="" open="" msg="" prompt rc=0 notes="${_ZB_REC_TAKE_NOTES:-}"
+    local rec="$1" tier="$2" change="$3" nr="$4" body="" open="" msg="" prompt rc=0 notes="${_ZB_REC_TAKE_NOTES:-}"
     _IA_CHECK_NOTE="" _IA_CHECK_DISP=""
     [[ -s "$rec" ]] || return 0
+    local -a fs=("${@:5}"); (( ${#fs[@]} )) || fs=("$rec")
     IFS= read -r -d '' body < "$rec" || true
-    [[ "$body" == *'"unchecked"'* ]] || return 0
-    open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and (.fields.unchecked // "") != "") | .id] | join(" ")' "$rec" 2>/dev/null)"
+    [[ "$body" == *'"unchecked"'* || -n "${nr// }" ]] || return 0
+    if ! _ia_judged_v open 0 "${fs[@]}"; then
+        _IA_CHECK_DISP=broken _ZB_REC_TAKE_WHY="the records could not be read: ${_ZB_REC_ERR:-the records view failed}"
+        return 0
+    fi
     [[ -n "$open" ]] || return 0
     # The quote: line its rules show and hold, its types' (ADR-077 §9).
     local _qa="" _qb=""; zb_quote_form_v _qa issue-acceptance finding.unmet; zb_quote_form_v _qb issue-acceptance finding.question
     _ZB_CHK_FORM="$_qa; or ${_qb#quote: }"
-    msg="$(zb_rec_message engine issue-acceptance "$open" "" "$rec" 2>/dev/null)" || msg=""
+    msg="$(zb_rec_message engine issue-acceptance "$open" "" "${fs[@]}" 2>/dev/null)" || msg=""
     # ADR-054 §8: the call the stage file names check, as its persona; set
     # before the prompt, whose Records shows the call its types (ADR-067 §5).
     local -x ZBUILD_ROUTE_CALL=check

@@ -65,11 +65,10 @@ if [[ -n "$_rt_origin_url" ]]; then
   export GIT_CONFIG_COUNT=$((_rt_gc_n + 1))
 fi
 
-# One plugin-discovery memo for the whole run (ADR-065 §5): every test file
-# has its own data root, so each paid a full walk of the plugin tree before its
-# own memo existed. The memo is reused only while nothing it read is newer, so
-# sharing it is safe. A nested run (a test that runs this script) keeps its
-# parent's. Removed on exit by _rt_memo_cleanup, which each EXIT trap below calls.
+# One plugin-discovery memo for the whole run (ADR-065 §5): every test file has its own data
+# root, so each paid a full walk of the plugin tree before its own memo existed. Reused only while
+# nothing it read is newer, so sharing it is safe; a nested run (a test that runs this script)
+# keeps its parent's. Removed on exit by _rt_memo_cleanup, which each EXIT trap below calls.
 _RT_OWN_MEMO_DIR=""
 if [[ -z "${ZBUILD_DISCOVERY_MEMO_DIR:-}" ]]; then
   if ZBUILD_DISCOVERY_MEMO_DIR="$(mktemp -d -t zbuild-discovery-memo.XXXXXX 2>/dev/null)"; then
@@ -79,7 +78,9 @@ if [[ -z "${ZBUILD_DISCOVERY_MEMO_DIR:-}" ]]; then
     unset ZBUILD_DISCOVERY_MEMO_DIR
   fi
 fi
-_rt_memo_cleanup() { [[ -z "$_RT_OWN_MEMO_DIR" ]] || rm -rf "$_RT_OWN_MEMO_DIR"; _rt_order_merge; }
+# Every test file's clock-free timer folder lies in this one, so a stopped run leaves none (ADR-012 §3).
+_RT_NC_ROOT="$(mktemp -d -t zbuild-noclock.XXXXXX 2>/dev/null)" || _RT_NC_ROOT=""
+_rt_memo_cleanup() { [[ -z "$_RT_OWN_MEMO_DIR$_RT_NC_ROOT" ]] || rm -rf ${_RT_OWN_MEMO_DIR:+"$_RT_OWN_MEMO_DIR"} ${_RT_NC_ROOT:+"$_RT_NC_ROOT"}; _rt_order_merge; }
 trap '_rt_memo_cleanup' EXIT
 
 if [[ "${1:-}" == "--files" ]]; then

@@ -201,7 +201,7 @@ assert_eq "[LW7] the run's stages cannot be known: rc 1, never nothing waiting" 
 mkdir -p "$T/lw8/artifacts"
 zb_rec_new_v _fi "$T/lw8/artifacts/test-output.json" test finding TEOPEN "an open finding for build" \
     '{"fix": "change"}' > /dev/null
-_lw8="$(env -i PATH="$PATH" HOME="$HOME" ZBUILD_PLUGINS_ROOT="$ZBUILD_PLUGINS_ROOT" bash -c '
+_lw8="$(env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" PATH="$PATH" HOME="$HOME" ZBUILD_PLUGINS_ROOT="$ZBUILD_PLUGINS_ROOT" bash -c '
     source "$1/core/pipeline/loop-waits.sh"; _TPL_STAGES=(build test)
     _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$2" build test; printf "%s|%s" "$?" "$_w"' _ "$REPO_ROOT" "$T/lw8" 2>&1)"
 assert_eq "[LW8] loop-waits.sh alone reads the records: the open finding waits on build" "0|TEOPEN-1 build" "$_lw8"

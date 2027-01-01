@@ -39,11 +39,10 @@
 #   unwaited    a file that sends a signal (any but 0) and never calls
 #               wait_for_exit, which waits for the whole run it started; the
 #               finding names its first signal.
-#   limit       a real time limit under a minute, set so it runs out: a
-#               variable named *TIMEOUT, *MAX_RUN_S, *LIMIT or *GRACE (or _S), --timeout or
-#               _acceptance_timeout_prefix given 1 to 59 seconds. A test fires
-#               the limit it needs (zb_test_run_firing) and sets one no run
-#               reaches; 0 is no limit.
+#   clockfree   a test that takes itself off the runner's clock-free mode:
+#               unsets _ZB_TEST_NO_CLOCK (export -n, declare +x), empties it,
+#               or runs a program without it (env -i, unless it hands it on). Under the runner a limit ends only when the test
+#               fires it (zb_test_run_firing), so no test waits one out.
 # Signals sent to the engine's own processes stay real: signal handling is our
 # code under test, and only the sleep that times them is refused.
 #
@@ -80,6 +79,11 @@ while IFS= read -r -d '' f; do files+=("${f#./}"); done < <(
 # The marks and the mocks are read from each file's raw text: a mark is a
 # comment, and a mock is often a script written by a heredoc.
 marks="$(/usr/bin/grep -HnE '#[[:space:]]*determinism-ok:' "${files[@]}" 2>/dev/null || true)"
+# Lines that take a test off the runner's clock-free mode, as written: the code
+# a line runs has its quoted text blanked, so an empty value reads as any other.
+clears="$(/usr/bin/grep -HnE "(unset|export[[:space:]]+-n|declare[[:space:]]+\+x)[^;&|#]*_ZB_TEST_NO_CLOCK|-u[[:space:]]+[\"']?_ZB_TEST_NO_CLOCK|_ZB_TEST_NO_CLOCK=(\"\"|'')?([[:space:];&|)]|\$)|env[[:space:]]+(-[A-Za-z]*i|--ignore-environment)([[:space:]]|\$)" "${files[@]}" 2>/dev/null || true)"
+# An empty environment that hands the mode on keeps it.
+envkeep="$(/usr/bin/grep -HnE "env[[:space:]]+(-[A-Za-z]*i|--ignore-environment)[[:space:]].*_ZB_TEST_NO_CLOCK=" "${files[@]}" 2>/dev/null || true)"
 mocks="$(/usr/bin/grep -HoE "mock_(gh|claude|curl|wget)\b|mock_binary[[:space:]]+[\"']?(gh|claude|curl|wget)[\"']?([[:space:]]|$)|install_envelope_mock_claude|>[[:space:]]*[\"']?[^[:space:]\"']*/(gh|claude|curl|wget)[\"']?([[:space:]]|$)" \
     "${files[@]}" 2>/dev/null || true)"
 
@@ -123,9 +127,7 @@ findings="$(awk '
 BEGIN { P = "(^|[;&|(`!{]|[$][(]|(then|do|else|command|exec|if|while|until|time|xargs|env)[ \t])[ \t]*"
         # A source: the word source, or a . where a command starts.
         SRC = "((^|[;&|{(\"\047 \t])source|(^|[;&|{(!]|(then|do|else|if|command|time)[ \t])[ \t]*[.])[ \t]"
-        # A limit of 1 to 59 seconds: what a test sets to watch it run out.
-        S59 = "([1-9]|[1-5][0-9])([^0-9.]|$)"
-        LIM = "(^|[^A-Za-z0-9_])[A-Z0-9_]*(TIMEOUT|MAX_RUN|LIMIT|GRACE)(_S)?=" S59 "|--timeout[ \t=]+" S59 "|_acceptance_timeout_prefix[ \t]+" S59 }
+}
 function at(c, w) { return match(c, P w "([ \t;|&)]|$)") }
 function bad(f, l, why) { printf "%s|%s|%s\n", f, l, why }
 # #2630: not a fake — a define-if-missing guard, `declare -F <f> [redirs] ||`
@@ -286,6 +288,8 @@ tag == "S" {
 }
 tag == "F" { i = index($0, "|"); n = substr($0, i + 1); ownf[n] = 1; deff[n] = deff[n] SUBSEP substr($0, 1, i - 1); next }
 tag == "A" { allowf[$0] = 1; next }
+tag == "N" { i = index($0, ":"); r = substr($0, i + 1); j = index(r, ":"); clr[substr($0, 1, i - 1) ":" substr(r, 1, j - 1)] = 1; next }
+tag == "E" { i = index($0, ":"); r = substr($0, i + 1); j = index(r, ":"); keep[substr($0, 1, i - 1) ":" substr(r, 1, j - 1)] = 1; next }
 tag == "K" {
     f = $0; sub(/:.*/, "", f); t = substr($0, length(f) + 2)
     if (t ~ /install_envelope_mock_claude/) { mocked[f, "claude"] = 1; next }
@@ -330,7 +334,8 @@ tag == "K" {
             left = 0
         } else left--
     }
-    if (mark[f ":" l] != "ok" && match(c, LIM)) bad(f, l, "limit|sets a real time limit to run out; fire it instead (zb_test_run_firing)")
+    # The line runs it (its code, not a comment or a heredoc): the name, or the command, is there unquoted.
+    if (mark[f ":" l] != "ok" && clr[f ":" l] && !keep[f ":" l] && c ~ /_ZB_TEST_NO_CLOCK|unset|export|declare|env/) bad(f, l, "clockfree|takes the test off the runner'"'"'s clock-free mode, so a limit runs out on the clock; fire it instead (zb_test_run_firing)")
     if (at(c, "sleep")) {
         t = c; sub(/[ \t]+$/, "", t)
         rest = substr(c, RSTART + RLENGTH)
@@ -343,6 +348,8 @@ tag == "K" {
 END { for (f in sig) if (!(f in waited)) bad(f, sig[f], "unwaited|signals a process and never waits for it with wait_for_exit") }' < <(
     [[ -n "$marks" ]] && sed 's/^/M /' <<< "$marks"
     [[ -n "$mocks" ]] && sed 's/^/K /' <<< "$mocks"
+    [[ -n "$clears" ]] && sed 's/^/N /' <<< "$clears"
+    [[ -n "$envkeep" ]] && sed 's/^/E /' <<< "$envkeep"
     (( ${#prod[@]} > 0 )) && printf 'P %s\n' "${prod[@]}"
     printf 'Q %s\n' "${files[@]}"
     [[ -n "$srcs" ]] && sed 's/^/S /' <<< "$srcs"

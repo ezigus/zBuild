@@ -27,6 +27,11 @@
 #             under set -u: the wait that is cut short names no process
 # TM14 [change] zb_timer_start marks its limit armed before it returns: the mark is
 #     there even when its waiter is stopped before it ever runs (a loaded host)
+# TM12 [change] clock-free (_ZB_TEST_NO_CLOCK, a folder the test runner gives each
+#     file): a deadline never fired is never due, however long ago it was set;
+#     fired, it is due
+# TM13 [change] clock-free, an unfired wait waits until it is fired, or until its
+#     folder is gone (the file it ran for has ended): never by the clock
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,6 +43,9 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/timeout-cmd.sh
 source "$REPO_ROOT/scripts/lib/timeout-cmd.sh"
 
+# This file tests the timer's own clock as well: it runs outside the runner's
+# clock-free mode, which TM12 and TM13 set for themselves.
+unset _ZB_TEST_NO_CLOCK  # determinism-ok: it tests the timer's own clock
 print_test_header "the engine's one timer: a test fires a limit at once"
 setup_test_env "timer"
 
@@ -177,6 +185,28 @@ for (( _k = 0; _k < 20; _k++ )); do
     [[ -s "$_ZB_TEST_TIMER_DIR/tm14-$_k.armed" ]] && _n14=$(( _n14 + 1 ))
 done
 assert_eq "[TM14] the limit is marked armed when zb_timer_start returns, though its waiter never ran" "20" "$_n14"
+# ── TM12 ─────────────────────────────────────────────────────────────────────
+_nc="$TEST_TEMP_DIR/noclock12"; mkdir -p "$_nc"
+_r12="$( unset _ZB_TEST_TIMER_DIR; export _ZB_TEST_NO_CLOCK="$_nc"
+    _d=0; zb_timer_deadline_v _d 0 tm12; _a=due; zb_timer_due _d tm12 || _a=waits
+    : > "$_nc/tm12"; _b=due; zb_timer_due _d tm12 || _b=waits; printf '%s|%s' "$_a" "$_b" )"
+assert_eq "[TM12] clock-free, a deadline of 0 seconds is not due until it is fired" "waits|due" "$_r12"
+_nc="$TEST_TEMP_DIR/noclock12b"; mkdir -p "$_nc"
+_r12="$( unset _ZB_TEST_TIMER_DIR; export _ZB_TEST_NO_CLOCK="$_nc"
+    _d=0; zb_timer_deadline_v _d 600 tm12b; mv "$_nc" "$_nc.gone"; zb_timer_due _d tm12b && echo due || echo waits )"
+assert_eq "[TM12] ...and due once its folder is gone, so no loop outlives the file" "due" "$_r12"
+
+# ── TM13 ─────────────────────────────────────────────────────────────────────
+_nc="$TEST_TEMP_DIR/noclock13"; mkdir -p "$_nc"
+( unset _ZB_TEST_TIMER_DIR; export _ZB_TEST_NO_CLOCK="$_nc"; zb_timer_wait 0 tm13 ) & _p13=$!
+_a13=armed; wait_for_file "$_nc/tm13.armed" 100 || _a13=unarmed
+_b13=waits; wait_for_gone "$_p13" 20 && _b13=ended   # gone within the bound, or still waiting: never killed
+: > "$_nc/tm13"; _c13=ended; wait_for_exit "$_p13" 200 >/dev/null 2>&1 || _c13=waits
+assert_eq "[TM13] clock-free, a wait of 0 seconds is armed in the folder and waits until it is fired" "armed|waits|ended" "$_a13|$_b13|$_c13"
+( unset _ZB_TEST_TIMER_DIR; export _ZB_TEST_NO_CLOCK="$_nc"; zb_timer_wait 0 tm13b ) & _p13=$!
+wait_for_file "$_nc/tm13b.armed" 100 || true
+mv "$_nc" "$_nc.gone"; _d13=ended; wait_for_exit "$_p13" 200 >/dev/null 2>&1 || _d13=waits   # at its bound it stops and reaps it
+assert_eq "[TM13] ...and ends, unfired, once its folder is gone" "ended" "$_d13"
 
 cleanup_test_env
 print_test_results

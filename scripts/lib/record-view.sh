@@ -74,7 +74,7 @@ def targets($m; $kindof): if (.fields.unchecked // "") != "" then [$m.px[.id[0:2
 def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
 # A kind whose records are about another record (about holds an id): a finding.
 def isfinding: $rules[.kind].fields.about.holds == "id";
-# A finding whose raiser'"'"'s check judges every open finding of its own each round
+# A finding whose raiser'"'"'s check judges every not-required answer to a finding of its own
 # (records: checks_every_finding): only such a one takes a to_author answer (ADR-068 §4).
 def toauthorok($m): isfinding and (($m.px[.id[0:2]] // "") as $s | $s != "" and ($m.ce | index([$s])) != null);
 # A question or a note: the reported types of the kind (audit C1).

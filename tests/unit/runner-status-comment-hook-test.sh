@@ -112,9 +112,11 @@ _runner_status_comment_reap; rc=$?
 assert_eq "[SPEC-4] a second reap is a no-op returning 0" "0" "$rc"
 
 # ─── SPEC-5: reap is bounded — a child that ignores TERM is KILLed ─────────
-bash -c 'trap "" TERM; while :; do sleep 0.1; done' &
+# It marks itself once TERM is ignored: a TERM sent before that ends it at once.
+bash -c 'trap "" TERM; : > "$1"; while :; do sleep 0.1; done' _ "$TEST_TEMP_DIR/stubborn-ready" &
 _RUNNER_STATUS_COMMENT_PID=$!
 stubborn=$_RUNNER_STATUS_COMMENT_PID
+wait_for_file "$TEST_TEMP_DIR/stubborn-ready" || assert_fail "[SPEC-5] (fixture) the stubborn child set its trap" "no mark"
 # The reap's limit (`reap`) is fired: the reap must then KILL and return.
 export ZBUILD_STATUS_COMMENT_REAP_TIMEOUT=600
 _r5() { : > "$TEST_TEMP_DIR/reap-started"; _runner_status_comment_reap; }

@@ -111,12 +111,10 @@ else
 fi
 
 # ─── S3-4: the watchdog is gone once the runner exits ──────────────────────
-# The watchdog sleeps for the run's limit, then marks the run timed_out. The
-# runner's EXIT trap KILLs it on a clean exit; its `sleep` may outlive it,
-# orphaned (its parent is then pid 1), and does nothing when it ends. So the
-# watchdog is gone when no sleep of this run's limit has a live parent other
-# than pid 1. The limit is made for this run and is far beyond any run's time:
-# nothing is waited out, and another suite's sleep never matches (#2510).
+# The watchdog waits out the run's limit on the engine's timer, then marks the
+# run timed_out. The runner's EXIT trap KILLs it on a clean exit, so its waiter,
+# named by its armed mark, is gone once the runner returns. The limit is far
+# beyond any run's time: nothing is waited out.
 print_test_section "[#1944/SPEC-3] the watchdog is gone once the runner exits"
 
 rm -f "$ZBUILD_EVENTS_JSONL"
@@ -126,6 +124,9 @@ _ABORT_SENTINEL="$ZBUILD_STATE_DIR/.abort.signal"
 rm -f "$_ABORT_SENTINEL"
 _LIM=$(( 800000 + ($$ % 90000) ))
 
+# The run's watchdog waits on the engine's timer in a folder of this test's own;
+# its armed mark names its waiter, then the limit (ADR-012 §3).
+export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-run"; mkdir -p "$_ZB_TEST_TIMER_DIR"
 _reaped_rc=0
 ( cd "$CLEAN_OVERLAY" && ZBUILD_MAX_RUN_S=$_LIM bash "$RUNNER" \
     --template watchdog-single --goal "watchdog reaped test" ) \
@@ -135,19 +136,11 @@ assert_eq "[#1944/SPEC-3] the clean run exits 0" "0" "$_reaped_rc"
 
 # The EXIT trap's KILL has been sent when the runner returns; its delivery is
 # waited for (a condition, with a bound), never a clock.
-_live=""
-for _ in $(seq 1 50); do
-    _live=""
-    for _sp in $(pgrep -f "^sleep $_LIM\$" 2>/dev/null); do
-        _pp="$(ps -o ppid= -p "$_sp" 2>/dev/null | tr -d ' ')"
-        [[ -n "$_pp" && "$_pp" != 1 ]] && _live+=" $_sp(parent $_pp)"
-    done
-    [[ -z "$_live" ]] && break
-    sleep 0.1
-done
-assert_eq "[#1944/SPEC-3] no watchdog of this run is alive after the runner exits" "" "${_live# }"
-# Only this run's orphaned sleeps, by their own pids.
-for _sp in $(pgrep -f "^sleep $_LIM\$" 2>/dev/null); do kill -KILL "$_sp" 2>/dev/null || true; done
+_mr="$(cat "$_ZB_TEST_TIMER_DIR/run.armed" 2>/dev/null)"; _live=""
+[[ -n "$_mr" ]] && { wait_for_gone "${_mr%% *}" 50 || _live="${_mr%% *}"; }
+assert_eq "[#1944/SPEC-3] the run armed its watchdog, and none of it is alive after the runner exits" "$_LIM|" "${_mr#* }|$_live"
+[[ -z "$_live" ]] || kill -KILL "$_live" 2>/dev/null || true  # determinism-ok: clears a waiter the assertion above already failed on
+unset _ZB_TEST_TIMER_DIR
 
 _post_status="$(jq -r '.status // empty' "$ZBUILD_STATE_DIR/pipeline-state.json" 2>/dev/null || true)"
 assert_eq "[#1944/SPEC-3] the run's status is stage-driven, not timed_out" "complete" \

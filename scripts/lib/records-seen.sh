@@ -40,7 +40,7 @@ _zb_records_map_v() {
         zb_manifest_records_v _zrs_kinds "$_m" "$_key" 2>/dev/null || continue
         [[ -n "$_zrs_kinds" && "$_wpx" == 1 && -n "$_px" ]] && _zrs_px+=" @$_px:$_id"
         [[ -n "$_zrs_kinds" && "$_wpx" == 1 && "$_sr" == 1 ]] && _zrs_marks+=" !$_id"
-        # Its check judges every open finding of its own each round (ADR-068 §4): "^<stage>".
+        # Its check judges every not-required answer to a finding of its own (ADR-068 §4): "^<stage>".
         [[ -n "$_zrs_kinds" && "$_wpx" == 1 && "$_ce" == 1 ]] && _zrs_marks+=" ^$_id"
         for _k in $_zrs_kinds; do
             [[ -n "${_by[$_k]:-}" ]] || _kinds+=("$_k")

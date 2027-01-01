@@ -25,7 +25,7 @@ HOOK="$REPO_ROOT/.claude/helpers/hook-handler.cjs"
 H="$TEST_TEMP_DIR/home"; mkdir -p "$H"
 _hook() {   # <subcommand> <payload> [VAR=value ...] — the hook in a clean environment
     local sub="$1" payload="$2"; shift 2
-    env -i PATH="$PATH" HOME="$H" "$@" node "$HOOK" "$sub" <<< "$payload" >/dev/null 2>&1
+    env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" PATH="$PATH" HOME="$H" "$@" node "$HOOK" "$sub" <<< "$payload" >/dev/null 2>&1
     return 0
 }
 _count() { find "$1" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' '; }

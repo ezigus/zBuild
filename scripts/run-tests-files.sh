@@ -275,15 +275,23 @@ _rt_keep_tail() {
   printf '%s' "$_t" > "$2" 2>/dev/null || true
 }
 
+# _rt_noclock — run in each test file's own process before it starts: the file
+# runs clock-free, in its own timer folder, never the one its runner was given.
+_rt_noclock() { unset _ZB_TEST_TIMER_DIR _ZB_TOUT_PRE _ZB_TEST_NO_CLOCK; [[ -z "${_rt_nc:-}" ]] || export _ZB_TEST_NO_CLOCK="$_rt_nc"; }
 _rt_run_inner() {
   # Each file's limit is named for it, so a test fires the one it means (ADR-012 §3).
   _rt_tout[2]="test-file-${1##*/}"
+  # Each file runs clock-free, in a timer folder of its own, gone when it ends:
+  # a limit it never fires ends only with the file's own limit (ADR-012 §3).
+  local _ZB_TOUT_PRE=_rt_noclock _rt_nc=""
+  _rt_nc="$(mktemp -d "${_RT_NC_ROOT:-${TMPDIR:-/tmp}}/f.XXXXXX" 2>/dev/null)" \
+      || { _rt_nc=""; printf 'run-tests: no timer folder for %s: its limits run on the clock\n' "$1" >&2; }
   # #1058 Phase A: per-test-file wall-clock instrumentation. Entirely gated on
   # ZBUILD_TEST_TIMING_FILE being set+non-empty — when unset this function's
   # behavior + output is byte-identical to the pre-#1058 version (the parallel
   # path's byte-identical-output guarantee depends on this). EPOCHREALTIME is a
   # bash builtin (free, no fork); the unset path also appends the order log's
-  # one line (#2684), with builtins only, so it still starts no process. The
+  # one line (#2684), with builtins only (the timer folder costs a mktemp and an rm). The
   # timing append never affects the test rc (`|| true`) — instrumentation must
   # never turn a green run red.
   if [[ -z "${ZBUILD_TEST_TIMING_FILE:-}" ]]; then
@@ -294,6 +302,7 @@ _rt_run_inner() {
       zb_timeout_run _rt_tout bash "$1" </dev/null 3>/dev/null >"$2" 2>&1 || _orc=$?
     fi
     _rt_order_note "$_o0" "$1"
+    [[ -z "$_rt_nc" ]] || rm -rf "$_rt_nc"
     return "$_orc"
   fi
   local _t0 _t1 _rc=0
@@ -329,6 +338,7 @@ _rt_run_inner() {
   fi
   _t1="$EPOCHREALTIME"
   _rt_order_note "$_t0" "$1"
+  [[ -z "$_rt_nc" ]] || rm -rf "$_rt_nc"
   times > "$_cpuf" 2>/dev/null || true
   _c1="$(tail -1 "$_cpuf" 2>/dev/null || true)"
   rm -f "$_cpuf" 2>/dev/null || true

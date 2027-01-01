@@ -16,7 +16,7 @@ A stage is declared in `config/stages/<stage>.yaml`, which holds:
 - `description:`, one line saying what the stage does;
 - its model `calls`, each with its tools and its persona, and its tier and limits;
 - its `outputs`;
-- `records:` — the kinds it `creates`, `answers` (owes a status on) and `sees` (only reads; ADR-077 §6), and of those it answers, the ones whose status its own code states (`states_itself`), the types it declares with their fields, the words it uses, `stops_run`, and `checks_every_finding` (its check judges every open finding of its own each round; ADR-068 §4);
+- `records:` — the kinds it `creates`, `answers` (owes a status on) and `sees` (only reads; ADR-077 §6), and of those it answers, the ones whose status its own code states (`states_itself`), the types it declares with their fields, the words it uses, `stops_run`, and `checks_every_finding` (its check judges every not-required answer to a finding of its own; ADR-068 §4);
 - its readers, and `holds:`, the hold that judges each call's reply after the shared take (ADR-067 §5): the one place a stage's hold is named; its code takes each call's hold from it, and names none itself.
 
 The engine identifies a stage by its stage file everywhere: records, statuses, routing, outputs. A stage file that does not load, or names a plugin that does not exist, refuses the run before anything starts. So does the contract check, on every run: each output id is claimed by one stage, each output has a versioned type and a known format, each stage declares exactly one summary output, and no stage declares `inputs:`.
