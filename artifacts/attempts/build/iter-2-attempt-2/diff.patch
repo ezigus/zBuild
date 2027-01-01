@@ -1,0 +1,958 @@
+diff --git a/docs/adr/ADR-048-releases.md b/docs/adr/ADR-048-releases.md
+index 14eddbfca..885a857b3 100644
+--- a/docs/adr/ADR-048-releases.md
++++ b/docs/adr/ADR-048-releases.md
+@@ -23,9 +23,9 @@ Versioning is an ADR-011 backend (`initiative-count` by default); a repository m
+ - **One at a time.** Workflow release jobs wait for each other. Every release that publishes or ships, hand-run included, holds the release lock (the ref `refs/zbuild/release-lock`), so no two run at once. A lock that cannot be given back fails the run. A lock left behind by a killed run is cleared with `gh api -X DELETE 'repos/{owner}/{repo}/git/refs/zbuild/release-lock'`, once no release is running.
+ - **Release issue.** A release is a run of the Release workflow, scheduled or started by hand, and each has its own issue.
+   - *Title.* The name its GitHub Release gets, `zbuild v<version>`, from one function for both.
+-  - *Contents.* It mentions the maintainer, who is never assigned: `release.maintainer` in the released repository's `.zbuild/config.yaml`, else the repository's owner. A value that is not a GitHub login, or an owner that cannot be read, gives "no maintainer identified" in the body and the log, and the issue is still opened and reported on. It lists each issue closed since the release before this version (`- #<n> <title>`, no title able to mention anyone), or numbers alone when that is too long for GitHub.
+-  - *Number.* Kept as the line `Release issue: #<n>` in the Release PR's description; the job that opened the issue also hands it to its later steps. Reruns, publishing and failure reports read it from the newest Release PR of this repository (never a fork's) titled `Release v<version>`, never from a title. A list of pull requests that cannot be read opens nothing and says why. An issue opened when the Release PR already exists and names none is written into its description.
+-  - *Opening.* `scripts/release.sh` opens it when it prepares the release in a release workflow run (`ZBUILD_RELEASE_LOCK_HELD=1`); `--ship`, a by-hand prepare and a dry run open none.
++  - *Contents.* It mentions the maintainer, who is never assigned: `release.maintainer` in the released repository's `.zbuild/config.yaml`, else the repository's owner. A value that is not a GitHub login, or an owner that cannot be read, gives "no maintainer identified" in the body and the log, and the issue is still opened and reported on. It lists each issue closed since the release before this version (`- #<n> <title>`, no title able to mention anyone), or numbers alone when that is too long for GitHub. When they cannot be listed, the issue is opened all the same and says so.
++  - *Number.* Kept as the line `Release issue: #<n>` in the Release PR's description; the job that opened the issue also hands it to its later steps. Reruns, publishing and failure reports use the number named by the newest Release PR of this repository (never a fork's) titled `Release v<version>`, else the number the job holds. With none held, a list of pull requests that cannot be read opens nothing and says why. An issue opened when the Release PR already exists and names none is written into its description.
++  - *Opening.* `scripts/release.sh` opens it when it prepares the release in a release workflow run (`ZBUILD_RELEASE_LOCK_HELD=1`); `--ship`, a by-hand prepare and a dry run open none. Only when no Release PR of the version exists is an open issue titled exactly with the release's name, and opened by the release workflow itself (the GitHub Actions app), reused, newest first, instead of opening one; one anyone else opened with that name is never taken; a list of issues that cannot be read opens nothing. Publishing never looks up by title.
+   - *Closing.* Every publish, by a job or by hand, comments the release's link on it and closes it. A release that is not published keeps it open.
+   - *Failures.* A failed job of the Release workflow, never one of a dry run, comments its name and a link to the run on it, through `scripts/release-report-failure.sh`, opening it first when there is none. A run that loses its runner before any step runs is reported nowhere but by its failed run.
+   - *Never worse.* No issue operation changes a job's result: each is time-limited, and one that fails says why and the release goes on.
+@@ -46,5 +46,5 @@ A version should say how far the work has come, and a major release should mean
+   - Release PR → `tests/integration/release-flow-test.sh` (`DSREVW-1`, `DSTOKN-1`, `DSREQ-1`, `DSAUTO-1`, `DSCLSD-1`, `DSFAIL-1`, `DSTIMO-1`, `DSCANC-1`, `DSCANC-2`, `DSAOFF-1`, `DSAOFF-2`, `DSHANG-1`)
+   - Publishing → `tests/integration/release-publish-test.sh` (`DSPBLS-1`, `DSPUBW-1`, `DSHAND-1`, `DSMVER-1`, `DSMVER-2`, `DSFORK-2`); `tests/integration/release-repo-agnostic-test.sh` (`DSMVER-3`); `tests/integration/release-notes-limit-test.sh` (`DSNOTE-1`, `DSNOTE-2`, `DSNOTE-3`); `tests/integration/release-notes-complete-test.sh` (`DSLIST-1`, `DSLIST-2`, `DSLIST-3`, `DSLIST-4`)
+   - One at a time → `tests/integration/release-lock-test.sh` (`DSQOPN-1`, `DSQPUB-1`, `DSHRUN-1`, `DSHFRC-1`, `DSWHLD-1`, `DSPHLD-1`, `DSGIVE-1`, `DSGIVE-2`, `DSWGIV-1`, `DSSHPL-1`)
+-  - Release issue → title: `tests/integration/release-issue-test.sh` (`DSOPEN-1`, `DSSCHD-1`); contents: `tests/integration/release-issue-test.sh` (`DSLIST-1`, `DSMENT-1`, `DSOWNR-1`, `DSNOMN-1`), `tests/integration/release-report-failure-test.sh` (`DSNOMF-1`); number: `tests/integration/release-issue-test.sh` (`DSPRNO-1`, `DSRRUN-1`, `DSTTLE-1`), `tests/integration/release-report-failure-test.sh` (`DSKEEP-1`, `DSPUBF-1`); opening: `tests/integration/release-issue-test.sh` (`DSDRYI-1`); closing: `tests/integration/release-issue-publish-test.sh` (`DSCLOS-1`, `DSCLAU-1`, `DSHAND-1`); failures: `tests/integration/release-report-failure-test.sh` (`DSFAIL-1`, `DSPFAL-1`, `DSCKOU-1`, `DSPRIS-1`), `tests/integration/release-report-workflow-test.sh` (`DSLOST-1`, `DSDRYF-1`); never worse: `tests/integration/release-issue-test.sh` (`DSNOCP-1`), `tests/integration/release-report-failure-test.sh` (`DSNOCH-1`), `tests/integration/release-issue-publish-test.sh` (`DSNOCC-1`); not work: `tests/integration/release-issue-test.sh` (`DSNOTE-1`, `DSEMPT-1`), `tests/integration/release-version-count-test.sh` (`DSDCNT-1`)
++  - Release issue → title: `tests/integration/release-issue-test.sh` (`DSOPEN-1`, `DSSCHD-1`); contents: `tests/integration/release-issue-test.sh` (`DSLIST-1`, `DSMENT-1`, `DSOWNR-1`, `DSNOMN-1`), `tests/integration/release-report-failure-test.sh` (`DSNOMF-1`); number: `tests/integration/release-issue-test.sh` (`DSPRNO-1`, `DSRRUN-1`), `tests/integration/release-report-failure-test.sh` (`DSKEEP-1`, `DSPRWN-1`, `DSPUBF-1`); opening: `tests/integration/release-issue-test.sh` (`DSDRYI-1`, `DSFIND-1`, `DSAUTH-1`), `tests/integration/release-report-failure-test.sh` (`DSFRPT-1`); closing: `tests/integration/release-issue-publish-test.sh` (`DSCLOS-1`, `DSCLAU-1`, `DSHAND-1`); failures: `tests/integration/release-report-failure-test.sh` (`DSFAIL-1`, `DSPFAL-1`, `DSCKOU-1`, `DSPRIS-1`), `tests/integration/release-report-workflow-test.sh` (`DSLOST-1`, `DSDRYF-1`); never worse: `tests/integration/release-issue-test.sh` (`DSNOCP-1`), `tests/integration/release-report-failure-test.sh` (`DSNOCH-1`), `tests/integration/release-issue-publish-test.sh` (`DSNOCC-1`); not work: `tests/integration/release-issue-test.sh` (`DSNOTE-1`, `DSEMPT-1`), `tests/integration/release-version-count-test.sh` (`DSDCNT-1`)
+   - Unfinished releases → `tests/integration/release-sim-gh-test.sh` (`DSOPNP-1`, `DSUNPB-1`, `DSFORK-1`)
+diff --git a/scripts/lib/release-issue.sh b/scripts/lib/release-issue.sh
+index 1531c8da2..9a39c34af 100644
+--- a/scripts/lib/release-issue.sh
++++ b/scripts/lib/release-issue.sh
+@@ -1,8 +1,9 @@
+ #!/usr/bin/env bash
+ # scripts/lib/release-issue.sh — each release's own issue (ADR-048 §3): titled
+-# with the release's name, its number kept in the Release PR's description and
+-# never looked up by title. gh is reached through ZBUILD_GH_CMD, as release.sh's
+-# other gh calls are, and no call may hang.
++# with the release's name, its number kept in the Release PR's description; only
++# before that PR exists is an open issue the release workflow opened looked up by
++# that name. gh is reached through ZBUILD_GH_CMD, as release.sh's other gh calls
++# are, and no call may hang.
+ #
+ # Sourced library: inherits caller's pipefail; no set -euo pipefail here.
+ 
+@@ -17,7 +18,13 @@ source "$_ZBUILD_RELISSUE_DIR/../../core/plugin-registry/manifest-index.sh"
+ # shellcheck source=../../core/plugin-registry/yaml-get.sh
+ source "$_ZBUILD_RELISSUE_DIR/../../core/plugin-registry/yaml-get.sh"
+ 
+-_relissue_gh() { _rn_timed "${ZBUILD_GH_CMD:-gh}" "$@"; }
++# A call ended at its time limit prints nothing, so the reason is logged here.
++_relissue_gh() {
++    local rc=0
++    _rn_timed "${ZBUILD_GH_CMD:-gh}" "$@" || rc=$?
++    (( rc != 124 && rc != 137 )) || warn "release issue: GitHub did not answer gh ${1} ${2} in time" >&2
++    return "$rc"
++}
+ 
+ # The user to mention: release.maintainer in the released repository's config,
+ # else the repository's owner. Fails when neither gives a GitHub login.
+@@ -45,33 +52,42 @@ _relissue_pr() {
+ }
+ 
+ # release_issue_number <version> — prints the number of the release's issue: the
+-# one this job holds, else the one the Release PR names; nothing when there is
+-# none. Returns 1 when the pull requests cannot be listed: an issue may be named,
+-# so open no other.
++# one the Release PR names, else the one this job holds; nothing when there is
++# neither. Returns 1 when none is held and the pull requests cannot be listed: an
++# issue may be named, so open no other.
+ release_issue_number() {
+-    if [[ -n "${ZBUILD_RELEASE_ISSUE:-}" ]]; then
+-        printf '%s' "$ZBUILD_RELEASE_ISSUE"; return 0
+-    fi
+     local pr found
+     if ! pr="$(_relissue_pr "$1")" || ! found="$(jq -r '.named // empty' <<< "$pr")"; then
+-        error "release issue: cannot read the Release PR of v${1}"
+-        return 1
++        if [[ -z "${ZBUILD_RELEASE_ISSUE:-}" ]]; then
++            error "release issue: cannot read the Release PR of v${1}"
++            return 1
++        fi
++        found=""
+     fi
++    found="${found:-${ZBUILD_RELEASE_ISSUE:-}}"
+     [[ -n "$found" ]] || warn "release issue: no Release PR of v${1} names a release issue"
+     printf '%s' "$found"
+ }
+ 
+-# _relissue_keep <version> <issue> — a Release PR that already exists and names
++# _relissue_keep <pr json> <issue> — a Release PR that already exists and names
+ # no issue gets the line, so a rerun finds this one.
+ _relissue_keep() {
+-    local pr n body
+-    pr="$(_relissue_pr "$1")" || return 1
+-    [[ -n "$pr" ]] || return 0
+-    [[ "$(jq -r '.named // empty' <<< "$pr")" == "" ]] || return 0
+-    n="$(jq -r .number <<< "$pr")" && body="$(jq -r .body <<< "$pr")" || return 1
++    local n body
++    [[ -n "$1" ]] || return 0
++    [[ "$(jq -r '.named // empty' <<< "$1")" == "" ]] || return 0
++    n="$(jq -r .number <<< "$1")" && body="$(jq -r .body <<< "$1")" || return 1
+     _relissue_gh pr edit "$n" --body "${body}"$'\n\n'"Release issue: #${2}" >/dev/null
+ }
+ 
++# _relissue_open_named <title> — the newest open issue titled exactly <title> that
++# the release workflow opened: anyone may give an issue a release's name.
++# Nothing when there is none. Fails when the issues cannot be listed.
++_relissue_open_named() {
++    local issues
++    issues="$(_relissue_gh issue list --state open --app github-actions --search "\"${1}\" in:title" --limit 1000 --json number,title)" \
++        && jq -r --arg t "$1" '[.[] | select(.title == $t) | .number] | max // empty' <<< "$issues"
++}
++
+ # _relissue_body <version> — a mention of the maintainer and the issues closed
+ # since the release before this version.
+ _relissue_body() {
+@@ -98,21 +114,34 @@ _relissue_body() {
+         [[ -n "$n" ]] || continue
+         t="${t//&/&$zwsp}"
+         body+="- #${n} ${t//@/@$zwsp}"$'\n' nums+="- #${n}"$'\n'
+-    done < <(_rn_fetch_issues "" "$since")
+-    wait "$!" || { error "release issue: cannot list the issues closed since the last release"; return 1; }
++    done < <(_rn_fetch_issues "" "$since" bounded)
++    # Without the list the issue still opens: a failure must have somewhere to be reported.
++    if ! wait "$!"; then
++        warn "release issue: cannot list the issues closed since the last release"
++        body="${head}They could not be listed."$'\n' nums="$body"
++    fi
+     # GitHub refuses an issue body over 65536 characters: numbers alone still list every issue.
+     (( ${#body} <= 65536 )) || body="$nums"
+     printf '%s' "$body"
+ }
+ 
+-# release_issue_open <version> — opens the release's issue; prints its number.
++# release_issue_open <version> — opens the release's issue and prints its number.
++# With no Release PR yet, an earlier run's open issue of the name is reused.
+ release_issue_open() {
+-    local body url
++    local pr name found="" body url
++    name="$(release_name "v${1}")"
++    if ! pr="$(_relissue_pr "$1")" || { [[ -z "$pr" ]] && ! found="$(_relissue_open_named "$name")"; }; then
++        error "release issue: cannot tell whether v${1} has an issue; none is opened"
++        return 1
++    fi
++    if [[ -n "$found" ]]; then
++        printf '%s' "$found"; return 0
++    fi
+     body="$(_relissue_body "$1")" \
+-        && url="$(_relissue_gh issue create --title "$(release_name "v${1}")" --body "$body")" \
++        && url="$(_relissue_gh issue create --title "$name" --body "$body")" \
+         && [[ "${url##*/}" =~ ^[0-9]+$ ]] \
+         || { error "release issue: could not open the issue for v${1}"; return 1; }
+-    _relissue_keep "$1" "${url##*/}" \
++    _relissue_keep "$pr" "${url##*/}" \
+         || warn "release issue: could not write #${url##*/} into the Release PR of v${1}"
+     printf '%s' "${url##*/}"
+ }
+diff --git a/scripts/lib/release-notes.sh b/scripts/lib/release-notes.sh
+index 240ae9a88..e157220c1 100755
+--- a/scripts/lib/release-notes.sh
++++ b/scripts/lib/release-notes.sh
+@@ -107,19 +107,24 @@ release_notes_own_closed_count() {
+     local path='repos/{owner}/{repo}/issues?state=closed&per_page=100'
+     # a bare + in a query string is a space
+     [[ -n "$since" ]] && path+="&since=${since//+/%2B}"
+-    pages="$(ZBUILD_RELNOTES_SINCE="$since" _rn_timed gh api "$path" --paginate --jq "$jq_count")" || return 1
++    pages="$(ZBUILD_RELNOTES_SINCE="$since" _rn_timed gh api "$path" --paginate --jq "$jq_count")" || {
++        local rc=$?
++        (( rc != 124 && rc != 137 )) || echo "release notes: GitHub did not answer in time" >&2
++        return 1
++    }
+     # one count for each page
+     for page in $pages; do n=$(( n + page )); done
+     printf '%s' "$n"
+ }
+ 
+-# ─── _rn_fetch_issues <milestone> <since_iso> ───────────────────────────────
++# ─── _rn_fetch_issues <milestone> <since_iso> [bounded] ─────────────────────
+ # Emit TSV rows "number<TAB>title<TAB>labels_csv" for CLOSED issues. When a
+ # milestone is given, scope to it. When <since_iso> is non-empty, ALSO drop
+ # issues closed before it (the closed-since-tag window) — the jq `select` keeps
+ # only .closedAt >= since. An empty <since_iso> (genesis) includes everything.
+ # A release's own issue becomes an empty row, which every reader skips and
+ # _rn_whole still counts toward the limit.
++# [bounded] ends a call GitHub does not answer: for the release's own issue.
+ # Fully stubbable: the caller mocks `gh`. Never aborts pipefail on gh miss.
+ _rn_fetch_issues() {
+     local milestone="$1" since="$2"
+@@ -132,7 +137,9 @@ _rn_fetch_issues() {
+     local args=(issue list --state closed --json "$json_fields" --jq "$jq_row")
+     [[ -n "$milestone" ]] && args+=(--milestone "$milestone")
+     [[ -n "$since" ]] && args+=(--search "closed:>=${since}")
+-    ZBUILD_RELNOTES_SINCE="$since" _rn_whole "issues closed" _rn_timed gh "${args[@]}"
++    local -a run=(gh)
++    [[ -z "${3:-}" ]] || run=(_rn_timed gh)
++    ZBUILD_RELNOTES_SINCE="$since" _rn_whole "issues closed" "${run[@]}" "${args[@]}"
+ }
+ 
+ # ─── _rn_fetch_prs <since_iso> ──────────────────────────────────────────────
+@@ -145,7 +152,7 @@ _rn_fetch_prs() {
+     local jq_row="${_RN_CUT}"' | [.[] | select($since == "" or (.mergedAt != null and (.mergedAt | fromdateiso8601) >= $cut)) | "\(.number)\u0000\(.title)\u0000\([.labels[].name] | join(","))\u0000"] | join("")'
+     local args=(pr list --state merged --json "$json_fields" --jq "$jq_row")
+     [[ -n "$since" ]] && args+=(--search "merged:>=${since}")
+-    ZBUILD_RELNOTES_SINCE="$since" _rn_whole "pull requests merged" _rn_timed gh "${args[@]}"
++    ZBUILD_RELNOTES_SINCE="$since" _rn_whole "pull requests merged" gh "${args[@]}"
+ }
+ 
+ # _rn_whole <what> <gh args…>: runs the list with GitHub search's most, 1000, and
+@@ -157,6 +164,8 @@ _rn_whole() {
+     list="$(mktemp)" err="$(mktemp)"
+     "$@" --limit 1000 > "$list" 2> "$err" || rc=$?
+     if (( rc != 0 )); then
++        # A call ended at its time limit prints nothing, so its reason is given here.
++        (( rc != 124 && rc != 137 )) || echo "GitHub did not answer in time" >> "$err"
+         echo "release notes: cannot list the ${what}: $(< "$err")" >&2
+     else
+         while _rn_row _n _t _l; do rows=$(( rows + 1 )); done < "$list"
+diff --git a/scripts/release-report-failure.sh b/scripts/release-report-failure.sh
+index 2fc38b957..283d9dad2 100755
+--- a/scripts/release-report-failure.sh
++++ b/scripts/release-report-failure.sh
+@@ -15,22 +15,30 @@ source "$SCRIPT_DIR/lib/version.sh"
+ # shellcheck source=lib/release-issue.sh
+ source "$SCRIPT_DIR/lib/release-issue.sh"
+ 
++# _report_version <merged> — the version of the release this run belongs to.
++_report_version() {
++    local v="${ZBUILD_RELEASE_COMPUTED_VERSION:-}"
++    v="${v#v}"
++    if [[ ! "$v" =~ ^[0-9]+(\.[0-9]+){2,3}$ ]]; then
++        if [[ "$1" == "--merged" ]]; then
++            v="$(<"${ZBUILD_RELEASE_VERSION_FILE:-VERSION}")" && [[ "$v" =~ ^[0-9]+(\.[0-9]+){2,3}$ ]] || return 1
++        else
++            v="$(resolve_repo_version)" || return 1
++        fi
++    fi
++    printf '%s' "$v"
++}
++
+ _report() {
+     local job="$1" merged="$2" num="${ZBUILD_RELEASE_ISSUE:-}" version
+     cd "${ZBUILD_REPO_ROOT:-$PWD}" || return 1
+-    if [[ -z "$num" ]]; then
+-        version="${ZBUILD_RELEASE_COMPUTED_VERSION:-}"
+-        version="${version#v}"
+-        if [[ ! "$version" =~ ^[0-9]+(\.[0-9]+){2,3}$ ]]; then
+-            if [[ "$merged" == "--merged" ]]; then
+-                version="$(<"${ZBUILD_RELEASE_VERSION_FILE:-VERSION}")" && [[ "$version" =~ ^[0-9]+(\.[0-9]+){2,3}$ ]] || return 1
+-            else
+-                version="$(resolve_repo_version)" || return 1
+-            fi
+-        fi
++    if version="$(_report_version "$merged")"; then
+         num="$(release_issue_number "$version")" || return 1
+         [[ -n "$num" ]] || num="$(release_issue_open "$version")" || return 1
++    else
++        warn "release report: cannot read this release's version"
+     fi
++    [[ -n "$num" ]] || return 1
+     release_issue_comment "$num" "The ${job} job failed: ${GITHUB_SERVER_URL:-}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}"
+ }
+ 
+diff --git a/tests/integration/release-issue-publish-test.sh b/tests/integration/release-issue-publish-test.sh
+index dc1dea0e1..1d22d4d58 100755
+--- a/tests/integration/release-issue-publish-test.sh
++++ b/tests/integration/release-issue-publish-test.sh
+@@ -25,7 +25,7 @@ opened() { rr_new "$1"; rr_seed_window; rr_prepare; rr_open_pr; num="$(rr_num)";
+ 
+ # ─── [#2535/DSCLOS-1] the publish job closes a hand-merged release's issue ────
+ # Given: a merged Release PR naming the issue; the publish job is its own run
+-opened clos; rr_new_run; rr_lock
++opened clos; rr_new_run; rr_lock publish
+ # When
+ rr_publish publish
+ # Then
+@@ -33,6 +33,24 @@ assert_eq "[#2535/DSCLOS-1] the Release PR's description names the retitled issu
+ assert_eq "[#2535/DSCLOS-1] publishing passes and the issue is closed" "0:CLOSED" "$RR_RC:$(rr_issue "$num" .state)"
+ assert_contains "[#2535/DSCLOS-1] it holds a comment linking the published release" "$(rr_comments "$num")" "$(url_of)"
+ 
++# Given: a Release PR whose publishing GitHub refuses
++opened clos-unpublished; rr_new_run; rr_lock publish
++# When
++RGF_FAIL_RELEASE_CREATE=1 rr_publish publish
++# Then
++assert_eq "[#2535/DSCLOS-1] a release that is not published keeps its issue open" "failed:not published:OPEN" \
++    "$( (( RR_RC != 0 )) && echo failed ):$(url_of):$(rr_issue "$num" .state)"
++# Given: a merged Release PR naming no issue, and an open release issue of the same name
++rr_new clos-unnamed; rr_seed_window
++RGF_FAIL_ISSUE_CREATE=1 rr_prepare
++rr_open_pr; rr_merge; rr_new_run; rr_lock publish
++rgf_seed 500 "$REL_TITLE" OPEN "" "" github-actions
++# When
++rr_publish publish
++# Then
++assert_eq "[#2535/DSCLOS-1] publishing never looks an issue up by title: it stays open, uncommented" "0:OPEN:" \
++    "$RR_RC:$(rr_issue 500 .state):$(rr_comments 500)"
++
+ # ─── [#2535/DSCLAU-1] the auto-merging run closes the issue itself ────────────
+ # Given: an auto-merge run whose Release PR has merged
+ opened clau
+@@ -46,6 +64,11 @@ assert_contains "[#2535/DSCLAU-1] with a link to the release" "$(rr_comments "$n
+ # Given: a merged, unpublished Release PR naming the issue
+ opened hand
+ state_before="$(rr_issue "$num" .state)"
++# the runner's own Actions variables, seeded so that they must be taken away
++had_ci="${CI-}" had_actions="${GITHUB_ACTIONS-}"
++export CI=true GITHUB_ACTIONS=true
++rr_new_run; rr_hand_exec bash -c 'compgen -e | grep -cE "^(GITHUB_|RUNNER_|ACTIONS_|CI$)" || true'
++assert_eq "[#2535/DSHAND-1] a by-hand shell holds no GitHub Actions variable" "0" "$(cat "$RR_OUT")"
+ # When: scripts/release.sh --force --merged, no lock mark, no job environment
+ rr_by_hand
+ # Then
+@@ -55,15 +78,26 @@ assert_contains "[#2535/DSHAND-1] it holds a comment linking the published relea
+ 
+ # ─── [#2535/DSNOCC-1] an issue that cannot be closed does not fail publishing ─
+ # Given
+-opened nocc; rr_new_run; rr_lock
++opened nocc; rr_new_run; rr_lock publish
+ # When
+ RGF_FAIL_CLOSE=1 rr_publish publish
+ # Then
+ assert_eq "[#2535/DSNOCC-1] the publish step passes" "0" "$RR_RC"
+ assert_contains "[#2535/DSNOCC-1] the release is published" "$(url_of)" "/releases/tag/v$REL_VER"
+ assert_contains "[#2535/DSNOCC-1] the log says why the issue was not closed" "$(rr_said)" "403"
++# Given: a GitHub that does not answer the close in time
++opened nocc-late; rr_new_run; rr_lock publish
++# When
++RR_STALL="issue close" rr_publish publish
++# Then
++assert_eq "[#2535/DSNOCC-1] the close was tried and hit its time limit" "yes" "$(rr_stalled)"
++assert_eq "[#2535/DSNOCC-1] unanswered: the publish step passes" "0" "$RR_RC"
++assert_contains "[#2535/DSNOCC-1] unanswered: the release is published" "$(url_of)" "/releases/tag/v$REL_VER"
++assert_contains_regex "[#2535/DSNOCC-1] the log says GitHub did not answer in time" "$(rr_said)" "$RR_LATE"
+ 
+-# Cleanup — everything lives under $TEST_TEMP_DIR.
++# Cleanup — the two seeded variables go back; all else lives under $TEST_TEMP_DIR.
++if [[ -n "$had_ci" ]]; then export CI="$had_ci"; else unset CI; fi
++if [[ -n "$had_actions" ]]; then export GITHUB_ACTIONS="$had_actions"; else unset GITHUB_ACTIONS; fi
+ cleanup_test_env
+ print_test_results
+ exit $((FAIL > 0))
+diff --git a/tests/integration/release-issue-test.sh b/tests/integration/release-issue-test.sh
+index 414c98486..62f51c34c 100755
+--- a/tests/integration/release-issue-test.sh
++++ b/tests/integration/release-issue-test.sh
+@@ -34,6 +34,21 @@ assert_eq "[#2535/DSOPEN-1] preparing opened exactly one issue, titled '${REL_TI
+ assert_eq "[#2535/DSOPEN-1] its title is the name the GitHub Release is given" "$REL_TITLE" \
+     "$(jq -r --arg t "v$REL_VER" '.[] | select(.tagName == $t) | .name' "$RGF_STATE/releases.json")"
+ 
++# Given: a person's shell, outside any release workflow run
++rr_new byhand; rr_seed_window
++# When
++rr_hand_exec bash scripts/release.sh --patch
++# Then
++assert_eq "[#2535/DSOPEN-1] preparing by hand cuts the version and opens no issue" "0:$REL_VER:0" \
++    "$RR_RC:$(cat "$RR_FIX/VERSION"):$(rr_creates)"
++# Given: the same, shipping in one step (it stops at the checks, after its Release PR)
++rr_new ship; rr_seed_window
++# When
++rr_hand_exec bash scripts/release.sh --ship --patch --yes
++# Then
++assert_eq "[#2535/DSOPEN-1] --ship gets to its Release PR and opens no issue" "chore: release v$REL_VER:0" \
++    "$(rr_pr .title):$(rr_creates)"
++
+ # ─── [#2535/DSSCHD-1] the weekly run opens its own issue ──────────────────────
+ # Given: a week with a releasable change, and the weekly workflow that calls release.yml
+ rr_new sched; rr_seed_window
+@@ -85,6 +100,20 @@ assert_eq "[#2535/DSMENT-1] the body @mentions the configured user" "1" "$(rr_me
+ assert_eq "[#2535/DSMENT-1] and not the owner in their place" "0" "$(rr_mentions "$body" acme)"
+ assert_eq "[#2535/DSMENT-1] the issue has no assignee" "1:0" "$(rgf_count "$REL_TITLE"):$(rgf_field "$REL_TITLE" '.assignees | length')"
+ 
++# ─── step DSSTEP-3: no listed title mentions anyone ─────────────────────────
++# Given: closed issues whose titles would mention someone, plainly or by a character reference
++rr_new ment-title; rr_seed_window
++rgf_seed 105 "thank @alice-dev" CLOSED "2026-07-05T10:00:00Z"
++rgf_seed 106 "thank &#64;bob-dev and &#x40;carol-dev and &commat;dan-dev" CLOSED "2026-07-05T10:00:00Z"
++# When
++rr_prepare
++# Then
++body="$(body_of)"
++shown="${body//'&#64;'/@}"; shown="${shown//'&#x40;'/@}"; shown="${shown//'&commat;'/@}"
++assert_eq "(DSSTEP-3) both titles' issues are listed" "1:1" "$(rr_names "$body" 105):$(rr_names "$body" 106)"
++assert_eq "(DSSTEP-3) and no title mentions anyone" "0:0:0:0" \
++    "$(rr_mentions "$shown" alice-dev):$(rr_mentions "$shown" bob-dev):$(rr_mentions "$shown" carol-dev):$(rr_mentions "$shown" dan-dev)"
++
+ # ─── [#2535/DSOWNR-1] with none configured the owner is mentioned ─────────────
+ for shape in none otherkeys; do
+     # Given: no config file, and a config that names no maintainer
+@@ -113,6 +142,35 @@ assert_contains "[#2535/DSNOMN-1] its body says no maintainer identified" "$body
+ assert_contains "[#2535/DSNOMN-1] the job's log says so" "$(rr_said)" "no maintainer identified"
+ assert_eq "[#2535/DSNOMN-1] the body mentions nobody" "0" "$(rr_mentions "$body" '[A-Za-z0-9][A-Za-z0-9-]*')"
+ 
++# Given: a configured value that is not a GitHub login, and an unreadable owner
++for bad in 'acme/everyone' 'two words'; do
++    rr_new "nomn-${bad//[^a-z]/-}"; rr_seed_window
++    printf 'release:\n  maintainer: "%s"\n' "$bad" > "$RR_FIX/.zbuild/config.yaml"
++    # When
++    ZBUILD_RELEASE_REPO="" RGF_FAIL_REPO_VIEW=1 rr_prepare
++    # Then
++    body="$(body_of)"
++    assert_eq "[#2535/DSNOMN-1] '$bad': the issue is opened" "0:1" "$RR_RC:$(rgf_count "$REL_TITLE")"
++    assert_contains "[#2535/DSNOMN-1] '$bad': its body says no maintainer identified" "$body" "no maintainer identified"
++    assert_contains "[#2535/DSNOMN-1] '$bad': the log says so" "$(rr_said)" "no maintainer identified"
++    assert_eq "[#2535/DSNOMN-1] '$bad': the body mentions nobody" "0" "$(rr_mentions "$body" '[A-Za-z0-9][A-Za-z0-9-]*')"
++done
++
++# ─── step DSSTEP-3: a bad configured value does not fall back to the owner ───
++# Given: a configured value that is not a GitHub login, and an owner that can be read
++for bad in 'acme/everyone' 'two words'; do
++    rr_new "nofall-${bad//[^a-z]/-}"; rr_seed_window
++    printf 'release:\n  maintainer: "%s"\n' "$bad" > "$RR_FIX/.zbuild/config.yaml"
++    # When
++    rr_prepare
++    # Then
++    body="$(body_of)"
++    assert_eq "(DSSTEP-3) '$bad', owner readable: the issue is opened" "0:1" "$RR_RC:$(rgf_count "$REL_TITLE")"
++    assert_contains "(DSSTEP-3) '$bad', owner readable: its body says no maintainer identified" "$body" "no maintainer identified"
++    assert_contains "(DSSTEP-3) '$bad', owner readable: the log says so" "$(rr_said)" "no maintainer identified"
++    assert_eq "(DSSTEP-3) '$bad', owner readable: the body mentions nobody" "0" "$(rr_mentions "$body" '[A-Za-z0-9][A-Za-z0-9-]*')"
++done
++
+ # ─── [#2535/DSPRNO-1] the Release PR's description holds the number ───────────
+ # Given: a run that opened its issue
+ rr_new prno; rr_seed_window
+@@ -125,6 +183,14 @@ assert_eq "[#2535/DSPRNO-1] the Release PR is opened" "0:Release v$REL_VER" "$RR
+ assert_contains_regex "[#2535/DSPRNO-1] the run opened an issue" "$num" '^[0-9]+$'
+ assert_eq "[#2535/DSPRNO-1] its description holds the line 'Release issue: #<n>'" "1" \
+     "$(grep -cx "Release issue: #${num:-none}" <<< "$(rr_pr .body)" || true)"
++# Given: the validate step planned a lower version than preparing then cut
++rr_new prno-ver; rr_seed_window
++# When
++RR_VALIDATE="v1.0.1.4" rr_prepare
++RR_VALIDATE="v1.0.1.4" rr_open_pr
++# Then
++assert_eq "[#2535/DSPRNO-1] and names the prepared version's issue" "1:1" \
++    "$(rgf_count "$REL_TITLE"):$(rr_names_issue "$(rr_num)")"
+ 
+ # ─── [#2535/DSRRUN-1] a rerun takes the issue the description names ───────────
+ # Given: a release whose PR names its issue, since retitled by a person; a fork's PR names another
+@@ -155,19 +221,84 @@ RGF_FAIL_PR_LIST=1 rr_prepare
+ # Then
+ assert_eq "[#2535/DSRRUN-1] no second issue is opened for the named release" "0:1:1" "$RR_RC:$made:$(rr_creates)"
+ 
+-# ─── [#2535/DSTTLE-1] a title alone never makes an issue the release's ────────
+-# Given: an open issue already titled with the release's name, named by no Release PR
+-rr_new ttle; rr_seed_window
++# Given: the validate step planned a lower version than preparing then cut; the PR names its
++# issue, since retitled by a person (only the description still leads to it)
++rr_new rrun-ver; rr_seed_window
++RR_VALIDATE="v1.0.1.4" rr_prepare
++num="$(rr_num)"
++RR_VALIDATE="v1.0.1.4" rr_open_pr
++rr_retitle "$num"
++made="$(rr_creates)"
++# When
++rr_new_run; printf '1.0.0.0\n' > "$RR_FIX/VERSION"; printf '# Changelog\n' > "$RR_FIX/CHANGELOG.md"
++RR_VALIDATE="v1.0.1.4" rr_prepare
++RR_VALIDATE="v1.0.1.4" rr_fail open-release-pr
++# Then
++assert_eq "[#2535/DSRRUN-1] the rerun opens no second issue for the prepared version" "1:1" "$made:$(rr_creates)"
++assert_contains "[#2535/DSRRUN-1] it reports to the issue the prepared version's PR names" "$(rr_comments "$num")" "$RR_LINK"
++
++# ─── [#2535/DSAUTH-1] a stranger's issue of the release's name is left alone ──
++# Given: someone else opened an issue titled with the release's name, and no Release PR exists
++rr_new auth; rr_seed_window
+ rgf_seed 500 "$REL_TITLE" OPEN ""
+-before="$(rr_issue 500 'tojson')"
++# When
++rr_prepare; rc=$RR_RC
++rr_open_pr
++# a later failure of the job comments on whatever it took as the release's issue
++rr_fail open-release-pr
++# Then
++named="$(sed -n 's/^Release issue: #//p' <<< "$(rr_pr .body)")"
++assert_eq "[#2535/DSAUTH-1] a new issue with that name is opened" "0:1:2" "$rc:$(rr_creates):$(rgf_count "$REL_TITLE")"
++assert_eq "[#2535/DSAUTH-1] it mentions the maintainer" "1" "$(rr_mentions "$(rr_issue "${named:-0}" .body)" acme)"
++assert_contains_regex "[#2535/DSAUTH-1] the Release PR's description names an issue" "$named" '^[0-9]+$'
++assert_eq "[#2535/DSAUTH-1] and it is the new one" "new" "$([[ "$named" != 500 ]] && echo new || echo "$named")"
++assert_contains "[#2535/DSAUTH-1] a later report goes to the new issue" "$(rr_comments "${named:-0}")" "$RR_LINK"
++assert_eq "[#2535/DSAUTH-1] the other person's issue gets no comment" "" "$(rr_comments 500)"
++
++# ─── [#2535/DSFIND-1] a run before any Release PR reuses the open issue ────────
++# Given: an earlier run opened the release's issue and failed before its Release PR existed
++rr_new find; rr_seed_window
++rr_prepare
++num="$(rr_num)"
++held_prs="$(jq 'length' "$RGF_STATE/prs.json")"
++rr_new_run; printf '1.0.0.0\n' > "$RR_FIX/VERSION"; printf '# Changelog\n' > "$RR_FIX/CHANGELOG.md"
++# When
++rr_prepare; rc=$RR_RC
++rr_open_pr
++# Then
++assert_contains_regex "[#2535/DSFIND-1] the earlier run left an issue" "$num" '^[0-9]+$'
++assert_eq "[#2535/DSFIND-1] and no Release PR" "0" "$held_prs"
++assert_eq "[#2535/DSFIND-1] the next run passes and opens no second issue" "0:1:1" "$rc:$(rr_creates):$(rgf_count "$REL_TITLE")"
++assert_eq "[#2535/DSFIND-1] the new Release PR names the open issue" "1" "$(rr_names_issue "$num")"
++# Given: only a closed issue of the name, and an open one whose title merely starts with it
++rr_new findnot; rr_seed_window
++rgf_seed 500 "$REL_TITLE" CLOSED "2026-07-06T10:00:00Z" "" github-actions
++rgf_seed 501 "$REL_TITLE notes are wrong" OPEN "" "" github-actions
+ # When
+ rr_prepare; rr_open_pr
+ # Then
+ named="$(sed -n 's/^Release issue: #//p' <<< "$(rr_pr .body)")"
+-assert_contains_regex "[#2535/DSTTLE-1] the Release PR names an issue" "$named" '^[0-9]+$'
+-assert_eq "[#2535/DSTTLE-1] a newly opened one, not the older" "1:2" \
+-    "$([[ -n "$named" && "$named" != 500 ]] && echo 1 || echo 0):$(rgf_count "$REL_TITLE")"
+-assert_eq "[#2535/DSTTLE-1] the older issue is left untouched" "$before" "$(rr_issue 500 'tojson')"
++assert_contains_regex "[#2535/DSFIND-1] neither is reused: the PR names an issue" "$named" '^[0-9]+$'
++assert_eq "[#2535/DSFIND-1] and it is a newly opened one" "1:new" \
++    "$(rr_creates):$([[ "$named" != 500 && "$named" != 501 ]] && echo new || echo "$named")"
++
++# Given: two open issues of the name that the release workflow opened
++rr_new findtwo; rr_seed_window
++rgf_seed 500 "$REL_TITLE" OPEN "" "" github-actions
++rgf_seed 501 "$REL_TITLE" OPEN "" "" github-actions
++# When
++rr_prepare; rr_open_pr
++# Then
++assert_eq "[#2535/DSFIND-1] the newest of two is reused and none opened" "1:0:0" \
++    "$(rr_names_issue 501):$(rr_names_issue 500):$(rr_creates)"
++# ─── decision DSDECI-2: an unreadable listing opens nothing ───────────────────
++# Given: the open issues cannot be listed
++rr_new unlisted; rr_seed_window
++# When
++RGF_FAIL_OPEN_LIST=1 rr_prepare
++# Then
++assert_eq "(DSDECI-2) an unreadable listing opens nothing and preparing passes" "0:0" "$RR_RC:$(rr_creates)"
++assert_contains "(DSDECI-2) the log says why no issue was opened" "$(rr_said)" "502"
+ 
+ # ─── [#2535/DSNOCP-1] an issue that cannot be opened does not fail preparing ──
+ # Given
+@@ -180,6 +311,16 @@ assert_eq "[#2535/DSNOCP-1] preparing and the Release PR step pass" "0:0" "$rc:$
+ assert_eq "[#2535/DSNOCP-1] the Release PR is still opened, naming no issue" "Release v$REL_VER:0" \
+     "$(rr_pr .title):$(grep -c '^Release issue:' <<< "$(rr_pr .body)" || true)"
+ assert_contains "[#2535/DSNOCP-1] the log says why no issue was opened" "$(rr_said)" "403"
++# Given: a GitHub that does not answer the issue's creation in time
++rr_new nocp-late; rr_seed_window
++# When
++RR_STALL="issue create" rr_prepare; rc=$RR_RC
++late="$(rr_said)"
++rr_open_pr
++# Then
++assert_eq "[#2535/DSNOCP-1] the creation was tried and hit its time limit" "yes" "$(rr_stalled)"
++assert_eq "[#2535/DSNOCP-1] unanswered: preparing and the Release PR step pass" "0:0" "$rc:$RR_RC"
++assert_contains_regex "[#2535/DSNOCP-1] the log says GitHub did not answer in time" "$late" "$RR_LATE"
+ 
+ # ─── [#2535/DSDRYI-1] a dry run gets no issue ─────────────────────────────────
+ # Given: the workflow started with dry_run
+@@ -209,7 +350,7 @@ notes="$(cat "$RR_FIX/CHANGELOG.md")"
+ assert_eq "[#2535/DSNOTE-1] the notes list the work and not the release issue" "1:1:0" \
+     "$(rr_names "$notes" 101):$(rr_names "$notes" 102):$(rr_names "$notes" 104)"
+ 
+-# ─── [#2535/DSOMIT-1] a later release's issue leaves release issues out ───────
++# ─── [#2535/DSLIST-1] a later release's issue leaves release issues out ───────
+ # Given: an earlier release prepared and published (its issue closed by our own code), a
+ # hand-kept older one, and work whose title only starts like a release's
+ rr_new omit; rr_seed_window
+@@ -224,11 +365,11 @@ rr_new_run; printf '1.0.0.0\n' > "$RR_FIX/VERSION"; printf '# Changelog\n' > "$R
+ rr_prepare
+ # Then
+ body="$(body_of)"
+-assert_eq "[#2535/DSOMIT-1] the earlier release's issue is there and closed" "CLOSED" "$state"
+-assert_eq "[#2535/DSOMIT-1] the later issue does not name the earlier release's issue" "1:0" \
++assert_eq "[#2535/DSLIST-1] the earlier release's issue is there and closed" "CLOSED" "$state"
++assert_eq "[#2535/DSLIST-1] the later issue does not name the earlier release's issue" "1:0" \
+     "$(rgf_count "$REL_TITLE"):$(rr_names "$body" "${earlier:-0}")"
+-assert_eq "[#2535/DSOMIT-1] nor an older one titled like a release" "1:0" "$(rgf_count "$REL_TITLE"):$(rr_names "$body" 104)"
+-assert_eq "[#2535/DSOMIT-1] a title that only starts like a release's is listed" "1" "$(rr_names "$body" 81)"
++assert_eq "[#2535/DSLIST-1] nor an older one titled like a release" "1:0" "$(rgf_count "$REL_TITLE"):$(rr_names "$body" 104)"
++assert_eq "[#2535/DSLIST-1] a title that only starts like a release's is listed" "1" "$(rr_names "$body" 81)"
+ # Cleanup
+ REL_VER="$was_ver"; REL_TITLE="$was_title"; export ZBUILD_VERSION_ISSUES_SINCE="5"
+ 
+diff --git a/tests/integration/release-report-failure-test.sh b/tests/integration/release-report-failure-test.sh
+index a65f90bd1..30e49879e 100644
+--- a/tests/integration/release-report-failure-test.sh
++++ b/tests/integration/release-report-failure-test.sh
+@@ -44,6 +44,16 @@ assert_contains_regex "[#2535/DSFAIL-1] the issue's comment names the failed job
+ assert_contains "[#2535/DSFAIL-1] and links its run" "$(rr_comments "$num")" "$RR_LINK"
+ assert_eq "[#2535/DSFAIL-1] open-release-pr: has a report step, skipped while nothing failed" "1:0" "$(report_step open-release-pr)"
+ 
++# Given: the validate step planned a lower version than preparing then cut; no Release PR yet
++rr_new fail-ver; rr_seed_window
++RR_VALIDATE="v1.0.1.4" rr_prepare
++num="$(rr_num)"
++# When
++RR_VALIDATE="v1.0.1.4" rr_fail open-release-pr
++# Then
++assert_contains "[#2535/DSFAIL-1] the prepared version's issue gets the report" "$(rr_comments "$num")" "$RR_LINK"
++assert_eq "[#2535/DSFAIL-1] no issue is opened for the validated version" "1" "$(rr_creates)"
++
+ # ─── [#2535/DSPFAL-1] a failed publish job is reported on the PR's issue ──────
+ # Given: a merged Release PR naming the issue; the publish job is its own run
+ opened pfal; rr_retitle "$num"; rr_merge; rr_new_run
+@@ -86,6 +96,50 @@ RR_VALIDATE="" rr_fail open-release-pr
+ assert_eq "[#2535/DSPRIS-1] one issue titled with the release's name is opened" "1:1" "$(rgf_count "$REL_TITLE"):$(rr_creates)"
+ assert_contains "[#2535/DSPRIS-1] it holds the failure comment" "$(rr_comments "$(rr_num)")" "$RR_LINK"
+ 
++# ─── [#2535/DSFRPT-1] before any Release PR the open issue of the name is used ─
++# Given: an earlier run opened the release's issue; no Release PR exists
++rr_new frpt; rr_seed_window
++rr_prepare
++num="$(rr_num)"
++rr_new_run; printf '1.0.0.0\n' > "$RR_FIX/VERSION"; printf '# Changelog\n' > "$RR_FIX/CHANGELOG.md"
++assert_eq "[#2535/DSFRPT-1] the release has an open issue and no Release PR" "OPEN:0" \
++    "$(rr_issue "${num:-0}" .state):$(jq 'length' "$RGF_STATE/prs.json")"
++# When: the later run fails before preparing
++RR_VALIDATE="" rr_fail open-release-pr
++# Then
++assert_contains "[#2535/DSFRPT-1] the failure comment is on that issue" "$(rr_comments "$num")" "$RR_LINK"
++assert_eq "[#2535/DSFRPT-1] no second issue is opened" "1:1" "$(rr_creates):$(rgf_count "$REL_TITLE")"
++
++# ─── [#2535/DSPRWN-1] the number in the description is the one used ────────────
++# Given: the job holds the number it opened; a person changes the description to name
++# another issue, and one more open issue has the release's name
++opened prwn
++held="$num"
++rgf_seed 600 "release tracking" OPEN ""
++rgf_seed 601 "$REL_TITLE" OPEN ""
++body="$(rr_pr .body)"
++"$TEST_TEMP_DIR/bin/gh" pr edit "$(rr_pr .url)" --body "${body/"Release issue: #${held:-none}"/Release issue: #600}"
++assert_eq "[#2535/DSPRWN-1] the description names #600" "1" "$(rr_names_issue 600)"
++assert_eq "[#2535/DSPRWN-1] and the job holds the other number" "1" "$(grep -c "=${held:-none}\$" "$RR_ENV" || true)"
++others="$(rr_issue "${held:-0}" tojson)$(rr_issue 601 tojson)"
++# When
++rr_fail open-release-pr
++# Then
++assert_contains "[#2535/DSPRWN-1] the comment is on the issue the description names" "$(rr_comments 600)" "$RR_LINK"
++assert_eq "[#2535/DSPRWN-1] the other issues are left untouched" "$others" "$(rr_issue "${held:-0}" tojson)$(rr_issue 601 tojson)"
++
++# Given: two of this repository's Release PRs of the version, the newer naming another issue
++opened prwn-two
++held="$num"
++rgf_seed 600 "release tracking" OPEN ""
++jq -c --arg b "Release issue: #600" '. + [(.[0] | .number += 50 | .url += "-newer" | .body = $b)]' \
++    "$RGF_STATE/prs.json" > "$RGF_STATE/prs.next" && mv "$RGF_STATE/prs.next" "$RGF_STATE/prs.json"
++# When
++rr_fail open-release-pr
++# Then
++assert_contains "[#2535/DSPRWN-1] the newest Release PR's issue gets the comment" "$(rr_comments 600)" "$RR_LINK"
++assert_eq "[#2535/DSPRWN-1] the older one's issue gets none" "" "$(rr_comments "$held")"
++
+ # ─── [#2535/DSNOMF-1] with nobody to identify the failure is still reported ───
+ # Given: a release with an issue and no maintainer to identify
+ rr_new nomf; rr_seed_window
+@@ -104,6 +158,23 @@ RGF_FAIL_ISSUE_WRITES=1 rr_fail open-release-pr
+ # Then
+ assert_eq "[#2535/DSNOCH-1] a report was tried and its step adds no failure of its own" "1:0" "$RR_REPORTED:$RR_RC"
+ assert_contains "[#2535/DSNOCH-1] the log says why it was not made" "$(rr_said)" "403"
++# Given: a failed job and a GitHub that does not answer the comment in time
++opened noch-late
++# When
++RR_STALL="issue comment" rr_fail open-release-pr
++# Then
++assert_eq "[#2535/DSNOCH-1] the comment was tried and hit its time limit" "yes" "$(rr_stalled)"
++assert_eq "[#2535/DSNOCH-1] unanswered: the report step adds no failure of its own" "1:0" "$RR_REPORTED:$RR_RC"
++assert_contains_regex "[#2535/DSNOCH-1] the log says GitHub did not answer in time" "$(rr_said)" "$RR_LATE"
++# Given: no issue and no Release PR yet, and a GitHub that does not answer the listing of
++# closed issues a new release issue is written from, in time
++rr_new noch-list; rr_seed_window
++# When
++RR_STALL="--state closed" rr_fail open-release-pr
++# Then
++assert_eq "[#2535/DSNOCH-1] the closed-issue listing was tried and hit its time limit" "yes" "$(rr_stalled)"
++assert_eq "[#2535/DSNOCH-1] unlisted: the report step adds no failure of its own" "1:0" "$RR_REPORTED:$RR_RC"
++assert_contains_regex "[#2535/DSNOCH-1] unlisted: the log says GitHub did not answer in time" "$(rr_said)" "$RR_LATE"
+ 
+ # unnamed <name> — a merged Release PR naming no issue: GitHub refused to create one
+ # while the release was prepared; the publish job is its own run
+@@ -134,6 +205,24 @@ assert_eq "[#2535/DSPUBF-1] one issue titled with the release's name is opened"
+ assert_contains_regex "[#2535/DSPUBF-1] its comment names the failed job" "$(rr_comments "$(rr_num)")" "$PUB_JOB"
+ assert_contains "[#2535/DSPUBF-1] and links its run" "$(rr_comments "$(rr_num)")" "$RR_LINK"
+ 
++# ─── [#2535/DSLIST-1] the release's own tag is not "the last release" ─────────
++# Given: publishing tagged the version and then failed, with no issue yet; the last release
++# is read from the repository's tags
++unnamed owntag
++had_since="$ZBUILD_RELEASE_SINCE" had_tag="$ZBUILD_RELEASE_LAST_TAG"
++unset ZBUILD_RELEASE_SINCE ZBUILD_RELEASE_LAST_TAG
++RGF_FAIL_RELEASE_CREATE=1 rr_publish publish
++tagged="$(git -C "$RR_FIX" tag -l "v$REL_VER")"
++# When
++rr_fail publish
++# Then
++body="$(rgf_field "$REL_TITLE" '.body // ""')"
++assert_eq "[#2535/DSLIST-1] the release's own tag is there" "v$REL_VER" "$tagged"
++assert_eq "[#2535/DSLIST-1] the issue lists what closed since the release before, and nothing older" "1:1:0:0" \
++    "$(rr_names "$body" 101):$(rr_names "$body" 102):$(rr_names "$body" 90):$(rr_names "$body" 91)"
++# Cleanup
++export ZBUILD_RELEASE_SINCE="$had_since" ZBUILD_RELEASE_LAST_TAG="$had_tag"
++
+ # Cleanup — everything lives under $TEST_TEMP_DIR.
+ cleanup_test_env
+ print_test_results
+diff --git a/tests/integration/release-version-count-test.sh b/tests/integration/release-version-count-test.sh
+index 97ae1f079..872c7fde8 100644
+--- a/tests/integration/release-version-count-test.sh
++++ b/tests/integration/release-version-count-test.sh
+@@ -140,6 +140,18 @@ out="$(ZBUILD_GH_CMD="$TEST_TEMP_DIR/bin/gh" planned "$OWN")"
+ planned_n="$(sed -nE 's/.*planned version: [0-9]+\.[0-9]+\.[0-9]+\.([0-9]+).*/\1/p' <<< "$out")"
+ assert_eq "[#2535/DSDCNT-1] the last number counts the 5 other issues only" "5" "$planned_n"
+ 
++# Given: more closed since v1.2.0.0 than one page holds, the releases' own among the lowest
++# numbers (the last page); and a release issue closed before v1.2.0.0, updated after it
++jq -c '[range(1000; 1120) | {number: ., title: "work \(.)", body: "", state: "CLOSED", closedAt: "2026-07-10T00:00:00Z",
++    labels: [], comments: [], assignees: []}] as $more | . + $more
++    | map(if .number == 403 then .updatedAt = "2026-07-20T00:00:00Z" else . end)' \
++    "$RGF_STATE/issues.json" > "$RGF_STATE/issues.next" && mv "$RGF_STATE/issues.next" "$RGF_STATE/issues.json"
++# When
++out="$(ZBUILD_GH_CMD="$TEST_TEMP_DIR/bin/gh" planned "$OWN")"
++# Then
++planned_n="$(sed -nE 's/.*planned version: [0-9]+\.[0-9]+\.[0-9]+\.([0-9]+).*/\1/p' <<< "$out")"
++assert_eq "[#2535/DSDCNT-1] 125 others counted: every release issue since left out, none from before" "125" "$planned_n"
++
+ cleanup_test_env
+ print_test_results
+ exit $((FAIL > 0))
+diff --git a/tests/lib/release-gh-fake.sh b/tests/lib/release-gh-fake.sh
+index 9eab8cfe7..541e96399 100644
+--- a/tests/lib/release-gh-fake.sh
++++ b/tests/lib/release-gh-fake.sh
+@@ -5,7 +5,8 @@
+ # back from there. Sourced after setup_test_env (it writes $TEST_TEMP_DIR/bin/gh).
+ # The maintainer is the owner in $ZBUILD_RELEASE_REPO.
+ #   rgf_install <state_dir>         install the fake as `gh` and start it empty
+-#   rgf_seed <n> <title> <state> <closedAt> [assignee]   an issue our code did not write
++#   rgf_seed <n> <title> <state> <closedAt> [assignee] [app]   an issue our code did not write;
++#       [app] "github-actions" marks one the release workflow opened, else a person's
+ #   rgf_count <title> / rgf_field <title> <jq>
+ # `api repos/<repo>/issues` is release-gh-rest.sh's listing of the same issues.
+ # Switches: RGF_FAIL_CLOSE=1 (GitHub refuses to close an issue),
+@@ -13,7 +14,13 @@
+ # RGF_FAIL_ISSUE_CREATE=1 (GitHub refuses to create an issue),
+ # RGF_FAIL_ISSUE_WRITES=1 (GitHub refuses every issue create, comment, edit, close),
+ # RGF_FAIL_PR_LIST=1 (the lookup of a Release PR fails: a listing of pull
+-# requests in every state; other listings work).
++# requests in every state; other listings work),
++# RGF_FAIL_OPEN_LIST=1 (the listing of open issues fails),
++# RGF_FAIL_RELEASE_CREATE=1 (GitHub refuses to publish a release),
++# RR_STALL="issue close" (a gh call holding those words never answers: run under
++# `timeout`, it ends as timeout ends it — 124, nothing printed, no waiting — and is
++# noted in $RGF_STATE/stalled.log).
++# An issue `issue create` writes is the GitHub Actions app's, as with a workflow's token.
+ # Pull requests written by `pr create` live in $RGF_STATE/prs.json.
+ # As the real gh does, closing a closed issue succeeds and drops the comment.
+ 
+@@ -40,6 +47,13 @@ while (( $# )); do
+ done
+ set -- "${args[@]}"
+ printf '%s\n' "$*" >> "$S/calls.log"
++if [[ -n "${RR_STALL:-}" && " $* " == *" $RR_STALL "* ]]; then
++    # only a caller that set a time limit gets out of it, where this machine has `timeout`
++    par="$(ps -o comm= -p "$PPID")"
++    if [[ "$par" == *timeout* ]] || ! { command -v timeout || command -v gtimeout; } > /dev/null; then
++        printf '%s\n' "$*" >> "$S/stalled.log"; exit 124
++    fi
++fi
+ emit() { if [[ -n "${jqf:-}" ]]; then jq -r "$jqf" <<< "$1"; else printf '%s\n' "$1"; fi; }
+ if [[ "${1:-}" == api ]]; then
+     shift
+@@ -79,7 +93,7 @@ fi
+ cmd="${1:-} ${2:-}"
+ shift 2 || true
+ assignees=()
+-head=""; P="$S/prs.json"
++head=""; P="$S/prs.json"; app=""; author=""
+ pos=(); jqf=""; fields=""; search=""; state="open"; limit=30; title=""; body=""; cmt=""
+ while (( $# )); do
+     case "$1" in
+@@ -90,6 +104,8 @@ while (( $# )); do
+         --limit|-L) limit="$2"; shift 2 ;;
+         --title|-t) title="$2"; shift 2 ;;
+         --head|-H) head="$2"; shift 2 ;;
++        --app) app="$2"; shift 2 ;;
++        --author|-A) author="$2"; shift 2 ;;
+         --base|-B) shift 2 ;;
+         --body|-b) body="$2"; shift 2 ;;
+         --body-file|-F) if [[ "$2" == "-" ]]; then body="$(cat)"; else body="$(< "$2")"; fi; shift 2 ;;
+@@ -164,8 +180,13 @@ case "$cmd" in
+             q="${search//in:title/}"; q="${q//\"/}"; read -r q <<< "$q"
+         fi
+         [[ "$search" =~ closed:\>=?([^ ]+) ]] && since="${BASH_REMATCH[1]}"
+-        sel="$(jq -c --arg st "$state" --arg q "$q" --arg w "$who" --arg d "$since" --argjson n "$limit" '
++        if [[ "${RGF_FAIL_OPEN_LIST:-}" == 1 && "$state" == open ]]; then echo "gh: fake: HTTP 502 bad gateway" >&2; exit 1; fi
++        [[ "$search" =~ author:([^ ]+) ]] && author="${BASH_REMATCH[1]}"
++        sel="$(jq -c --arg st "$state" --arg q "$q" --arg w "$who" --arg d "$since" --argjson n "$limit" \
++            --arg app "$app" --arg au "$author" '
+             map(select($st == "all" or (.state | ascii_downcase) == $st))
++            | map(select($app == "" or .app == $app))
++            | map(select($au == "" or .author.login == $au))
+             | map(select($q == "" or (.title | ascii_downcase | contains($q | ascii_downcase))))
+             | map(select($w == "" or any(.assignees[]?; (.login | ascii_downcase) == ($w | ascii_downcase))))
+             | map(select($d == "" or (.closedAt != null and .closedAt >= $d)))
+@@ -181,7 +202,8 @@ case "$cmd" in
+         n="$(jq 'map(.number) | (max // 0) + 1' "$I")"
+         who="$(printf '%s\n' ${assignees[@]+"${assignees[@]}"} | jq -Rnc '[inputs | split(",")[] | select(. != "") | {login: .}]')"
+         save "$(jq -c --argjson n "$n" --arg t "$title" --arg b "$body" --argjson a "$who" \
+-            '. + [{number: $n, title: $t, body: $b, state: "OPEN", closedAt: null, labels: [], comments: [], assignees: $a}]' "$I")"
++            '. + [{number: $n, title: $t, body: $b, state: "OPEN", closedAt: null, labels: [], comments: [], assignees: $a,
++                   app: "github-actions", author: {login: "app/github-actions", is_bot: true}}]' "$I")"
+         printf 'https://github.com/%s/issues/%s\n' "$slug" "$n" ;;
+     "issue comment")
+         [[ -n "$body" ]] || { echo "gh: fake: issue comment needs a body" >&2; exit 1; }
+@@ -216,6 +238,7 @@ case "$cmd" in
+         [[ -n "$one" ]] || { echo "release not found" >&2; exit 1; }
+         emit "$one" ;;
+     "release create")
++        if [[ "${RGF_FAIL_RELEASE_CREATE:-}" == 1 ]]; then echo "gh: fake: HTTP 502 bad gateway" >&2; exit 1; fi
+         printf '%s' "$(jq -c --arg t "${pos[0]:-}" --arg u "https://github.com/$slug/releases/tag/${pos[0]:-}" \
+             --arg name "$title" '. + [{tagName: $t, url: $u, name: $name}]' "$R")" > "$R"
+         printf 'https://github.com/%s/releases/tag/%s\n' "$slug" "${pos[0]:-}" ;;
+@@ -228,8 +251,9 @@ FAKE
+ }
+ 
+ rgf_seed() {
+-    printf '%s' "$(jq -c --argjson n "$1" --arg t "$2" --arg s "$3" --arg c "${4:-}" --arg a "${5:-}" \
++    printf '%s' "$(jq -c --argjson n "$1" --arg t "$2" --arg s "$3" --arg c "${4:-}" --arg a "${5:-}" --arg app "${6:-}" \
+         '. + [{number: $n, title: $t, body: "", state: $s, closedAt: (if $c == "" then null else $c end), labels: [], comments: [],
++               app: $app, author: {login: (if $app == "" then "someone" else "app/" + $app end), is_bot: ($app != "")},
+                assignees: (if $a == "" then [] else [{login: $a}] end)}]' \
+         "$RGF_STATE/issues.json")" > "$RGF_STATE/issues.json"
+ }
+diff --git a/tests/lib/release-gh-rest.sh b/tests/lib/release-gh-rest.sh
+index 910c656dc..053097b49 100644
+--- a/tests/lib/release-gh-rest.sh
++++ b/tests/lib/release-gh-rest.sh
+@@ -57,7 +57,8 @@ all="$(jq -c --arg st "$state" --arg since "$since" --arg now "$(date -u +%Y-%m-
+           - (($c.h | tonumber) * 3600 + ($c.m | tonumber) * 60) * (if $c.s == "+" then 1 else -1 end);
+     (if $since == "" then null else ($since | epoch) end) as $cut
+     | map({number, title, body, labels, assignees, state: (.state | ascii_downcase),
+-           closed_at: .closedAt, updated_at: (.closedAt // $now)})
++           closed_at: .closedAt, updated_at: (.updatedAt // .closedAt // $now),
++           user: {login: (if .app == "github-actions" then "github-actions[bot]" else "someone" end)}})
+     + [{number: 999999, title: "a merged pull request", body: "", labels: [], assignees: [],
+         state: "closed", closed_at: $now, updated_at: $now, pull_request: {}}]
+     | map(select($st == "all" or .state == $st))
+diff --git a/tests/lib/release-run.sh b/tests/lib/release-run.sh
+index efc80329f..1ae8ef1b9 100644
+--- a/tests/lib/release-run.sh
++++ b/tests/lib/release-run.sh
+@@ -2,13 +2,15 @@
+ # tests/lib/release-run.sh — a release as release.yml runs it, for the release-issue
+ # tests: the workflow's own step texts, run in a fixture checkout against the fake gh.
+ # Sourced after setup_test_env and release-gh-fake.sh; needs REPO_ROOT.
+-#   rr_init                      fixture checkout, parsed workflow, stand-ins
+-#   rr_new <name>                a fresh GitHub and a fresh release run
++#   rr_init                      parsed workflow, stand-ins
++#   rr_new <name>                a fresh GitHub, checkout (real git, with a bare origin) and run
++#   rr_lock [job]                the job's own lock step
+ #   rr_prepare / rr_open_pr      the job's prepare and Release PR steps
+ #   rr_merge                     a person merges the Release PR
+ #   rr_fail <job> [dry] [first]  the steps that run when the job fails (first=failure: at checkout)
+ #   rr_publish <job>             the job's own publish step
+ #   rr_by_hand                   release.sh --force --merged outside any workflow
++#                                (no GitHub Actions variable, inherited ones too)
+ # Every run leaves its exit status in RR_RC and its output in $RR_OUT.
+ 
+ REL_VER="1.0.1.5"
+@@ -31,7 +33,6 @@ rr_init() {
+     export ZBUILD_VERSION_ANCHOR="1.0" ZBUILD_VERSION_RELEASE_COUNT="1" ZBUILD_VERSION_ISSUES_SINCE="5"
+     export ZBUILD_RELEASE_SINCE="2026-07-04T00:00:00Z" ZBUILD_RELEASE_LAST_TAG="v1.0.0"
+     export ZBUILD_WIKI_REMOTE="https://example.com/fake.wiki.git"
+-    mock_binary "git" 'if [[ "$*" == "rev-parse --abbrev-ref HEAD" ]]; then echo main; fi; exit 0'
+     mock_binary "stub-ok" 'exit 0'
+     mock_binary "curl" 'printf "curl %s\n" "$*" >> "${RGF_STATE:?}/calls.log"'
+     RR_WF="$TEST_TEMP_DIR/release-workflow.json"
+@@ -53,10 +54,30 @@ rr_new() {
+     printf '1.0.0.0\n' > "$RR_FIX/VERSION"
+     printf '# Changelog\n' > "$RR_FIX/CHANGELOG.md"
+     printf '# Fixture\n\nA small project for anyone checking who a release tells.\n' > "$RR_FIX/README.md"
++    _rr_repo
+     rr_new_run
+ }
++# _rr_repo — the fixture as a real checkout of main, released as v1.0.0, pushed to a bare origin
++_rr_repo() {
++    (
++        cd "$RR_FIX" || exit 97
++        git init -q --bare "$RR_FIX.origin" && git init -q \
++            && git symbolic-ref HEAD refs/heads/main \
++            && git config user.name t && git config user.email t@t \
++            && git config commit.gpgsign false && git config tag.gpgsign false \
++            && git config core.hooksPath /dev/null \
++            && printf '/github-env\n/github-output\n/out/\n/.zbuild/\n' >> .git/info/exclude \
++            && git add -A \
++            && GIT_COMMITTER_DATE=2026-07-04T00:00:00+00:00 git commit -qm "release v1.0.0" \
++            && git tag v1.0.0 && git remote add origin "$RR_FIX.origin" && git push -q origin main
++    ) > /dev/null
++}
+ # rr_new_run — another workflow run: nothing of an earlier job's environment survives
+ rr_new_run() {
++    # a fresh checkout of main; the earlier job has given the lock back
++    ( cd "$RR_FIX" && git checkout -qf main && git for-each-ref --format='%(refname:short)' refs/heads/release \
++        | while IFS= read -r b; do git branch -qD "$b"; done ) > /dev/null
++    : > "$RGF_STATE/refs"
+     RR_ENV="$RR_FIX/github-env"; RR_OUTPUT="$RR_FIX/github-output"
+     : > "$RR_ENV"; : > "$RR_OUTPUT"; : > "$RR_OUT"
+ }
+@@ -69,12 +90,17 @@ _rr_exec() {
+         unset NO_GITHUB
+         export ZBUILD_REPO_ROOT="$RR_FIX" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
+         export ZBUILD_GH_CMD="$TEST_TEMP_DIR/bin/gh" ZBUILD_GH_RELEASE_CMD="$TEST_TEMP_DIR/bin/gh"
+-        export ZBUILD_GIT_CMD="$TEST_TEMP_DIR/bin/git" ZBUILD_GIT_TAG_CMD="$TEST_TEMP_DIR/bin/stub-ok"
++        unset ZBUILD_GIT_CMD ZBUILD_GIT_TAG_CMD
+         export ZBUILD_DOC_PUBLISH_CMD="$TEST_TEMP_DIR/bin/stub-ok"
+         export ZBUILD_RELEASE_VERSION_FILE="$RR_FIX/VERSION" ZBUILD_RELEASE_CHANGELOG="$RR_FIX/CHANGELOG.md"
+         export ZBUILD_RELEASE_OUTDIR="$RR_FIX/out" ZBUILD_RELEASE_PAYLOAD="README.md"
+         export GITHUB_ENV="$RR_ENV" GITHUB_OUTPUT="$RR_OUTPUT"
+         export GITHUB_SERVER_URL="https://github.example" GITHUB_REPOSITORY="acme/widgets" GITHUB_RUN_ID="987654"
++        if [[ -n "${RR_HAND:-}" ]]; then   # a person's shell, even when the suite runs in Actions
++            for line in $(compgen -v); do
++                case "$line" in GITHUB_*|RUNNER_*|ACTIONS_*|CI) unset "$line" ;; esac
++            done
++        fi
+         while IFS= read -r line; do [[ "$line" == *=* ]] && export "${line?}"; done < "$RR_ENV"
+         "$@"
+     ) >> "$RR_OUT" 2>&1 || RR_RC=$?
+@@ -132,13 +158,29 @@ _rr_only() {
+     _rr_step "$1" "$step"
+ }
+ 
+-rr_lock() { echo "ZBUILD_RELEASE_LOCK_HELD=1" >> "$RR_ENV"; }   # what the job's lock step leaves
++# rr_lock [job] — run the job's own lock step, which leaves its mark in GITHUB_ENV. A lock
++# step that comes after the preparing step has left nothing when that step runs.
++rr_lock() {
++    local job="${1:-open-release-pr}"
++    jq -e --arg j "$job" '[.jobs[$j].steps[].run // ""] as $s
++        | ([range($s | length) | select($s[.] | contains("ZBUILD_RELEASE_BRANCH="))][0]) as $prep
++        | ([range($s | length) | select($s[.] | contains("release_lock_take"))][0]) as $lock
++        | $lock != null and ($prep == null or $lock < $prep)' "$RR_WF" > /dev/null || return 0
++    : > "$RGF_STATE/refs"
++    _rr_only "$job" 'release_lock_take'
++}
+ rr_prepare() { rr_lock; _rr_only open-release-pr 'ZBUILD_RELEASE_BRANCH='; }
+ rr_open_pr() { _rr_only open-release-pr 'gh pr create'; }
+ rr_pr() { jq -r "sort_by(.number) | last // {} | $1 // empty" "$RGF_STATE/prs.json"; }
+-rr_merge() { "$TEST_TEMP_DIR/bin/gh" pr merge "$(rr_pr .url)" > /dev/null; }
++# a person merges: GitHub marks the PR merged and main takes the branch
++rr_merge() {
++    "$TEST_TEMP_DIR/bin/gh" pr merge "$(rr_pr .url)" > /dev/null
++    ( cd "$RR_FIX" && git checkout -qf main && git merge -q --ff-only "$(rr_pr .headRefName)" \
++        && git push -q origin main ) > /dev/null
++}
+ rr_publish() { _rr_only "$1" 'bash scripts/release.sh --force --merged'; }
+-rr_by_hand() { rr_new_run; _rr_exec bash scripts/release.sh --force --merged; }
++rr_hand_exec() { RR_HAND=1 _rr_exec "$@"; }   # any command, as a person's shell runs it
++rr_by_hand() { rr_new_run; rr_hand_exec bash scripts/release.sh --force --merged; }
+ 
+ # rr_runs <if-text> <failure|success> [dry_run] [first checkout outcome] <checkout id> — GitHub's
+ # rule for a step's `if`: && terms; a condition with no status function also needs success().
+@@ -256,6 +298,10 @@ rr_dry_fail() {
+ }
+ 
+ rr_said() { tr '[:upper:]' '[:lower:]' < "$RR_OUT"; }
++# a log that says GitHub did not answer in time
++RR_LATE='timed out|timeout|time limit|did not answer|no answer|(exit(ed)?( status| code)?|status|rc)[ =:]*124'
++
++rr_stalled() { if [[ -s "$RGF_STATE/stalled.log" ]]; then echo yes; else echo no; fi; }
+ rr_creates() { grep -c '^issue create' "$RGF_STATE/calls.log" || true; }
+ # every call that opens or changes an issue: `gh issue`, or a `gh api` / curl request that sends
+ rr_issue_writes() {

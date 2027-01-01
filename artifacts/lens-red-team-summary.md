@@ -1,0 +1,5 @@
+## lens-red-team — fail
+
+- found a low or medium or high or critical problem the change introduced, or raised a suspicion
+
+- LRSQAT-1 finding, medium: The release adopts any open issue whose title is exactly its name, without checking who opened it. The repository is public and the next version can be predicted, so any GitHub user can open "zbuild v<next version>" beforehand. The release then opens no issue of its own, and the adopted one has no maintainer mention and no closed-issue list. Its number goes into the Release PR, failure comments are posted on the outsider's issue, and publishing closes it. The same lookup serves both callers of release_issue_open: preparing in scripts/release.sh and failure reporting in scripts/release-report-failure.sh. The Release PR lookup beside it does reject another repository's PR — ACCEPTED IF: a release reuses only an open issue that an earlier run of that release opened, and an issue someone else gave the release's name never becomes the release's issue.

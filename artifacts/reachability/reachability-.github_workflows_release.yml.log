@@ -1,0 +1,635 @@
+[… 2410 of 67852 bytes truncated — the tail is kept, it is where a run says why]
+
+[2m  ──────────────────────────────────────────[0m
+
+  [38;2;248;113;113m[1m9 of 18 tests failed[0m
+
+  [38;2;248;113;113m✗[0m [#2535/DSCLOS-1] the Release PR's description names the retitled issue
+  [38;2;248;113;113m✗[0m [#2535/DSCLOS-1] publishing passes and the issue is closed
+  [38;2;248;113;113m✗[0m [#2535/DSCLOS-1] it holds a comment linking the published release
+  [38;2;248;113;113m✗[0m [#2535/DSHAND-1] the Release PR's description names the retitled issue
+  [38;2;248;113;113m✗[0m [#2535/DSHAND-1] the issue was open and is now closed
+  [38;2;248;113;113m✗[0m [#2535/DSHAND-1] it holds a comment linking the published release
+  [38;2;248;113;113m✗[0m [#2535/DSNOCC-1] the log says why the issue was not closed
+  [38;2;248;113;113m✗[0m [#2535/DSNOCC-1] the close was tried and hit its time limit
+  [38;2;248;113;113m✗[0m [#2535/DSNOCC-1] the log says GitHub did not answer in time
+
+unit: FAIL tests/integration/release-issue-test.sh
+
+[38;2;0;212;255m[1m  release — each release's own issue is opened (#2535)[0m
+[2m  ══════════════════════════════════════════[0m
+
+  [38;2;74;222;128m✓[0m [#2535/DSOPEN-1] the prepare step exits 0
+  [38;2;74;222;128m✓[0m [#2535/DSOPEN-1] preparing opened exactly one issue, titled 'zbuild v1.0.1.5'
+  [38;2;74;222;128m✓[0m [#2535/DSOPEN-1] its title is the name the GitHub Release is given
+  [38;2;74;222;128m✓[0m [#2535/DSOPEN-1] preparing by hand cuts the version and opens no issue
+  [38;2;74;222;128m✓[0m [#2535/DSOPEN-1] --ship gets to its Release PR and opens no issue
+  [38;2;74;222;128m✓[0m [#2535/DSSCHD-1] the run opens an issue titled with the release's name
+  [38;2;74;222;128m✓[0m [#2535/DSSCHD-1] the weekly caller grants issues write
+  [38;2;248;113;113m✗[0m [#2535/DSSCHD-1] the release job takes issues write
+    [2mexpected: write, got: read[0m
+  [38;2;74;222;128m✓[0m [#2535/DSLIST-1] the body names #101, closed since the tag
+  [38;2;74;222;128m✓[0m [#2535/DSLIST-1] the body names #102, closed since the tag
+  [38;2;74;222;128m✓[0m [#2535/DSLIST-1] one issue is opened and does not name #90
+  [38;2;74;222;128m✓[0m [#2535/DSLIST-1] one issue is opened and does not name #91
+  [38;2;74;222;128m✓[0m [#2535/DSLIST-1] a list too long for titles still names every issue
+  [38;2;74;222;128m✓[0m [#2535/DSMENT-1] the body @mentions the configured user
+  [38;2;74;222;128m✓[0m [#2535/DSMENT-1] and not the owner in their place
+  [38;2;74;222;128m✓[0m [#2535/DSMENT-1] the issue has no assignee
+  [38;2;74;222;128m✓[0m (DSSTEP-3) both titles' issues are listed
+  [38;2;74;222;128m✓[0m (DSSTEP-3) and no title mentions anyone
+  [38;2;74;222;128m✓[0m [#2535/DSOWNR-1] config none: the body @mentions the owner
+  [38;2;74;222;128m✓[0m [#2535/DSOWNR-1] config none: the issue is opened with no assignee
+  [38;2;74;222;128m✓[0m [#2535/DSOWNR-1] config none: it does not say none was identified
+  [38;2;74;222;128m✓[0m [#2535/DSOWNR-1] config otherkeys: the body @mentions the owner
+  [38;2;74;222;128m✓[0m [#2535/DSOWNR-1] config otherkeys: the issue is opened with no assignee
+  [38;2;74;222;128m✓[0m [#2535/DSOWNR-1] config otherkeys: it does not say none was identified
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] the issue is opened and the step passes
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] its body says no maintainer identified
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] the job's log says so
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] the body mentions nobody
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] 'acme/everyone': the issue is opened
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] 'acme/everyone': its body says no maintainer identified
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] 'acme/everyone': the log says so
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] 'acme/everyone': the body mentions nobody
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] 'two words': the issue is opened
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] 'two words': its body says no maintainer identified
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] 'two words': the log says so
+  [38;2;74;222;128m✓[0m [#2535/DSNOMN-1] 'two words': the body mentions nobody
+  [38;2;74;222;128m✓[0m (DSSTEP-3) 'acme/everyone', owner readable: the issue is opened
+  [38;2;74;222;128m✓[0m (DSSTEP-3) 'acme/everyone', owner readable: its body says no maintainer identified
+  [38;2;74;222;128m✓[0m (DSSTEP-3) 'acme/everyone', owner readable: the log says so
+  [38;2;74;222;128m✓[0m (DSSTEP-3) 'acme/everyone', owner readable: the body mentions nobody
+  [38;2;74;222;128m✓[0m (DSSTEP-3) 'two words', owner readable: the issue is opened
+  [38;2;74;222;128m✓[0m (DSSTEP-3) 'two words', owner readable: its body says no maintainer identified
+  [38;2;74;222;128m✓[0m (DSSTEP-3) 'two words', owner readable: the log says so
+  [38;2;74;222;128m✓[0m (DSSTEP-3) 'two words', owner readable: the body mentions nobody
+  [38;2;74;222;128m✓[0m [#2535/DSPRNO-1] the Release PR is opened
+  [38;2;74;222;128m✓[0m [#2535/DSPRNO-1] the run opened an issue
+  [38;2;248;113;113m✗[0m [#2535/DSPRNO-1] its description holds the line 'Release issue: #<n>'
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPRNO-1] and names the prepared version's issue
+    [2mexpected: 1:1, got: 1:0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRRUN-1] the first run opened one issue and the rerun none
+    [2mexpected: 1:1, got: 1:2[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRRUN-1] what the rerun reports goes to the issue the description names
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;74;222;128m✓[0m [#2535/DSRRUN-1] nothing goes to the issue a fork's PR names
+  [38;2;74;222;128m✓[0m [#2535/DSRRUN-1] no second issue is opened for the named release
+  [38;2;248;113;113m✗[0m [#2535/DSRRUN-1] the rerun opens no second issue for the prepared version
+    [2mexpected: 1:1, got: 1:2[0m
+  [38;2;248;113;113m✗[0m [#2535/DSRRUN-1] it reports to the issue the prepared version's PR names
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;74;222;128m✓[0m [#2535/DSAUTH-1] a new issue with that name is opened
+  [38;2;248;113;113m✗[0m [#2535/DSAUTH-1] it mentions the maintainer
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSAUTH-1] the Release PR's description names an issue
+    [2moutput missing pattern: ^[0-9]+$[0m
+  [38;2;74;222;128m✓[0m [#2535/DSAUTH-1] and it is the new one
+  [38;2;248;113;113m✗[0m [#2535/DSAUTH-1] a later report goes to the new issue
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;74;222;128m✓[0m [#2535/DSAUTH-1] the other person's issue gets no comment
+  [38;2;74;222;128m✓[0m [#2535/DSFIND-1] the earlier run left an issue
+  [38;2;74;222;128m✓[0m [#2535/DSFIND-1] and no Release PR
+  [38;2;74;222;128m✓[0m [#2535/DSFIND-1] the next run passes and opens no second issue
+  [38;2;248;113;113m✗[0m [#2535/DSFIND-1] the new Release PR names the open issue
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSFIND-1] neither is reused: the PR names an issue
+    [2moutput missing pattern: ^[0-9]+$[0m
+  [38;2;74;222;128m✓[0m [#2535/DSFIND-1] and it is a newly opened one
+  [38;2;248;113;113m✗[0m [#2535/DSFIND-1] the newest of two is reused and none opened
+    [2mexpected: 1:0:0, got: 0:0:0[0m
+  [38;2;74;222;128m✓[0m (DSDECI-2) an unreadable listing opens nothing and preparing passes
+  [38;2;74;222;128m✓[0m (DSDECI-2) the log says why no issue was opened
+  [38;2;74;222;128m✓[0m [#2535/DSNOCP-1] preparing and the Release PR step pass
+  [38;2;74;222;128m✓[0m [#2535/DSNOCP-1] the Release PR is still opened, naming no issue
+  [38;2;74;222;128m✓[0m [#2535/DSNOCP-1] the log says why no issue was opened
+  [38;2;74;222;128m✓[0m [#2535/DSNOCP-1] the creation was tried and hit its time limit
+  [38;2;74;222;128m✓[0m [#2535/DSNOCP-1] unanswered: preparing and the Release PR step pass
+  [38;2;74;222;128m✓[0m [#2535/DSNOCP-1] the log says GitHub did not answer in time
+  [38;2;74;222;128m✓[0m [#2535/DSDRYI-1] the job's dry-run pass was among the steps run
+  [38;2;74;222;128m✓[0m [#2535/DSDRYI-1] the dry run completes and opens no issue, by any step or action
+  [38;2;74;222;128m✓[0m [#2535/DSDRYI-1] an issue opened in any of those ways would be seen
+  [38;2;74;222;128m✓[0m [#2535/DSNOTE-1] the notes list the work and not the release issue
+  [38;2;248;113;113m✗[0m [#2535/DSLIST-1] the earlier release's issue is there and closed
+    [2mexpected: CLOSED, got: OPEN[0m
+  [38;2;74;222;128m✓[0m [#2535/DSLIST-1] the later issue does not name the earlier release's issue
+  [38;2;74;222;128m✓[0m [#2535/DSLIST-1] nor an older one titled like a release
+  [38;2;74;222;128m✓[0m [#2535/DSLIST-1] a title that only starts like a release's is listed
+  [38;2;74;222;128m✓[0m [#2535/DSEMPT-1] the run passes and cuts no version
+  [38;2;74;222;128m✓[0m [#2535/DSEMPT-1] the release is skipped
+  [38;2;74;222;128m✓[0m [#2535/DSEMPT-1] a title that only starts like a release's is work: not skipped
+
+[2m  ──────────────────────────────────────────[0m
+
+  [38;2;248;113;113m[1m14 of 86 tests failed[0m
+
+  [38;2;248;113;113m✗[0m [#2535/DSSCHD-1] the release job takes issues write
+  [38;2;248;113;113m✗[0m [#2535/DSPRNO-1] its description holds the line 'Release issue: #<n>'
+  [38;2;248;113;113m✗[0m [#2535/DSPRNO-1] and names the prepared version's issue
+  [38;2;248;113;113m✗[0m [#2535/DSRRUN-1] the first run opened one issue and the rerun none
+  [38;2;248;113;113m✗[0m [#2535/DSRRUN-1] what the rerun reports goes to the issue the description names
+  [38;2;248;113;113m✗[0m [#2535/DSRRUN-1] the rerun opens no second issue for the prepared version
+  [38;2;248;113;113m✗[0m [#2535/DSRRUN-1] it reports to the issue the prepared version's PR names
+  [38;2;248;113;113m✗[0m [#2535/DSAUTH-1] it mentions the maintainer
+  [38;2;248;113;113m✗[0m [#2535/DSAUTH-1] the Release PR's description names an issue
+  [38;2;248;113;113m✗[0m [#2535/DSAUTH-1] a later report goes to the new issue
+  [38;2;248;113;113m✗[0m [#2535/DSFIND-1] the new Release PR names the open issue
+  [38;2;248;113;113m✗[0m [#2535/DSFIND-1] neither is reused: the PR names an issue
+  [38;2;248;113;113m✗[0m [#2535/DSFIND-1] the newest of two is reused and none opened
+  [38;2;248;113;113m✗[0m [#2535/DSLIST-1] the earlier release's issue is there and closed
+
+unit: FAIL tests/integration/release-report-failure-test.sh
+
+[38;2;0;212;255m[1m  release — a failed job is reported on the release's issue (#2535)[0m
+[2m  ══════════════════════════════════════════[0m
+
+  [38;2;74;222;128m✓[0m [#2535/DSFAIL-1] before any failure the issue has no comment
+  [38;2;248;113;113m✗[0m [#2535/DSFAIL-1] the issue's comment names the failed job
+    [2moutput missing pattern: open-release-pr|Open Release PR[0m
+  [38;2;248;113;113m✗[0m [#2535/DSFAIL-1] and links its run
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;248;113;113m✗[0m [#2535/DSFAIL-1] open-release-pr: has a report step, skipped while nothing failed
+    [2mexpected: 1:0, got: 0:0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSFAIL-1] the prepared version's issue gets the report
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;74;222;128m✓[0m [#2535/DSFAIL-1] no issue is opened for the validated version
+  [38;2;248;113;113m✗[0m [#2535/DSPFAL-1] the merged Release PR's description names the retitled issue
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPFAL-1] publish has a report step, skipped while nothing failed
+    [2mexpected: 1:0, got: 0:0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPFAL-1] that issue's comment names the failed job
+    [2moutput missing pattern: Publish Release|(^|[^A-Za-z-])publish([^A-Za-z-]|$)[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPFAL-1] and links its run
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;74;222;128m✓[0m [#2535/DSPFAL-1] no other issue is opened
+  [38;2;248;113;113m✗[0m [#2535/DSCKOU-1] open-release-pr: the scripts are checked out again, before the report
+    [2mexpected: yes, got: no[0m
+  [38;2;248;113;113m✗[0m [#2535/DSCKOU-1] open-release-pr: the issue's comment names the job
+    [2moutput missing pattern: open-release-pr|Open Release PR[0m
+  [38;2;248;113;113m✗[0m [#2535/DSCKOU-1] publish: the scripts are checked out again, before the report
+    [2mexpected: yes, got: no[0m
+  [38;2;248;113;113m✗[0m [#2535/DSCKOU-1] publish: the issue's comment names the job
+    [2moutput missing pattern: Publish Release|(^|[^A-Za-z-])publish([^A-Za-z-]|$)[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPRIS-1] one issue titled with the release's name is opened
+    [2mexpected: 1:1, got: 0:0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPRIS-1] it holds the failure comment
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;74;222;128m✓[0m [#2535/DSNOLS-1] the release has no issue yet
+  [38;2;248;113;113m✗[0m [#2535/DSNOLS-1] one issue titled with the release's name is opened
+    [2mexpected: 1:1, got: 0:0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOLS-1] its comment names the failed job
+    [2moutput missing pattern: open-release-pr|Open Release PR[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOLS-1] and links its run
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOLS-1] its body says the closed issues could not be listed
+    [2moutput missing pattern: (could not|cannot|couldn.t) (be )?list|(could not|cannot|couldn.t) list[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOLS-1] a listed release's body lists the work and does not say it could not
+    [2mexpected: 1:0, got: 0:0[0m
+  [38;2;74;222;128m✓[0m [#2535/DSFRPT-1] the release has an open issue and no Release PR
+  [38;2;248;113;113m✗[0m [#2535/DSFRPT-1] the failure comment is on that issue
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;74;222;128m✓[0m [#2535/DSFRPT-1] no second issue is opened
+  [38;2;248;113;113m✗[0m [#2535/DSPRWN-1] the description names #600
+    [2mexpected: 1, got: 0[0m
+  [38;2;74;222;128m✓[0m [#2535/DSPRWN-1] and the job holds the other number
+  [38;2;248;113;113m✗[0m [#2535/DSPRWN-1] the comment is on the issue the description names
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;74;222;128m✓[0m [#2535/DSPRWN-1] the other issues are left untouched
+  [38;2;248;113;113m✗[0m [#2535/DSPRWN-1] the newest Release PR's issue gets the comment
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;74;222;128m✓[0m [#2535/DSPRWN-1] the older one's issue gets none
+  [38;2;248;113;113m✗[0m [#2535/DSNOMF-1] the issue gets the failure comment
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOCH-1] a report was tried and its step adds no failure of its own
+    [2mexpected: 1:0, got: 0:0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOCH-1] the log says why it was not made
+    [2moutput missing: 403[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOCH-1] the comment was tried and hit its time limit
+    [2mexpected: yes, got: no[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOCH-1] unanswered: the report step adds no failure of its own
+    [2mexpected: 1:0, got: 0:0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSNOCH-1] the log says GitHub did not answer in time
+    [2moutput missing pattern: timed out|timeout|time limit|did not answer|no answer|(exit(ed)?( status| code)?|status|rc)[ =:]*124[0m
+  [38;2;248;113;113m✗[0m (DSSTEP-13) the closed-issue listing was tried and hit its time limit
+    [2mexpected: yes, got: no[0m
+  [38;2;248;113;113m✗[0m (DSSTEP-13) unlisted: the report step adds no failure of its own
+    [2mexpected: 1:0, got: 0:0[0m
+  [38;2;248;113;113m✗[0m (DSSTEP-13) unlisted: the log says GitHub did not answer in time
+    [2moutput missing pattern: timed out|timeout|time limit|did not answer|no answer|(exit(ed)?( status| code)?|status|rc)[ =:]*124[0m
+  [38;2;74;222;128m✓[0m [#2535/DSKEEP-1] the merged Release PR names no issue
+  [38;2;248;113;113m✗[0m [#2535/DSKEEP-1] its description names the issue the report opened
+    [2mexpected: 1, got: 0[0m
+  [38;2;74;222;128m✓[0m [#2535/DSPUBF-1] the release has no issue yet
+  [38;2;248;113;113m✗[0m [#2535/DSPUBF-1] one issue titled with the release's name is opened
+    [2mexpected: 1, got: 0[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPUBF-1] its comment names the failed job
+    [2moutput missing pattern: Publish Release|(^|[^A-Za-z-])publish([^A-Za-z-]|$)[0m
+  [38;2;248;113;113m✗[0m [#2535/DSPUBF-1] and links its run
+    [2moutput missing: https://github.example/acme/widgets/actions/runs/987654[0m
+  [38;2;74;222;128m✓[0m [#2535/DSLIST-1] the release's own tag is there
+  [38;2;248;113;113m✗[0m [#2535/DSLIST-1] the issue lists what closed since the release before, and nothing older
+    [2mexpected: 1:1:0:0, got: 0:0:0:0[0m
+
+[2m  ──────────────────────────────────────────[0m
+
+  [38;2;248;113;113m[1m37 of 49 tests failed[0m
+
+  [38;2;248;113;113m✗[0m [#2535/DSFAIL-1] the issue's comment names the failed job
+  [38;2;248;113;113m✗[0m [#2535/DSFAIL-1] and links its run
+  [38;2;248;113;113m✗[0m [#2535/DSFAIL-1] open-release-pr: has a report step, skipped while nothing failed
+  [38;2;248;113;113m✗[0m [#2535/DSFAIL-1] the prepared version's issue gets the report
+  [38;2;248;113;113m✗[0m [#2535/DSPFAL-1] the merged Release PR's description names the retitled issue
+  [38;2;248;113;113m✗[0m [#2535/DSPFAL-1] publish has a report step, skipped while nothing failed
+  [38;2;248;113;113m✗[0m [#2535/DSPFAL-1] that issue's comment names the failed job
+  [38;2;248;113;113m✗[0m [#2535/DSPFAL-1] and links its run
+  [38;2;248;113;113m✗[0m [#2535/DSCKOU-1] open-release-pr: the scripts are checked out again, before the report
+  [38;2;248;113;113m✗[0m [#2535/DSCKOU-1] open-release-pr: the issue's comment names the job
+  [38;2;248;113;113m✗[0m [#2535/DSCKOU-1] publish: the scripts are checked out again, before the report
+  [38;2;248;113;113m✗[0m [#2535/DSCKOU-1] publish: the issue's comment names the job
+  [38;2;248;113;113m✗[0m [#2535/DSPRIS-1] one issue titled with the release's name is opened
+  [38;2;248;113;113m✗[0m [#2535/DSPRIS-1] it holds the failure comment
+  [38;2;248;113;113m✗[0m [#2535/DSNOLS-1] one issue titled with the release's name is opened
+  [38;2;248;113;113m✗[0m [#2535/DSNOLS-1] its comment names the failed job
+  [38;2;248;113;113m✗[0m [#2535/DSNOLS-1] and links its run
+  [38;2;248;113;113m✗[0m [#2535/DSNOLS-1] its body says the closed issues could not be listed
+  [38;2;248;113;113m✗[0m [#2535/DSNOLS-1] a listed release's body lists the work and does not say it could not
+  [38;2;248;113;113m✗[0m [#2535/DSFRPT-1] the failure comment is on that issue
+  [38;2;248;113;113m✗[0m [#2535/DSPRWN-1] the description names #600
+  [38;2;248;113;113m✗[0m [#2535/DSPRWN-1] the comment is on the issue the description names
+  [38;2;248;113;113m✗[0m [#2535/DSPRWN-1] the newest Release PR's issue gets the comment
+  [38;2;248;113;113m✗[0m [#2535/DSNOMF-1] the issue gets the failure comment
+  [38;2;248;113;113m✗[0m [#2535/DSNOCH-1] a report was tried and its step adds no failure of its own
+  [38;2;248;113;113m✗[0m [#2535/DSNOCH-1] the log says why it was not made
+  [38;2;248;113;113m✗[0m [#2535/DSNOCH-1] the comment was tried and hit its time limit
+  [38;2;248;113;113m✗[0m [#2535/DSNOCH-1] unanswered: the report step adds no failure of its own
+  [38;2;248;113;113m✗[0m [#2535/DSNOCH-1] the log says GitHub did not answer in time
+  [38;2;248;113;113m✗[0m (DSSTEP-13) the closed-issue listing was tried and hit its time limit
+  [38;2;248;113;113m✗[0m (DSSTEP-13) unlisted: the report step adds no failure of its own
+  [38;2;248;113;113m✗[0m (DSSTEP-13) unlisted: the log says GitHub did not answer in time
+  [38;2;248;113;113m✗[0m [#2535/DSKEEP-1] its description names the issue the report opened
+  [38;2;248;113;113m✗[0m [#2535/DSPUBF-1] one issue titled with the release's name is opened
+  [38;2;248;113;113m✗[0m [#2535/DSPUBF-1] its comment names the failed job
+  [38;2;248;113;113m✗[0m [#2535/DSPUBF-1] and links its run
+  [38;2;248;113;113m✗[0m [#2535/DSLIST-1] the issue lists what closed since the release before, and nothing older
+
+unit: 2/5 passed
+unit: 5/5 passed
+passed	scripts/run-tests.sh	run
+failed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLOS-1] the Release PR's description names the retitled issue	expected: 1, got: 0
+failed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLOS-1] publishing passes and the issue is closed	expected: 0:CLOSED, got: 0:OPEN
+failed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLOS-1] it holds a comment linking the published release	output missing: https://github.com/acme/widgets/releases/tag/v1.0.1.5
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLOS-1] a release that is not published keeps its issue open
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLOS-1] publishing never looks an issue up by title: it stays open, uncommented
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLAU-1] publishing passes and the issue is closed
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLAU-1] with a link to the release
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSHAND-1] a by-hand shell holds no GitHub Actions variable
+failed	tests/integration/release-issue-publish-test.sh	[#2535/DSHAND-1] the Release PR's description names the retitled issue	expected: 1, got: 0
+failed	tests/integration/release-issue-publish-test.sh	[#2535/DSHAND-1] the issue was open and is now closed	expected: OPEN:0:CLOSED, got: OPEN:0:OPEN
+failed	tests/integration/release-issue-publish-test.sh	[#2535/DSHAND-1] it holds a comment linking the published release	output missing: https://github.com/acme/widgets/releases/tag/v1.0.1.5
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] the publish step passes
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] the release is published
+failed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] the log says why the issue was not closed	output missing: 403
+failed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] the close was tried and hit its time limit	expected: yes, got: no
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] unanswered: the publish step passes
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] unanswered: the release is published
+failed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] the log says GitHub did not answer in time	output missing pattern: timed out|timeout|time limit|did not answer|no answer|(exit(ed)?( status| code)?|status|rc)[ =:]*124
+failed	tests/integration/release-issue-publish-test.sh	tests/integration/release-issue-publish-test.sh	exited 9:   ✗ [#2535/DSHAND-1] the Release PR's description names the retitled issue ⏎   ✗ [#2535/DSHAND-1] the issue was open and is now closed ⏎   ✗ [#2535/DSHAND-1] it holds a comment linking the published release ⏎   ✗ [#2535/DSNOCC-1] the log says why the issue was not closed ⏎   ✗ [#2535/DSNOCC-1] the close was tried and hit its time limit ⏎   ✗ [#2535/DSNOCC-1] the log says GitHub did not answer in time
+passed	tests/integration/release-issue-test.sh	[#2535/DSOPEN-1] the prepare step exits 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSOPEN-1] preparing opened exactly one issue, titled 'zbuild v1.0.1.5'
+passed	tests/integration/release-issue-test.sh	[#2535/DSOPEN-1] its title is the name the GitHub Release is given
+passed	tests/integration/release-issue-test.sh	[#2535/DSOPEN-1] preparing by hand cuts the version and opens no issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSOPEN-1] --ship gets to its Release PR and opens no issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSSCHD-1] the run opens an issue titled with the release's name
+passed	tests/integration/release-issue-test.sh	[#2535/DSSCHD-1] the weekly caller grants issues write
+failed	tests/integration/release-issue-test.sh	[#2535/DSSCHD-1] the release job takes issues write	expected: write, got: read
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] the body names #101, closed since the tag
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] the body names #102, closed since the tag
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] one issue is opened and does not name #90
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] one issue is opened and does not name #91
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] a list too long for titles still names every issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSMENT-1] the body @mentions the configured user
+passed	tests/integration/release-issue-test.sh	[#2535/DSMENT-1] and not the owner in their place
+passed	tests/integration/release-issue-test.sh	[#2535/DSMENT-1] the issue has no assignee
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) both titles' issues are listed
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) and no title mentions anyone
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config none: the body @mentions the owner
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config none: the issue is opened with no assignee
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config none: it does not say none was identified
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config otherkeys: the body @mentions the owner
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config otherkeys: the issue is opened with no assignee
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config otherkeys: it does not say none was identified
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] the issue is opened and the step passes
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] its body says no maintainer identified
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] the job's log says so
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] the body mentions nobody
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'acme/everyone': the issue is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'acme/everyone': its body says no maintainer identified
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'acme/everyone': the log says so
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'acme/everyone': the body mentions nobody
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'two words': the issue is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'two words': its body says no maintainer identified
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'two words': the log says so
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'two words': the body mentions nobody
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'acme/everyone', owner readable: the issue is opened
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'acme/everyone', owner readable: its body says no maintainer identified
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'acme/everyone', owner readable: the log says so
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'acme/everyone', owner readable: the body mentions nobody
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'two words', owner readable: the issue is opened
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'two words', owner readable: its body says no maintainer identified
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'two words', owner readable: the log says so
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'two words', owner readable: the body mentions nobody
+passed	tests/integration/release-issue-test.sh	[#2535/DSPRNO-1] the Release PR is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSPRNO-1] the run opened an issue
+failed	tests/integration/release-issue-test.sh	[#2535/DSPRNO-1] its description holds the line 'Release issue: #<n>'	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSPRNO-1] and names the prepared version's issue	expected: 1:1, got: 1:0
+failed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] the first run opened one issue and the rerun none	expected: 1:1, got: 1:2
+failed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] what the rerun reports goes to the issue the description names	output missing: https://github.example/acme/widgets/actions/runs/987654
+passed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] nothing goes to the issue a fork's PR names
+passed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] no second issue is opened for the named release
+failed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] the rerun opens no second issue for the prepared version	expected: 1:1, got: 1:2
+failed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] it reports to the issue the prepared version's PR names	output missing: https://github.example/acme/widgets/actions/runs/987654
+passed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] a new issue with that name is opened
+failed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] it mentions the maintainer	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] the Release PR's description names an issue	output missing pattern: ^[0-9]+$
+passed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] and it is the new one
+failed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] a later report goes to the new issue	output missing: https://github.example/acme/widgets/actions/runs/987654
+passed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] the other person's issue gets no comment
+passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the earlier run left an issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] and no Release PR
+passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the next run passes and opens no second issue
+failed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the new Release PR names the open issue	expected: 1, got: 0
+failed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] neither is reused: the PR names an issue	output missing pattern: ^[0-9]+$
+passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] and it is a newly opened one
+failed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the newest of two is reused and none opened	expected: 1:0:0, got: 0:0:0
+passed	tests/integration/release-issue-test.sh	(DSDECI-2) an unreadable listing opens nothing and preparing passes
+passed	tests/integration/release-issue-test.sh	(DSDECI-2) the log says why no issue was opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] preparing and the Release PR step pass
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] the Release PR is still opened, naming no issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] the log says why no issue was opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] the creation was tried and hit its time limit
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] unanswered: preparing and the Release PR step pass
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] the log says GitHub did not answer in time
+passed	tests/integration/release-issue-test.sh	[#2535/DSDRYI-1] the job's dry-run pass was among the steps run
+passed	tests/integration/release-issue-test.sh	[#2535/DSDRYI-1] the dry run completes and opens no issue, by any step or action
+passed	tests/integration/release-issue-test.sh	[#2535/DSDRYI-1] an issue opened in any of those ways would be seen
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOTE-1] the notes list the work and not the release issue
+failed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] the earlier release's issue is there and closed	expected: CLOSED, got: OPEN
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] the later issue does not name the earlier release's issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] nor an older one titled like a release
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] a title that only starts like a release's is listed
+passed	tests/integration/release-issue-test.sh	[#2535/DSEMPT-1] the run passes and cuts no version
+passed	tests/integration/release-issue-test.sh	[#2535/DSEMPT-1] the release is skipped
+passed	tests/integration/release-issue-test.sh	[#2535/DSEMPT-1] a title that only starts like a release's is work: not skipped
+failed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh	exited 14:   ✗ [#2535/DSAUTH-1] the Release PR's description names an issue ⏎   ✗ [#2535/DSAUTH-1] a later report goes to the new issue ⏎   ✗ [#2535/DSFIND-1] the new Release PR names the open issue ⏎   ✗ [#2535/DSFIND-1] neither is reused: the PR names an issue ⏎   ✗ [#2535/DSFIND-1] the newest of two is reused and none opened ⏎   ✗ [#2535/DSLIST-1] the earlier release's issue is there and closed
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] before any failure the issue has no comment
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] the issue's comment names the failed job	output missing pattern: open-release-pr|Open Release PR
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] and links its run	output missing: https://github.example/acme/widgets/actions/runs/987654
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] open-release-pr: has a report step, skipped while nothing failed	expected: 1:0, got: 0:0
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] the prepared version's issue gets the report	output missing: https://github.example/acme/widgets/actions/runs/987654
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] no issue is opened for the validated version
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPFAL-1] the merged Release PR's description names the retitled issue	expected: 1, got: 0
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPFAL-1] publish has a report step, skipped while nothing failed	expected: 1:0, got: 0:0
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPFAL-1] that issue's comment names the failed job	output missing pattern: Publish Release|(^|[^A-Za-z-])publish([^A-Za-z-]|$)
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPFAL-1] and links its run	output missing: https://github.example/acme/widgets/actions/runs/987654
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPFAL-1] no other issue is opened
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSCKOU-1] open-release-pr: the scripts are checked out again, before the report	expected: yes, got: no
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSCKOU-1] open-release-pr: the issue's comment names the job	output missing pattern: open-release-pr|Open Release PR
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSCKOU-1] publish: the scripts are checked out again, before the report	expected: yes, got: no
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSCKOU-1] publish: the issue's comment names the job	output missing pattern: Publish Release|(^|[^A-Za-z-])publish([^A-Za-z-]|$)
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPRIS-1] one issue titled with the release's name is opened	expected: 1:1, got: 0:0
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPRIS-1] it holds the failure comment	output missing: https://github.example/acme/widgets/actions/runs/987654
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] the release has no issue yet
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] one issue titled with the release's name is opened	expected: 1:1, got: 0:0
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] its comment names the failed job	output missing pattern: open-release-pr|Open Release PR
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] and links its run	output missing: https://github.example/acme/widgets/actions/runs/987654
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] its body says the closed issues could not be listed	output missing pattern: (could not|cannot|couldn.t) (be )?list|(could not|cannot|couldn.t) list
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] a listed release's body lists the work and does not say it could not	expected: 1:0, got: 0:0
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFRPT-1] the release has an open issue and no Release PR
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSFRPT-1] the failure comment is on that issue	output missing: https://github.example/acme/widgets/actions/runs/987654
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFRPT-1] no second issue is opened
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] the description names #600	expected: 1, got: 0
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] and the job holds the other number
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] the comment is on the issue the description names	output missing: https://github.example/acme/widgets/actions/runs/987654
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] the other issues are left untouched
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] the newest Release PR's issue gets the comment	output missing: https://github.example/acme/widgets/actions/runs/987654
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] the older one's issue gets none
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNOMF-1] the issue gets the failure comment	output missing: https://github.example/acme/widgets/actions/runs/987654
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNOCH-1] a report was tried and its step adds no failure of its own	expected: 1:0, got: 0:0
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNOCH-1] the log says why it was not made	output missing: 403
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNOCH-1] the comment was tried and hit its time limit	expected: yes, got: no
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNOCH-1] unanswered: the report step adds no failure of its own	expected: 1:0, got: 0:0
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSNOCH-1] the log says GitHub did not answer in time	output missing pattern: timed out|timeout|time limit|did not answer|no answer|(exit(ed)?( status| code)?|status|rc)[ =:]*124
+failed	tests/integration/release-report-failure-test.sh	(DSSTEP-13) the closed-issue listing was tried and hit its time limit	expected: yes, got: no
+failed	tests/integration/release-report-failure-test.sh	(DSSTEP-13) unlisted: the report step adds no failure of its own	expected: 1:0, got: 0:0
+failed	tests/integration/release-report-failure-test.sh	(DSSTEP-13) unlisted: the log says GitHub did not answer in time	output missing pattern: timed out|timeout|time limit|did not answer|no answer|(exit(ed)?( status| code)?|status|rc)[ =:]*124
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSKEEP-1] the merged Release PR names no issue
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSKEEP-1] its description names the issue the report opened	expected: 1, got: 0
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPUBF-1] the release has no issue yet
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPUBF-1] one issue titled with the release's name is opened	expected: 1, got: 0
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPUBF-1] its comment names the failed job	output missing pattern: Publish Release|(^|[^A-Za-z-])publish([^A-Za-z-]|$)
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSPUBF-1] and links its run	output missing: https://github.example/acme/widgets/actions/runs/987654
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSLIST-1] the release's own tag is there
+failed	tests/integration/release-report-failure-test.sh	[#2535/DSLIST-1] the issue lists what closed since the release before, and nothing older	expected: 1:1:0:0, got: 0:0:0:0
+failed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh	exited 37:   ✗ (DSSTEP-13) unlisted: the log says GitHub did not answer in time ⏎   ✗ [#2535/DSKEEP-1] its description names the issue the report opened ⏎   ✗ [#2535/DSPUBF-1] one issue titled with the release's name is opened ⏎   ✗ [#2535/DSPUBF-1] its comment names the failed job ⏎   ✗ [#2535/DSPUBF-1] and links its run ⏎   ✗ [#2535/DSLIST-1] the issue lists what closed since the release before, and nothing older
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] release.yml's jobs were read
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] a job that writes an issue for another, any way, would be seen
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] no job reports for another job
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] a watcher that comments on or opens an issue would be seen
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] no other workflow reports a release run
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] a workflow that calls release.yml was read
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] a caller's job that reports after the release call would be seen
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] no caller of release.yml reports for it
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYF-1] no step of the failed dry run opens or comments on an issue
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYF-1] a caller's job that reports a failed dry run would be seen
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYF-1] no job after a call of release.yml opens or comments on an issue
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYF-1] a failure step that writes in any way would be seen
+passed	tests/integration/release-report-workflow-test.sh	tests/integration/release-report-workflow-test.sh
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500
+passed	tests/integration/release-version-count-test.sh	[#2838/DSNOLESS-1] the last number never gets smaller within 1.2
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-2] with no release yet, every closed issue counts
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] a failed count plans no version
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] and shows GitHub's reason
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] an incomplete count plans no version
+passed	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1] the last number counts the 5 other issues only
+passed	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1] 125 others counted: every release issue since left out, none from before
+passed	tests/integration/release-version-count-test.sh	tests/integration/release-version-count-test.sh
+passed	scripts/run-tests.sh	run
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLOS-1] the Release PR's description names the retitled issue
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLOS-1] publishing passes and the issue is closed
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLOS-1] it holds a comment linking the published release
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLOS-1] a release that is not published keeps its issue open
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLOS-1] publishing never looks an issue up by title: it stays open, uncommented
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLAU-1] publishing passes and the issue is closed
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSCLAU-1] with a link to the release
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSHAND-1] a by-hand shell holds no GitHub Actions variable
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSHAND-1] the Release PR's description names the retitled issue
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSHAND-1] the issue was open and is now closed
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSHAND-1] it holds a comment linking the published release
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] the publish step passes
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] the release is published
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] the log says why the issue was not closed
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] the close was tried and hit its time limit
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] unanswered: the publish step passes
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] unanswered: the release is published
+passed	tests/integration/release-issue-publish-test.sh	[#2535/DSNOCC-1] the log says GitHub did not answer in time
+passed	tests/integration/release-issue-publish-test.sh	tests/integration/release-issue-publish-test.sh
+passed	tests/integration/release-issue-test.sh	[#2535/DSOPEN-1] the prepare step exits 0
+passed	tests/integration/release-issue-test.sh	[#2535/DSOPEN-1] preparing opened exactly one issue, titled 'zbuild v1.0.1.5'
+passed	tests/integration/release-issue-test.sh	[#2535/DSOPEN-1] its title is the name the GitHub Release is given
+passed	tests/integration/release-issue-test.sh	[#2535/DSOPEN-1] preparing by hand cuts the version and opens no issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSOPEN-1] --ship gets to its Release PR and opens no issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSSCHD-1] the run opens an issue titled with the release's name
+passed	tests/integration/release-issue-test.sh	[#2535/DSSCHD-1] the weekly caller grants issues write
+passed	tests/integration/release-issue-test.sh	[#2535/DSSCHD-1] the release job takes issues write
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] the body names #101, closed since the tag
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] the body names #102, closed since the tag
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] one issue is opened and does not name #90
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] one issue is opened and does not name #91
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] a list too long for titles still names every issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSMENT-1] the body @mentions the configured user
+passed	tests/integration/release-issue-test.sh	[#2535/DSMENT-1] and not the owner in their place
+passed	tests/integration/release-issue-test.sh	[#2535/DSMENT-1] the issue has no assignee
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) both titles' issues are listed
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) and no title mentions anyone
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config none: the body @mentions the owner
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config none: the issue is opened with no assignee
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config none: it does not say none was identified
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config otherkeys: the body @mentions the owner
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config otherkeys: the issue is opened with no assignee
+passed	tests/integration/release-issue-test.sh	[#2535/DSOWNR-1] config otherkeys: it does not say none was identified
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] the issue is opened and the step passes
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] its body says no maintainer identified
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] the job's log says so
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] the body mentions nobody
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'acme/everyone': the issue is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'acme/everyone': its body says no maintainer identified
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'acme/everyone': the log says so
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'acme/everyone': the body mentions nobody
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'two words': the issue is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'two words': its body says no maintainer identified
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'two words': the log says so
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOMN-1] 'two words': the body mentions nobody
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'acme/everyone', owner readable: the issue is opened
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'acme/everyone', owner readable: its body says no maintainer identified
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'acme/everyone', owner readable: the log says so
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'acme/everyone', owner readable: the body mentions nobody
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'two words', owner readable: the issue is opened
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'two words', owner readable: its body says no maintainer identified
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'two words', owner readable: the log says so
+passed	tests/integration/release-issue-test.sh	(DSSTEP-3) 'two words', owner readable: the body mentions nobody
+passed	tests/integration/release-issue-test.sh	[#2535/DSPRNO-1] the Release PR is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSPRNO-1] the run opened an issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSPRNO-1] its description holds the line 'Release issue: #<n>'
+passed	tests/integration/release-issue-test.sh	[#2535/DSPRNO-1] and names the prepared version's issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] the first run opened one issue and the rerun none
+passed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] what the rerun reports goes to the issue the description names
+passed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] nothing goes to the issue a fork's PR names
+passed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] no second issue is opened for the named release
+passed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] the rerun opens no second issue for the prepared version
+passed	tests/integration/release-issue-test.sh	[#2535/DSRRUN-1] it reports to the issue the prepared version's PR names
+passed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] a new issue with that name is opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] it mentions the maintainer
+passed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] the Release PR's description names an issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] and it is the new one
+passed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] a later report goes to the new issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSAUTH-1] the other person's issue gets no comment
+passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the earlier run left an issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] and no Release PR
+passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the next run passes and opens no second issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the new Release PR names the open issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] neither is reused: the PR names an issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] and it is a newly opened one
+passed	tests/integration/release-issue-test.sh	[#2535/DSFIND-1] the newest of two is reused and none opened
+passed	tests/integration/release-issue-test.sh	(DSDECI-2) an unreadable listing opens nothing and preparing passes
+passed	tests/integration/release-issue-test.sh	(DSDECI-2) the log says why no issue was opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] preparing and the Release PR step pass
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] the Release PR is still opened, naming no issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] the log says why no issue was opened
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] the creation was tried and hit its time limit
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] unanswered: preparing and the Release PR step pass
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOCP-1] the log says GitHub did not answer in time
+passed	tests/integration/release-issue-test.sh	[#2535/DSDRYI-1] the job's dry-run pass was among the steps run
+passed	tests/integration/release-issue-test.sh	[#2535/DSDRYI-1] the dry run completes and opens no issue, by any step or action
+passed	tests/integration/release-issue-test.sh	[#2535/DSDRYI-1] an issue opened in any of those ways would be seen
+passed	tests/integration/release-issue-test.sh	[#2535/DSNOTE-1] the notes list the work and not the release issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] the earlier release's issue is there and closed
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] the later issue does not name the earlier release's issue
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] nor an older one titled like a release
+passed	tests/integration/release-issue-test.sh	[#2535/DSLIST-1] a title that only starts like a release's is listed
+passed	tests/integration/release-issue-test.sh	[#2535/DSEMPT-1] the run passes and cuts no version
+passed	tests/integration/release-issue-test.sh	[#2535/DSEMPT-1] the release is skipped
+passed	tests/integration/release-issue-test.sh	[#2535/DSEMPT-1] a title that only starts like a release's is work: not skipped
+passed	tests/integration/release-issue-test.sh	tests/integration/release-issue-test.sh
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] before any failure the issue has no comment
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] the issue's comment names the failed job
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] and links its run
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] open-release-pr: has a report step, skipped while nothing failed
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] the prepared version's issue gets the report
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFAIL-1] no issue is opened for the validated version
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPFAL-1] the merged Release PR's description names the retitled issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPFAL-1] publish has a report step, skipped while nothing failed
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPFAL-1] that issue's comment names the failed job
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPFAL-1] and links its run
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPFAL-1] no other issue is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCKOU-1] open-release-pr: the scripts are checked out again, before the report
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCKOU-1] open-release-pr: the issue's comment names the job
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCKOU-1] publish: the scripts are checked out again, before the report
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSCKOU-1] publish: the issue's comment names the job
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPRIS-1] one issue titled with the release's name is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPRIS-1] it holds the failure comment
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] the release has no issue yet
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] one issue titled with the release's name is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] its comment names the failed job
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] and links its run
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] its body says the closed issues could not be listed
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOLS-1] a listed release's body lists the work and does not say it could not
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFRPT-1] the release has an open issue and no Release PR
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFRPT-1] the failure comment is on that issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSFRPT-1] no second issue is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] the description names #600
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] and the job holds the other number
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] the comment is on the issue the description names
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] the other issues are left untouched
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] the newest Release PR's issue gets the comment
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPRWN-1] the older one's issue gets none
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOMF-1] the issue gets the failure comment
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOCH-1] a report was tried and its step adds no failure of its own
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOCH-1] the log says why it was not made
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOCH-1] the comment was tried and hit its time limit
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOCH-1] unanswered: the report step adds no failure of its own
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSNOCH-1] the log says GitHub did not answer in time
+passed	tests/integration/release-report-failure-test.sh	(DSSTEP-13) the closed-issue listing was tried and hit its time limit
+passed	tests/integration/release-report-failure-test.sh	(DSSTEP-13) unlisted: the report step adds no failure of its own
+passed	tests/integration/release-report-failure-test.sh	(DSSTEP-13) unlisted: the log says GitHub did not answer in time
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSKEEP-1] the merged Release PR names no issue
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSKEEP-1] its description names the issue the report opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPUBF-1] the release has no issue yet
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPUBF-1] one issue titled with the release's name is opened
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPUBF-1] its comment names the failed job
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSPUBF-1] and links its run
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSLIST-1] the release's own tag is there
+passed	tests/integration/release-report-failure-test.sh	[#2535/DSLIST-1] the issue lists what closed since the release before, and nothing older
+passed	tests/integration/release-report-failure-test.sh	tests/integration/release-report-failure-test.sh
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] release.yml's jobs were read
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] a job that writes an issue for another, any way, would be seen
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] no job reports for another job
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] a watcher that comments on or opens an issue would be seen
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] no other workflow reports a release run
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] a workflow that calls release.yml was read
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] a caller's job that reports after the release call would be seen
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSLOST-1] no caller of release.yml reports for it
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYF-1] no step of the failed dry run opens or comments on an issue
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYF-1] a caller's job that reports a failed dry run would be seen
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYF-1] no job after a call of release.yml opens or comments on an issue
+passed	tests/integration/release-report-workflow-test.sh	[#2535/DSDRYF-1] a failure step that writes in any way would be seen
+passed	tests/integration/release-report-workflow-test.sh	tests/integration/release-report-workflow-test.sh
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-1] the last number counts every issue closed since v1.2.0.0, past 500
+passed	tests/integration/release-version-count-test.sh	[#2838/DSNOLESS-1] the last number never gets smaller within 1.2
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCOUNT-2] with no release yet, every closed issue counts
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] a failed count plans no version
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] and shows GitHub's reason
+passed	tests/integration/release-version-count-test.sh	[#2838/DSCFAIL-1] an incomplete count plans no version
+passed	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1] the last number counts the 5 other issues only
+passed	tests/integration/release-version-count-test.sh	[#2535/DSDCNT-1] 125 others counted: every release issue since left out, none from before
+passed	tests/integration/release-version-count-test.sh	tests/integration/release-version-count-test.sh

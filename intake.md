@@ -30,11 +30,11 @@ These are facts of `.github/workflows/release.yml`; the change builds on them.
 
 ## Decisions
 
-- **D1. What a release is.** A release is any run of the release workflow, scheduled or started by hand. Both get an issue; a run after one that failed before its Release PR existed reuses that run's open issue (O1). A dry run is not a release: it publishes nothing, so it gets no issue and no failure report.
+- **D1. What a release is.** Every run of the release workflow, scheduled or started by hand, belongs to the release it names, and all the runs of one release share that release's one issue. A dry run is not a release: it publishes nothing, so it gets no issue and no failure report.
 
-- **D2. Who is notified, and how.** The maintainer is the user named in config (default: the repository's owner). They are notified by an @mention in the issue body, never by assigning the issue. When no maintainer is identified, the release still opens its issue and reports on it; the issue body, where the mention would be, and the job's log say "no maintainer identified".
+- **D2. Who is notified, and how.** The maintainer is the GitHub user named in the repository's `.zbuild/config.yaml` (default: the repository's owner). They are notified by an @mention in the issue body, never by assigning the issue. When no maintainer is identified, the release still opens its issue and reports on it; the issue body, where the mention would be, and the job's log say "no maintainer identified".
 
-- **D3. Release issues are not work.** An issue titled like a release is never listed in a release and never counts toward its size.
+- **D3. Release issues are not work.** An issue titled like a release is never listed in a release's notes and never counted in the number of issues that sets the release's version.
 
 ## ADR
 
@@ -48,4 +48,4 @@ These are facts of `.github/workflows/release.yml`; the change builds on them.
 
 ## Scope
 
-The release script and workflow (`scripts/release.sh`, `.github/workflows/release.yml`; a workflow edit, so Build Mode is By-hand), ADR-048, and the release tests.
+The release script and its libraries (`scripts/release.sh`, `scripts/lib/release-*.sh`, including a new one there), the release workflows (`.github/workflows/release.yml` and its scheduled caller `.github/workflows/zbuild-release-scheduled.yml`; a workflow edit, so Build Mode is By-hand), ADR-048, and the release tests.

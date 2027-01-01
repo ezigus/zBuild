@@ -1,0 +1,6 @@
+# authored_by: test-author
+3ac23feacb424cbddf84412c20a5da45a63323b3208d6e12fb3db852d2012ec2  tests/integration/release-issue-publish-test.sh
+20bbed00a42020347285d5d1661bacef7c4579ff7bd720c5013999e51fb13862  tests/integration/release-issue-test.sh
+6e397c8d510f74283310700f0e5ce7d176e0c4bc4adb6b12d94687148936c40c  tests/integration/release-report-failure-test.sh
+6558f6b296bf2f16296b1820c5af6267269063b3e7eb4a9526b066a530e99da0  tests/integration/release-report-workflow-test.sh
+9c62fe508518feb3b12c692dc45b6a83488588ff4241f9867c85aca916a167ad  tests/integration/release-version-count-test.sh
