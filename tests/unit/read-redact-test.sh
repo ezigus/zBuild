@@ -195,24 +195,42 @@ for _how in zb_rf_call zb_rf_loop; do
         fi
         assert_gt "[#2660/DSFSAY-1] $_how, claude rc $_rc: a router.read.redacted event" "$(_events)" 0
         _said DSFSAY-1 "$_how, claude rc $_rc"
+
+        # Given — a read that held no secret
+        _fresh; _post Read "$(_read_resp 'plain')"; echo "$_rc" > "$RF_MOCK/rc"
+        : > "$RF_MOCK/stderr"
+        # When — the model call fails the same way
+        _got=0; ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || _got=$?
+        # Then — nothing is said about a read
+        assert_file_exists "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: the model was called" "$RF_MOCK/calls"
+        if [[ "$_how" == zb_rf_loop && "$_rc" == 124 ]]; then
+            assert_contains "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: the try timed out" \
+                "$(grep '"loop\.timeout_yield"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)" "router_timeout"
+        else
+            assert_gt "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: the call failed" "$_got" 0
+        fi
+        assert_eq "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: no event" "0" "$(_events)"
+        assert_eq "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: no warning" "" "$(_warned redacted)"
     done
     # Cleanup
     rm -f "$RF_MOCK/rc"
 done
 
-# Given — a model call whose read result could not be masked
-mkdir -p "$RF_MOCK/badjq"; printf '#!/usr/bin/env bash\nexit 5\n' > "$RF_MOCK/badjq/jq"; chmod +x "$RF_MOCK/badjq/jq"
-_fresh; _post Read "$(_read_resp "$_leak")"
-# When — the router finishes that call
-( zb_rf_call "$R_PLUGIN" ) >/dev/null 2>&1 || true
-# Then — the event and the warning say it was withheld
-assert_eq "[#2660/DSWHLD-1] one router.read.redacted event" "1" "$(_events)"
-assert_contains "[#2660/DSWHLD-1] ...saying the result was withheld" "$(_event_lines)" "withheld"
-assert_contains "[#2660/DSWHLD-1] a warning says a result was withheld" "$(_warned withheld)" "withheld"
-assert_contains_regex "[#2660/DSWHLD-1] ...a read's" "$(_warned withheld)" "[Rr]ead"
-_no_value DSWHLD-1 "withheld"
-# Cleanup
-rm -rf "${RF_MOCK:?}/badjq"
+for _how in zb_rf_call zb_rf_loop; do
+    # Given — a model call whose read result could not be masked
+    mkdir -p "$RF_MOCK/badjq"; printf '#!/usr/bin/env bash\nexit 5\n' > "$RF_MOCK/badjq/jq"; chmod +x "$RF_MOCK/badjq/jq"
+    _fresh; _post Read "$(_read_resp "$_leak")"
+    # When — the router finishes that call
+    ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || true
+    # Then — the event and the warning say it was withheld
+    assert_eq "[#2660/DSWHLD-1] $_how: one router.read.redacted event" "1" "$(_events)"
+    assert_contains "[#2660/DSWHLD-1] $_how: ...saying the result was withheld" "$(_event_lines)" "withheld"
+    assert_contains "[#2660/DSWHLD-1] $_how: a warning says a result was withheld" "$(_warned withheld)" "withheld"
+    assert_contains_regex "[#2660/DSWHLD-1] $_how: ...a read's" "$(_warned withheld)" "[Rr]ead"
+    _no_value DSWHLD-1 "$_how, withheld"
+    # Cleanup
+    rm -rf "${RF_MOCK:?}/badjq"
+done
 
 cleanup_test_env
 print_test_results

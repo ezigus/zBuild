@@ -38,6 +38,8 @@ _refused() {
     assert_contains "$1 $2: told it is outside" "$why" "outside"
     assert_eq "$1 $2: the repository is named" "named" "$(_names "$why" "$RF_R")"
     assert_eq "$1 $2: the stage scratch is named" "named" "$(_names "$why" "$RF_SCRATCH")"
+    assert_eq "$1 $2: the old copy is named" "named" "$(_names "$why" "$TOLD_COPY")"
+    assert_eq "$1 $2: the notes file is named" "named" "$(_names "$why" "$TOLD_NOTES")"
 }
 
 # Links: from inside the repository to outside it, and one that stays inside.
@@ -49,8 +51,19 @@ ln -s "$RF_OUT" "$RF_R/out-dir"
 ln -s "$RF_R/scripts/a.sh" "$RF_R/in-link"
 mkdir -p "$RF_T/repo-other"; echo x > "$RF_T/repo-other/f"
 
+# The refused calls are of a run that has an old copy and a notes file, so a
+# reason naming the places has all of them to name.
 W="$(zb_rf_plugin writer 'read-files, edit-files, run-commands')"
+export ZBUILD_STATE_DIR="$RF_T/state-told"
+mkdir -p "$ZBUILD_STATE_DIR/artifacts/notes"
+# shellcheck source=../../scripts/lib/judge.sh
+source "$REPO_ROOT/scripts/lib/judge.sh"
+TOLD_COPY=""; judge_base_dir_v TOLD_COPY "$RF_R"
+TOLD_NOTES=""; stage_notes_path_v TOLD_NOTES "$ZBUILD_STATE_DIR" writer
+echo n > "$TOLD_NOTES"
+assert_file_exists "[#2660/DSABSL-1] the refused call's run has an old copy" "$TOLD_COPY/scripts/a.sh"
 H="$(zb_rf_pre "$W")"
+unset ZBUILD_STATE_DIR
 
 # ── DSABSL ──────────────────────────────────────────────────────────────────
 # Given — a call with read-files, its repository one of its places
@@ -226,8 +239,6 @@ unset ZBUILD_STATE_DIR
 # with read-files that are not given the copy by name: a judge's and writing ones
 export ZBUILD_STATE_DIR="$RF_T/state-copy"
 mkdir -p "$ZBUILD_STATE_DIR/artifacts"
-# shellcheck source=../../scripts/lib/judge.sh
-source "$REPO_ROOT/scripts/lib/judge.sh"
 COPY=""; judge_base_dir_v COPY "$RF_R"
 assert_file_exists "[#2660/DSCOPY-1] the run holds the copy" "$COPY/scripts/a.sh"
 for _words in 'read-files, read-git' 'read-files' 'read-files, edit-files, run-commands' \
@@ -311,6 +322,12 @@ _f="$(zb_rf_ask "$_h" WebFetch "$(jq -cn --arg u "https://example.com/?k=$_key" 
 # Then — refused
 assert_eq "[#2660/DSWEBS-1] the search is refused" "deny" "$(_dec "$_o")"
 assert_eq "[#2660/DSWEBF-1] the fetch is refused" "deny" "$(_dec "$_f")"
+# When — it asks for a search or a fetch that holds no secret
+_o="$(zb_rf_ask "$_h" WebSearch '{"query":"bash set -u"}')"
+_f="$(zb_rf_ask "$_h" WebFetch '{"url":"https://example.com/?k=docs","prompt":"x"}')"
+# Then — allowed
+assert_eq "[#2660/DSWEBS-1] a search with no secret is allowed" "allow" "$(_dec "$_o")"
+assert_eq "[#2660/DSWEBF-1] a fetch with no secret is allowed" "allow" "$(_dec "$_f")"
 
 # ── DSCOPY: design's call ──────────────────────────────────────────────────────────────────
 # Given — design's writing call, run by design's own code, whose prompt names
