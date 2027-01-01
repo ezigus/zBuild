@@ -16,12 +16,15 @@ plugins/agent/issue-acceptance/plugin.sh
 plugins/agent/design/lib/validate.sh printf
 plugins/agent/design/lib/prompt-text.sh
 plugins/agent/test-author/lib/reply.sh
+plugins/agent/test-author/lib/judged-rules.sh
 plugins/agent/build/lib/reply.sh
+plugins/agent/build/lib/judged-rules.sh
 plugins/agent/build/lib/steps.sh
 plugins/agent/build/lib/steps-trace.sh
 scripts/lib/record-reply.sh
 plugins/agent/review-lens/plugin.sh
 plugins/agent/review-lens/lib/charters.sh
+plugins/agent/review-lens/lib/judged-rules.sh
 plugins/agent/review-lens/lenses/correctness.md
 plugins/agent/review-lens/lenses/performance.md
 plugins/agent/review-lens/lenses/red-team.md

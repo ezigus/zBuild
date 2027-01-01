@@ -15,6 +15,9 @@
 # TB5 [test wrong] a try that changes nothing, with a red acceptance test whose
 #     finding it answered not-mine, fix: test, is not refused for that test;
 #     a closed finding's answer, a fix: design-part, or another test is refused
+# TB6 [same rules] build is given the rules its step judge judges an answer by,
+#     word for word the judge's; neither prompt states one of those rules
+#     anywhere else (ADR-067 §7)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,6 +28,8 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../../../tests/lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+# shellcheck source=../../../../tests/lib/judged-section.sh
+source "$REPO_ROOT/tests/lib/judged-section.sh"
 print_test_header "build is told every rule its checks refuse it by"
 setup_test_env "plugin-build-told-rules"
 
@@ -156,6 +161,19 @@ J="$(tr -s "[:space:]" " " < "$TEST_TEMP_DIR/jp" 2>/dev/null)"
 assert_contains "[TB4] setup: the step judge ran" "$J" "Your job: for each answer to a step of the plan"
 _absent "[TB4] the judge is not asked whether the step is wrong" "$J" "or is the step wrong"
 assert_contains "[TB4] ...not needed means only that the code already does the step" "$J" "Not needed means only that the code already does what the step says: a reason that the step is wrong does not hold"
+
+# ── TB6 ──────────────────────────────────────────────────────────────────────
+print_test_section "TB6: build is given its step judge's rules"
+_tb6="$(zb_test_judged_section "$TEST_TEMP_DIR/prompt")"
+if [[ -n "${_tb6// }" ]]; then assert_pass "[TB6] build's prompt holds the rules its step judge judges an answer by"
+else assert_fail "[TB6] build's prompt holds the rules its step judge judges an answer by" "no such section"; fi
+assert_eq "[TB6] ...word for word the judge's" "$(zb_test_judged_section "$TEST_TEMP_DIR/jp")" "$_tb6"
+assert_contains "[TB6] ...a wrong step not being not needed among them" "$_tb6" "a reason that the step is wrong does not hold"
+# The rules' own words: a line that does something else, what not needed means,
+# a reason that only says the tests pass, the step as it is now, a SPEC it breaks.
+_TB6_W=("does something else" "Not needed means only" "tests pass" "as it is now" "breaks one of those SPECs" "does not do what the step says")
+assert_eq "[TB6] neither prompt states one of those rules anywhere else" "|" \
+    "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/prompt" "${_TB6_W[@]}")|$(zb_test_judged_words_outside "$TEST_TEMP_DIR/jp" "${_TB6_W[@]}")"
 
 cleanup_test_env
 print_test_results

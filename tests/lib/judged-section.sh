@@ -21,6 +21,16 @@ zb_test_judged_section() {
     tr -s '[:space:]' ' ' <<< "$out"
 }
 
+# zb_test_judged_words_outside <prompt file> <word>... — the words the prompt
+# holds outside that section, space separated: a rule the check judges by is
+# said only in the section, in either call's prompt.
+zb_test_judged_words_outside() {
+    local f="$1" out w hit=""; shift
+    out="$(zb_test_outside_judged "$f")"
+    for w in "$@"; do [[ "$out" == *"$w"* ]] && hit+="${hit:+ }$w"; done
+    printf '%s' "$hit"
+}
+
 # zb_test_outside_judged <prompt file> — the prompt without that section.
 zb_test_outside_judged() {
     local t="" sec

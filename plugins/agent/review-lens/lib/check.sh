@@ -17,14 +17,8 @@
 _ZBUILD_REVIEW_LENS_CHECK_LOADED=1
 # shellcheck source=../../../../scripts/lib/check-hold.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
-
-# The rules the check judges a lens's finding by, written once: the lens and
-# its check are both given this text (ADR-067 §7). No blank line inside.
-IFS= read -r -d '' _RL_JUDGED <<'EOF2' || true
-### The rules each record is judged by
-A finding can happen unless it is shown that it cannot on a real run: its trigger never occurs, or something already stops it.
-A finding is judged on whether it can happen, never on how it is worded.
-EOF2
+# shellcheck source=judged-rules.sh
+source "${BASH_SOURCE[0]%/*}/judged-rules.sh"
 
 # _rl_check_prompt <change> — the check's own three parts; the findings are
 # under Records, marked answer this (ADR-067 §2): this text names none.

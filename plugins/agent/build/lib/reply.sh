@@ -30,6 +30,8 @@ declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/
 declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
 declare -F zb_rec_loop_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
+# shellcheck source=judged-rules.sh
+source "${BASH_SOURCE[0]%/*}/judged-rules.sh"
 
 
 # _build_records_instructions_v <var> <reply file> — what build's prompt says
@@ -52,15 +54,16 @@ step: <the step's id>
 
 Write only the pieces the step names (its work); a piece it does not name is
 not this change. The quote is a line this branch added, in a file in that step's areas, copied as
-it is. It is checked, and a check call reads the file around it: a line this
-branch did not add, a file outside the step's areas, a line that does not do what
-the step says, or a reason the code does not bear out sends you round again. A
+it is: a line this branch did not add, or a file outside the step's areas, sends
+you round again. A
 change record you already have (shown under YOUR RECORDS) you change by its id —
 <its id>: done — <what you did now>, with its new quote: under it — never a
 second record for one step. A step accepted before stands until you change it;
 it is judged again when the code in the step's areas changes, its line is gone,
 or the step or a SPEC it serves changes.
 
+A check judges each answer by these rules:
+${_BUILD_JUDGED}
 When a step is wrong, or cannot be done as written, say so as a finding about it,
 and move its change record to not-mine:
 ${px}FIND: open — <what is wrong with the step, and why>

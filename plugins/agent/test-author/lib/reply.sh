@@ -282,7 +282,7 @@ leaves out, or what it checks beyond its SPEC's parts.
 
 Your finding about a test, one for each thing wrong, looks like this:
 TACHCK: open — <what is wrong> — ACCEPTED IF: <what must be true for it to be accepted>
-check: <corresponds for an assertion that does not test what its SPEC demands, unasked for a check no SPEC and no step asks for, sections for a test not laid out in its sections (# Given, # When, # Then), cleanup for a test that changes something outside its own sandbox and does not put it back>
+check: <the rule above it breaks: corresponds (what its SPEC demands), unasked (what no SPEC and no step asks for), sections (its layout), cleanup (putting back what it changes)>
 about: <its id>
 ${_tqo}
 

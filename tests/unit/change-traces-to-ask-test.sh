@@ -147,7 +147,7 @@ _calls() { local c; c="$(cat "$TEST_TEMP_DIR/unasked-calls" 2>/dev/null)"; print
 print_test_section "A2: test-author's prompt"
 EXTRA=""; VERDICT=holds; _run
 _ap="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
-zb_trace_rule_v _a2tr "a SPEC or a step's change" "a design part"
+_a2tr=""; zb_trace_rule_v _a2tr "a SPEC or a step's change" "a design part"
 assert_contains "[A2] every test and assertion traces to a SPEC or a step's change, in its check's words" "$_ap" "$_a2tr"
 # The not-mine word as the definitions have it, naming the one kind that must
 # change — the change no SPEC asks for, taken out (audit B: a

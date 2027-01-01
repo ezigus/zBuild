@@ -93,7 +93,9 @@ assert_contains "[G5] a Given that says how a test sets it up is a finding about
 assert_contains "[G5] ...whose ACCEPTED IF names the situation, not the test's steps" "$(_l "$J" G5)" "ACCEPTED IF: the platform is macOS when the library loads"
 
 print_test_section "G6–G7: test-author"
-_tp="$(tr -s '[:space:]' ' ' < "$REPO_ROOT/plugins/agent/test-author/plugin.sh")"
+# shellcheck source=../../plugins/agent/test-author/lib/judged-rules.sh
+source "$REPO_ROOT/plugins/agent/test-author/lib/judged-rules.sh"
+_tp="$(tr -s '[:space:]' ' ' <<< "$_TA_JUDGED")"
 assert_contains "[G6] its test puts back what it changes outside its sandbox" "$_tp" "# Cleanup — putting back anything the test changes outside its own sandbox"
 cleanup_test_env
 print_test_results

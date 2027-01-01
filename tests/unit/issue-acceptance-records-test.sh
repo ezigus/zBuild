@@ -344,6 +344,8 @@ assert_eq "[IAR21] confirmed with a quote by its check (the third call): it stan
 _s31="$(zb_test_judged_section "$_IAR_PROMPT.1")"
 assert_eq "[IAR31] its main call is given the rules its check judges a finding by" "yes" "$([[ -n "${_s31// }" ]] && echo yes || echo no)"
 assert_eq "[IAR31] ...word for word the check's (the third call)" "$(zb_test_judged_section "$_IAR_PROMPT.3")" "$_s31"
+assert_eq "[IAR31] neither prompt states one of those rules anywhere else" "|" \
+    "$(zb_test_judged_words_outside "$_IAR_PROMPT.1" "falls short" "judged against")|$(zb_test_judged_words_outside "$_IAR_PROMPT.3" "falls short" "judged against")"
 _setup s22; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ"
 _IAR_ANSWER_3=$'IAPUSH-1: overturned — the push is reported\nquote: p.sh | #!/usr/bin/env bash'; _run
 assert_eq "[IAR22] overturned with a quote by its check: dropped, and the stage passes" "3|pass|overturned" \

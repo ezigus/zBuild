@@ -135,17 +135,14 @@ ${_qm}
 Its about: a finding of type misread or not-asked is about one requirement in
 the list; what the list misses is about no requirement: no about: line.
 
-- missing — a requirement the issue states that the list misses, or something
-  the issue says the change must not build (a limit). Its quote is the
-  issue's whole sentence or item for it — in the issue's own words, never a
-  paraphrase and never a part of a sentence.
-- misread — a listed requirement that is not the issue's own words, or is
-  narrower than them; its quote is the issue's words it should be.
-- not-asked — a listed item that is not a requirement: a note about how or
-  when to do the work, which no change to the code can show is met, or an item
-  no sentence of the issue asks for. It needs no quote: a not-asked has no
-  field quote, so it has no quote: line. A limit is never
-  not-asked while the issue states it.
+- missing — a requirement or a limit the list misses. Its quote is the
+  issue's whole sentence or item for it, as the issue writes it.
+- misread — a listed requirement not copied as the rules above say; its
+  quote is the issue's words it should be, and the finding names what the
+  listed one misses.
+- not-asked — a listed item that is not a requirement by the rules above,
+  or an item no sentence of the issue asks for. It needs no quote: a not-asked
+  has no field quote, so it has no quote: line.
 A quote that is not the issue's words is left out, with a note — copy the issue's own words.
 
 You may state that a requirement holds.
@@ -155,8 +152,6 @@ answers it, or it is not needed, close it. $_c
 Leave it as it is while it stands.
 
 ${_q}
-
-A listed requirement narrower than the issue's words is a misread finding, naming what it misses.
 
 $_trace
 

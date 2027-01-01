@@ -365,7 +365,7 @@ _m "[M3] issue-acceptance: a behaviour runs when the program runs" issue-accepta
 _m "[M3] ...a new file nothing uses" issue-acceptance "a new file nothing uses"
 _m "[M3] ...a test put off is not a test" issue-acceptance "a test the change puts off"
 _m "[M3] ...behaviour made optional does not meet it" issue-acceptance "behaviour the change makes optional"
-_m "[M4] test-author's check: a narrower test does not do the part" test-author-check "narrower than the part"
+_m "[M4] test-author's check: a narrower test does not do the part" test-author-check "narrower than its SPEC"
 _m "[#2856/AS1] test-author: an assertion tests its SPEC's Given, When and Thens, and nothing more" test-author "its SPEC's Given, When and Thens, and nothing more"
 _m "[#2856/AS1] test-author's check: an assertion that checks more than its SPEC's parts does not correspond" test-author-check "checks more than its SPEC's parts"
 _m "[#2856/AS1] test-author: the false case and the boundaries of its SPEC's own condition are part of that SPEC" test-author "the case where its condition is false and the values at its boundaries are part of it"

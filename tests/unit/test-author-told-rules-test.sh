@@ -15,8 +15,8 @@
 #     naming the line: the try fails, as the suite's lint would fail it later
 # AR5 [secret] (#2875) the writer is told the secret rule its check refuses by
 # AR6 [same-rules] the writer is given the rules its check judges a test by,
-#     word for word the check's, the trace rule among them; nowhere else in its
-#     prompt is it told what a test traces to
+#     word for word the check's, the trace rule among them; neither prompt
+#     states one of those rules anywhere else (ADR-067 §7)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -95,12 +95,13 @@ _js_w="$(zb_test_judged_section "$TEST_TEMP_DIR/author-prompt")"
 _js_c="$(zb_test_judged_section "$TEST_TEMP_DIR/check-prompt-1")"
 assert_eq "[AR6] the writer is given the rules its check judges a test by" "yes" "$([[ -n "${_js_w// }" ]] && echo yes || echo no)"
 assert_eq "[AR6] ...word for word the check's" "$_js_c" "$_js_w"
-zb_trace_rule_v _js_tr "a SPEC or a step's change" "a design part"
+_js_tr=""; zb_trace_rule_v _js_tr "a SPEC or a step's change" "a design part"
 assert_contains "[AR6] ...the check's trace rule among them" "$_js_w" "$_js_tr"
-_js_out="$(zb_test_outside_judged "$TEST_TEMP_DIR/author-prompt")"
-if [[ "$_js_out" == *"trace"* ]]; then
-    _js_at="${_js_out#*trace}"; assert_fail "[AR6] nowhere else is the writer told what a test traces to" "...${_js_out:$(( ${#_js_out} - ${#_js_at} - 120 < 0 ? 0 : ${#_js_out} - ${#_js_at} - 120 )):200}"
-else assert_pass "[AR6] nowhere else is the writer told what a test traces to"; fi
+# The rules' own words: what a test traces to, one narrower than its SPEC, its
+# sections, the sandbox its cleanup puts back.
+_JS_W=(trace narrower "# Given" sandbox)
+assert_eq "[AR6] the writer is told none of those rules anywhere else" "" "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/author-prompt" "${_JS_W[@]}")"
+assert_eq "[AR6] ...nor does its check judge by one it states anywhere else" "" "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/check-prompt-1" "${_JS_W[@]}")"
 
 # ── AR1 ──────────────────────────────────────────────────────────────────────
 print_test_section "AR1: a [done] SPEC's test passes on the old code"

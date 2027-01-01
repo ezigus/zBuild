@@ -27,7 +27,7 @@
 #              with the shared reader's (#2660 spent its one ask again on half)
 # TR6 [change] the writing call is given the rules its check judges the list
 #              by, word for word the check's, the trace rule among them; what
-#              is no requirement is said only there (ADR-067 §7)
+#              the rules say is said nowhere else in either prompt (ADR-067 §7)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -100,11 +100,11 @@ _nth "$WJ" 1 > "$TEST_TEMP_DIR/w6"; _nth "$CJ" 1 > "$TEST_TEMP_DIR/c6"
 _s6w="$(zb_test_judged_section "$TEST_TEMP_DIR/w6")"
 assert_eq "[TR6] the writing call is given the rules its check judges the list by" "yes" "$([[ -n "${_s6w// }" ]] && echo yes || echo no)"
 assert_eq "[TR6] ...word for word the check's" "$(zb_test_judged_section "$TEST_TEMP_DIR/c6")" "$_s6w"
-zb_trace_list_rule_v _t6 "a sentence of the issue" "the issue's text"
+_t6=""; zb_trace_list_rule_v _t6 "a sentence of the issue" "the issue's text"
 assert_contains "[TR6] ...the check's trace rule among them" "$_s6w" "$_t6"
-if [[ "$(zb_test_outside_judged "$TEST_TEMP_DIR/w6")" == *"are not requirements"* ]]; then
-    assert_fail "[TR6] what is no requirement is said only in those rules" "the writing call's own text says it too"
-else assert_pass "[TR6] what is no requirement is said only in those rules"; fi
+_TR6_W=("are not requirements" "how or when" "never a paraphrase" "literally" "narrower" "while the issue states it")
+assert_eq "[TR6] the writing call is told none of those rules anywhere else" "" "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/w6" "${_TR6_W[@]}")"
+assert_eq "[TR6] ...nor does its check judge by one it states anywhere else" "" "$(zb_test_judged_words_outside "$TEST_TEMP_DIR/c6" "${_TR6_W[@]}")"
 
 # ── TR2: the writing call ────────────────────────────────────────────────────
 print_test_section "TR2: the writing call's rules"

@@ -55,7 +55,7 @@ records:
         quotes: [issue]
         calls: [check]
       misread:
-        description: "a requirement on your list that is not the issue's own words, or narrower than them, quoting the issue's words"
+        description: "a requirement on your list not copied as the rules say, quoting the issue's words"
         raise_when: "never"
         fields: [about, fix, quote]
         quotes: [issue]

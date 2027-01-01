@@ -18,6 +18,8 @@ _RL_LENSES_DIR="${BASH_SOURCE[0]%/*}/../lenses"
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/outside-assumptions.sh"
 # shellcheck source=../../../../scripts/lib/trace.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
+# shellcheck source=judged-rules.sh
+source "${BASH_SOURCE[0]%/*}/judged-rules.sh"
 
 # _rl_lens_job_v <var> <lens> — the lens's own job text, read in this shell
 # (ADR-065 §5). rc 1 when the lens has none, or its name is not a plain name:
