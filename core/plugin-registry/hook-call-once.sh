@@ -323,12 +323,12 @@ _plugin_hook_call_once() {
     # The engine bounds the WHOLE stage (the template's per-stage `timeout_s:`,
     # 15 minutes by default): it cannot trust a stage to stop itself. Only a
     # flow stage's run — one with a stage name and a job folder — is bounded.
-    local _tl_marker="" _tl_secs="" _tl_t0="$EPOCHSECONDS" _tl_times="${2%/*}/artifacts/stage-times"
+    local _tl_marker="" _tl_secs="" _tl_t0="$EPOCHSECONDS" _tl_times=""
     if [[ "$hook_name" == "run" && -n "${ZBUILD_CURRENT_STAGE:-}" && "${2:-}" == /* ]]; then
         # No 2>/dev/null here: this runs in the runner's own shell, and a
         # signal trap that fires inside a redirected call writes its output
         # (the abort banner) to the redirect. It prints nothing anyway.
-        stage_time_needed_v _tl_secs "$ZBUILD_CURRENT_STAGE" "$_tl_times" || true
+        _tl_times="${2%/*}/artifacts/stage-times"; stage_time_needed_v _tl_secs "$ZBUILD_CURRENT_STAGE" "$_tl_times" || true
         # #2517 (ADR-021): a call may finish in its grace past its own limit; the
         # stage's limit gains the same grace, or it would stop that call first.
         # A stage whose stage file lists no model calls makes none: no grace.
