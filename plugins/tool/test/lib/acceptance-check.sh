@@ -72,6 +72,67 @@ _ag_negctl_line_id_v() {
     return 0
 }
 
+# _ag_cheap_levels <design> <repo> — Levels 0 and 1, which need no test run.
+# Adds to the caller's failures, verdict and untagged_ids.
+_ag_cheap_levels() {
+    local design_md="$1" repo_root="$2" line sid
+    # ── Level 0: code nobody claims (#2304, ADR-069 §6) ──────────────────────
+    # A [no-code] or [done] requirement is never run against the old code, so
+    # a change that edits production code needs at least one [code]
+    # requirement — or nothing shows its tests fail without it. Reported with
+    # the other levels in the same pass (#1220), not as an early exit.
+    local _uc_path _uc_n=0 _uc_first=""
+    while IFS= read -r line; do
+        [[ "$line" == "UNCLAIMED_CODE "* ]] || continue
+        _uc_path="${line#UNCLAIMED_CODE }"
+        failures+=("unclaimed_code:$_uc_path")
+        [[ -z "$_uc_first" ]] && _uc_first="$_uc_path"
+        _uc_n=$((_uc_n + 1))
+        verdict="fail"
+    done < <(acceptance_unclaimed_code_check "$design_md" "$repo_root" || true)
+    if [[ "$_uc_n" -gt 0 ]]; then
+        eb_emit_event "acceptance.gate.unclaimed_code" "stage=acceptance-gate" \
+            "files=$_uc_n" "first=$_uc_first"
+    fi
+
+    # ── Level 1: SPEC-n tag-presence ─────────────────────────────────────────
+    while IFS= read -r line; do
+        [[ -z "$line" ]] && continue
+        # line: "UNTAGGED SPEC-n"
+        sid="${line#UNTAGGED }"
+        failures+=("untagged_spec:$sid")
+        untagged_ids="$untagged_ids$sid "
+        verdict="fail"
+        eb_emit_event "acceptance.gate.untagged_spec" "stage=acceptance-gate" "spec_id=$sid"
+    done < <(acceptance_coverage_check "$design_md" "$repo_root" || true)
+}
+
+# acceptance_quick_check <stage_id> <state_file> — the check's parts that need
+# no test run, before the suite (ADR-069 §6). A problem found is written as
+# the check's result and returns 1, so the try stops before any test runs;
+# anything else writes nothing and returns 0, and the full check runs later.
+acceptance_quick_check() {
+    local state_dir; state_dir="$(dirname "$2")"
+    local artifact_dir="$state_dir/artifacts" design_md repo_root
+    design_md="$(earlier_acceptance_contract "$artifact_dir" "$state_dir" 2>/dev/null || true)"
+    repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+    [[ -z "$(_ag_load_problems)" && -f "$design_md" ]] && zb_design_load "$design_md" \
+        && zb_design_has_contract "$design_md" || return 0
+    [[ -n "$(zbuild_resolve_merge_base "$repo_root" 2>/dev/null)" ]] || return 0
+    local verdict="pass" untagged_ids=" " severity reason; local -a failures=()
+    _ag_cheap_levels "$design_md" "$repo_root"
+    (( ${#failures[@]} )) || return 0
+    severity="$(_ag_classify_disposition "${failures[@]}")"
+    [[ "$severity" != advisory ]] || return 0
+    reason="$(_ag_build_reason "${failures[@]}")"
+    printf '%s\n' "$reason" | atomic_write "$artifact_dir/acceptance-summary.txt" || true
+    _ag_write_result "$artifact_dir/acceptance-gate-result.json" fail "$reason" \
+        "$(jq -cn --arg sv "$severity" --argjson f "$(printf '%s\n' "${failures[@]}" | jq -R . | jq -s .)" \
+            --argjson p "$(_ag_problems_json "${failures[@]}")" '{severity:$sv,failures:$f,problems:$p}')"
+    eb_emit_event "acceptance.gate.complete" "stage=acceptance-gate" "outcome=fail" "reason=$reason"
+    return 1
+}
+
 acceptance_gate_run() {
     local _stage_id="$1"
     local state_file="$2"
@@ -184,35 +245,8 @@ acceptance_gate_run() {
     # pattern `*" $sid "*`; simpler than declare -A for a small id set.
     local untagged_ids=" "
 
-    # ── Level 0: code nobody claims (#2304, ADR-069 §6) ──────────────────────
-    # A [no-code] or [done] requirement is never run against the old code, so
-    # a change that edits production code needs at least one [code]
-    # requirement — or nothing shows its tests fail without it. Reported with
-    # the other levels in the same pass (#1220), not as an early exit.
-    local _uc_path _uc_n=0 _uc_first=""
-    while IFS= read -r line; do
-        [[ "$line" == "UNCLAIMED_CODE "* ]] || continue
-        _uc_path="${line#UNCLAIMED_CODE }"
-        failures+=("unclaimed_code:$_uc_path")
-        [[ -z "$_uc_first" ]] && _uc_first="$_uc_path"
-        _uc_n=$((_uc_n + 1))
-        verdict="fail"
-    done < <(acceptance_unclaimed_code_check "$design_md" "$repo_root" || true)
-    if [[ "$_uc_n" -gt 0 ]]; then
-        eb_emit_event "acceptance.gate.unclaimed_code" "stage=acceptance-gate" \
-            "files=$_uc_n" "first=$_uc_first"
-    fi
-
-    # ── Level 1: SPEC-n tag-presence ─────────────────────────────────────────
-    while IFS= read -r line; do
-        [[ -z "$line" ]] && continue
-        # line: "UNTAGGED SPEC-n"
-        local sid="${line#UNTAGGED }"
-        failures+=("untagged_spec:$sid")
-        untagged_ids="$untagged_ids$sid "
-        verdict="fail"
-        eb_emit_event "acceptance.gate.untagged_spec" "stage=acceptance-gate" "spec_id=$sid"
-    done < <(acceptance_coverage_check "$design_md" "$repo_root" || true)
+    # Levels 0 and 1: what needs no test run.
+    _ag_cheap_levels "$design_md" "$repo_root"
 
     # ── Level 2: baseline negative-control ───────────────────────────────────
     # #1220: runs REGARDLESS of Level 1's outcome so every violation class (e.g.

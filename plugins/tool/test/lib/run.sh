@@ -150,9 +150,15 @@ _test_run_inner() {
     local _lines="$tmp.lines" _target_files="" _zbt_tl_before=0
     local -a _tfs=()
     _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""; _test_lines_checks_v ZB_SUITE_CHECK_FILES /dev/null   # none yet (#2888)
-    _TEST_PASSED=()
+    _TEST_PASSED=(); _TEST_AG_DONE=""
     if (( _cmds_ok == 0 )); then
         reason="test_commands_unusable: $ZB_RT_PROBLEM"; _test_summary="$ZB_RT_PROBLEM"
+    elif ! ( cd "$repo_root" && acceptance_quick_check "${ZBUILD_CURRENT_STAGE:-test}" "${output_json%/*/*}/pipeline-state.json" ) >/dev/null 2>&1; then
+        # ADR-069 §6: what the acceptance check sees with no test run comes
+        # first; a problem there stops the try before the suite, and the check
+        # has already written its result.
+        verdict="fail"; _TEST_AG_DONE=1
+        _test_summary="the suite did not run: the acceptance check found a problem that needs no test run to see"
     else
         if [[ -n "$_zbtr_red_set" || -n "$_zbtr_changed" ]]; then
             _target_files="$(ZBUILD_TEST_RED_SET="$_zbtr_red_set" ZBUILD_TEST_CHANGED_FILES="$_zbtr_changed" \

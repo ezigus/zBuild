@@ -145,7 +145,8 @@ _test_own_checks() {
     local own; own="$(jq -r '.outcome // empty' "$out" 2>/dev/null || true)"
     case "$own" in pass|fail) ;; *) return 0 ;; esac
 
-    ( cd "$repo" 2>/dev/null && acceptance_gate_run "$stage" "$state_file" ) >/dev/null 2>&1 || true
+    # A try the check's quick part stopped has its result already (run.sh).
+    [[ -n "${_TEST_AG_DONE:-}" ]] || ( cd "$repo" 2>/dev/null && acceptance_gate_run "$stage" "$state_file" ) >/dev/null 2>&1 || true
     _test_assertion_fingerprints "$repo"
 
     local -a why=()

@@ -23,6 +23,10 @@
 # R9 [change] (#2677) a records file test cannot use fails the run as
 #             terminal: the setup's to fix, never a round for build; records
 #             that cannot be written (rc 3) fail it, saying why
+# R10 [change] the check's quick part runs before the suite: a requirement
+#             no test carries the label of fails test with no suite run and
+#             none of the check's runs of the tests; with every label there,
+#             the suite runs
 # R5 [change] shape-floor, acceptance-gate and assertion-integrity are no
 #             longer stages; test declares the checks' outputs
 set -uo pipefail
@@ -47,7 +51,8 @@ _run() {
     mkdir -p "$A" "$R/tests" "$R/.zbuild"
     # The repository's test commands (ADR-078 §1): the result lines R_LINES,
     # by default one passed test.
-    printf 'test:\n  build: ""\n  run: "true"\n  run_some: "true"\n  results: cat .res\n' > "$R/.zbuild/config.yaml"
+    # Each command leaves a mark beside the repository, so a case can tell which ran.
+    printf 'test:\n  build: ""\n  run: "touch %s/suite-ran"\n  run_some: "touch %s/some-ran"\n  results: cat .res\n' "$d" "$d" > "$R/.zbuild/config.yaml"
     printf '%s\n' "${R_LINES:-$'passed\ttests/a-test.sh\tx'}" > "$R/.res"
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && git add -A && git commit -q -m seed \
@@ -102,6 +107,17 @@ assert_eq "[R3] no fingerprints: test still passes" "pass" "$OUTCOME"
 assert_contains "[R3] ...with a warning that the assertions were not checked" \
     "$(cat "$A/test-failures-summary.md" 2>/dev/null)" "not fingerprinted"
 assert_contains "[R3] ...and an event saying so" "$(cat "$ZBUILD_EVENTS_JSONL")" '"test.assertions.unchecked"'
+
+# ── R10 ──────────────────────────────────────────────────────────────────────
+# One requirement a test carries the label of, one none does: the check's
+# slow part would run the tests of the first.
+A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
+_run quick "$APP_DESIGN"$'\n\nDSAPPB: proposed — the app says bye\ntype: spec\ntag: code\nrequirements: RQAPPH-1\nparts: When: the app runs\nparts: Then: it says bye' ""
+unset A_TEST_BODY
+assert_eq "[R10] an untagged requirement fails test" "fail" "$OUTCOME"
+assert_contains "[R10] ...naming it" "$FINDINGS" "DSAPPB-1: untagged spec"
+assert_file_not_exists "[R10] ...with no suite run" "$TEST_TEMP_DIR/quick/suite-ran"
+assert_file_not_exists "[R10] ...nor any of the check's runs of the tests" "$TEST_TEMP_DIR/quick/some-ran"
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 _run r4 "$APP_DESIGN" ""
@@ -166,6 +182,7 @@ A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
 EXTRA_TEST_FILE=tests/other-test.sh
 _run r8 "$APP_DESIGN" ""
 unset A_TEST_BODY EXTRA_TEST_FILE R_LINES
+assert_file_exists "[R10] every label there: the suite runs" "$TEST_TEMP_DIR/r8/suite-ran"
 # #2677: each failing check is one of test's records.
 assert_contains "[R8] the design's test file's failing check is a record" "$FINDINGS" "tests/a-test.sh fails: A-CHECK — expected: 1, got: 2"
 assert_contains "[R8] another test file's too" "$FINDINGS" "tests/other-test.sh fails: OTHER-CHECK — expected: 1, got: 3"
