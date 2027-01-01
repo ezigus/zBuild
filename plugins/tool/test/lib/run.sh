@@ -150,6 +150,7 @@ _test_run_inner() {
     local _lines="$tmp.lines" _target_files="" _zbt_tl_before=0
     local -a _tfs=()
     _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""; _test_lines_checks_v ZB_SUITE_CHECK_FILES /dev/null   # none yet (#2888)
+    _TEST_PASSED=()
     if (( _cmds_ok == 0 )); then
         reason="test_commands_unusable: $ZB_RT_PROBLEM"; _test_summary="$ZB_RT_PROBLEM"
     else
@@ -174,6 +175,7 @@ _test_run_inner() {
             run_mode="targeted+full"
         fi
         raw_output="$_TS_OUT"; test_rc="$_TS_RC"; actual_test_cmd="$_TS_CMD"; _test_checks_kept_v ZB_SUITE_CHECK_FILES "$_lines" "$run_mode"
+        [[ -n "$_TS_BUILD$_TS_BROKEN" ]] || _test_lines_passed_v _TEST_PASSED "$_lines"
     fi
     test_output="$(_zbuild_sanitize_test_output <<< "$raw_output")"
     test_output="${test_output:0:10240}"

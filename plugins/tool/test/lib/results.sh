@@ -84,6 +84,20 @@ _test_checks_kept_v() {
     _test_lines_checks_v "$1" "$2"; printf '%s\n' "$_tck" > "$_k" 2>/dev/null || true
 }
 
+# _test_lines_passed_v <array_var> <lines> — the files that ran and passed
+# (ADR-078 §3: it has tests, and every one passed): a failed, not-built or
+# skipped line keeps its file out, so a file that stopped early is not one.
+_test_lines_passed_v() {
+    local -n _tlpv="$1"; local st f _r; local -A ok=()
+    _tlpv=()
+    while IFS=$'\t' read -r st f _r || [[ -n "$st" ]]; do
+        [[ -n "$f" ]] || continue
+        if [[ "$st" == passed ]]; then [[ -n "${ok[$f]:-}" ]] || ok[$f]=1; else ok[$f]=0; fi
+    done < "$2"
+    for f in "${!ok[@]}"; do [[ "${ok[$f]}" == 1 ]] && _tlpv+=("$f"); done
+    return 0
+}
+
 # _test_lines_failing_files <lines> — the files of the failed and not-built
 # tests, one per line, each once.
 _test_lines_failing_files() {
