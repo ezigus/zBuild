@@ -113,13 +113,9 @@ _route_run_copy_v() {
 # _route_call_read_dirs <repo> — the places a call with read-files may read
 # (#2660, ADR-003 §4), a --read-dir each.
 _route_call_read_dirs() {
-    local d="${ZBUILD_STAGE_SCRATCH:-}" copy top="$1"
-    # With no worktree entered, <repo> may be a folder below the repository's top.
-    if [[ -z "${ZBUILD_REPO_ROOT:-}" ]]; then
-        while [[ -n "$top" && ! -e "$top/.git" ]]; do top="${top%/*}"; done
-    fi
+    local d="${ZBUILD_STAGE_SCRATCH:-}" copy
     [[ -n "$d" ]] || zbuild_engine_tmpdir_v d
-    _ROUTE_HOOK_FLAGS+=(--read-dir "${top:-$1}" --read-dir "$d")
+    _ROUTE_HOOK_FLAGS+=(--read-dir "$1" --read-dir "$d")
     _route_run_copy_v copy
     [[ -z "$copy" ]] || _ROUTE_HOOK_FLAGS+=(--read-dir "$copy")
 }

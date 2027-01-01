@@ -99,7 +99,6 @@ _zbuild_tool_hook_cmd_v() {
         && stage_notes_path_v notes "$ZBUILD_STATE_DIR" "$ZBUILD_CURRENT_STAGE"
     printf -v _tuh 'bash %q' "${_ROUTER_DIR:-${BASH_SOURCE[0]%/*}}/tool-hook.sh"
     for f in ${_ROUTE_HOOK_FLAGS[@]+"${_ROUTE_HOOK_FLAGS[@]}"}; do printf -v _tuh '%s %q' "$_tuh" "$f"; done
-    [[ -n "${_ROUTE_MASK_LOG:-}" ]] && printf -v _tuh '%s --mask-log %q' "$_tuh" "$_ROUTE_MASK_LOG"
     [[ -n "${_ROUTE_DONE_WORD:-}" ]] && printf -v _tuh '%s --done-word %q' "$_tuh" "$_ROUTE_DONE_WORD"
     # #2584 (ADR-027): the limits the call runs under, for the time-up warning to state.
     [[ "$secs" =~ ^[0-9]+$ ]] && printf -v _tuh '%s --time-limit %q --turn-limit %q' "$_tuh" "$secs" "${_ROUTE_CALL_TURNS:-0}"
@@ -162,31 +161,21 @@ _zbuild_build_permissions_settings() {
         [[ -n "$_r" ]] || continue
         zb_json_str_v _j "$_r"; _rules+="${_rules:+,}$_j"
     done <<< "$_priv"
+    local _hook_cmd; _zbuild_tool_hook_cmd_v _hook_cmd "$_secs"
+    _json="{\"permissions\":{\"deny\":[$_rules]}"
     # #2660 (ADR-004): what a read returns is masked before the model sees it.
-    # The log of it is the router's: the model may not edit it.
     local _post=""
     _ROUTE_MASK_LOG=""
     if [[ " ${_ROUTE_CALL_WORDS:-} " == *" read-files "* ]]; then
         _ROUTE_MASK_LOG="$_scratch_dir/.zb-read-mask.log"
         : > "$_ROUTE_MASK_LOG" \
             || { error "router: permissions: failed to write $_ROUTE_MASK_LOG"; return 1; }
-        zb_json_str_v _j "Edit(/$_ROUTE_MASK_LOG)"; _rules+="${_rules:+,}$_j"
-        # A check that dies answers nothing, and the CLI would let the result
-        # through: the command answers for it.
-        printf -v _post 'bash %q --mask-reads %q || { echo withheld >> %q; echo %s; }' \
-            "${_ROUTER_DIR:-${BASH_SOURCE[0]%/*}}/tool-hook.sh" "$_ROUTE_MASK_LOG" "$_ROUTE_MASK_LOG" \
-            "'{\"continue\":false,\"stopReason\":\"The check of a read result for secrets died, so the turn is ended.\"}'"
+        printf -v _post 'bash %q --mask-reads %q' "${_ROUTER_DIR:-${BASH_SOURCE[0]%/*}}/tool-hook.sh" "$_ROUTE_MASK_LOG"
         zb_json_str_v _j "$_post"
         _post=",\"PostToolUse\":[{\"matcher\":\"Read|Grep|Glob\",\"hooks\":[{\"type\":\"command\",\"command\":$_j}]}]"
     fi
-    local _hook_cmd; _zbuild_tool_hook_cmd_v _hook_cmd "$_secs"
-    _json="{\"permissions\":{\"deny\":[$_rules]}"
-    # #2660 (ADR-004 §6): the CLI would attach an @<path> of the prompt past every hook.
-    _json+=",\"env\":{\"CLAUDE_CODE_DISABLE_FILE_MENTIONS\":\"1\"}"
     if [[ -n "$_hook_cmd" ]]; then
         zb_json_str_v _j "$_hook_cmd"
-        # --settings outranks the repository's own, which could switch hooks off.
-        _json+=",\"disableAllHooks\":false"
         _json+=",\"hooks\":{\"PreToolUse\":[{\"matcher\":\"*\",\"hooks\":[{\"type\":\"command\",\"command\":$_j}]}]$_post}"
     fi
     _json+="}"

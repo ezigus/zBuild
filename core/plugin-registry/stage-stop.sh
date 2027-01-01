@@ -26,17 +26,6 @@ _lc_tree() {
 # state (#2489). Bash reaps the child itself; this only watches for that.
 zb_wait_gone() { while kill -0 "$1" 2>/dev/null; do sleep 0.01; done; }
 
-# _lc_report_masked_reads — a stage stopped before its model call returned left
-# its router no chance to say what the call's mask hook noted (#2660, ADR-004 §6).
-# Says it from the stage's log; the stage's result is left as it is.
-_lc_report_masked_reads() {
-    local log="${ZBUILD_STAGE_SCRATCH:-}/.zb-read-mask.log"
-    [[ -n "${ZBUILD_STAGE_SCRATCH:-}" && -f "$log" && -s "$log" ]] || return 0
-    declare -F _route_report_masked_reads >/dev/null 2>&1 \
-        || source "${BASH_SOURCE[0]%/*}/../router/route-loop-parts.sh"
-    _ROUTE_MASK_LOG="$log" _route_report_masked_reads || true
-}
-
 # plugin_stop_running — stop the stage plugin_hook_call is waiting on, and all
 # it started (ADR-054 §7): TERM, then KILL after 2s for what ignores TERM. Its
 # rc is left in _ZB_LC_STAGE_RC. A no-op when no stage is running.
@@ -80,9 +69,7 @@ plugin_stop_running() {
         kill -KILL $_wdt 2>/dev/null; zb_wait_gone "$_ZB_LC_WATCHDOG_PID"
         _ZB_LC_WATCHDOG_PID=""
     fi
-    [[ -n "$p" ]] || return 0
-    # Ended already, by the same signal perhaps: what it noted is still unsaid.
-    kill -0 "$p" 2>/dev/null || { _lc_report_masked_reads; return 0; }
+    [[ -n "$p" ]] && kill -0 "$p" 2>/dev/null || return 0
     _ZB_LC_STAGE_PID=""
     tree="$(_lc_tree "$p")"
     # shellcheck disable=SC2086  # a list of pids
@@ -99,6 +86,5 @@ plugin_stop_running() {
     # What ignored TERM and outlived the stage's shell (#2333's lesson).
     # shellcheck disable=SC2086
     kill -KILL $tree 2>/dev/null || true
-    _lc_report_masked_reads
     return 0
 }

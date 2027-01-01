@@ -62,7 +62,7 @@ Every quote (`<file> | <line>`, or the issue's words) is checked by script the m
 
 ### §7 — A judge reads the code itself
 
-A check call reads the code and git for itself, is pointed at the change, and is never shown its own stage's reasoning or earlier verdict. It quotes what it complains about. Design's check, test-author's check and intake's repository check read the code from before the change in a read-only copy of the base commit, `<run state>/base-code`, outside the repository and made once per base commit; teardown removes it. A check call pointed at a patch (no starting commit is known, or no change is committed since it) is pointed at a copy in its stage scratch; if the copy cannot be written, the call is told so and given the changed files to open, never the patch text.
+A check call reads the code and git for itself, is pointed at the change, and is never shown its own stage's reasoning or earlier verdict. It quotes what it complains about. Design's check, test-author's check and intake's repository check read the code from before the change in a read-only copy of the base commit, `<run state>/base-code`, outside the repository and made once per base commit; teardown removes it.
 
 ### §8 — Notes
 
@@ -80,5 +80,5 @@ One prompt shape and one reply form let every stage be held to the same rules, a
 - §4 → `tests/unit/previous-work-by-kind-test.sh` PW2, PW3, PW8; `tests/unit/record-view-test.sh`; `tests/unit/own-record-lists-test.sh`; `tests/unit/records-previous-work-test.sh` (W17 the cut), W18; `tests/unit/records-drawn-once-test.sh` DO3, DO4, DO6, DO8; `tests/unit/previous-work-by-kind-test.sh` PW4; `tests/unit/check-sees-removed-test.sh` G1; `tests/unit/intake-reads-hydrate-texts-test.sh` I3; `tests/unit/intake-process-notes-test.sh` P5; `tests/unit/stage-sees-test.sh` SE5; `tests/unit/stage-router-test.sh` SR4, SR6, SR9; `tests/unit/records-previous-work-test.sh` W10
 - §5 → `tests/unit/record-reply-test.sh`; `tests/unit/checks-accepted-if-test.sh` A1; `tests/unit/design-check-instead-test.sh` I3; `plugins/agent/build/tests/build-reply-form-test.sh` BR8; `tests/unit/checks-accepted-if-test.sh` A8; `tests/unit/record-forms-test.sh` RF6, RF7, RF8; `tests/unit/record-reply-take-test.sh` P9, P16, P17; `tests/unit/owed-status-test.sh` OS6, OS14, OS15; `tests/unit/stage-prompt-reask-test.sh`; `tests/unit/record-reply-fix-named-test.sh` F2
 - §6 → `tests/unit/quote-left-out-test.sh`; `tests/unit/judge-quotes-test.sh`; `tests/unit/quote-closest-line-test.sh`
-- §7 → `tests/unit/judge-tools-test.sh`; `tests/unit/judge-base-code-test.sh` B1–B6; `tests/unit/judge-events-test.sh`; `tests/unit/fresh-judge-prompt-test.sh`; `tests/unit/read-fence-test.sh` DSPTCH-1, DSPTCH-2, DSPTCF-1
+- §7 → `tests/unit/judge-tools-test.sh`; `tests/unit/judge-base-code-test.sh` B1–B6; `tests/unit/judge-events-test.sh`; `tests/unit/fresh-judge-prompt-test.sh`
 - §8 → `tests/unit/notes-earlier-version-test.sh`; `tests/unit/cut-off-hand-off-test.sh` H2, H3; `tests/integration/cut-off-steps-test.sh`

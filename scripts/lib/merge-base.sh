@@ -65,8 +65,8 @@ zbuild_resolve_merge_base_v() {
 # diffs for itself; no diff is pasted in. <fp_var> gets what the change is: the
 # raw diff lines (each file's blob ids), so it changes whenever a changed file's
 # content does. One git call. With no starting commit known, or no change
-# committed since it, the judge is pointed at a copy of <patch_file> (the
-# round's diff.patch) in its stage scratch and the files in it.
+# committed since it, the judge is pointed at <patch_file> (the round's
+# diff.patch) and the files in it.
 # Sets _ZB_CHANGE_BASE to the starting commit, empty when none is known.
 _ZB_CHANGE_BASE=""
 zbuild_change_files_v() {
@@ -104,20 +104,8 @@ zbuild_change_files_v() {
         [[ "$_zcf_l" == "diff --git a/"* ]] && _zcf_list+="${_zcf_l##* b/}"$'\n'
     done <<< "$_zcf_body"
     _zcff="$_zcf_body"
-    # #2660: a call reads only its places, and <patch_file> is in none: it is
-    # pointed at a copy in its stage scratch.
-    local _zcf_dir="${ZBUILD_STAGE_SCRATCH:-}" _zcf_say
-    if [[ -z "$_zcf_dir" ]]; then
-        declare -F zbuild_engine_tmpdir_v >/dev/null 2>&1 || source "$_ZBUILD_MERGE_BASE_DIR/helpers.sh"
-        zbuild_engine_tmpdir_v _zcf_dir
-    fi
-    if { [[ -d "$_zcf_dir" ]] || mkdir -p "$_zcf_dir"; } 2>/dev/null \
-        && { printf '%s' "$_zcf_body" > "$_zcf_dir/change.patch"; } 2>/dev/null; then
-        _zcf_say="The change, as a patch, is in $_zcf_dir/change.patch: open it to read the change. The files in it:"
-    else
-        printf 'merge-base: the patch of the change could not be copied into %s\n' "$_zcf_dir" >&2
-        _zcf_say="The patch of the change could not be copied to where this call may read it. The files changed:"
-    fi
-    printf -v _zcfv '%s\n%s%s\n' "$_zcf_say" "${_zcf_list:-(none)
+    printf -v _zcfv '%s\n%s%s\n' \
+        "The change, as a patch, is in $_zcf_patch: open it to read the change. The files in it:" \
+        "${_zcf_list:-(none)
 }" "Open each file in the repository to read it as it is now."
 }
