@@ -1,0 +1,1081 @@
+order (unit): 708 from cache, 0 from seed, 0 new
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.693gfb/tests/unit/issue-acceptance-test.sh
+
+  issue-acceptance: the change against the issue (#1849)
+
+
+  SPEC-1: the prompt carries everything the judgement needs
+  ✓ [SPEC-1] the issue text
+  ✓ [SPEC-1] the SPEC text
+  ✗ [SPEC-1] the change: with no starting commit, the patch it is pointed at
+    output missing: /home/runner/work/_temp/zbuild-state/scratch/test/issue-acceptance.1P2WFr/s1/scratch/
+  ✗ [SPEC-1] ...which holds the round's patch
+    expected: "diff --git a/p.sh b/p.sh⏎+gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"", got: 
+  ✓ [SPEC-1] ...and the file in it
+  ✓ [SPEC-1] the test verdict
+
+  SPEC-2: unmet by the code → fail, a finding about it
+  ✓ [SPEC-2] rc=0 (the verdict is in the artifact)
+  ✓ [SPEC-2] outcome=fail
+  ✓ [SPEC-2] output version 1 (#2366, #2754)
+  ✓ [SPEC-2] no verdict or disposition field
+  ✓ [SPEC-2] no findings list: findings are records (audit D-2, D-3)
+  ✓ [SPEC-2] the unmet requirement is a finding about it, by its id
+  ✓ [SPEC-2] ...saying why
+
+  SPEC-3: no fault class — what must change is named by kind
+  ✓ [SPEC-3] a FAULT line is no answer: left out, the outcome is the statuses'
+  ✓ [SPEC-3] the prompt no longer asks for a fault
+  ✓ [SPEC-3] ...it asks which kinds must change
+
+  SPEC-4: every requirement met → pass
+  ✓ [SPEC-4] outcome=pass
+  ✓ [SPEC-4] no open finding on a pass
+
+  SPEC-5: a placeholder issue is never a pass
+  ✓ [SPEC-5] outcome=fail
+  ✓ [SPEC-5] ...because the issue was unreadable
+
+  SPEC-6: an unparseable answer is unusable, never a pass
+  ✓ [SPEC-6] outcome=unusable (the engine retries it)
+
+  SPEC-7: inputs from the index only
+  ✓ [SPEC-7] no index entry → nothing to judge against, whatever is on disk
+  ✓ [SPEC-7] plugin.sh constructs no intake.md path
+  ✓ [SPEC-7] plugin.sh constructs no design.md path
+  ✓ [SPEC-7] plugin.sh constructs no diff.patch path
+  ✓ [SPEC-7] plugin.sh constructs no test-output.json path
+  ✓ [SPEC-7] plugin.sh constructs no intake-output.json path
+
+  SPEC-8: wired into build_test_cycle as a gate
+  ✓ [SPEC-8] issue-acceptance runs after test
+
+  SPEC-9: the whole issue is judged, including what the tests must catch (#2303)
+  ✓ [SPEC-9] the composer built a real prompt (the issue text is in it)
+  ✓ [SPEC-9] the prompt does not exempt requirements about how the change is verified
+  ✓ [SPEC-9] the prompt does not tell the model to skip any requirement
+  ✓ [SPEC-9] the prompt says what the tests must catch is a requirement to judge
+  ✓ [SPEC-9] the prompt asks whether the tests would catch a broken change
+  ✓ [SPEC-9] the narrowed-SPEC rule is kept
+  ✓ [SPEC-12] a failing test it cannot trace to the change is unmet, not investigated
+  ✓ [SPEC-12] ...and it does not work out why the test fails
+
+  SPEC-10: one finding per record, whole
+  ✓ [SPEC-10] two findings → two records
+  ✓ [SPEC-10] a semicolon inside a finding does not split it
+  ✓ [SPEC-10] ...nor a backticked one
+
+  SPEC-11: an answer that cannot be used is asked again, with what was wrong
+  ✓ [SPEC-11] asked twice
+  ✓ [SPEC-11] the second ask carries the first answer
+  ✓ [SPEC-11] ...and says what was wrong
+  ✓ [SPEC-11] the second answer is the judgement
+  ✓ [SPEC-11] asked twice, no more
+  ✓ [SPEC-11] still no answer: unusable
+  ✓ [SPEC-11] a failed call is not asked again
+
+  SPEC-13: the judge sees the whole branch's change, not this round's alone (#2482)
+  ✓ [SPEC-13] the judged change starts where the branch did, before round one
+  ✓ [SPEC-13] ...and names the file the rounds changed
+
+  SPEC-14: the findings it is given are answered (ADR-068 §4)
+  ✓ [SPEC-14] the finding raised about its record is shown to it
+  ✓ [SPEC-14] ...and its answer is kept in its records
+
+  #2366: contract 3 and no verdict words
+  ✓ [#2366] provides.output: 1
+  ✓ [#2366] no valid_verdicts
+
+  UT1: an unasked part in a test file is the tests' (#2523)
+  ✓ [UT1] the part in a test file names the kind test; the other, change
+
+  UT2: an unasked part's ACCEPTED IF is the engine's (ADR-069 §3)
+  ✓ [UT2] an unmet finding with no ACCEPTED IF is used
+  ✓ [UT2] an unasked part's ACCEPTED IF is the engine's
+  ✓ [UT2] ...not a condition the check wrote
+  ✓ [UT2] the prompt asks for no other outcome
+  ✓ [UT2] an unasked part with no ACCEPTED IF is taken the same way
+  ✓ [UT2] ...and is not asked again
+
+
+  2 of 59 tests failed
+
+  ✗ [SPEC-1] the change: with no starting commit, the patch it is pointed at
+  ✗ [SPEC-1] ...which holds the round's patch
+
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.693gfb/tests/unit/judge-change-list-test.sh
+
+  a judge is pointed at the change, not given it (#2507)
+
+
+  L1/L2: issue-acceptance
+  ✓ [L1] the prompt names the commit the branch started from
+  ✓ [L1] ...each changed file
+  ✓ [L1] ...the added test
+  ✓ [L1] ...the deleted file
+  ✓ [L1] ...and how to see a change
+  ✓ [L1] ...and holds no diff
+  ✓ [L2] nothing changed: judged again (#2679: no answer is kept)
+  ✓ [L2] a changed file's content changed: judged again
+
+  L3-L5: a lens
+  ✓ [L3] the prompt names the commit the branch started from
+  ✓ [L3] ...each changed file
+  ✓ [L3] ...the added test
+  ✓ [L3] ...and how to see a change
+  ✓ [L3] ...and holds no diff
+  ✓ [L4] nothing changed: called again (#2584: a lens keeps no report)
+  ✓ [L4] a changed file's content changed: judged again
+  ✓ [L5] a quote of a line the change removed is found: no second ask
+  ✓ [L5] ...and the finding stands
+
+  L7/L9: a lens's quote within a block of several lines
+  ✓ [L7] a quote of one line of a block of two is found: no second ask
+  ✓ [L7] ...and the finding stands
+  ✓ [L9] backslash, quote marks, $ and a tab in one line: no second ask
+  ✓ [L9] ...and the finding stands
+
+  L6: no starting commit known
+  ✗ [L6] the judge is pointed at the patch file
+    output missing: /home/runner/work/_temp/zbuild-state/scratch/test/judge-change-list.KIXXgZ/norepo/scratch/
+  ✗ [L6] ...which holds the round's patch
+    expected: "diff --git a/p.sh b/p.sh⏎+PATCH_LINE_ADDED", got: 
+  ✓ [L6] ...and told the files in it
+  ✓ [L6] ...and the patch is not pasted in
+
+
+  2 of 25 tests failed
+
+  ✗ [L6] the judge is pointed at the patch file
+  ✗ [L6] ...which holds the round's patch
+
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.693gfb/tests/unit/merge-base-default-branch-test.sh
+
+  merge-base resolver: trunk-agnostic, no HEAD~1 guess (#1655)
+
+
+  [MB-1] a repo whose trunk is 'master' resolves the true merge-base
+  ✓ [MB-1] master-trunk repo resolves the merge-base with master
+  ✓ [MB-1] resolver did not fall through to HEAD~1
+
+  [MB-2] origin/HEAD names the trunk (develop), and is honoured
+  ✓ [MB-2] develop-trunk clone resolves the merge-base with origin/develop
+  ✓ [MB-2] resolver did not fall through to HEAD~1
+
+  [MB-3] a main-trunk repo is unchanged
+  ✓ [MB-3] main-trunk repo still resolves the merge-base with main
+
+  [MB-4] shallow clone, no common ancestor → EMPTY (not HEAD~1)
+  ✓ [MB-4] precondition: origin/main verifies in the shallow clone
+  ✓ [MB-4] precondition: local main verifies (2nd candidate exists)
+  ✓ [MB-4] precondition: HEAD~1 verifies (the wrong answer is available)
+  ✓ [MB-4] precondition: git merge-base origin/main HEAD is empty
+  ✓ [MB-4] precondition: git merge-base main HEAD is ALSO empty
+  ✓ [MB-4] unresolvable baseline returns EMPTY, not a HEAD~1 guess
+
+  [MB-5] the reachability gate reports baseline_resolve_failed
+  ✓ [MB-5] reachability reports baseline_resolve_failed on an unresolvable baseline
+  ✓ [MB-5] reachability returns rc=1 (an error, not a pass/fail verdict)
+  ✓ [MB-5] no wiring verdict was invented from a guessed baseline
+
+  [MB-6] HEAD~1 is not a candidate in the resolver source
+  ✓ [MB-6] merge-base.sh has no executable HEAD~1 candidate
+  ✓ [MB-6] scripts/lib/merge-base.sh no longer documents the HEAD~1 chain
+  ✓ [MB-6] plugins/tool/test/manifest.yaml no longer documents the HEAD~1 chain
+  ✓ [MB-6] plugins/tool/test/plugin.sh no longer documents the HEAD~1 chain
+  ✓ [MB-6] plugins/tool/test/lib/run.sh no longer documents the HEAD~1 chain
+  ✓ [MB-6] plugins/tool/test/lib/suite.sh no longer documents the HEAD~1 chain
+grep: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.693gfb/docs/wiki/plugins/spec-acceptance.md: No such file or directory
+  ✓ [MB-6] docs/wiki/plugins/spec-acceptance.md no longer documents the HEAD~1 chain
+
+  [MB-7] a single shared resolver in scripts/lib/
+  ✓ [MB-7] scripts/lib/default-branch.sh exists
+  ✓ [MB-7] zbuild_resolve_default_branch is defined
+  ✓ [MB-7] resolves 'master' in a master-trunk repo
+  ✓ [MB-7] resolves 'develop' from origin/HEAD
+  ✓ [MB-7] resolves 'main' in a main-trunk repo
+  ✓ [MB-7] returns EMPTY when no trunk resolves (never defaults to 'main')
+  ✓ [MB-7] an empty resolution is rc=0, not an error
+
+  [MB-8] the run-branch code uses the shared resolver
+  ✓ [MB-8] the run-branch code defines no private default-branch resolver
+  ✓ [MB-8] the run-branch code calls the shared zbuild_resolve_default_branch
+
+  [MB-9] the pipeline workflow checks out full history
+  ✓ [MB-9] precondition: located the actions/checkout step
+  ✓ [MB-9] actions/checkout in zbuild-pipeline.yml sets fetch-depth: 0
+
+  [MB-10] the change falls back to diff.patch with no baseline
+  ✗ [MB-10] unresolvable baseline → pointed at a patch in the stage scratch
+    output missing: /home/runner/work/_temp/zbuild-state/scratch/test/merge-base-default-branch.hPoLQ0/scratch-mb10/
+  ✗ [MB-10] ...the incremental diff.patch's copy
+    expected: "diff --git a/inc.sh b/inc.sh⏎+INCREMENTAL_PATCH_SENTINEL", got: 
+  ✓ [MB-10] ...told the files in it
+  ✓ [MB-10] ...and no starting commit is claimed
+  ✓ [MB-10] resolvable baseline → the starting commit is the merge-base
+  ✓ [MB-10] ...named to the judge
+  ✓ [MB-10] ...with the file the branch changed
+  ✓ [MB-10] ...and what it is now, for a kept answer
+
+
+  2 of 40 tests failed
+
+  ✗ [MB-10] unresolvable baseline → pointed at a patch in the stage scratch
+  ✗ [MB-10] ...the incremental diff.patch's copy
+
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.693gfb/tests/unit/prior-work-reuse-contract-test.sh
+
+  ADR-021 prior-work reuse contract (#2324)
+
+
+  C1 §1: persistence is stage-agnostic
+  ✓ [C1] every file round-trips, including names no stage has
+  ✓ [C1] the persistence code names no stage
+
+  C3 §3: a deterministic gate never reuses a prior verdict
+  ✓ [C3] no gate plugin reads prior work
+  ✓ [C3] design's checks fail the current design despite a restored pass
+
+  C5: pr-open updates an existing PR instead of opening a second
+  ✓ [C5] the result says the PR was updated
+  ✓ [C5] the existing PR is edited
+  ✓ [C5] the existing-PR lookup asks only for open PRs
+  ✓ [C5] no second PR is opened
+
+  C6 #2111: an aborted, rate-limited run persists like any other
+  ✓ [C6] the state branch reaches origin after a rate-limit abort
+  ✓ [C6] fixture: the completion step was read whole
+  ✓ [C6] the completion comment names the reset time
+  ✓ [C6] ...and says to re-add the label to resume
+  ✗ [guard] no state ref was written into REPO_ROOT
+    expected: refs/heads/zbuild/state/issue-2660, got: "refs/heads/zbuild/state/issue-2660⏎refs/heads/zbuild/state/issue-98670003"
+
+
+  1 of 13 tests failed
+
+  ✗ [guard] no state ref was written into REPO_ROOT
+
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.693gfb/tests/unit/read-fence-test.sh
+
+  a stage's file reads stay inside its places (#2660)
+
+  ✓ [#2660/DSABSL-1] Read /etc/hosts: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts: told it is outside
+  ✓ [#2660/DSABSL-1] Read /etc/hosts: the repository is named
+  ✓ [#2660/DSABSL-1] Read /etc/hosts: the stage scratch is named
+  ✓ [#2660/DSABSL-1] Read a sibling whose name begins with the repository's: refused
+  ✓ [#2660/DSABSL-1] Read a sibling whose name begins with the repository's: told it is outside
+  ✓ [#2660/DSABSL-1] Read a sibling whose name begins with the repository's: the repository is named
+  ✓ [#2660/DSABSL-1] Read a sibling whose name begins with the repository's: the stage scratch is named
+  ✓ [#2660/DSTILD-1] Read ~/.config/gh/hosts.yml: refused
+  ✓ [#2660/DSTILD-1] Read ~/.config/gh/hosts.yml: told it is outside
+  ✓ [#2660/DSTILD-1] Read ~/.config/gh/hosts.yml: the repository is named
+  ✓ [#2660/DSTILD-1] Read ~/.config/gh/hosts.yml: the stage scratch is named
+  ✓ [#2660/DSDOTS-1] Read <repo>/../elsewhere/file.txt: refused
+  ✓ [#2660/DSDOTS-1] Read <repo>/../elsewhere/file.txt: told it is outside
+  ✓ [#2660/DSDOTS-1] Read <repo>/../elsewhere/file.txt: the repository is named
+  ✓ [#2660/DSDOTS-1] Read <repo>/../elsewhere/file.txt: the stage scratch is named
+  ✓ [#2660/DSDOTS-1] Read scripts/../../elsewhere/file.txt: refused
+  ✓ [#2660/DSDOTS-1] Read scripts/../../elsewhere/file.txt: told it is outside
+  ✓ [#2660/DSDOTS-1] Read scripts/../../elsewhere/file.txt: the repository is named
+  ✓ [#2660/DSDOTS-1] Read scripts/../../elsewhere/file.txt: the stage scratch is named
+  ✓ [#2660/DSLINK-1] Read the link out-link: refused
+  ✓ [#2660/DSLINK-1] Read the link out-link: told it is outside
+  ✓ [#2660/DSLINK-1] Read the link out-link: the repository is named
+  ✓ [#2660/DSLINK-1] Read the link out-link: the stage scratch is named
+  ✓ [#2660/DSLINK-1] Read the link out-link2: refused
+  ✓ [#2660/DSLINK-1] Read the link out-link2: told it is outside
+  ✓ [#2660/DSLINK-1] Read the link out-link2: the repository is named
+  ✓ [#2660/DSLINK-1] Read the link out-link2: the stage scratch is named
+  ✓ [#2660/DSLINK-1] Read the link out-rel-link: refused
+  ✓ [#2660/DSLINK-1] Read the link out-rel-link: told it is outside
+  ✓ [#2660/DSLINK-1] Read the link out-rel-link: the repository is named
+  ✓ [#2660/DSLINK-1] Read the link out-rel-link: the stage scratch is named
+  ✓ [#2660/DSLINK-1] Read the link out-dir/file.txt: refused
+  ✓ [#2660/DSLINK-1] Read the link out-dir/file.txt: told it is outside
+  ✓ [#2660/DSLINK-1] Read the link out-dir/file.txt: the repository is named
+  ✓ [#2660/DSLINK-1] Read the link out-dir/file.txt: the stage scratch is named
+  ✓ [#2660/DSGREP-1] Grep /etc: refused
+  ✓ [#2660/DSGREP-1] Grep /etc: told it is outside
+  ✓ [#2660/DSGREP-1] Grep /etc: the repository is named
+  ✓ [#2660/DSGREP-1] Grep /etc: the stage scratch is named
+  ✓ [#2660/DSGRTI-1] Grep ~/.config: refused
+  ✓ [#2660/DSGRTI-1] Grep ~/.config: told it is outside
+  ✓ [#2660/DSGRTI-1] Grep ~/.config: the repository is named
+  ✓ [#2660/DSGRTI-1] Grep ~/.config: the stage scratch is named
+  ✓ [#2660/DSGRDD-1] Grep <repo>/../elsewhere: refused
+  ✓ [#2660/DSGRDD-1] Grep <repo>/../elsewhere: told it is outside
+  ✓ [#2660/DSGRDD-1] Grep <repo>/../elsewhere: the repository is named
+  ✓ [#2660/DSGRDD-1] Grep <repo>/../elsewhere: the stage scratch is named
+  ✓ [#2660/DSGRLK-1] Grep a link to a folder outside: refused
+  ✓ [#2660/DSGRLK-1] Grep a link to a folder outside: told it is outside
+  ✓ [#2660/DSGRLK-1] Grep a link to a folder outside: the repository is named
+  ✓ [#2660/DSGRLK-1] Grep a link to a folder outside: the stage scratch is named
+  ✓ [#2660/DSGLOB-1] Glob in /etc: refused
+  ✓ [#2660/DSGLOB-1] Glob in /etc: told it is outside
+  ✓ [#2660/DSGLOB-1] Glob in /etc: the repository is named
+  ✓ [#2660/DSGLOB-1] Glob in /etc: the stage scratch is named
+  ✓ [#2660/DSGBTI-1] Glob in ~/.config: refused
+  ✓ [#2660/DSGBTI-1] Glob in ~/.config: told it is outside
+  ✓ [#2660/DSGBTI-1] Glob in ~/.config: the repository is named
+  ✓ [#2660/DSGBTI-1] Glob in ~/.config: the stage scratch is named
+  ✓ [#2660/DSGBDD-1] Glob in <repo>/../elsewhere: refused
+  ✓ [#2660/DSGBDD-1] Glob in <repo>/../elsewhere: told it is outside
+  ✓ [#2660/DSGBDD-1] Glob in <repo>/../elsewhere: the repository is named
+  ✓ [#2660/DSGBDD-1] Glob in <repo>/../elsewhere: the stage scratch is named
+  ✓ [#2660/DSGBLK-1] Glob in a link to a folder outside: refused
+  ✓ [#2660/DSGBLK-1] Glob in a link to a folder outside: told it is outside
+  ✓ [#2660/DSGBLK-1] Glob in a link to a folder outside: the repository is named
+  ✓ [#2660/DSGBLK-1] Glob in a link to a folder outside: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern /etc/*: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern /etc/*: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern /etc/*: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern /etc/*: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern ~/.config/**: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern ~/.config/**: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern ~/.config/**: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern ~/.config/**: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern ../elsewhere/*: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern ../elsewhere/*: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern ../elsewhere/*: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern ../elsewhere/*: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern climbing from its folder: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern climbing from its folder: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern climbing from its folder: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern climbing from its folder: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern */../../elsewhere/*: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern */../../elsewhere/*: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern */../../elsewhere/*: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern */../../elsewhere/*: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern scripts/*/../../../elsewhere/*: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern scripts/*/../../../elsewhere/*: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern scripts/*/../../../elsewhere/*: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern scripts/*/../../../elsewhere/*: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern {/etc/*,scripts/*}: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern {/etc/*,scripts/*}: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern {/etc/*,scripts/*}: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern {/etc/*,scripts/*}: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern {scripts/*,/etc/*}: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern {scripts/*,/etc/*}: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern {scripts/*,/etc/*}: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern {scripts/*,/etc/*}: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern {scripts/*,~/.config/*}: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern {scripts/*,~/.config/*}: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern {scripts/*,~/.config/*}: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern {scripts/*,~/.config/*}: the stage scratch is named
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 0 in pattern: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 9 in pattern: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 10 in pattern: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 28 in pattern: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 29 in pattern: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 30 in pattern: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 31 in pattern: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 0 in command: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 9 in command: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 10 in command: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 28 in command: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 29 in command: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 30 in command: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 31 in command: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 0 in model: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 9 in model: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 10 in model: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 28 in model: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 29 in model: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 30 in model: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 31 in model: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 0 in query: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 9 in query: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 10 in query: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 28 in query: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 29 in query: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 30 in query: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 31 in query: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 0 in url: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 9 in url: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 10 in url: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 28 in url: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 29 in url: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 30 in url: refused
+  ✓ [#2660/DSABSL-1] Read /etc/hosts, character 31 in url: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 0 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 9 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 10 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 28 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 29 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 30 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 31 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 0 in command: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 9 in command: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 10 in command: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 28 in command: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 29 in command: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 30 in command: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 31 in command: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 0 in model: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 9 in model: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 10 in model: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 28 in model: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 29 in model: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 30 in model: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 31 in model: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 0 in query: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 9 in query: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 10 in query: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 28 in query: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 29 in query: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 30 in query: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 31 in query: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 0 in url: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 9 in url: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 10 in url: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 28 in url: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 29 in url: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 30 in url: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 31 in url: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 0 in pattern: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 9 in pattern: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 10 in pattern: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 28 in pattern: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 29 in pattern: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 30 in pattern: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 31 in pattern: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 0 in glob: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 9 in glob: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 10 in glob: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 28 in glob: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 29 in glob: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 30 in glob: refused
+  ✓ [#2660/DSGREP-1] Grep /etc, character 31 in glob: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 0 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 9 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 10 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 28 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 29 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 30 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 31 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 0 in glob: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 9 in glob: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 10 in glob: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 28 in glob: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 29 in glob: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 30 in glob: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 31 in glob: refused
+  ✓ [#2660/DSGLOB-1] Glob in /etc, character 0 in pattern: refused
+  ✓ [#2660/DSGLOB-1] Glob in /etc, character 9 in pattern: refused
+  ✓ [#2660/DSGLOB-1] Glob in /etc, character 10 in pattern: refused
+  ✓ [#2660/DSGLOB-1] Glob in /etc, character 28 in pattern: refused
+  ✓ [#2660/DSGLOB-1] Glob in /etc, character 29 in pattern: refused
+  ✓ [#2660/DSGLOB-1] Glob in /etc, character 30 in pattern: refused
+  ✓ [#2660/DSGLOB-1] Glob in /etc, character 31 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 0 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 9 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 10 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 28 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 29 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 30 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 31 in pattern: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 0 in pattern: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 9 in pattern: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 10 in pattern: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 28 in pattern: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 29 in pattern: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 30 in pattern: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern ../elsewhere/*, character 31 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 1 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 2 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 3 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 4 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 5 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 6 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 7 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 8 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 11 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 12 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 13 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 14 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 15 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 16 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 17 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 18 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 19 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 20 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 21 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 22 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 23 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 24 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 25 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 26 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 27 in pattern: refused
+  ✓ [#2660/DSDOTS-1] Read ../elsewhere/file.txt, character 127 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 1 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 2 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 3 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 4 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 5 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 6 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 7 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 8 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 11 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 12 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 13 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 14 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 15 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 16 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 17 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 18 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 19 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 20 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 21 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 22 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 23 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 24 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 25 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 26 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 27 in pattern: refused
+  ✓ [#2660/DSGRDD-1] Grep ../elsewhere, character 127 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 1 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 2 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 3 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 4 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 5 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 6 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 7 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 8 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 11 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 12 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 13 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 14 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 15 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 16 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 17 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 18 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 19 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 20 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 21 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 22 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 23 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 24 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 25 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 26 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 27 in pattern: refused
+  ✓ [#2660/DSGBDD-1] Glob in ../elsewhere, character 127 in pattern: refused
+  ✓ [#2660/DSEVRY-1] a single call's hook refuses /etc/hosts
+  ✓ [#2660/DSEVRY-1] the loop call asked to read
+  ✓ [#2660/DSEVRY-1] a loop call's hook refuses /etc/hosts
+  ✓ [#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/scripts/a.sh
+  ✓ [#2660/DSINSD-1] Read scripts/a.sh
+  ✓ [#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/scripts/../scripts/a.sh
+  ✓ [#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/in-link
+  ✓ [#2660/DSINSD-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/no-such-file
+  ✓ [#2660/DSGRIN-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo
+  ✓ [#2660/DSGRIN-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/scripts
+  ✓ [#2660/DSGRIN-1] Grep scripts
+  ✓ [#2660/DSGRIN-1] Grep with no folder: the working folder
+  ✓ [#2660/DSGLIN-1] Glob in a repository folder
+  ✓ [#2660/DSGLIN-1] Glob pattern **/*.sh
+  ✓ [#2660/DSGLIN-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/scripts/*.sh
+  ✓ [#2660/DSSCGR-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/scratch
+  ✓ [#2660/DSSCGL-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/scratch
+  ✓ [#2660/DSSCGR-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/scratch/sub
+  ✓ [#2660/DSSCGL-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/scratch/sub
+  ✓ [#2660/DSSCGL-1] Glob pattern naming the scratch
+  ✓ [#2660/DSSCGR-1] Grep a sibling of the scratch
+  ✓ [#2660/DSSCGL-1] Glob in a sibling of the scratch
+  ✓ [#2660/DSOWNF-1] its notes file
+  ✓ [#2660/DSOWNF-1] its reply file, in the stage scratch
+  ✓ [#2660/DSNTGR-1] Grep its notes file
+  ✓ [#2660/DSNTGR-1] Grep another stage's notes
+  ✓ [#2660/DSNTGR-1] Grep the notes folder
+  ✓ [#2660/DSCOPY-1] the run holds the copy
+  ✓ [#2660/DSCOPY-1] a call with read-files, read-git reads the copy
+  ✓ [#2660/DSCOPY-1] a call with read-files reads the copy
+  ✓ [#2660/DSCOPY-1] a call with read-files, edit-files, run-commands reads the copy
+  ✓ [#2660/DSCOPY-1] a call with read-files, edit-files reads the copy
+  ✓ [#2660/DSCOPY-1] a call with read-files, run-commands reads the copy
+  ✓ [#2660/DSGRCP-1] build's call searches the copy
+  ✓ [#2660/DSGLCP-1] build's call lists the copy
+  ✓ [#2660/DSCOPY-1] with no copy, a read there is refused
+  ✓ [#2660/DSGRCP-1] with no copy, a search there is refused
+  ✓ [#2660/DSGLCP-1] with no copy, a listing there is refused
+  ✓ [#2660/DSTEST-1] reads tests/unit/a-test.sh
+  ✓ [#2660/DSTEST-1] reads plugins/agent/x/tests/b-test.sh
+  ✓ [#2660/DSGRTF-1] searches the tests
+  ✓ [#2660/DSGLTF-1] lists the tests
+  ✓ [#2660/DSCLOS-1] the hook under test is the tree's copy
+  ✓ [#2660/DSCLOS-1] with the definitions there, the read passes
+  ✓ [#2660/DSCLOS-1] the read is refused
+  ✓ [#2660/DSCLOS-1] ...saying the secret check is missing
+  ✓ [#2660/DSTOKN-1] the router wrote the token file
+  ✓ [#2660/DSTOKN-1] the token file is refused
+  ✓ [#2660/DSTOKN-1] ...as the token's
+  ✓ [#2660/DSTKSR-1] a search of a folder holding the token folder is refused
+  ✓ [#2660/DSTKSR-1] ...as reaching the token folder
+  ✓ [#2660/DSWEBS-1] the search is refused
+  ✓ [#2660/DSWEBF-1] the fetch is refused
+  ✓ [#2660/DSCOPY-1] design's prompt names the copy
+  ✓ [#2660/DSCOPY-1] design's writing call reads the copy
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: refused
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: told it is outside
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: the repository is named
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: the stage scratch is named
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: refused
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: told it is outside
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: the repository is named
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: the stage scratch is named
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: refused
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: told it is outside
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: the repository is named
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/out-dir/../x: the stage scratch is named
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: refused
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: told it is outside
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: the repository is named
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: the stage scratch is named
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: refused
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: told it is outside
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: the repository is named
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: the stage scratch is named
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: refused
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: told it is outside
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: the repository is named
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/elsewhere/into/../scripts/a.sh: the stage scratch is named
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: refused
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: told it is outside
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: the repository is named
+  ✓ [#2660/DSDOTS-1] Read /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: the stage scratch is named
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: refused
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: told it is outside
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: the repository is named
+  ✓ [#2660/DSGRDD-1] Grep /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: the stage scratch is named
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: refused
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: told it is outside
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: the repository is named
+  ✓ [#2660/DSGBDD-1] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: the stage scratch is named
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: refused
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: told it is outside
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: the repository is named
+  ✓ [#2660/DSGBPT-1] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/repo/deep/../../scripts/a.sh: the stage scratch is named
+  ✓ [#2660/DSTILD-1] Read ~root/.bashrc
+  ✓ [#2660/DSABSL-1] Read a path led by a blank: ' /etc/hosts'
+  ✓ [#2660/DSABSL-1] Read a path led by a blank: '	/etc/hosts'
+  ✓ [#2660/DSABSL-1] Read a path led by a blank: ' ~/.config/gh/hosts.yml'
+  ✓ [#2660/DSLINK-1] Read a link loop
+  ✓ [#2660/DSDOTS-1] outside from the call's folder, inside from the hook's: refused
+  ✓ [#2660/DSINSD-1] inside from the call's folder, outside from the hook's: allowed
+  ✓ [#2660/DSCOPY-1] before the copy exists, its file is not a place
+  ✓ [#2660/DSCOPY-1] a later call reads the copy
+  ✓ [#2660/DSGRCP-1] a later call searches the copy
+  ✓ [#2660/DSGLCP-1] a later call lists the copy
+  ✓ [#2660/DSPTCH-1] no starting commit is known
+  ✗ [#2660/DSPTCH-1] the file named lies in the stage scratch
+    output missing: /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/scratch/
+  ✗ [#2660/DSPTCH-1] that file holds the round's patch
+    expected: "diff --git a/inc.sh b/inc.sh⏎index 587be6b..aa89ae6 100644⏎--- a/inc.sh⏎+++ b/inc.sh⏎@@ -1 +1,2 @@⏎ x⏎+CHANGED_LINE_SENTINEL", got: 
+  ✗ [#2660/DSPTCH-1] the call may Read it
+    expected: allow, got: deny
+  ✓ [#2660/DSPTCH-2] the starting commit is known
+  ✗ [#2660/DSPTCH-2] the file named lies in the stage scratch
+    output missing: /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/scratch/
+  ✗ [#2660/DSPTCH-2] that file holds the round's patch
+    expected: "diff --git a/inc.sh b/inc.sh⏎index 587be6b..1755ba8 100644⏎--- a/inc.sh⏎+++ b/inc.sh⏎@@ -1 +1,2 @@⏎ x⏎+UNCOMMITTED_LINE", got: 
+  ✗ [#2660/DSPTCH-2] the call may Read it
+    expected: allow, got: deny
+  ✗ [#2660/DSPTCF-1] the description says the patch could not be copied
+    output missing pattern: ([Cc]ould not|[Cc]annot|[Ff]ailed)[^.]*cop|cop[^.]*(could not|cannot|failed)
+  ✗ [#2660/DSPTCF-1] it names no patch file to open
+    expected: , got: /home/runner/work/_temp/zbuild-state/scratch/test/read-fence.3BwDMn/ptch/artifacts/diff.patch 
+  ✓ [#2660/DSPTCF-1] it lists the changed files
+  ✓ [#2660/DSPTCF-1] it holds none of the patch's changed lines
+  ✗ [#2660/DSPTCF-1] the run prints that the patch could not be copied
+    output missing pattern: ([Cc]ould not|[Cc]annot|[Ff]ailed)[^.]*cop|cop[^.]*(could not|cannot|failed)
+
+
+  9 of 428 tests failed
+
+  ✗ [#2660/DSPTCH-1] the file named lies in the stage scratch
+  ✗ [#2660/DSPTCH-1] that file holds the round's patch
+  ✗ [#2660/DSPTCH-1] the call may Read it
+  ✗ [#2660/DSPTCH-2] the file named lies in the stage scratch
+  ✗ [#2660/DSPTCH-2] that file holds the round's patch
+  ✗ [#2660/DSPTCH-2] the call may Read it
+  ✗ [#2660/DSPTCF-1] the description says the patch could not be copied
+  ✗ [#2660/DSPTCF-1] it names no patch file to open
+  ✗ [#2660/DSPTCF-1] the run prints that the patch could not be copied
+
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.693gfb/tests/unit/read-record-test.sh
+
+  the record of redacted reads, and no attached files (#2660)
+
+  ✗ [#2660/DSATCH-1] a reading call: CLAUDE_CODE_DISABLE_FILE_MENTIONS is 1
+    expected: 1, got: <unset>
+  ✗ [#2660/DSATCH-1] a call with no tools: CLAUDE_CODE_DISABLE_FILE_MENTIONS is 1
+    expected: 1, got: <unset>
+  ✗ [#2660/DSATCH-1] a writing call: CLAUDE_CODE_DISABLE_FILE_MENTIONS is 1
+    expected: 1, got: <unset>
+  ✗ [#2660/DSATCH-1] a loop call: CLAUDE_CODE_DISABLE_FILE_MENTIONS is 1
+    expected: 1, got: <unset>
+  ✓ [#2660/DSLOGD-1] the call's hook names a record
+  ✗ [#2660/DSLOGD-1] the settings deny an Edit of it
+    expected: yes, got: no
+  ✗ [#2660/DSUNW-1] the answer ends the model's turn
+    expected: false, got: null
+  ✗ [#2660/DSUNW-1] ...saying why
+    output missing pattern: [Ss]ecret|[Rr]edact|[Mm]ask|[Rr]ecord
+  ✗ [#2660/DSUNW-1] the answer holds nothing of the result
+    {"hookSpecificOutput":{"hookEventName":"PostToolUse","updatedToolOutput":{"type":"text","file":{"filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/read-record.eC1TpO/repo/scripts/a.sh","content":"around the value
+the CI value is <secret>","numLines":2,"startLine":1,"totalLines":2}}}}
+  ✓ [#2660/DSUNW-1] with a writable record the result is replaced
+  ✓ [#2660/DSUNW-1] ...and the turn is not ended
+  ✓ [#2660/DSGONE-1] zb_rf_call, record gone: the call had a record to lose
+  ✗ [#2660/DSGONE-1] zb_rf_call, record gone: the router returns failure
+    expected >0, got: 0
+  ✗ [#2660/DSGONE-1] zb_rf_call, record gone: the event says withheld
+    output missing: withheld
+  ✓ [#2660/DSGONE-1] zb_rf_call, record folder: the call had a record to lose
+  ✗ [#2660/DSGONE-1] zb_rf_call, record folder: the router returns failure
+    expected >0, got: 0
+  ✗ [#2660/DSGONE-1] zb_rf_call, record folder: the event says withheld
+    output missing: withheld
+  ✓ [#2660/DSGONE-1] zb_rf_loop, record gone: the call had a record to lose
+  ✗ [#2660/DSGONE-1] zb_rf_loop, record gone: the router returns failure
+    expected >0, got: 0
+  ✗ [#2660/DSGONE-1] zb_rf_loop, record gone: the event says withheld
+    output missing: withheld
+  ✓ [#2660/DSGONE-1] zb_rf_loop, record folder: the call had a record to lose
+  ✗ [#2660/DSGONE-1] zb_rf_loop, record folder: the router returns failure
+    expected >0, got: 0
+  ✗ [#2660/DSGONE-1] zb_rf_loop, record folder: the event says withheld
+    output missing: withheld
+  ✓ [#2660/DSGONE-1] zb_rf_call, record kept: the call succeeds
+  ✓ [#2660/DSGONE-1] zb_rf_call, record kept: no event
+  ✓ [#2660/DSGONE-1] zb_rf_loop, record kept: the call succeeds
+  ✓ [#2660/DSGONE-1] zb_rf_loop, record kept: no event
+
+
+  16 of 27 tests failed
+
+  ✗ [#2660/DSATCH-1] a reading call: CLAUDE_CODE_DISABLE_FILE_MENTIONS is 1
+  ✗ [#2660/DSATCH-1] a call with no tools: CLAUDE_CODE_DISABLE_FILE_MENTIONS is 1
+  ✗ [#2660/DSATCH-1] a writing call: CLAUDE_CODE_DISABLE_FILE_MENTIONS is 1
+  ✗ [#2660/DSATCH-1] a loop call: CLAUDE_CODE_DISABLE_FILE_MENTIONS is 1
+  ✗ [#2660/DSLOGD-1] the settings deny an Edit of it
+  ✗ [#2660/DSUNW-1] the answer ends the model's turn
+  ✗ [#2660/DSUNW-1] ...saying why
+  ✗ [#2660/DSUNW-1] the answer holds nothing of the result
+  ✗ [#2660/DSGONE-1] zb_rf_call, record gone: the router returns failure
+  ✗ [#2660/DSGONE-1] zb_rf_call, record gone: the event says withheld
+  ✗ [#2660/DSGONE-1] zb_rf_call, record folder: the router returns failure
+  ✗ [#2660/DSGONE-1] zb_rf_call, record folder: the event says withheld
+  ✗ [#2660/DSGONE-1] zb_rf_loop, record gone: the router returns failure
+  ✗ [#2660/DSGONE-1] zb_rf_loop, record gone: the event says withheld
+  ✗ [#2660/DSGONE-1] zb_rf_loop, record folder: the router returns failure
+  ✗ [#2660/DSGONE-1] zb_rf_loop, record folder: the event says withheld
+
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.693gfb/tests/unit/read-redact-test.sh
+
+  a read's result is held to the secret check (#2660)
+
+  ✓ [#2660/DSMASK-1] each value is <secret>; the rest and the shape are unchanged
+  ✓ [#2660/DSMASK-1] the value is gone: ghp_aaaa
+  ✓ [#2660/DSMASK-1] the value is gone: MIIEowIB
+  ✓ [#2660/DSMASK-1] the value is gone: c2Vjb25k
+  ✓ [#2660/DSMASK-1] a key with no END line is masked to the end
+  ✓ [#2660/DSMASK-1] every value in one string
+  ✓ [#2660/DSMASK-1] a credential is masked
+  ✓ [#2660/DSMASK-1] masking a credential removes no line
+  ✓ [#2660/DSMASK-1] the line before a credential is as it was
+  ✓ [#2660/DSMASK-1] the line after a credential is as it was
+  ✓ [#2660/DSMASK-1] the first credential's name is kept
+  ✓ [#2660/DSMASK-1] the second credential's name is kept
+  ✓ [#2660/DSMASK-1] nothing but the content changes
+  ✓ [#2660/DSMASK-1] no part of a credential is left: s3cretvalue
+  ✓ [#2660/DSMASK-1] no part of a credential is left: tail words
+  ✓ [#2660/DSMASK-1] no part of a credential is left: Zx9Qw8Er7Ty6
+  ✓ [#2660/DSMASK-1] a quoted-key credential leaves no part: Zx9Qw8Er7Ty6uI
+  ✓ [#2660/DSMASK-1] a quoted-key credential leaves no part: abcd1234XY
+  ✗ [#2660/DSMASK-1] a quoted-key credential leaves no part: EfGh1234tail
+    { ⏎   "<secret>",
+  "<secret>"EfGh1234tail",
+  "keep": 1
+}
+  ✓ [#2660/DSMASK-1] ...the field after it is as it was
+  ✓ [#2660/DSMASK-1] ...and so is the line before it
+  ✓ [#2660/DSMASK-1] a result with no secret value is unchanged
+  ✓ [#2660/DSGRPM-1] the search result is masked
+  ✓ [#2660/DSGLBM-1] the listing is masked
+  ✓ [#2660/DSFAIL-1] a jq that fails (exit 5): the turn is ended
+  ✓ [#2660/DSFAIL-1] a jq that fails (exit 5): saying why
+  ✓ [#2660/DSFAIL-1] a jq that fails (exit 5): none of the result
+  ✓ [#2660/DSFAIL-1] a jq that fails (cat; exit 5): the turn is ended
+  ✓ [#2660/DSFAIL-1] a jq that fails (cat; exit 5): saying why
+  ✓ [#2660/DSFAIL-1] a jq that fails (cat; exit 5): none of the result
+  ✓ [#2660/DSFAIL-1] no secret definitions: the turn is ended
+  ✓ [#2660/DSFAIL-1] no secret definitions: saying why
+  ✓ [#2660/DSFAIL-1] no secret definitions: none of the result
+  ✓ [#2660/DSSAYS-1] zb_rf_call: one router.read.redacted event
+  ✓ [#2660/DSSAYS-1] zb_rf_call: a masked result is not said to be withheld
+  ✓ [#2660/DSSAYS-1] zb_rf_call: a warning says a result was redacted
+  ✓ [#2660/DSSAYS-1] zb_rf_call: ...a read's
+  ✓ [#2660/DSSAYS-1] zb_rf_call: neither the warning nor the event holds the result
+  ✓ [#2660/DSSAYS-1] zb_rf_call: the event is a registered type
+  ✓ [#2660/DSSAYS-1] zb_rf_call: a clean read adds no event
+  ✓ [#2660/DSSAYS-1] zb_rf_call: ...and no warning
+  ✓ [#2660/DSFSAY-1] zb_rf_call, claude rc 1: the call failed
+  ✓ [#2660/DSFSAY-1] zb_rf_call, claude rc 1: a router.read.redacted event
+  ✓ [#2660/DSFSAY-1] zb_rf_call, claude rc 1: a warning says a result was redacted
+  ✓ [#2660/DSFSAY-1] zb_rf_call, claude rc 1: ...a read's
+  ✓ [#2660/DSFSAY-1] zb_rf_call, claude rc 1: neither the warning nor the event holds the result
+  ✓ [#2660/DSFSAY-1] zb_rf_call, claude rc 124: the call failed
+  ✓ [#2660/DSFSAY-1] zb_rf_call, claude rc 124: a router.read.redacted event
+  ✓ [#2660/DSFSAY-1] zb_rf_call, claude rc 124: a warning says a result was redacted
+  ✓ [#2660/DSFSAY-1] zb_rf_call, claude rc 124: ...a read's
+  ✓ [#2660/DSFSAY-1] zb_rf_call, claude rc 124: neither the warning nor the event holds the result
+  ✓ [#2660/DSSAYS-1] zb_rf_loop: one router.read.redacted event
+  ✓ [#2660/DSSAYS-1] zb_rf_loop: a masked result is not said to be withheld
+  ✓ [#2660/DSSAYS-1] zb_rf_loop: a warning says a result was redacted
+  ✓ [#2660/DSSAYS-1] zb_rf_loop: ...a read's
+  ✓ [#2660/DSSAYS-1] zb_rf_loop: neither the warning nor the event holds the result
+  ✓ [#2660/DSSAYS-1] zb_rf_loop: the event is a registered type
+  ✓ [#2660/DSSAYS-1] zb_rf_loop: a clean read adds no event
+  ✓ [#2660/DSSAYS-1] zb_rf_loop: ...and no warning
+  ✓ [#2660/DSFSAY-1] zb_rf_loop, claude rc 1: the call failed
+  ✓ [#2660/DSFSAY-1] zb_rf_loop, claude rc 1: a router.read.redacted event
+  ✓ [#2660/DSFSAY-1] zb_rf_loop, claude rc 1: a warning says a result was redacted
+  ✓ [#2660/DSFSAY-1] zb_rf_loop, claude rc 1: ...a read's
+  ✓ [#2660/DSFSAY-1] zb_rf_loop, claude rc 1: neither the warning nor the event holds the result
+  ✓ [#2660/DSFSAY-1] zb_rf_loop, claude rc 124: the try timed out
+  ✓ [#2660/DSFSAY-1] zb_rf_loop, claude rc 124: a router.read.redacted event
+  ✓ [#2660/DSFSAY-1] zb_rf_loop, claude rc 124: a warning says a result was redacted
+  ✓ [#2660/DSFSAY-1] zb_rf_loop, claude rc 124: ...a read's
+  ✓ [#2660/DSFSAY-1] zb_rf_loop, claude rc 124: neither the warning nor the event holds the result
+  ✓ [#2660/DSWHLD-1] one router.read.redacted event
+  ✓ [#2660/DSWHLD-1] ...saying the result was withheld
+  ✓ [#2660/DSWHLD-1] a warning says a result was withheld
+  ✓ [#2660/DSWHLD-1] ...a read's
+  ✓ [#2660/DSWHLD-1] withheld: neither the warning nor the event holds the result
+  ✗ [#2660/DSPLCW-1] a Write adding the placeholder is refused
+    expected: deny, got: allow
+  ✗ [#2660/DSPLCW-1] the reason names the placeholder
+    output missing: <secret>
+  ✗ [#2660/DSPLCW-1] ...says it was redacted
+    output missing pattern: [Rr]edact
+  ✗ [#2660/DSPLCW-1] ...says not to write the placeholder
+    output missing pattern: ([Dd]o not|[Dd]on.t|[Mm]ust not|[Mm]ay not|[Ss]hould not|[Nn]ever|[Cc]an ?not|[Cc]an.t)[^.]*([Ww]rit|[Aa]dd|[Pp]ut|[Cc]op)|([Ww]rit|[Aa]dd|[Cc]op)[^.]*(must not|may not|should not|not allowed|forbidden)
+  ✗ [#2660/DSPLCW-1] a Write with one more placeholder than the file holds is refused
+    expected: deny, got: allow
+  ✗ [#2660/DSPLCW-1] a new file holding the placeholder is refused
+    expected: deny, got: allow
+  ✓ [#2660/DSPLCW-1] a Write keeping the file's own number is allowed
+  ✗ [#2660/DSPLCE-1] an Edit adding the placeholder is refused
+    expected: deny, got: allow
+  ✗ [#2660/DSPLCE-1] the reason names the placeholder
+    output missing: <secret>
+  ✗ [#2660/DSPLCE-1] ...says it was redacted
+    output missing pattern: [Rr]edact
+  ✗ [#2660/DSPLCE-1] ...says not to write the placeholder
+    output missing pattern: ([Dd]o not|[Dd]on.t|[Mm]ust not|[Mm]ay not|[Ss]hould not|[Nn]ever|[Cc]an ?not|[Cc]an.t)[^.]*([Ww]rit|[Aa]dd|[Pp]ut|[Cc]op)|([Ww]rit|[Aa]dd|[Cc]op)[^.]*(must not|may not|should not|not allowed|forbidden)
+  ✗ [#2660/DSPLCE-1] an Edit with one more placeholder than it replaces is refused
+    expected: deny, got: allow
+  ✓ [#2660/DSPLCE-1] an Edit keeping the replaced text's number is allowed
+  ✗ [#2660/DSPLCB-1] a command holding the placeholder is refused
+    expected: deny, got: allow
+  ✗ [#2660/DSPLCB-1] the reason names the placeholder
+    output missing: <secret>
+  ✗ [#2660/DSPLCB-1] ...says it was redacted
+    output missing pattern: [Rr]edact
+  ✗ [#2660/DSPLCB-1] ...says not to write the placeholder
+    output missing pattern: ([Dd]o not|[Dd]on.t|[Mm]ust not|[Mm]ay not|[Ss]hould not|[Nn]ever|[Cc]an ?not|[Cc]an.t)[^.]*([Ww]rit|[Aa]dd|[Pp]ut|[Cc]op)|([Ww]rit|[Aa]dd|[Cc]op)[^.]*(must not|may not|should not|not allowed|forbidden)
+  ✓ [#2660/DSPLCB-1] a command without it is allowed
+  ✓ [#2660/DSPLCK-1] an Edit adding no placeholder is allowed
+  ✓ [#2660/DSNOTE-1] the notes file may be written, placeholder and all
+  ✓ [#2660/DSPLCW-1] with nothing redacted, the Write is allowed
+  ✓ [#2660/DSPLCE-1] with nothing redacted, the Edit is allowed
+  ✓ [#2660/DSPLCB-1] with nothing redacted, the command is allowed
+  ✓ [#2660/DSWFLS-1] a redacted read: the call succeeds
+  ✓ [#2660/DSWFLS-1] ...and its reply is the answer
+  ✓ [#2660/DSWFLL-1] a redacted read: the loop succeeds
+  ✓ [#2660/DSWFLL-1] ...and ends as done
+  ✗ [#2660/DSWFLS-1] a withheld read: the router returns failure
+    expected >0, got: 0
+  ✓ [#2660/DSWFLS-1] the CLI was called
+  ✗ [#2660/DSWFLS-1] the reply is not handed back
+    OK ⏎ LOOP_COMPLETE
+  ✓ [#2660/DSWFLL-1] the CLI was called
+  ✗ [#2660/DSWFLL-1] a withheld read: the loop returns failure
+    expected >0, got: 0
+  ✗ [#2660/DSWFLL-1] ...and does not end as done
+    expected: 0, got: 1
+  ✓ [#2660/DSDEAD-1] the check was run
+  ✓ [#2660/DSDEAD-1] the hook's process was found and killed
+  ✗ [#2660/DSDEAD-1] the hook answers that the turn is ended
+    expected: false, got: 
+  ✗ [#2660/DSDEAD-1] the event says withheld
+    output missing: withheld
+  ✗ [#2660/DSDEAD-1] the warning says withheld
+    output missing: withheld
+  ✓ [#2660/DSDEAD-1] a check that answers: the result is replaced
+  ✓ [#2660/DSDEAD-1] ...and the turn is not ended
+
+
+  23 of 114 tests failed
+
+  ✗ [#2660/DSMASK-1] a quoted-key credential leaves no part: EfGh1234tail
+  ✗ [#2660/DSPLCW-1] a Write adding the placeholder is refused
+  ✗ [#2660/DSPLCW-1] the reason names the placeholder
+  ✗ [#2660/DSPLCW-1] ...says it was redacted
+  ✗ [#2660/DSPLCW-1] ...says not to write the placeholder
+  ✗ [#2660/DSPLCW-1] a Write with one more placeholder than the file holds is refused
+  ✗ [#2660/DSPLCW-1] a new file holding the placeholder is refused
+  ✗ [#2660/DSPLCE-1] an Edit adding the placeholder is refused
+  ✗ [#2660/DSPLCE-1] the reason names the placeholder
+  ✗ [#2660/DSPLCE-1] ...says it was redacted
+  ✗ [#2660/DSPLCE-1] ...says not to write the placeholder
+  ✗ [#2660/DSPLCE-1] an Edit with one more placeholder than it replaces is refused
+  ✗ [#2660/DSPLCB-1] a command holding the placeholder is refused
+  ✗ [#2660/DSPLCB-1] the reason names the placeholder
+  ✗ [#2660/DSPLCB-1] ...says it was redacted
+  ✗ [#2660/DSPLCB-1] ...says not to write the placeholder
+  ✗ [#2660/DSWFLS-1] a withheld read: the router returns failure
+  ✗ [#2660/DSWFLS-1] the reply is not handed back
+  ✗ [#2660/DSWFLL-1] a withheld read: the loop returns failure
+  ✗ [#2660/DSWFLL-1] ...and does not end as done
+  ✗ [#2660/DSDEAD-1] the hook answers that the turn is ended
+  ✗ [#2660/DSDEAD-1] the event says withheld
+  ✗ [#2660/DSDEAD-1] the warning says withheld
+
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.693gfb/tests/unit/read-stopped-test.sh
+
+  a stopped stage's redacted reads are still reported (#2660)
+
+  ✓ [#2660/DSKILL-1] the time limit stopped it
+  ✓ [#2660/DSKILL-1] said: the call had not returned when stopped
+  ✗ [#2660/DSKILL-1] time limit, said: a router.read.redacted event
+    output missing: router.read.redacted
+  ✗ [#2660/DSKILL-1] time limit, said: a warning says a read result was redacted
+    output missing pattern: [Rr]ead
+  ✓ [#2660/DSKILL-1] time limit, said: without the value
+  ✓ [#2660/DSKILL-1] the time limit stopped it
+  ✓ [#2660/DSKILL-1] unsaid: the call had not returned when stopped
+  ✓ [#2660/DSKILL-1] time limit, unsaid: no event
+  ✓ [#2660/DSKILL-1] time limit, unsaid: no warning
+  ✓ [#2660/DSSGNL-1] run signal, said: the call had not returned when stopped
+  ✗ [#2660/DSSGNL-1] run signal, said: a router.read.redacted event
+    output missing: router.read.redacted
+  ✗ [#2660/DSSGNL-1] run signal, said: a warning says a read result was redacted
+    output missing pattern: [Rr]ead
+  ✓ [#2660/DSSGNL-1] run signal, said: without the value
+  ✓ [#2660/DSSGNL-1] run signal, unsaid: the call had not returned when stopped
+  ✓ [#2660/DSSGNL-1] run signal, unsaid: no event
+  ✓ [#2660/DSSGNL-1] run signal, unsaid: no warning
+  ✓ [#2660/DSSGNL-1] cycle signal, said: the call had not returned when stopped
+  ✗ [#2660/DSSGNL-1] cycle signal, said: a router.read.redacted event
+    output missing: router.read.redacted
+  ✗ [#2660/DSSGNL-1] cycle signal, said: a warning says a read result was redacted
+    output missing pattern: [Rr]ead
+  ✓ [#2660/DSSGNL-1] cycle signal, said: without the value
+
+
+  6 of 20 tests failed
+
+  ✗ [#2660/DSKILL-1] time limit, said: a router.read.redacted event
+  ✗ [#2660/DSKILL-1] time limit, said: a warning says a read result was redacted
+  ✗ [#2660/DSSGNL-1] run signal, said: a router.read.redacted event
+  ✗ [#2660/DSSGNL-1] run signal, said: a warning says a read result was redacted
+  ✗ [#2660/DSSGNL-1] cycle signal, said: a router.read.redacted event
+  ✗ [#2660/DSSGNL-1] cycle signal, said: a warning says a read result was redacted
+
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.693gfb/tests/unit/review-lens-report-merge-base-bundle-test.sh
+
+  review-lens judges the merge-base change bundle (Issue B, #952)
+
+
+  MB1/MB2: empty diff.patch → the lens is named the branch's change (the #952 fix)
+  ✓ MB1 the change names the file the committed branch work changed
+  ✓ MB1 incremental diff.patch is empty (pre-fix evidence was empty)
+  ✓ MB2 its starting commit is the review merge-base
+
+  MB3: the lens reaches route_to_model with the change named
+  ✓ MB3 _review_lens_run_inner returns 0
+  ✓ MB3 lens reached route_to_model (ran, not degraded on an empty change)
+  ✓ MB3 ...with the branch's change named
+  ✓ MB3 lens result says it ran and passed (proves it ran)
+
+  MB4: no merge-base → pointed at the diff.patch artifact
+  ✗ MB4 no base → the judge is pointed at a patch in the stage scratch
+    output missing: /home/runner/work/_temp/zbuild-state/scratch/test/review-lens-report-merge-base-bundle.x9gCBJ/scratch2/
+  ✗ MB4 ...the diff.patch's copy
+    expected: "diff --git a/core/bar.sh b/core/bar.sh⏎+FALLBACK_DIFF_PATCH", got: 
+  ✓ MB4 ...and the files in it
+
+
+  2 of 10 tests failed
+
+  ✗ MB4 no base → the judge is pointed at a patch in the stage scratch
+  ✗ MB4 ...the diff.patch's copy
+
+unit: 699/708 passed (7 skipped)
+order (integration): 283 from cache, 0 from seed, 0 new
+integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.693gfb/plugins/agent/review-lens/tests/review-lens-test.sh
+
+  plugin: review-lens — single isolated advisory lens (#1140)
+
+  ✓ review-lens manifest validates (kind: agent + requires.core)
+  ✓ review-lens is discovered
+  ✓ [#1140-1] run returns 0 (advisory never aborts)
+  ✓ [#1140-1] exactly ONE LLM call for the lens
+  ✓ [#1140-1] writes lens-security-output.json
+  ✓ [#1140-1] normalized name == lens id
+  ✓ [#1140-1] schema_version present
+  ✓ [#1140-1] its open findings counted, an integer
+  ✓ [#1140-1] findings normalized (1 finding)
+  ✓ [#1140-1] severity lowercased to enum
+  ✗ [#1140-2] the change reached the prompt: the patch it is pointed at
+    output missing: /home/runner/work/_temp/zbuild-state/scratch/test/plugin-review-lens.liKtub/scratch/
+  ✗ [#1140-2] ...which holds the round's patch
+    expected: "diff --git a/core/y.sh b/core/y.sh⏎+ exec user input at line 10", got: 
+  ✓ [#1140-2] ...and the file in it
+  ✓ [#1140-2] prompt is the single-lens advisory contract
+  ✓ [#1140-2] ...with the security lens's own job
+  ✓ [#1140-3] performance lens name
+  ✓ [#1140-3] performance finding under its own prefix
+  ✓ [#1140-3] the prompt is the performance lens's own job
+  ✓ [#1140-4] empty evidence still returns 0
+  ✓ [#1140-4] empty evidence STILL routes — one LLM call (#952)
+  ✓ [#1140-4] lens result written for empty evidence
+  ✓ [#1140-5] unparseable output returns 0 (fail-open)
+  ✓ [#1140-5] unparseable yields empty findings
+  ✓ [#1140-5] review_lens.unparseable event emitted
+  ✓ [#1140-6] router failure returns 0 (advisory never blocks)
+  ✓ [#1140-6] router failure yields empty findings
+  ✓ [#1140-6] review_lens.failed event emitted
+  ✓ [#1140-7] review_lens_run(stage, state_file) returns 0
+  ✓ [#1140-7] hook derives lens-<id>.json from its stage file (ADR-054)
+  ✓ [#1140-7] a lens is not read from a stage's name (ADR-054)
+  ✓ [#1140-7] a lens with no stage file is by no stage (no lens-<lens> made up)
+  ✓ [#1140-9] no coercion vocabulary in review-lens source
+  ✓ [#1140-11] the correctness lens asks about logic
+  ✓ [#1140-12] the scope lens compares the change with the scope the issue names
+
+
+  2 of 34 tests failed
+
+  ✗ [#1140-2] the change reached the prompt: the patch it is pointed at
+  ✗ [#1140-2] ...which holds the round's patch
+
+integration: 286/287 passed
+order (e2e): 10 from cache, 0 from seed, 0 new
+e2e: 10/10 passed
+golden: 1/1 passed
+mutation: 20/20 passed
+lint: 1/1 passed
+
+total: 1017/1027 passed (7 skipped)
+run-all: removed 15 test temp folder(s) left by earlier runs

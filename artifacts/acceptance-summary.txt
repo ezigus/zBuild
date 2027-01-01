@@ -1,4 +1,4 @@
-the acceptance check failed — core/plugin-registry/hook-call-once.sh/core/plugin-registry/stage-stop.sh/scripts/lib/merge-base.sh was put back to its old version on its own and every test still passed, and the plan names it nowhere — not in a step, a SPEC, WIRING or its text: nothing asks for this change — take it out, or name what asks for it
+the acceptance check failed — DSMASK-1/tests/unit/read-redact-test.sh: its test does not pass on the new code — the code or the test is wrong
 NEGCTL PASS DSABSL-1
       design : A Read of an absolute path outside the places is refused
       asserts: assert_eq "[#2660/DSABSL-1] Read a path led by a blank: '$_p'" "deny" "$(_dec "$(zb_rf_ask "$H" Read…
@@ -45,7 +45,7 @@ NEGCTL SKIP DSOWNF-1 already_done
       design : A call can still read its own notes file and the files of its stage scratch folder
       asserts: assert_eq "[#2660/DSOWNF-1] its notes file" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$_notes"…
       asserts: assert_eq "[#2660/DSOWNF-1] its reply file, in the stage scratch" "allow" "$(_dec "$(zb_rf_ask "$_h"…
-NEGCTL PASS DSMASK-1
+NEGCTL FAIL DSMASK-1 not_passing_at_head
       design : A secret in what a Read returns is redacted before the model sees it
       asserts: assert_eq "[#2660/DSMASK-1] each value is <secret>; the rest and the shape are unchanged"      "$(_w…
       asserts: if [[ "$_o" == *"$_v"* ]]; then assert_fail "[#2660/DSMASK-1] the value is gone: ${_v:0:8}" "$_o"
@@ -200,11 +200,8 @@ REACHABILITY PASS core/router/call-tools.sh
 REACHABILITY PASS core/router/permissions.sh
 REACHABILITY PASS core/router/route.sh
 REACHABILITY PASS change config/event-schema.json
-REACHABILITY PASS change config/file-size-always-shrink.txt
-REACHABILITY FAIL unasked_change core/plugin-registry/hook-call-once.sh
-REACHABILITY FAIL unasked_change core/plugin-registry/stage-stop.sh
+REACHABILITY FAIL not_passing_at_head config/file-size-always-shrink.txt tests/unit/read-redact-test.sh
 REACHABILITY PASS change core/router/route-loop-parts.sh
 REACHABILITY PASS change core/router/tool-hook.sh
 REACHABILITY PASS change scripts/lib/judge.sh
-REACHABILITY FAIL unasked_change scripts/lib/merge-base.sh
 REACHABILITY PASS change scripts/lib/secret-patterns.sh
