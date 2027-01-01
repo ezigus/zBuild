@@ -37,6 +37,21 @@ if [[ -f "$_ZBUILD_AP_DIR/../../scripts/lib/identity.sh" ]]; then
     # shellcheck source=../../scripts/lib/identity.sh
     source "$_ZBUILD_AP_DIR/../../scripts/lib/identity.sh"
 fi
+# shellcheck source=../../scripts/lib/branch-commit.sh
+[[ -f "$_ZBUILD_AP_DIR/../../scripts/lib/branch-commit.sh" ]] && source "$_ZBUILD_AP_DIR/../../scripts/lib/branch-commit.sh"
+
+# _artifact_persist_code_commit_v <var> [repo_root] — the commit the run's code
+# is at (ZBUILD_REPO_ROOT, else the given root, else the checkout the shell is
+# in), read with no process; "" when none can be read. Each save keeps it as
+# `code-commit`, so a later run can tell saved work older than its code
+# (ADR-021 §7).
+_artifact_persist_code_commit_v() {
+    local -n _apcc="$1"; local _r="${ZBUILD_REPO_ROOT:-${2:-}}"
+    _apcc=""
+    if [[ -z "$_r" ]]; then _r="$PWD"; while [[ -n "$_r" && ! -e "$_r/.git" ]]; do _r="${_r%/*}"; done; fi
+    [[ -n "$_r" ]] && declare -F zb_branch_commit_v >/dev/null && zb_branch_commit_v _apcc "$_r"
+    return 0
+}
 
 # ─── Outcome channel (#1878) ─────────────────────────────────────────────────
 # rc alone cannot distinguish "persisted", "nothing to persist" and "failed" —
@@ -323,6 +338,10 @@ _artifact_persist_snapshot() {
         [[ -f "$state_dir/$extra" ]] || continue
         _abs+=("$state_dir/$extra"); _rel+=("$extra")
     done
+    local _code=""; _artifact_persist_code_commit_v _code "$repo_root"
+    if (( ${#_abs[@]} > 0 )) && [[ -n "$_code" ]] && printf '%s\n' "$_code" > "$state_dir/code-commit" 2>/dev/null; then
+        _abs+=("$state_dir/code-commit"); _rel+=("code-commit")
+    fi
 
     # #2249: two git calls for the whole set — `hash-object --stdin-paths` and
     # `update-index --index-info` — instead of two per file (a run snapshots

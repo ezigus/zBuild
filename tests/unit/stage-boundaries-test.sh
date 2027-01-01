@@ -12,10 +12,9 @@
 #   and matches nothing (why the builder could edit the testfile every run).
 # SPEC-4 [change]: the gate's tautology finding states the fact, not a remedy
 #   addressed to someone ("passes at the baseline, so it asserts no change").
-# SPEC-5 [change]: an integrity violation is restorable — test-author's record
-#   keeps a copy of each authored testfile, and the build stage restores a
-#   modified one from that copy before it starts (the build owns repo writes);
-#   assertion-integrity's finding says so.
+# SPEC-5 [change]: an integrity violation is put back — test's finding names a
+#   test file changed after its author wrote it, and build puts a test file it
+#   changes back to its committed bytes before it commits.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -123,46 +122,36 @@ else
     assert_fail "[SPEC-4] _ag_build_reason is defined" "missing"
 fi
 
-# ─── SPEC-5: an integrity violation is restored, not just reported ───────────
-print_test_section "SPEC-5: the authored copy is kept, and the build restores a modified testfile from it"
-# shellcheck disable=SC1091
-source "$REPO_ROOT/plugins/agent/test-author/lib/record.sh" >/dev/null 2>&1 || true
+# ─── SPEC-5: an integrity violation is put back, not just reported ──────────
+# A test file build changes is put back before build commits (ADR-069 §5); the
+# committed file is the one every later try starts from, so no saved copy is
+# laid over it (#2924 removed the copy).
+print_test_section "SPEC-5: a test file changed after its author wrote it is reported, and build puts it back"
 REPO5="$TEST_TEMP_DIR/repo5"; ART5="$TEST_TEMP_DIR/art5"; mkdir -p "$REPO5/tests" "$ART5"
-# shellcheck source=../lib/design-records-fixture.sh
-source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
-ZBUILD_RUN_ID=boundaries ZBUILD_STAGE_TRY=1 zb_test_design "$ART5" $'DSBNDR: proposed — x\ntype: spec\ntag: code\nrequirements: RQBNDR-1\nparts: When: it runs\nparts: Then: x holds' > /dev/null
-# #2508: the record finds the testfile by its tag, in the test folders of a repo.
-printf '#!/usr/bin/env bash\n# authored\n# [DSBNDR-1] x\nexit 0\n' > "$REPO5/tests/a-test.sh"
-( cd "$REPO5" && git init -q . 2>/dev/null )
-assertion_integrity_record "$ART5" "$REPO5" 2>/dev/null || true
-assert_file_exists "[SPEC-5] the record keeps a copy of the authored testfile" "$ART5/authored-testfiles/tests/a-test.sh"
+printf '#!/usr/bin/env bash\n# authored\nexit 0\n' > "$REPO5/tests/a-test.sh"
+( cd "$REPO5" && git init -q . && git config user.email t@zbuild && git config user.name t \
+    && git add -A && git commit -q -m seed ) >/dev/null 2>&1
 printf '#!/usr/bin/env bash\n# MODIFIED BY BUILD\nexit 0\n' > "$REPO5/tests/a-test.sh"
 export ZBUILD_REPO_ROOT="$REPO5"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 # #2372: test compares the testfiles against the fingerprints an earlier
-# output carries (test-author's data.testfiles), and says what happens next.
+# output carries (test-author's data.testfiles).
 _TA5="$TEST_TEMP_DIR/run5/artifacts"; mkdir -p "$_TA5"
 jq -nc '{output: 1, outcome:"pass", reason:"x", data:{testfiles:{"tests/a-test.sh":"0000000000000000000000000000000000000000"}}}' > "$_TA5/test-author-output.json"
 zb_test_stage_index "$ART5/idx.json" "test_author_result=$_TA5/test-author-output.json"
 _ai="$( source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1
        ZBUILD_STAGE_INPUTS="$ART5/idx.json" _test_assertion_fingerprints "$REPO5" >/dev/null 2>&1
        printf '%s\n' "${_TEST_FP_FINDINGS[@]}" )"
-assert_contains "[SPEC-5] the finding says the file will be restored before the next build" "$_ai" "restored"
-# the build stage's pre-step restores from the copy
+assert_contains "[SPEC-5] the finding names the changed file" "$_ai" "tests/a-test.sh was changed after its tests were written"
 # shellcheck disable=SC1091
-source "$REPO_ROOT/plugins/agent/build/lib/summary.sh" >/dev/null 2>&1 || true
-# shellcheck disable=SC1091
-source "$REPO_ROOT/core/event-bus/event-bus.sh" >/dev/null 2>&1 || true
-if declare -F _build_restore_authored_testfiles >/dev/null 2>&1; then
-    : > "$ZBUILD_EVENTS_JSONL"
-    _n="$(_build_restore_authored_testfiles "$ART5" "$REPO5" 2>/dev/null)"
-    grep -q '"build.authored_testfiles.restored"' "$ZBUILD_EVENTS_JSONL" \
-        && assert_pass "[SPEC-5] the restoration is an event (build.authored_testfiles.restored)" \
-        || assert_fail "[SPEC-5] the restoration is an event (build.authored_testfiles.restored)" "(missing from events.jsonl)"
-    assert_eq "[SPEC-5] the build restores the modified testfile to the authored bytes" "# authored" "$(sed -n 2p "$REPO5/tests/a-test.sh")"
-    assert_eq "[SPEC-5] …and reports how many it restored" "1" "$_n"
-    assert_eq "[SPEC-5] …an unmodified tree restores nothing" "0" "$(_build_restore_authored_testfiles "$ART5" "$REPO5" 2>/dev/null)"
+source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1 || true
+if declare -F _build_validate_scope_violations >/dev/null 2>&1; then
+    _build_validate_scope_violations "$(git -C "$REPO5" diff HEAD)" "" "$REPO5" "$ART5" "$ART5/diff.patch" ""
+    assert_eq "[SPEC-5] build puts the changed test file back to its committed bytes" "# authored" "$(sed -n 2p "$REPO5/tests/a-test.sh")"
+    assert_contains "[SPEC-5] ...and reports it" "$_BUILD_VSCP_VIOLATIONS_NL" "tests/a-test.sh"
 else
-    assert_fail "[SPEC-5] _build_restore_authored_testfiles is defined" "missing"
+    assert_fail "[SPEC-5] _build_validate_scope_violations is defined" "missing"
 fi
 
 # SPEC-6/SPEC-7 (#2180) tested routing a finding to the owner of the artifact

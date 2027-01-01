@@ -93,6 +93,24 @@ _hydrate_put_back() {
     _artifact_persist_put_back "$1" "$2"
 }
 
+# ─── _hydrate_code_newer <staging> ───────────────────────────────────────────
+# rc 0 when the save put in <staging> was taken at a commit the branch has moved
+# past (the saved commit is an ancestor of the branch's and not the same), with
+# _HYDRATE_CODE_NEWER saying so. A save with no commit, or one the branch does
+# not hold (a rebased branch), is put back as before. git runs only when the
+# two commits differ.
+_hydrate_code_newer() {
+    local _saved="" _now=""
+    _HYDRATE_CODE_NEWER=""
+    [[ -s "$1/code-commit" ]] && IFS= read -r _saved < "$1/code-commit"
+    [[ "$_saved" =~ ^[0-9a-f]{40,64}$ ]] || return 1
+    _artifact_persist_code_commit_v _now
+    [[ -n "$_now" && "$_now" != "$_saved" ]] || return 1
+    git -C "${ZBUILD_REPO_ROOT:-.}" merge-base --is-ancestor "$_saved" "$_now" 2>/dev/null || return 1
+    _HYDRATE_CODE_NEWER="the code is newer than the saved work (saved at ${_saved:0:12}, the branch is at ${_now:0:12}): earlier work not put back, so every stage runs on the latest code"
+    return 0
+}
+
 # ─── hydrate_run <stage_id> <state_file> ─────────────────────────────────────
 hydrate_run() {
     local _stage_id="${1:-hydrate}"
@@ -153,6 +171,7 @@ hydrate_run() {
     rm -rf "$_staging" 2>/dev/null || true
     # #2366: pass, or fail when prior work exists but could not be put back.
     local _verdict="pass" _reason="" _status="empty" _count=0 _source=""
+    _HYDRATE_CODE_NEWER=""
 
     if _artifact_persist_restore "$_issue" "$_staging"; then
         _status="${_ARTIFACT_PERSIST_LAST_STATUS:-unknown}"
@@ -180,6 +199,13 @@ hydrate_run() {
     # file is this run's own, and newer.
     # #2611 (ADR-021 §7): an earlier run's hand-offs and old per-item logs are
     # that run's alone — dropped before anything is counted or put back.
+    # ADR-021 §7: saved work older than the code is not put back. The branch
+    # holds commits past the one the save was taken at, so a plan, a test's
+    # fingerprints or a stage's answers there may describe code that changed.
+    if [[ "$_status" != "failed" ]] && _hydrate_code_newer "$_staging"; then
+        _status="code_newer"; _reason="$_HYDRATE_CODE_NEWER"
+        rm -rf "${_staging:?}/artifacts" 2>/dev/null || true
+    fi
     [[ "$_status" != "failed" ]] && _artifact_persist_drop_run_only "$_staging/artifacts"
     # A records file its maker could no longer write to is started over (audit D-2).
     [[ "$_status" != "failed" ]] && _artifact_persist_drop_outdated_records "$_staging/artifacts"
@@ -213,7 +239,8 @@ hydrate_run() {
     _hydrate_issue_or_stop "$_artifacts_dir" "$_issue" || return 1
     _hydrate_write_result "$_artifacts_dir" "$_verdict" "$_reason" "$_status" "$_count" "$_source"
     emit_event "hydrate.complete" "stage=$_stage_id" "issue=$_issue" \
-        "restored=$_count" "status=$_status" "source=${_source:-none}" 2>/dev/null || true
+        "restored=$_count" "status=$_status" "source=${_source:-none}" \
+        ${_HYDRATE_CODE_NEWER:+"reason=code_newer"} 2>/dev/null || true
     # 0 unless the issue stopped the run (above). Prior work is an
     # optimisation: a run that cannot find any still has everything it needs.
     return 0
