@@ -364,9 +364,11 @@ R_ONCE="$TEST_TEMP_DIR/once-repo"
 _make_trunk_repo "$R_ONCE" main
 _mb1=""; zbuild_resolve_merge_base_v _mb1 "$R_ONCE"
 assert_eq "[MB-11] (setup) found" "$(git -C "$R_ONCE" rev-parse main)" "$_mb1"
+# shellcheck disable=SC2123  # no git on PATH is the point
 assert_eq "[MB-11] found again with no git, in a shell this one starts" "$_mb1" \
     "$( PATH=/nonexistent; zbuild_resolve_merge_base "$R_ONCE" 2>/dev/null )"
 printf 'three\n' >> "$R_ONCE/file.txt"; git -C "$R_ONCE" commit -qam "work 3"
+# shellcheck disable=SC2123  # no git on PATH is the point
 assert_eq "[MB-11] a new commit is not answered from what was found before" "" \
     "$( PATH=/nonexistent; zbuild_resolve_merge_base "$R_ONCE" 2>/dev/null )"
 
