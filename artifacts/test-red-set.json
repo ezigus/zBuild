@@ -1,12 +1,3 @@
 [
-  "plugins/agent/review-lens/tests/review-lens-test.sh",
-  "tests/unit/issue-acceptance-test.sh",
-  "tests/unit/judge-change-list-test.sh",
-  "tests/unit/merge-base-default-branch-test.sh",
-  "tests/unit/prior-work-reuse-contract-test.sh",
-  "tests/unit/read-fence-test.sh",
-  "tests/unit/read-record-test.sh",
-  "tests/unit/read-redact-test.sh",
-  "tests/unit/read-stopped-test.sh",
-  "tests/unit/review-lens-report-merge-base-bundle-test.sh"
+  "package.json"
 ]

@@ -1,0 +1,21 @@
+{
+  "stage": "test",
+  "cycle_iter": 3,
+  "attempt": 1,
+  "rc": "143",
+  "generated_at": "2027-01-01T06:48:33Z",
+  "files": 7,
+  "outputs": {
+    "test-errors.log": "changed",
+    "test-output.json": "unchanged",
+    "test-failures-summary.md": "changed",
+    "test-output.log": "changed",
+    "test-timing.log": "changed",
+    "acceptance-gate-result.json": "unchanged",
+    "acceptance-summary.txt": "unchanged",
+    "acceptance-gate-errors.log": "absent",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}
