@@ -294,9 +294,11 @@ _runner_resume_rehydrate() {
     }
     # A resume carries on only its own run's save: another run's (or one that
     # names no run) may hold work taken at other code (ADR-021 §6).
-    [[ -s "$_rr_staging/run-id" ]] && IFS= read -r _rr_saved_by < "$_rr_staging/run-id"
+    # Read only from a plain file (a pushed branch can hold a link), and never shown.
+    [[ -f "$_rr_staging/run-id" && ! -L "$_rr_staging/run-id" ]] && { IFS= read -r _rr_saved_by < "$_rr_staging/run-id" || true; }
     if [[ -d "$_rr_staging/artifacts" && ( -z "$_rr_run_id" || "$_rr_saved_by" != "$_rr_run_id" ) ]]; then
-        warn "resume-rehydrate: the saved work is not this run's (saved by ${_rr_saved_by:-an unnamed run}, this run is ${_rr_run_id:-unnamed}) — not put back; start a fresh run with --no-resume if a finished stage now lacks its output"
+        warn "resume-rehydrate: the saved work is not this run's ($_rr_run_id) — not put back; start a fresh run with --no-resume if a finished stage now lacks its output"
+        eb_emit_event "pipeline.resume.not_put_back" "run_id=$_rr_run_id" 2>/dev/null || true
     elif [[ -d "$_rr_staging/artifacts" ]]; then
         _artifact_persist_put_back "$_rr_staging/artifacts" "$_rr_artifacts_dir" \
             || warn "resume-rehydrate: put_back failed for $_rr_artifacts_dir — partial restoration; dispatch loop will exit 1 for any missing primary artifact"

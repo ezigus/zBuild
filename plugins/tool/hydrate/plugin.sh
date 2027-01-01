@@ -104,7 +104,7 @@ _hydrate_code_moved() {
     _HYDRATE_CODE_MOVED=""
     _any=("$1"/artifacts/*); [[ -e "${_any[0]}" ]] || return 1
     _artifact_persist_code_commit_v _now
-    [[ -s "$1/code-commit" ]] && IFS= read -r _saved < "$1/code-commit"
+    [[ -f "$1/code-commit" && ! -L "$1/code-commit" ]] && IFS= read -r _saved < "$1/code-commit"
     [[ "$_saved" =~ ^[0-9a-f]{40,64}$ ]] || _saved=""
     [[ -n "$_now" && "$_now" == "$_saved" ]] && return 1
     if [[ -z "$_saved" ]]; then

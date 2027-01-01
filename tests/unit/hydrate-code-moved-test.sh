@@ -15,7 +15,8 @@
 # CN5 [backstop] a save made from outside the run's worktree (CI's backstop
 #     save, from the main checkout) records the commit of the run's worktree
 # CN6 [resumed] a resume puts back only its own run's save: a save another run
-#     made is not laid down, the run's own is
+#     made, or one that names no run, is not laid down, the run's own is; a
+#     save's run is read only from a plain file, never through a link
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -165,9 +166,58 @@ _resume() {
 }
 _resume run-y "$TEST_TEMP_DIR/run-y-state"
 assert_file_not_exists "[CN6] a resume of another run lays none of run x's save down" "$TEST_TEMP_DIR/run-y-state/artifacts/plan.json"
+# A save made by no named run (as before saves named one).
+_N_STATE="$TEST_TEMP_DIR/unnamed-state"; mkdir -p "$_N_STATE/artifacts"
+printf 'unnamed plan\n' > "$_N_STATE/artifacts/plan.json"
+( cd "$_R_REPO" && unset ZBUILD_RUN_ID && ZBUILD_REPO_ROOT="$_R_REPO" _artifact_persist_snapshot "$_N_STATE" "$_ZB_ID4" ) >/dev/null 2>&1 || true
+_resume run-x "$TEST_TEMP_DIR/run-x-unnamed"
+assert_file_not_exists "[CN6] a save that names no run is not laid down" "$TEST_TEMP_DIR/run-x-unnamed/artifacts/plan.json"
+assert_contains "[CN6] ...and an event says so" "$(cat "$ZBUILD_EVENTS_JSONL" 2>/dev/null)" '"pipeline.resume.not_put_back"'
+# Run x saves again, so its own save is the last.
+( cd "$_R_REPO" && ZBUILD_REPO_ROOT="$_R_REPO" ZBUILD_RUN_ID=run-x _artifact_persist_snapshot "$_X_STATE" "$_ZB_ID4" ) >/dev/null 2>&1 || true
 _resume run-x "$TEST_TEMP_DIR/run-x-resumed"
 assert_eq "[CN6] a resume of run x carries on with its own save" "run x plan" \
     "$(cat "$TEST_TEMP_DIR/run-x-resumed/artifacts/plan.json" 2>/dev/null)"
+
+# A state branch whose run-id is a link (only a hand-pushed branch holds one):
+# the file it points at is neither read as the run nor shown.
+_ZB_ID5="$(zb_test_issue)"
+_L="$TEST_TEMP_DIR/link6"; mkdir -p "$_L/artifacts"
+printf 'linked plan\n' > "$_L/artifacts/plan.json"
+printf 'run-secret\n' > "$TEST_TEMP_DIR/secret6"
+ln -s "$TEST_TEMP_DIR/secret6" "$_L/run-id"
+(
+    cd "$_R_REPO" || exit 1
+    export GIT_INDEX_FILE="$TEST_TEMP_DIR/link6.idx"
+    git --work-tree="$_L" add -A && _t="$(git write-tree)" && _c="$(git commit-tree "$_t" -m link)" \
+        && git update-ref "refs/heads/zbuild/state/issue-$_ZB_ID5" "$_c"
+) >/dev/null 2>&1
+( mkdir -p "$TEST_TEMP_DIR/link-state/artifacts"
+  cd "$_R_REPO" && ZBUILD_REPO_ROOT="$_R_REPO" _runner_resume_rehydrate "$_ZB_ID5" "$TEST_TEMP_DIR/link-state" run-secret ) >/dev/null 2>&1
+assert_file_not_exists "[CN6] a linked run-id is not read as the run" "$TEST_TEMP_DIR/link-state/artifacts/plan.json"
+_L_ERR="$( mkdir -p "$TEST_TEMP_DIR/link-state-y/artifacts"
+            cd "$_R_REPO" && ZBUILD_REPO_ROOT="$_R_REPO" _runner_resume_rehydrate "$_ZB_ID5" "$TEST_TEMP_DIR/link-state-y" run-y 2>&1 >/dev/null )"
+assert_not_contains_text() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "$2"; else assert_pass "$1"; fi; }
+assert_not_contains_text "[CN6] ...nor is what it points at shown" "$_L_ERR" "run-secret"
+
+# A run-id with no final newline (a hand-written branch): the resume goes on.
+_ZB_ID6="$(zb_test_issue)"
+_M="$TEST_TEMP_DIR/nonl6"; mkdir -p "$_M/artifacts"
+printf 'nonl plan\n' > "$_M/artifacts/plan.json"; printf 'run-nonl' > "$_M/run-id"
+(
+    cd "$_R_REPO" || exit 1
+    export GIT_INDEX_FILE="$TEST_TEMP_DIR/nonl6.idx"
+    git --work-tree="$_M" add -A && _t="$(git write-tree)" && _c="$(git commit-tree "$_t" -m nonl)" \
+        && git update-ref "refs/heads/zbuild/state/issue-$_ZB_ID6" "$_c"
+) >/dev/null 2>&1
+# Its own shell, as the runner runs: errexit on, and not ignored by a caller.
+mkdir -p "$TEST_TEMP_DIR/nonl-state/artifacts"
+_nl_out="$( cd "$_R_REPO" && ZBUILD_REPO_ROOT="$_R_REPO" bash -c 'set -euo pipefail
+    source "$1/scripts/lib/helpers.sh"; source "$1/core/state/artifact-persist.sh"
+    source "$1/scripts/lib/worktree.sh"; source "$1/core/pipeline/runner-worktree.sh"
+    _runner_resume_rehydrate "$2" "$3" run-nonl >/dev/null 2>&1; echo went-on' _ \
+    "$REPO_ROOT" "$_ZB_ID6" "$TEST_TEMP_DIR/nonl-state" 2>/dev/null )" || true
+assert_eq "[CN6] a run-id with no final newline does not stop the resume" "went-on" "$_nl_out"
 
 cleanup_test_env
 print_test_results
