@@ -346,6 +346,10 @@ _artifact_persist_snapshot() {
     if (( ${#_abs[@]} > 0 )) && [[ -n "$_code" ]] && printf '%s\n' "$_code" > "$state_dir/code-commit" 2>/dev/null; then
         _abs+=("$state_dir/code-commit"); _rel+=("code-commit")
     fi
+    # The run that saved it: a resume carries on only its own (ADR-021 §6).
+    if [[ -n "$_code" && -n "${ZBUILD_RUN_ID:-}" ]] && printf '%s\n' "$ZBUILD_RUN_ID" > "$state_dir/run-id" 2>/dev/null; then
+        _abs+=("$state_dir/run-id"); _rel+=("run-id")
+    fi
 
     # #2249: two git calls for the whole set — `hash-object --stdin-paths` and
     # `update-index --index-info` — instead of two per file (a run snapshots

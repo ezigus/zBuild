@@ -59,7 +59,7 @@ printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
 # Snapshot onto the state branch in S3_WORK_REPO.
 _s3_snap_rc=0
 ( export ZBUILD_STATE_DIR="$S3_STATE_DIR"
-  cd "$S3_WORK_REPO" && _artifact_persist_snapshot "$S3_STATE_DIR" "$S3_ID" ) \
+  cd "$S3_WORK_REPO" && ZBUILD_RUN_ID="s3-fs-1805" _artifact_persist_snapshot "$S3_STATE_DIR" "$S3_ID" ) \
     >"$TEST_TEMP_DIR/s3-snap.log" 2>&1 || _s3_snap_rc=$?
 if [[ "$_s3_snap_rc" -ne 0 ]]; then
     assert_fail "[#1805/DSFSTG-1] setup: snapshot to state branch failed" \
@@ -244,7 +244,7 @@ printf '{"output":1,"outcome":"pass","reason":"prior-run-noresume-intake"}' \
 # Snapshot onto the state branch in S5_WORK_REPO.
 _s5_snap_rc=0
 ( export ZBUILD_STATE_DIR="$S5_STATE_DIR"
-  cd "$S5_WORK_REPO" && _artifact_persist_snapshot "$S5_STATE_DIR" "$S5_ID" ) \
+  cd "$S5_WORK_REPO" && ZBUILD_RUN_ID="s5-fs-noresume-1805" _artifact_persist_snapshot "$S5_STATE_DIR" "$S5_ID" ) \
     >"$TEST_TEMP_DIR/s5-snap.log" 2>&1 || _s5_snap_rc=$?
 if [[ "$_s5_snap_rc" -ne 0 ]]; then
     assert_fail "[#1805/DSFSTG-1] setup s5: snapshot failed" \

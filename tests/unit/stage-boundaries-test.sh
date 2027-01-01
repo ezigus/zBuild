@@ -150,6 +150,8 @@ if declare -F _build_validate_scope_violations >/dev/null 2>&1; then
     _build_validate_scope_violations "$(git -C "$REPO5" diff HEAD)" "" "$REPO5" "$ART5" "$ART5/diff.patch" ""
     assert_eq "[SPEC-5] build puts the changed test file back to its committed bytes" "# authored" "$(sed -n 2p "$REPO5/tests/a-test.sh")"
     assert_contains "[SPEC-5] ...and reports it" "$_BUILD_VSCP_VIOLATIONS_NL" "tests/a-test.sh"
+    _build_validate_scope_violations "$(git -C "$REPO5" diff HEAD)" "" "$REPO5" "$ART5" "$ART5/diff.patch" ""
+    assert_eq "[SPEC-5] ...an unchanged test folder puts back and reports nothing" "" "$_BUILD_VSCP_VIOLATIONS_NL"
 else
     assert_fail "[SPEC-5] _build_validate_scope_violations is defined" "missing"
 fi

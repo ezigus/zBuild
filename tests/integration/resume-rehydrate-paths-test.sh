@@ -77,7 +77,7 @@ printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
 
 _dspk_leaf_snap_rc=0
 ( export ZBUILD_STATE_DIR="$_DSPK_LEAF_STATE_DIR"
-  cd "$_DSPK_LEAF_WORK_REPO" && _artifact_persist_snapshot "$_DSPK_LEAF_STATE_DIR" "$_DSPK_LEAF_ID" ) \
+  cd "$_DSPK_LEAF_WORK_REPO" && ZBUILD_RUN_ID="dspk-leaf-1805" _artifact_persist_snapshot "$_DSPK_LEAF_STATE_DIR" "$_DSPK_LEAF_ID" ) \
     >"$TEST_TEMP_DIR/dspk-leaf-snap.log" 2>&1 || _dspk_leaf_snap_rc=$?
 if [[ "$_dspk_leaf_snap_rc" -ne 0 ]]; then
     assert_fail "[#1805/DSDSPK-1] setup (leaf): snapshot to state branch failed" \
@@ -163,7 +163,7 @@ printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
 
 _s1p2_snap_rc=0
 ( export ZBUILD_STATE_DIR="$S1P2_STATE_DIR"
-  cd "$S1P2_WORK_REPO" && _artifact_persist_snapshot "$S1P2_STATE_DIR" "$S1P2_ID" ) \
+  cd "$S1P2_WORK_REPO" && ZBUILD_RUN_ID="s1p2-reh-1805" _artifact_persist_snapshot "$S1P2_STATE_DIR" "$S1P2_ID" ) \
     >"$TEST_TEMP_DIR/s1p2-snap.log" 2>&1 || _s1p2_snap_rc=$?
 if [[ "$_s1p2_snap_rc" -ne 0 ]]; then
     assert_fail "setup s1p2: snapshot failed (rc=$_s1p2_snap_rc)" \
@@ -277,7 +277,7 @@ printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
 
 _s1p3_snap_rc=0
 ( export ZBUILD_STATE_DIR="$S1P3_STATE_DIR"
-  cd "$S1P3_WORK_REPO" && _artifact_persist_snapshot "$S1P3_STATE_DIR" "$S1P3_ID" ) \
+  cd "$S1P3_WORK_REPO" && ZBUILD_RUN_ID="$S1P3_RUN_ID" _artifact_persist_snapshot "$S1P3_STATE_DIR" "$S1P3_ID" ) \
     >"$TEST_TEMP_DIR/s1p3-snap.log" 2>&1 || _s1p3_snap_rc=$?
 if [[ "$_s1p3_snap_rc" -ne 0 ]]; then
     assert_fail "setup s1p3: snapshot failed (rc=$_s1p3_snap_rc)" \

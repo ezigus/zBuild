@@ -72,7 +72,7 @@ printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
 # Snapshot the artifact onto the state branch in WORK_REPO.
 _s1_snap_rc=0
 ( export ZBUILD_STATE_DIR="$S1_STATE_DIR"
-  cd "$WORK_REPO" && _artifact_persist_snapshot "$S1_STATE_DIR" "$_ZB_ID" ) \
+  cd "$WORK_REPO" && ZBUILD_RUN_ID="s1-resume-1805" _artifact_persist_snapshot "$S1_STATE_DIR" "$_ZB_ID" ) \
     >"$TEST_TEMP_DIR/s1-snap.log" 2>&1 || _s1_snap_rc=$?
 if [[ "$_s1_snap_rc" -ne 0 ]]; then
     assert_fail "[#1805/DSRHYD-1] setup: snapshot to state branch failed" \

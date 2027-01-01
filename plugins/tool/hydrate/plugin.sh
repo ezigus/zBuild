@@ -118,17 +118,6 @@ _hydrate_code_moved() {
     return 0
 }
 
-# _hydrate_take_back <saved dir> <artifacts dir> — every file the save holds,
-# taken out of the run's folder: one find, and one rm for each it finds there.
-_hydrate_take_back() {
-    local f; local -a fs
-    mapfile -d '' fs < <(cd "$1" 2>/dev/null && find . -type f -print0 2>/dev/null)
-    for f in ${fs[@]+"${fs[@]}"}; do
-        f="${f#./}"; [[ -n "$f" && "$f" != *..* && -e "$2/$f" ]] && rm -f "${2:?}/$f"
-    done
-    return 0
-}
-
 # ─── hydrate_run <stage_id> <state_file> ─────────────────────────────────────
 hydrate_run() {
     local _stage_id="${1:-hydrate}"
@@ -222,9 +211,6 @@ hydrate_run() {
     # not the branch's.
     if [[ "$_status" != "failed" ]] && _hydrate_code_moved "$_staging"; then
         _status="code_moved"; _reason="$_HYDRATE_CODE_MOVED"
-        # A resume before this finished may have laid the same files down:
-        # hydrate runs first, so any of them in the run's folder came from it.
-        _hydrate_take_back "$_staging/artifacts" "$_artifacts_dir"
         rm -rf "${_staging:?}/artifacts" 2>/dev/null || true
     fi
     [[ "$_status" != "failed" ]] && _artifact_persist_drop_run_only "$_staging/artifacts"

@@ -14,8 +14,8 @@
 #     recorded it): nothing is put back, and the result says why
 # CN5 [backstop] a save made from outside the run's worktree (CI's backstop
 #     save, from the main checkout) records the commit of the run's worktree
-# CN6 [resumed] a run resumed before its hydrate finished, whose resume laid
-#     the saved outputs down: hydrate, not putting them back, takes them away
+# CN6 [resumed] a resume puts back only its own run's save: a save another run
+#     made is not laid down, the run's own is
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -29,6 +29,11 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 source "$REPO_ROOT/core/state/artifact-persist.sh"
 # shellcheck source=../../plugins/tool/hydrate/plugin.sh
 source "$REPO_ROOT/plugins/tool/hydrate/plugin.sh"
+# The runner's own worktree record and resume (CN5, CN6).
+# shellcheck source=../../scripts/lib/worktree.sh
+source "$REPO_ROOT/scripts/lib/worktree.sh"
+# shellcheck source=../../core/pipeline/runner-worktree.sh
+source "$REPO_ROOT/core/pipeline/runner-worktree.sh"
 
 print_test_header "a new run never works from saved outputs taken at other code"
 setup_test_env "zb-hydrate-code-moved"
@@ -133,24 +138,36 @@ assert_contains "[CN4] the result says the saved work was taken at code it did n
 print_test_section "CN5: a save made from the main checkout records the run's worktree commit"
 _ZB_ID3="$(zb_test_issue)"
 _MAIN="$TEST_TEMP_DIR/main5"; _clone "$_MAIN"
-git -C "$_MAIN" worktree add -q -b "zbuild/issue-$_ZB_ID3" "$TEST_TEMP_DIR/wt5" >/dev/null 2>&1
-( cd "$TEST_TEMP_DIR/wt5" && printf 'work\n' > w && git add w && git commit -q -m work ) >/dev/null 2>&1
 _C_STATE="$TEST_TEMP_DIR/backstop-state"; mkdir -p "$_C_STATE/artifacts"
+# The runner enters the run's worktree and records it, as a run does.
+( cd "$_MAIN" && unset ZBUILD_REPO_ROOT ZBUILD_MAIN_REPO_ROOT \
+    && ZBUILD_WORKTREE_ROOT="$TEST_TEMP_DIR/wts" _runner_enter_worktree "$_C_STATE" run5 "issue-$_ZB_ID3" ) >/dev/null 2>&1 || true
+_WT5=""; [[ -s "$_C_STATE/run-worktree.txt" ]] && IFS= read -r _WT5 < "$_C_STATE/run-worktree.txt"
+assert_file_exists "[CN5] (setup) the runner recorded the run's worktree" "${_WT5:-$TEST_TEMP_DIR/none}/f"
+( cd "$_WT5" && git config user.email t@e.st && git config user.name t \
+    && printf 'work\n' > w && git add w && git commit -q -m work ) >/dev/null 2>&1 || true
 printf 'backstop plan\n' > "$_C_STATE/artifacts/plan.json"
-printf '%s\n' "$TEST_TEMP_DIR/wt5" > "$_C_STATE/run-worktree.txt"   # the runner's own record of its worktree
 ( cd "$_MAIN" && unset ZBUILD_REPO_ROOT && _artifact_persist_snapshot "$_C_STATE" "$_ZB_ID3" ) >/dev/null 2>&1 || true
 assert_eq "[CN5] the save records the run's worktree commit, not the main checkout's" \
-    "$(git -C "$TEST_TEMP_DIR/wt5" rev-parse HEAD)" \
+    "$(git -C "$_WT5" rev-parse HEAD 2>/dev/null)" \
     "$(git -C "$_MAIN" show "zbuild/state/issue-$_ZB_ID3:code-commit" 2>/dev/null)"
 
 # ─── CN6 ─────────────────────────────────────────────────────────────────────
-print_test_section "CN6: a resumed run whose resume laid the saved outputs down"
-# The branch is past the saved commit (CN2's clone). The resume put the saved
-# plan into the run's folder before hydrate ran again.
-_R_STATE="$TEST_TEMP_DIR/resumed-state"; mkdir -p "$_R_STATE/artifacts"
-printf 'prior plan\n' > "$_R_STATE/artifacts/plan.json"
-_hydrate "$TEST_TEMP_DIR/newer" "$_R_STATE"
-assert_file_not_exists "[CN6] the saved output the resume laid down is taken away" "$_R_STATE/artifacts/plan.json"
+print_test_section "CN6: a resume puts back only its own run's save"
+_ZB_ID4="$(zb_test_issue)"
+_R_REPO="$TEST_TEMP_DIR/resume6"; _clone "$_R_REPO"
+_X_STATE="$TEST_TEMP_DIR/run-x-state"; mkdir -p "$_X_STATE/artifacts"
+printf 'run x plan\n' > "$_X_STATE/artifacts/plan.json"
+( cd "$_R_REPO" && ZBUILD_REPO_ROOT="$_R_REPO" ZBUILD_RUN_ID=run-x _artifact_persist_snapshot "$_X_STATE" "$_ZB_ID4" ) >/dev/null 2>&1 || true
+_resume() {
+    mkdir -p "$2/artifacts"
+    ( cd "$_R_REPO" && ZBUILD_REPO_ROOT="$_R_REPO" ZBUILD_RUN_ID="$1" _runner_resume_rehydrate "$_ZB_ID4" "$2" "$1" ) >/dev/null 2>&1 || true
+}
+_resume run-y "$TEST_TEMP_DIR/run-y-state"
+assert_file_not_exists "[CN6] a resume of another run lays none of run x's save down" "$TEST_TEMP_DIR/run-y-state/artifacts/plan.json"
+_resume run-x "$TEST_TEMP_DIR/run-x-resumed"
+assert_eq "[CN6] a resume of run x carries on with its own save" "run x plan" \
+    "$(cat "$TEST_TEMP_DIR/run-x-resumed/artifacts/plan.json" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

@@ -40,7 +40,7 @@ _runner_main_arm() {
         # state branch before the dispatch loop, so complete stages have their
         # primary artifacts available. A still-absent artifact causes exit 1 at
         # the dispatch loop's stale-artifact check.
-        _runner_resume_rehydrate "$_runner_issue" "$state_dir"
+        _runner_resume_rehydrate "$_runner_issue" "$state_dir" "$_runner_run_id"
         # ADR-021 §6.6 (#1805): signal to cycle orchestrators that this is a
         # resume so they restore iteration count from state (SPEC-7).
         export _ZBUILD_RESUME_ACTIVE=true

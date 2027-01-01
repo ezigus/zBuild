@@ -63,7 +63,7 @@ printf '{"output":1,"outcome":"pass","reason":"prior-run-leaf-intake"}' \
 # Snapshot onto the state branch.
 _s6_snap_rc=0
 ( export ZBUILD_STATE_DIR="$S6_STATE_DIR"
-  cd "$S6_WORK_REPO" && _artifact_persist_snapshot "$S6_STATE_DIR" "$S6_ID" ) \
+  cd "$S6_WORK_REPO" && ZBUILD_RUN_ID="s6-fs-leaf-1805" _artifact_persist_snapshot "$S6_STATE_DIR" "$S6_ID" ) \
     >"$TEST_TEMP_DIR/s6-snap.log" 2>&1 || _s6_snap_rc=$?
 if [[ "$_s6_snap_rc" -ne 0 ]]; then
     assert_fail "[#1805/DSFSTG-1] setup s6: snapshot failed" \
@@ -220,7 +220,7 @@ printf '{"output":1,"outcome":"pass","reason":"s10-intake-complete"}' \
 # Snapshot onto the state branch (places intake artifact on git state branch).
 _s10_snap_rc=0
 ( export ZBUILD_STATE_DIR="$S10_STATE_DIR"
-  cd "$S10_WORK_REPO" && _artifact_persist_snapshot "$S10_STATE_DIR" "$S10_ID" ) \
+  cd "$S10_WORK_REPO" && ZBUILD_RUN_ID="s10-combined-resume-1805" _artifact_persist_snapshot "$S10_STATE_DIR" "$S10_ID" ) \
     >"$TEST_TEMP_DIR/s10-snap.log" 2>&1 || _s10_snap_rc=$?
 if [[ "$_s10_snap_rc" -ne 0 ]]; then
     assert_fail "[#1805/DSFSTG-3] setup s10: snapshot failed" \

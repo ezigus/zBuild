@@ -56,7 +56,7 @@ _setup_path_state() {
     # Snapshot onto the state branch.
     local _snap_rc=0
     ( export ZBUILD_STATE_DIR="$P_STATE_DIR"
-      cd "$P_WORK_REPO" && _artifact_persist_snapshot "$P_STATE_DIR" "$issue_id" ) \
+      cd "$P_WORK_REPO" && ZBUILD_RUN_ID="$run_id" _artifact_persist_snapshot "$P_STATE_DIR" "$issue_id" ) \
         >"$TEST_TEMP_DIR/${label}-snap.log" 2>&1 || _snap_rc=$?
     if [[ "$_snap_rc" -ne 0 ]]; then
         assert_fail "setup-${label}: snapshot to state branch failed" \
@@ -100,7 +100,7 @@ printf '{"output":1,"outcome":"pass","reason":"prior-run intake entr2"}' \
 
 _p4_snap_rc=0
 ( export ZBUILD_STATE_DIR="$P4_RUN_DIR"
-  cd "$P4_WORK_REPO" && _artifact_persist_snapshot "$P4_RUN_DIR" "$P4_ID" ) \
+  cd "$P4_WORK_REPO" && ZBUILD_RUN_ID="$P4_RUN_ID" _artifact_persist_snapshot "$P4_RUN_DIR" "$P4_ID" ) \
     >"$TEST_TEMP_DIR/p4-snap.log" 2>&1 || _p4_snap_rc=$?
 if [[ "$_p4_snap_rc" -ne 0 ]]; then
     echo "setup-p4: snapshot to state branch failed (rc=$_p4_snap_rc):" >&2
