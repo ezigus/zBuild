@@ -479,6 +479,15 @@ zb_rec_keep_kinds() {
         && [[ -n "$_o" ]] && printf '%s\n' "$_o" > "$_f.keep.$$" && mv -f "$_f.keep.$$" "$_f"
 }
 
+# zb_rec_keep_numbering <file> — the file with its numbering (`next`) alone: no
+# record, answer or result, for a run that starts from nothing, so no id is
+# given twice (ADR-077 §4). Rc 1 when the file cannot be read or written.
+zb_rec_keep_numbering() {
+    local _f="$1" _o
+    _o="$(jq -c "$_ZB_REC_JQ_DEFS"'fixnext | {output: 1, by, records: [], answers: [], next}' "$_f" 2>/dev/null)" \
+        && [[ -n "$_o" ]] && printf '%s\n' "$_o" > "$_f.keep.$$" && mv -f "$_f.keep.$$" "$_f"
+}
+
 # The view and messages, and the checks, live beside this file (each kept under
 # 500 lines, ADR-065); they use the shapes and helpers above.
 # shellcheck source=./record-view.sh

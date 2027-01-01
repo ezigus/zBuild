@@ -320,6 +320,28 @@ _artifact_persist_drop_run_only() {
     return 0
 }
 
+# _artifact_persist_keep_numbering <artifacts dir> — a run that starts from
+# nothing keeps each records file's numbering and nothing else of the saved
+# work: no record, answer, result or other output, so no id is given twice
+# (ADR-021 §7, ADR-077 §4). The files are the run's records outputs
+# (zb_run_records_files_v), never found by a file name; one that cannot be
+# trimmed is dropped with the rest.
+_artifact_persist_keep_numbering() {
+    local d="${1:?}" f _r="${BASH_SOURCE[0]%/*}/../.."
+    local -a fs=()
+    local -A keep=()
+    [[ -d "$d" ]] || return 0
+    declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "$_r/core/plugin-registry/manifest-index.sh"
+    declare -F zb_run_records_files_v >/dev/null 2>&1 || source "$_r/core/pipeline/loop-waits.sh"
+    declare -F zb_rec_keep_numbering >/dev/null 2>&1 || source "$_r/scripts/lib/record-file.sh"
+    zb_run_records_files_v fs "${ZBUILD_PLUGINS_ROOT:-$_r/plugins}" "${d%/*}"
+    for f in ${fs[@]+"${fs[@]}"}; do zb_rec_keep_numbering "$f" && keep["$f"]=1; done
+    while IFS= read -r -d '' f; do
+        [[ -n "${keep["$f"]:-}" ]] || rm -f "$f"
+    done < <(find "$d" -type f -print0 2>/dev/null)
+    return 0
+}
+
 # _artifact_persist_drop_outdated_records <artifacts dir> — a restored record
 # of a kind its maker's stage file no longer creates is not put back: its maker
 # could not write to its file again (audit D-2: intake's old issue-text records
