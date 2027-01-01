@@ -32,6 +32,10 @@
 #             repository itself, only on the code from before the change
 # R12 [change] a try on the commit a suite passed on reuses that suite: it
 #             does not run again; a new commit, or a suite that failed, runs it
+# R15 [change] a retry narrowed to some files hands the check their results:
+#             the check runs none of them again in the repository
+# R16 [change] the suite's results are refused for a copy at another commit
+#             with no process
 # R14 [change] a retry narrowed to some files closes the finding of a file it
 #             saw pass, through the test stage itself (ADR-069 §6)
 # R13 [change] a try says it ran out of time until it finishes: while its
@@ -147,6 +151,32 @@ if grep -qxF -- "$_R11_REPO" "$TEST_TEMP_DIR/reuse/some-dirs" 2>/dev/null; then
 else
     assert_pass "[R11] the check runs no test in the repository itself: the suite's results are read"
 fi
+
+# ── R16 ──────────────────────────────────────────────────────────────────────
+# The check's run of the tests on the code from before the change (a copy at
+# another commit) cannot use the suite's results: it is told so with no process.
+_R16_OLD="$TEST_TEMP_DIR/r16-old"; git -C "$R" worktree add -q --detach "$_R16_OLD" main >/dev/null 2>&1
+pushd "$R" >/dev/null && test_run test "$S/pipeline-state.json" >/dev/null 2>&1; popd >/dev/null || true
+_R16_BIN="$TEST_TEMP_DIR/r16-bin"; mkdir -p "$_R16_BIN"; : > "$TEST_TEMP_DIR/r16-git.log"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> %q\nexec %q "$@"\n' "$TEST_TEMP_DIR/r16-git.log" "$(command -v git)" > "$_R16_BIN/git"; chmod +x "$_R16_BIN/git"
+_r16_rc=0; ( PATH="$_R16_BIN:$PATH"; _acceptance_suite_lines "$_R16_OLD" "$TEST_TEMP_DIR/r16.out" tests/a-test.sh ) || _r16_rc=$?
+assert_eq "[R16] (setup) the suite's results do not stand for the code from before the change" "1" "$_r16_rc"
+assert_eq "[R16] ...which is told with no git process" "" "$(cat "$TEST_TEMP_DIR/r16-git.log")"
+
+# ── R15 ──────────────────────────────────────────────────────────────────────
+# A retry narrowed to the failing file: the check reads that file's results from it too.
+A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
+R_LINES=$'failed\ttests/a-test.sh\t[#1/DSAPPH-1] hi\tboom'
+_run tgt "$APP_DESIGN" ""
+unset A_TEST_BODY R_LINES
+: > "$TEST_TEMP_DIR/tgt/some-dirs"
+( cd "$R" && printf 'echo bye\n' >> app.sh && git commit -qam more ) >/dev/null 2>&1
+printf '["tests/a-test.sh"]' > "$A/test-red-set.json"
+( cd "$R" && ZBUILD_TEST_RED_SET="$A/test-red-set.json" test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
+assert_eq "[R15] (setup) the retry ran only the failing file" "targeted" "$(jq -r '.data.run_mode // ""' "$A/test-output.json" 2>/dev/null)"
+_R15_REPO="$(cd "$R" && pwd -P)"; _r15_n=0
+while IFS= read -r _l; do [[ "$_l" == "$_R15_REPO" ]] && _r15_n=$((_r15_n + 1)); done < "$TEST_TEMP_DIR/tgt/some-dirs"
+assert_eq "[R15] the check runs that file in the repository not at all: the retry ran it in its own copy" "0" "$_r15_n"
 
 # ── R12 ──────────────────────────────────────────────────────────────────────
 _again() { ( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1; }

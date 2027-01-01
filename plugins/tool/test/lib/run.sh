@@ -275,11 +275,7 @@ _test_run_inner() {
     if [[ "$run_mode" == "full" || "$run_mode" == "targeted+full" || "$run_mode" == reused ]]; then
         _tree_sha="$(git -C "$repo_root" rev-parse 'HEAD^{tree}' 2>/dev/null || echo)"
     fi
-    # shellcheck disable=SC2034  # read by the acceptance check (scripts/lib/acceptance-run.sh)
-    if [[ -n "$_tree_sha" && -n "$_TS_CMD" && -z "$_TS_BUILD$_TS_BROKEN" && -s "$_lines" ]]; then
-        ZB_SUITE_LINES="$_lines"; ZB_SUITE_TREE="$_tree_sha"
-        printf '%s %s\n' "$_tree_sha" "$verdict" > "$_lines.tree"
-    fi
+    [[ "$run_mode" == none || -n "$_TS_BUILD$_TS_BROKEN" ]] || _test_suite_hand_over "$_lines" "$repo_root" "$_tree_sha" "$verdict"
 
     # ── ADR-069 / #1133: opt-in shared framework result ───────────────────────
     # When opted in, record lint + coverage + mutation alongside the suite
@@ -311,19 +307,21 @@ _test_run_inner() {
 
 # _test_suite_reuse_v <var> <lines> <repo> — 1 into <var> when a suite that
 # passed on <repo>'s commit can be reused, not run again (ADR-069 §6): its
-# lines are stamped with the tree and verdict once it has run whole. Else the
-# lines are emptied for this try's suite. The stamp is cleared either way.
+# lines are stamped with the commit and verdict once it has run whole. Else
+# the lines are emptied for this try's suite. The stamp is cleared either way.
 _test_suite_reuse_v() {
-    local -n _tsr="$1"; local _st_tree="" _st_v=""
+    local -n _tsr="$1"; local _st_c="" _st_v="" _now=""
     _tsr=""
+    declare -F zb_branch_commit_v >/dev/null 2>&1 || source "$_ZBUILD_TEST_STAGE_ROOT/scripts/lib/branch-commit.sh"
     if [[ -s "$2" && -s "$2.tree" ]]; then
-        IFS=' ' read -r _st_tree _st_v < "$2.tree" || true
-        [[ "$_st_v" == pass && -n "$_st_tree" && "$_st_tree" == "$(git -C "$3" rev-parse 'HEAD^{tree}' 2>/dev/null)" ]] && _tsr=1
+        IFS=' ' read -r _st_c _st_v < "$2.tree" || true
+        zb_branch_commit_v _now "$3"
+        [[ "$_st_v" == pass && -n "$_st_c" && "$_st_c" == "$_now" ]] && _tsr=1
     fi
     [[ -n "$_tsr" ]] || : > "$2"
     : > "$2.tree"
     # shellcheck disable=SC2034  # read by the acceptance check (scripts/lib/acceptance-run.sh)
-    { ZB_SUITE_LINES=""; ZB_SUITE_TREE=""; }
+    { ZB_SUITE_LINES=""; ZB_SUITE_COMMIT=""; }
 }
 
 # _test_write_red_set <output_json> <rel_paths> — test-red-set.json beside the
@@ -342,4 +340,14 @@ _test_write_red_set() {
     else
         rm -f "$_red_set_path" 2>/dev/null || true
     fi
+}
+
+# _test_suite_hand_over <lines> <repo> <tree_sha> <verdict> — a suite that ran
+# hands the check its lines, at the commit it ran on, read with no process;
+# a whole one (a tree_sha) is also stamped for reuse (ADR-069 §6).
+_test_suite_hand_over() {
+    [[ -n "$_TS_CMD" && -s "$1" ]] || return 0
+    # shellcheck disable=SC2034  # read by the acceptance check (scripts/lib/acceptance-run.sh)
+    ZB_SUITE_LINES="$1"; zb_branch_commit_v ZB_SUITE_COMMIT "$2"
+    [[ -z "$3" || -z "$ZB_SUITE_COMMIT" ]] || printf '%s %s\n' "$ZB_SUITE_COMMIT" "$4" > "$1.tree"
 }

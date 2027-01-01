@@ -96,9 +96,10 @@ test_run() {
     # kept, and no earlier try's check result is left: a try stopped at its
     # limit is never read as an earlier one's result (ADR-021 §5).
     [[ ! -f "$output_json" ]] || stage_result_write "$output_json" timed_out "ran out of time: this try did not finish" '{}' 2>/dev/null || true
-    local _f; for _f in "$artifact_dir/acceptance-gate-result.json" "$artifact_dir/acceptance-summary.txt"; do
-        [[ ! -e "$_f" ]] || rm -f "$_f" 2>/dev/null || true
+    local _f; local -a _old=(); for _f in "$artifact_dir/acceptance-gate-result.json" "$artifact_dir/acceptance-summary.txt"; do
+        [[ ! -e "$_f" ]] || _old+=("$_f")
     done
+    (( ${#_old[@]} == 0 )) || rm -f "${_old[@]}" 2>/dev/null || true
 
     _test_run_inner "" "$repo_root" "$output_json"
     _test_own_checks "$_stage" "$state_file" "$output_json" "$repo_root"

@@ -60,7 +60,15 @@
 ./artifacts/stage-io/lens-correctness-1.json
 ./artifacts/stage-io/lens-correctness-2.json
 ./artifacts/stage-reports.json
-./artifacts/stage-times
+./artifacts/stage-times.build
+./artifacts/stage-times.design
+./artifacts/stage-times.hydrate
+./artifacts/stage-times.intake
+./artifacts/stage-times.lens-correctness
+./artifacts/stage-times.persist
+./artifacts/stage-times.pr
+./artifacts/stage-times.release
+./artifacts/stage-times.test
 ./artifacts/teardown-summary.md
 ./artifacts/test-failures-summary.md
 ./artifacts/test-output.json

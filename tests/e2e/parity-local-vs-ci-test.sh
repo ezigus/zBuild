@@ -176,7 +176,7 @@ _normalize_for_sha() {
             | if (.output == 1 and (.records | type) == "array")
               then del(.asked) | (.records[] |= (del(.born, .fields.judged) | .history[]? |= del(.stamp))) | (.answers[]? |= del(.of, .after)) else . end' "$f" 2>/dev/null)" \
             || body="$(cat "$f")"
-    elif [[ "$f" == */stage-times ]]; then
+    elif [[ "$f" == */stage-times.* ]]; then
         # Each finished try's seconds (ADR-021 §5): wall clock, like duration_ms.
         body="$(sed 's/[0-9][0-9]*$/N/' "$f")"
     else

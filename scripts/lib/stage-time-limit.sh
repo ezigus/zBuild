@@ -93,34 +93,29 @@ stage_time_limit_marker_path_v() {
     _stlmv="$_sd/runtime/stage-time-limit.${3//[^A-Za-z0-9._-]/_}"
 }
 
+# Each stage's longest finished try is a file of its own, <times>.<stage>,
+# written only by that stage: the stages of a map finish at once, and none
+# rewrites another's (ADR-021 §5).
 # stage_time_needed_v <var> <stage> <times> — the stage's limit: twice its
-# longest recent finished try (the <times> file), at least 600 s and at most
-# its timeout_s; its timeout_s when it has finished none (ADR-021 §5).
+# longest finished try, at least 600 s and at most its timeout_s; its
+# timeout_s when it has finished none.
 stage_time_needed_v() {
-    local -n _stn="$1"; local _tpl _st _sec _max=-1
+    local -n _stn="$1"; local _tpl _max=""
     template_stage_time_limit_v _tpl "$2"; _stn="$_tpl"
-    [[ -f "$3" && ! -L "$3" ]] || return 0
-    while IFS=$'\t' read -r _st _sec || [[ -n "$_st" ]]; do
-        [[ "$_st" == "$2" && "$_sec" =~ ^[0-9]+$ ]] && (( _sec > _max )) && _max=$_sec
-    done < "$3"
-    (( _max >= 0 )) || return 0
-    _stn=$(( _max * 2 )); (( _stn >= 600 )) || _stn=600; (( _stn <= _tpl )) || _stn=$_tpl
+    [[ -f "$3.$2" && ! -L "$3.$2" ]] && IFS= read -r _max < "$3.$2"
+    [[ "$_max" =~ ^[0-9]{1,9}$ ]] || return 0
+    _stn=$(( 10#$_max * 2 )); (( _stn >= 600 )) || _stn=600; (( _stn <= _tpl )) || _stn=$_tpl
 }
 
-# stage_time_record <stage> <seconds> <times> — notes a finished try: the
-# stage's last five are kept, every other stage's as they are.
+# stage_time_record <stage> <seconds> <times> — notes a finished try: kept
+# only when it is the stage's longest, so no run of short tries lowers the
+# limit below what a whole try needs.
 stage_time_record() {
-    [[ "$2" =~ ^[0-9]+$ && ! -L "$3" ]] || return 0
-    local _st _sec _keep="" ; local -a _own=()
-    if [[ -f "$3" ]]; then
-        while IFS=$'\t' read -r _st _sec || [[ -n "$_st" ]]; do
-            [[ -n "$_st" ]] || continue
-            if [[ "$_st" == "$1" ]]; then _own+=("$_sec"); else _keep+="$_st"$'\t'"$_sec"$'\n'; fi
-        done < "$3"
-    fi
-    _own+=("$2"); (( ${#_own[@]} <= 5 )) || _own=("${_own[@]: -5}")
-    for _sec in "${_own[@]}"; do _keep+="$1"$'\t'"$_sec"$'\n'; done
-    printf '%s' "$_keep" > "$3" 2>/dev/null || true
+    local _f="$3.$1" _old=""
+    [[ "$2" =~ ^[0-9]{1,9}$ && "$1" =~ ^[A-Za-z0-9._-]+$ && ! -L "$_f" ]] || return 0
+    [[ -f "$_f" ]] && IFS= read -r _old < "$_f"
+    [[ "$_old" =~ ^[0-9]{1,9}$ ]] && (( 10#$_old >= 10#$2 )) && return 0
+    printf '%s\n' "$(( 10#$2 ))" > "$_f" 2>/dev/null || true
 }
 
 # stage_time_try_end <stage> <start> <stopped-mark> <rc> <times> — notes how

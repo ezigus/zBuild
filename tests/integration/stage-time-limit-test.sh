@@ -24,9 +24,10 @@
 #             limit, with no call's grace added; one that lists calls gains it
 # S7 [#2910] a stage stopped at its limit in a loop says it ran out of time,
 #             naming the loop, its round and the try, in its event and its log
-# S8 [#2910] a stage's limit follows its last five tries: twice the longest,
-#             at least 10 minutes, at most its template's timeout_s; a try
-#             stopped at its limit counts as needing the template's
+# S8 [#2910] a stage's limit follows its longest finished try: twice it, at
+#             least 10 minutes, at most its template's timeout_s; a try
+#             stopped at its limit counts as needing the template's; each
+#             stage's times are its own
 # S9 [#2910] a try the run has no time left to finish is not started: the
 #             run stops as at its own limit, and says why
 # S10 [#2910] an end-of-run stage runs whatever time the run has left
@@ -178,19 +179,24 @@ _limit_of() {   # <stage> — the seconds the engine stops a blocked first try o
         plugin_hook_call "$P" run "$1" "$S/pipeline-state.json" >/dev/null 2>&1 || true
     jq -rs '[.[] | select(.type == "stage.time_limit.reached") | .data.seconds][0] // empty' "$ZBUILD_EVENTS_JSONL" 2>/dev/null
 }
-_needed() { local v=""; stage_time_needed_v v "$1" "$S/artifacts/stage-times"; printf '%s' "$v"; }
 _T8="$S/artifacts/stage-times"
+_needed() { local v=""; stage_time_needed_v v "$1" "$_T8"; printf '%s' "$v"; }
+_t8_reset() { local f; for f in "$_T8".*; do [[ ! -e "$f" ]] || rm -f "$f"; done; }
 assert_eq "[S8] with no finished try, the limit is the template's" "3600" "$(_limit_of big)"
-: > "$_T8"; plugin_hook_call "$P" run big "$S/pipeline-state.json" >/dev/null 2>&1 || true
+_t8_reset; plugin_hook_call "$P" run big "$S/pipeline-state.json" >/dev/null 2>&1 || true
 assert_eq "[S8] after a quick finished try, the limit is the 10-minute floor" "600" "$(_limit_of big)"
 assert_eq "[S8] a try stopped at its limit brings back the template's limit" "3600" "$(_needed big)"
-: > "$_T8"; stage_time_record big 700 "$_T8"; stage_time_record big 100 "$_T8"
-assert_eq "[S8] the limit is twice the longest recent try, not the last" "1400" "$(_needed big)"
+_t8_reset; stage_time_record big 700 "$_T8"; stage_time_record big 100 "$_T8"
+assert_eq "[S8] the limit is twice the longest try, not the last" "1400" "$(_needed big)"
 stage_time_record big 2000 "$_T8"
 assert_eq "[S8] ...never above the template's" "3600" "$(_needed big)"
-: > "$_T8"; stage_time_record big 1500 "$_T8"
-for _i in 1 2 3 4 5; do stage_time_record big 1 "$_T8"; done
-assert_eq "[S8] ...of the last five tries only" "600" "$(_needed big)"
+_t8_reset; stage_time_record big 1500 "$_T8"
+for _i in 1 2 3 4 5 6 7 8; do stage_time_record big 1 "$_T8"; done
+assert_eq "[S8] ...and no run of short tries lowers it" "3000" "$(_needed big)"
+# The eight lenses of a map finish together: each stage's times are its own
+# file, so one stage's record never rewrites another's.
+_t8_reset; stage_time_record big 700 "$_T8"; stage_time_record slow 90 "$_T8"
+assert_eq "[S8] each stage's longest try is kept on its own" "700|90" "$(cat "$_T8.big" 2>/dev/null)|$(cat "$_T8.slow" 2>/dev/null)"
 
 # ── S9 ───────────────────────────────────────────────────────────────────────
 _s9_ran="$TEST_TEMP_DIR/s9-ran"
