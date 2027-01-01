@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Tests: a run never works from saved outputs older than its code (ADR-021 §6 §7,
+# Tests: a run never works from saved outputs taken at other code (ADR-021 §6 §7,
 # ADR-069 §1). Each save records the commit the code was at; a run whose branch
-# holds commits past that one puts no earlier output back and says why.
+# is at any other commit puts no earlier output back and says why.
 #
 # CN1 [same code] the branch at the saved commit: the outputs are put back
 # CN2 [newer code] the branch holds a commit past the saved one: nothing is put
-#     back, the result and the event say the code is newer, and the saved
+#     back, the result and the event say it was saved at other code, and the saved
 #     history is still adopted so the next save extends it
-# CN3 [other history] the branch does not hold the saved commit (rebased):
-#     the outputs are put back, as today
+# CN3 [other history] the branch does not hold the saved commit (rebased,
+#     amended, or a commit that never reached it): nothing is put back either —
+#     saved work is used only at the commit it was saved at
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,7 +25,7 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 source "$REPO_ROOT/plugins/tool/hydrate/plugin.sh"
 
 print_test_header "a run never works from saved outputs older than its code"
-setup_test_env "zb-hydrate-code-newer"
+setup_test_env "zb-hydrate-code-moved"
 
 _ZB_ID="$(zb_test_issue)"
 export ZBUILD_STAGE_SCRATCH="$TEST_TEMP_DIR/scratch"
@@ -86,9 +87,9 @@ print_test_section "CN2: the branch holds a commit past the saved one"
 _clone "$TEST_TEMP_DIR/newer"
 _hydrate "$TEST_TEMP_DIR/newer" "$TEST_TEMP_DIR/newer-state"
 assert_file_not_exists "[CN2] no saved output is put back" "$TEST_TEMP_DIR/newer-state/artifacts/plan.json"
-assert_contains "[CN2] the result says the code is newer than the saved work" \
-    "$(_reason "$TEST_TEMP_DIR/newer-state")" "the code is newer than the saved work"
-assert_contains "[CN2] ...and so does the event" "$(cat "$ZBUILD_EVENTS_JSONL" 2>/dev/null)" "code_newer"
+assert_contains "[CN2] the result says the saved work was taken at other code" \
+    "$(_reason "$TEST_TEMP_DIR/newer-state")" "the saved work was taken at other code"
+assert_contains "[CN2] ...and so does the event" "$(cat "$ZBUILD_EVENTS_JSONL" 2>/dev/null)" "code_moved"
 assert_eq "[CN2] the saved history is still adopted, so the next save extends it" "yes" \
     "$(git -C "$TEST_TEMP_DIR/newer" rev-parse -q --verify "refs/heads/zbuild/state/issue-$_ZB_ID" >/dev/null 2>&1 && echo yes || echo no)"
 
@@ -99,8 +100,9 @@ print_test_section "CN3: the branch does not hold the saved commit"
     && git commit -q -m other && git push -q origin other ) >/dev/null 2>&1
 _clone "$TEST_TEMP_DIR/other" other
 _hydrate "$TEST_TEMP_DIR/other" "$TEST_TEMP_DIR/other-state"
-assert_contains "[CN3] the saved outputs are put back, as today" \
-    "$(cat "$TEST_TEMP_DIR/other-state/artifacts/plan.json" 2>/dev/null)" "prior plan"
+assert_file_not_exists "[CN3] no saved output is put back" "$TEST_TEMP_DIR/other-state/artifacts/plan.json"
+assert_contains "[CN3] the result says the saved work was taken at other code" \
+    "$(_reason "$TEST_TEMP_DIR/other-state")" "the saved work was taken at other code"
 
 cleanup_test_env
 print_test_results
