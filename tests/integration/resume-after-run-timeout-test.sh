@@ -158,19 +158,19 @@ jq -n \
 
 export ZBUILD_STATE_FILE="$RESUME_STATE_FILE"
 
-# max_run_s=600: the quick stage completes well within the limit.
+# max_run_s=3600: the quick stage completes well within the limit.
 # A watchdog that fires immediately (stale from original run) would produce
 # timed_out status even though the stage finished quickly. A watchdog armed
-# from the resumed run's start gives 600s — more than enough.
+# from the resumed run's start gives 3600s — more than enough.
 _p3_rc=0
-( cd "$RESUME_OVERLAY" && ZBUILD_MAX_RUN_S=600 bash "$RUNNER" \
+( cd "$RESUME_OVERLAY" && ZBUILD_MAX_RUN_S=3600 bash "$RUNNER" \
     --template resume-timeout --goal "resume-after-timeout test p3" \
     --resume --force ) \
     >"$TEST_TEMP_DIR/p3.stdout" 2>"$TEST_TEMP_DIR/p3.stderr" \
     || _p3_rc=$?
 
 # The resumed run must NOT end with timed_out — the fresh watchdog has
-# 600 s, and the stage completes at once.
+# 3600 s, and the stage completes at once.
 if [[ -f "$RESUME_STATE_FILE" ]]; then
     _p3_status="$(jq -r '.status // empty' "$RESUME_STATE_FILE" 2>/dev/null || true)"
     if [[ "$_p3_status" == "timed_out" ]]; then
@@ -219,7 +219,7 @@ jq -n \
 export ZBUILD_STATE_FILE="$RESUME_STATE_P4"
 
 _p4_rc=0
-( cd "$RESUME_OVERLAY" && ZBUILD_MAX_RUN_S=600 zb_test_run_firing "$SLOW_RESUME_STARTED" run bash "$RUNNER" \
+( cd "$RESUME_OVERLAY" && ZBUILD_MAX_RUN_S=3600 zb_test_run_firing "$SLOW_RESUME_STARTED" run bash "$RUNNER" \
     --template resume-timeout-slow --goal "resume-after-timeout test p4" \
     --resume --force ) \
     >"$TEST_TEMP_DIR/p4.stdout" 2>"$TEST_TEMP_DIR/p4.stderr" \

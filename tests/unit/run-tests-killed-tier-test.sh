@@ -171,7 +171,7 @@ assert_contains "[SPEC-4] ...saying it was interrupted" "$(cat "$TEST_TEMP_DIR/s
 # ran. The hook holds the runner after it has signalled its parts and before
 # it waits for them, until the test has looked.
 HOLD="$TEST_TEMP_DIR/hold"; mkdir -p "$HOLD/unit" "$HOLD/integration" "$HOLD/e2e" "$HOLD/golden"
-_K1_REL="$TEST_TEMP_DIR/k1.release"; rm -f "$_ZB_SIG_MARKER" "$_K1_REL"
+_K1_REL="$TEST_TEMP_DIR/k1.hold"; mkdir -p "$_K1_REL"; rm -f "$_ZB_SIG_MARKER"
 printf '#!/usr/bin/env bash\ntouch "$_ZB_SIG_MARKER"\nsleep 30\nexit 0\n' > "$HOLD/unit/hold-test.sh"
 for t in integration e2e golden; do printf '#!/usr/bin/env bash\nexit 0\n' > "$HOLD/$t/p-test.sh"; done
 chmod +x "$HOLD"/*/*.sh
@@ -183,12 +183,12 @@ _k1_pid=$!
 _waited=0
 while [[ ! -e "$_ZB_SIG_MARKER" && "$_waited" -lt 200 ]]; do sleep 0.1; _waited=$((_waited + 1)); done
 if [[ ! -e "$_ZB_SIG_MARKER" ]]; then
-    : > "$_K1_REL"; zb_test_kill_tree "$_k1_pid"; wait "$_k1_pid" 2>/dev/null || true
+    : > "$_K1_REL/hold-in-stop"; zb_test_kill_tree "$_k1_pid"; wait "$_k1_pid" 2>/dev/null || true
     assert_fail "[#2910/SPEC-K1] the holding tier test started before the signal" "no start marker after 20 s"
 else
     kill -TERM "$_k1_pid" 2>/dev/null
     _k1_said=no; wait_for_event "$TEST_TEMP_DIR/k1.err" "total: ABORTED — interrupted" 200 0.05 && _k1_said=yes
-    : > "$_K1_REL"
+    : > "$_K1_REL/hold-in-stop"
     wait_for_exit "$_k1_pid" 200 0.05 >/dev/null 2>&1 || true
     assert_eq "[#2910/SPEC-K1] told to stop, the runner says so while its parts are still running" "yes" "$_k1_said"
 fi

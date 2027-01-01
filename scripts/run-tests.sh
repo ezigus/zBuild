@@ -312,8 +312,9 @@ case "$tier" in
       # Every job this shell started (jobs -p), never a list kept after each
       # start: a signal handled between a tier's start and its record left that
       # tier running, and the wait below waited it out (CI run 47511809643).
-      local _p _h=0; for _p in $(jobs -p); do kill -TERM "$_p" 2>/dev/null || true; done
-      while [[ -n "${_ZBUILD_TEST_HOLD_IN_STOP:-}" && ! -e "$_ZBUILD_TEST_HOLD_IN_STOP" ]] && (( _h++ < 400 )); do sleep 0.05; done   # test hook
+      local _p; for _p in $(jobs -p); do kill -TERM "$_p" 2>/dev/null || true; done
+      # Test hook: held on the timer (its folder the hook's value) until the test fires it.
+      [[ -z "${_ZBUILD_TEST_HOLD_IN_STOP:-}" ]] || _ZB_TEST_TIMER_DIR="$_ZBUILD_TEST_HOLD_IN_STOP" zb_timer_wait 20 hold-in-stop
       wait 2>/dev/null || true
       # The re-raise ends the process: the caller's status comes from the signal.
       trap - INT TERM

@@ -117,6 +117,7 @@ core/pipeline/template-resolver.sh|0
 core/pipeline/template.sh|0
 core/pipeline/verdict.sh|0
 core/plugin-registry/attempt-archive.sh|0
+core/plugin-registry/manifest-calls.sh|0
 core/plugin-registry/manifest-index.sh|0
 core/plugin-registry/output-format.sh|0
 core/plugin-registry/output-paths.sh|0

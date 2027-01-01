@@ -141,11 +141,12 @@ PLUG
 export ZBUILD_STATE_DIR="$STATE_DIR"
 print_test_section "P1: slow stage timeout — status=timed_out written to pipeline-state.json"
 
-# The run's limit (600s) is fired once the stage has started (ADR-012 §3); a
+# The run's limit (3600s: a stage not yet timed needs its template's limit,
+# 15 min by default, left in the run before it starts, ADR-021 §5) is fired once the stage has started (ADR-012 §3); a
 # limit that is not reached leaves the bounded wait to give up (rc 124).
 p1_rc=0
 zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
-( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=600 zb_test_run_firing "$SLOW_STAGE_STARTED" run bash "$RUNNER" \
+( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=3600 zb_test_run_firing "$SLOW_STAGE_STARTED" run bash "$RUNNER" \
     --template timeout-single --goal "run-timed-out test p1" ) \
     >"$TEST_TEMP_DIR/p1.stdout" 2>"$TEST_TEMP_DIR/p1.stderr" \
     || p1_rc=$?
@@ -237,7 +238,7 @@ rm -f "${_P2_WD}.one" "${_P2_WD}.two"
 
 p2_rc=0
 zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
-( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=600 zb_test_run_firing "${_P2_WD}.two" run bash "$RUNNER" \
+( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=3600 zb_test_run_firing "${_P2_WD}.two" run bash "$RUNNER" \
     --template timeout-two-stage --goal "run-timed-out test p2" ) \
     >"$TEST_TEMP_DIR/p2.stdout" 2>"$TEST_TEMP_DIR/p2.stderr" \
     || p2_rc=$?
@@ -265,7 +266,7 @@ else
 fi
 
 _p2_one="$(cat "${_P2_WD}.one" 2>/dev/null)"; _p2_two="$(cat "${_P2_WD}.two" 2>/dev/null)"
-assert_eq "[#1944/SPEC-1] P2: fast-one ran under the run's watchdog" "1" "$([[ "$_p2_one" =~ ^[0-9]+\ 600$ ]] && echo 1 || echo 0)"
+assert_eq "[#1944/SPEC-1] P2: fast-one ran under the run's watchdog" "1" "$([[ "$_p2_one" =~ ^[0-9]+\ 3600$ ]] && echo 1 || echo 0)"
 assert_eq "[#1944/SPEC-1] P2: fast-two ran under the same watchdog — one timer for the run, not one per stage" \
     "$_p2_one" "$_p2_two"
 
@@ -295,7 +296,7 @@ PLUG
 # stage's pid say which, with no elapsed time read (#2510).
 p3_rc=0
 zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
-( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=600 zb_test_run_firing "$SLOW_STAGE_STARTED" run,grace bash "$RUNNER" \
+( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=3600 zb_test_run_firing "$SLOW_STAGE_STARTED" run,grace bash "$RUNNER" \
     --template timeout-single --goal "run-timed-out test p3 term-ignore" ) \
     >"$TEST_TEMP_DIR/p3.stdout" 2>"$TEST_TEMP_DIR/p3.stderr" \
     || p3_rc=$?
@@ -336,7 +337,7 @@ slow_stage_run() {
 PLUG
 p5_rc=0
 zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
-( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=600 zb_test_run_firing "$GRANDCHILD_PID_FILE" run bash "$RUNNER" \
+( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=3600 zb_test_run_firing "$GRANDCHILD_PID_FILE" run bash "$RUNNER" \
     --template timeout-single --goal "run-timed-out test p5 grandchild" ) \
     >"$TEST_TEMP_DIR/p5.stdout" 2>"$TEST_TEMP_DIR/p5.stderr" \
     || p5_rc=$?
@@ -392,7 +393,7 @@ PLUG
 
 p4_rc=0
 zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
-( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=600 zb_test_run_firing "$OUTCOME_STARTED" run bash "$RUNNER" \
+( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=3600 zb_test_run_firing "$OUTCOME_STARTED" run bash "$RUNNER" \
     --template timeout-with-release --goal "run-timed-out test p4 release+persist" ) \
     >"$TEST_TEMP_DIR/p4.stdout" 2>"$TEST_TEMP_DIR/p4.stderr" \
     || p4_rc=$?
