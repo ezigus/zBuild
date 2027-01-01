@@ -218,9 +218,7 @@ else
     _k2_tier=""; read -r _k2_tier < "$_K2_START"
     kill -TERM "$_k2_pid" 2>/dev/null
     wait_for_exit "$_k2_pid" 200 0.05 >/dev/null 2>&1 || true
-    _waited=0
-    while kill -0 "$_k2_tier" 2>/dev/null && [[ "$_waited" -lt 100 ]]; do sleep 0.1; _waited=$((_waited + 1)); done
-    _k2_left=no; kill -0 "$_k2_tier" 2>/dev/null && { _k2_left=yes; zb_test_kill_tree "$_k2_tier"; }
+    _k2_left=no; wait_for_gone "$_k2_tier" 100 0.1 || { _k2_left=yes; zb_test_kill_tree "$_k2_tier"; }
     assert_eq "[#2910/SPEC-K2] with its error output closed, the runner still stops its tiers" "no" "$_k2_left"
 fi
 

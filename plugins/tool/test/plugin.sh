@@ -94,7 +94,7 @@ test_run() {
     mkdir -p "$artifact_dir"
     # Until this try finishes its result says it ran out of time, its records
     # kept, and no earlier try's check result is left: a try stopped at its
-    # limit is never read as an earlier one's result (ADR-021 §5).
+    # limit is never read as an earlier one's result (ADR-069 §6).
     [[ ! -f "$output_json" ]] || stage_result_write "$output_json" timed_out "ran out of time: this try did not finish" '{}' 2>/dev/null || true
     local _f; local -a _old=(); for _f in "$artifact_dir/acceptance-gate-result.json" "$artifact_dir/acceptance-summary.txt"; do
         [[ ! -e "$_f" ]] || _old+=("$_f")

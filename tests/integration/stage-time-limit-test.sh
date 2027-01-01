@@ -111,6 +111,7 @@ sleeper_run() {
     fi
     source "@RESULT_LIB@"
     stage_result_write "$art/sleeper-output.json" "${OUTCOME:-pass}" "slept"
+    [[ "${OUTCOME:-pass}" == pass ]] || return 1
 }
 PL
 sed -i.bak "s|@RESULT_LIB@|$REPO_ROOT/scripts/lib/stage-result.sh|" "$P/plugin.sh"

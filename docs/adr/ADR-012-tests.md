@@ -9,7 +9,7 @@ How zBuild's own tests are laid out, run and kept trustworthy.
 ### §1 — Tiers and the runner
 
 - Tiers: `tests/unit/` (one module, under a second a test), `tests/integration/` (several modules, outside services replaced), `tests/e2e/` (the whole CLI, in a sandbox, no network), `tests/golden/` (snapshot diffs; `UPDATE_GOLDEN=1` regenerates) and `tests/mutation/`. A plugin keeps its own tests in `plugins/<kind>/<plugin>/tests/`. A test file is named `<area>-test.sh`; only those are run.
-- `scripts/run-tests.sh --tier <tier>` runs a tier and prints `<tier>: N/M passed`; `--tier all` (`npm test`) runs every tier and lint, and ends with a `total:` line. Sent TERM, it stops its tiers and ends at once: `total: ABORTED — interrupted`, exit 143; the tiers are stopped before anything is printed, so a closed error output cannot leave them running.
+- `scripts/run-tests.sh --tier <tier>` runs a tier and prints `<tier>: N/M passed`; `--tier all` (`npm test`) runs every tier and lint, and ends with a `total:` line. Sent TERM, it stops its tiers and ends at once: `total: ABORTED — interrupted`, exit 143; the tiers are sent their stop before anything is printed, so a closed error output cannot leave them running.
 - A tier runs every one of its files and counts each, even when a signal the runner traps cuts short its wait for one.
 - Each test file runs with stdin from `/dev/null` under a time limit (`ZBUILD_TEST_FILE_TIMEOUT`, then killed after a grace, `ZBUILD_TEST_KILL_GRACE`), and one stopped so is reported `TIMEOUT`.
 - In mutation testing, a mutant that could not be set up (`infra`) is not a failure and is left out of the score; one whose patch no longer applies anywhere (`stale`) is a failure. A tier with no tests passes, `0/0`.
