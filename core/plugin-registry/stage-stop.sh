@@ -45,6 +45,31 @@ _lc_stage_started() {
     return 0
 }
 plugin_stop_running() {
+    _lc_stop_stage
+    # #2660 (ADR-004): a stopped call never reports its reads, so this does, for
+    # every stage of the run: a map's members are not the one stage stopped.
+    local d
+    declare -F stage_scratch_dir_v >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/../pipeline/stage-scratch.sh"
+    stage_scratch_dir_v d "" any && _lc_report_masked_reads "${d%/*}"/*
+    return 0
+}
+
+# _lc_report_masked_reads <stage scratch>... — report the reads each stage's
+# call left in its mask log (.zb-read-mask.log, core/router/permissions.sh).
+_lc_report_masked_reads() {
+    local d
+    for d in "$@"; do
+        [[ -s "$d/.zb-read-mask.log" ]] || continue
+        declare -F _route_report_masked_reads >/dev/null 2>&1 \
+            || source "${BASH_SOURCE[0]%/*}/../router/route-loop-parts.sh"
+        local _ROUTE_MASK_LOG="$d/.zb-read-mask.log"
+        local -x ZBUILD_CURRENT_STAGE="${d##*/}"
+        _route_report_masked_reads
+    done
+}
+
+_lc_stop_stage() {
     local p="${_ZB_LC_STAGE_PID:-}" tree w
     # Inside the window: once the stage is forked, $! names it (a trap that
     # exits after this has no later recording to wait for); before the fork,

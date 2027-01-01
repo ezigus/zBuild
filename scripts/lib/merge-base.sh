@@ -14,6 +14,8 @@ _ZBUILD_MERGE_BASE_LOADED=1
 _ZBUILD_MERGE_BASE_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
 # shellcheck source=./default-branch.sh
 source "$_ZBUILD_MERGE_BASE_DIR/default-branch.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" default-branch.sh"
+# shellcheck source=./helpers.sh
+declare -F zbuild_engine_tmpdir_v >/dev/null 2>&1 || source "$_ZBUILD_MERGE_BASE_DIR/helpers.sh"
 
 # zbuild_resolve_merge_base [<repo_root>]
 # Echoes the merge-base SHA of HEAD against the default branch, or EMPTY when
@@ -65,8 +67,9 @@ zbuild_resolve_merge_base_v() {
 # diffs for itself; no diff is pasted in. <fp_var> gets what the change is: the
 # raw diff lines (each file's blob ids), so it changes whenever a changed file's
 # content does. One git call. With no starting commit known, or no change
-# committed since it, the judge is pointed at <patch_file> (the round's
-# diff.patch) and the files in it.
+# committed since it, the judge is pointed at a copy of <patch_file> (the
+# round's diff.patch) and the files in it: a call reads only its own places
+# (#2660), so the copy is in its stage scratch.
 # Sets _ZB_CHANGE_BASE to the starting commit, empty when none is known.
 _ZB_CHANGE_BASE=""
 zbuild_change_files_v() {
@@ -104,8 +107,16 @@ zbuild_change_files_v() {
         [[ "$_zcf_l" == "diff --git a/"* ]] && _zcf_list+="${_zcf_l##* b/}"$'\n'
     done <<< "$_zcf_body"
     _zcff="$_zcf_body"
-    printf -v _zcfv '%s\n%s%s\n' \
-        "The change, as a patch, is in $_zcf_patch: open it to read the change. The files in it:" \
+    local _zcf_dir="${ZBUILD_STAGE_SCRATCH:-}" _zcf_say
+    [[ -n "$_zcf_dir" ]] || zbuild_engine_tmpdir_v _zcf_dir
+    local _zcf_copy="${_zcf_dir%/}/change.patch"
+    if { printf '%s' "$_zcf_body" > "$_zcf_copy"; } 2>/dev/null; then
+        _zcf_say="The change, as a patch, is in $_zcf_copy: open it to read the change. The files in it:"
+    else
+        printf 'zbuild: the patch of the change could not be copied to the stage scratch; the check is given the changed files only\n' >&2
+        _zcf_say="The patch of the change could not be copied to where you may read it, so you are not shown it. The files in it:"
+    fi
+    printf -v _zcfv '%s\n%s%s\n' "$_zcf_say" \
         "${_zcf_list:-(none)
 }" "Open each file in the repository to read it as it is now."
 }

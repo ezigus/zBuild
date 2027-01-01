@@ -50,14 +50,14 @@ _ZB_SECRET_PEM_END_RE="-----""END [A-Z0-9 ]*PRIVATE"" KEY-----"
 # jq over stdin, where zb_mask_secrets is a JSON value with every detected value
 # in every string replaced by <secret>, its shape and keys kept. A match is
 # widened to the whole value: a private key through its END line (or the end of
-# the string), a credential to its closing quote, or else to the next white
-# space. The private key goes first, so no other pattern cuts its BEGIN line.
+# the string), a credential to its closing quote (one that no letter or digit
+# follows directly, and no backslash escapes), or else to the next white space. The private key goes first, so no other pattern cuts its BEGIN line.
 read -r -d '' _ZB_SECRET_MASK_JQ <<'JQ' || true
 def zb_mask_secrets: walk(if type != "string" then . else
     gsub($pem + "(?:[\\s\\S]*?" + $pem_end + "|[\\s\\S]*)"; "<secret>")
     | gsub($gh; "<secret>")
     | gsub($aws; "<secret>")
-    | gsub("(?<k>" + $key + ")(?<q>[\"'])" + $val + "(?:\\\\.|(?!\\k<q>)[^\\n])*"; "\(.k)\(.q)<secret>"; "i")
+    | gsub("(?<k>" + $key + ")(?<q>[\"'])(?=" + $val + ")(?:\\\\.|\\k<q>(?=\\w)|(?!\\k<q>)[^\\n])*"; "\(.k)\(.q)<secret>"; "i")
     | gsub("(?<k>" + $key + ")" + $val + "[^[:space:]]*"; "\(.k)<secret>"; "i")
     end);
 JQ
