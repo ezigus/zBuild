@@ -1,6 +1,6 @@
 ## design — pass
 
-- 41 SPEC(s): DSABSL-1, DSTILD-1, DSDOTS-1, DSLINK-1, DSGREP-1, DSGLOB-1, DSEVRY-1, DSINSD-1, DSCOPY-1, DSTEST-1, DSOWNF-1, DSMASK-1, DSGRPM-1, DSSAYS-1, DSCLOS-1, DSTOKN-1, DSWEBS-1, DSADRR-1, DSADRT-1, DSFAIL-1, DSFSAY-1, DSGRTI-1, DSGRDD-1, DSGRLK-1, DSGBTI-1, DSGBDD-1, DSGBLK-1, DSGBPT-1, DSGLBM-1, DSWHLD-1, DSGRIN-1, DSGLIN-1, DSGRCP-1, DSGLCP-1, DSGRTF-1, DSGLTF-1, DSTKSR-1, DSWEBF-1, DSSCGR-1, DSSCGL-1, DSNTGR-1
+- 51 SPEC(s): DSABSL-1, DSTILD-1, DSDOTS-1, DSLINK-1, DSGREP-1, DSGLOB-1, DSEVRY-1, DSINSD-1, DSCOPY-1, DSTEST-1, DSOWNF-1, DSMASK-1, DSGRPM-1, DSSAYS-1, DSCLOS-1, DSTOKN-1, DSWEBS-1, DSADRR-1, DSADRT-1, DSFAIL-1, DSFSAY-1, DSGRTI-1, DSGRDD-1, DSGRLK-1, DSGBTI-1, DSGBDD-1, DSGBLK-1, DSGBPT-1, DSGLBM-1, DSWHLD-1, DSGRIN-1, DSGLIN-1, DSGRCP-1, DSGLCP-1, DSGRTF-1, DSGLTF-1, DSTKSR-1, DSWEBF-1, DSSCGR-1, DSSCGL-1, DSNTGR-1, DSKILL-1, DSSGNL-1, DSPTCH-1, DSPTCH-2, DSPTCF-1, DSADRP-1, DSKLWH-1, DSSGWH-1, DSMPSG-1, DSMPWH-1
 
 - DSABSL-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Read of an absolute path outside the places is refused
 - DSTILD-1 (covers RQOUTS-1, RQPATH-1, RQDENY-1): A Read of a path starting with ~ that lies outside the places is refused, and the model is told why
@@ -19,7 +19,7 @@
 - DSCLOS-1 (covers RQSECR-1): A read is refused when the secret check cannot be loaded
 - DSTOKN-1 (covers RQKEEP-1): The token folder is still refused to reads
 - DSWEBS-1 (covers RQKEEP-1): A web search holding a secret is still refused
-- DSADRR-1 (covers RQADR4-1): ADR-004 says that a stage's file reads stay inside its places and that what a read returns is held to the secret check, redacted before the model sees it or withheld when it cannot be checked, and that the run says which; its Enforced by names the tests of both
+- DSADRR-1 (covers RQADR4-1): ADR-004 says that a stage's file reads stay inside its places and that what a read returns is held to the secret check, redacted before the model sees it or withheld when it cannot be checked, and that the run says which, also when the stage's time limit or a signal stops it before the call returns, a map's members included; its Enforced by names the tests
 - DSADRT-1 (covers RQDOC-1): ADR-003 §4 says that read-files reads only the call's places: the repository, the old copy of the code from before the change (for any call of a run that has one), the given test folders, the call's own notes file and its stage scratch; its Enforced by names the test
 - DSFAIL-1 (covers RQREDA-1, RQSECR-1): A read result that cannot be masked ends the call instead of reaching the model
 - DSFSAY-1 (covers RQREDA-1): The run says a read result was redacted even when the call then fails
@@ -43,3 +43,13 @@
 - DSSCGR-1 (covers RQINSI-1, RQPATH-1): A search of the call's stage scratch is still allowed
 - DSSCGL-1 (covers RQINSI-1, RQPATH-1): A listing of the call's stage scratch is still allowed
 - DSNTGR-1 (covers RQINSI-1, RQPATH-1): A search of the call's own notes file is still allowed
+- DSKILL-1 (covers RQREDA-1): The run says a read result was redacted when the stage is stopped by its time limit before its model call returns
+- DSSGNL-1 (covers RQREDA-1): The run says a read result was redacted when a signal stops the run before the stage's model call returns
+- DSPTCH-1 (covers RQPATH-1): A judge in a run with no known starting commit is pointed at a patch it may read
+- DSPTCH-2 (covers RQPATH-1): A judge of work not yet committed is pointed at a patch it may read
+- DSPTCF-1 (covers RQPATH-1): A patch that cannot be copied to where the call may read it is said, not named
+- DSADRP-1 (covers RQPATH-1): ADR-067 §7 says that a judge pointed at a patch is pointed at a copy in its stage scratch and, if the copy cannot be written, is told so and given the changed files, never the patch text; its Enforced by names the tests
+- DSKLWH-1 (covers RQREDA-1): The run says a read result was withheld when the stage is stopped by its time limit before its model call returns
+- DSSGWH-1 (covers RQREDA-1): The run says a read result was withheld when a signal stops the run before the stage's model call returns
+- DSMPSG-1 (covers RQREDA-1): The run says a map member's read result was redacted when a signal stops the run before the member's model call returns
+- DSMPWH-1 (covers RQREDA-1): The run says a map member's read result was withheld when a signal stops the run before the member's model call returns

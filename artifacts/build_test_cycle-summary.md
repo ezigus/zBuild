@@ -1,7 +1,7 @@
-## build_test_cycle — round 1
+## build_test_cycle — round 2
 
 - design: skipped — nothing waits on it
 - test-author: skipped — nothing waits on it
-- build: skipped — nothing waits on it
-- test: fail — 22003 of 22003 tests passed; the acceptance check failed: the acceptance check failed — core/plugin-registry/hook-call-once.sh/core/plugin-registry/stage-stop.sh/scripts/lib/merge-base.sh was put back to its old version on its own and every test still passed, and the plan names it nowhere — not in a step, a SPEC, WIRING or its text: nothing asks for this change — take it out, or name what asks for it;assertion files were changed after their tests were written
-- issue-acceptance: fail — judged the change against the issue: 1 finding(s) — IAPLCH-1 (a part nothing asks for) (1 question(s) asked)
+- build: fail — scope_violation
+- test: fail — 76 of 22004 tests failed; the acceptance check failed: the acceptance check failed — DSMASK-1/tests/unit/read-redact-test.sh: its test does not pass on the new code — the code or the test is wrong;assertion files were changed after their tests were written
+- issue-acceptance: fail — judged the change against the issue: 3 finding(s) — RQREDA-1 unmet, RQPATH-1 unmet, IAXTST-1 (a part nothing asks for); notes: line 3: a finding's about is the id of one record; the reply asked again could not be used (RQREDA-1 has more than one finding about it), so the first was kept; 
