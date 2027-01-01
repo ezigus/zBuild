@@ -308,14 +308,14 @@ case "$tier" in
     _rt_signal_abort() {
       [[ "$_rt_abort_fired" -eq 1 ]] && return
       _rt_abort_fired=1
+      echo "total: ABORTED — interrupted" >&2   # before any wait: a runner that then hangs shows its stop ran
       # Every job this shell started (jobs -p), never a list kept after each
       # start: a signal handled between a tier's start and its record left that
       # tier running, and the wait below waited it out (CI run 47511809643).
-      local _p; for _p in $(jobs -p); do kill -TERM "$_p" 2>/dev/null || true; done
+      local _p _h=0; for _p in $(jobs -p); do kill -TERM "$_p" 2>/dev/null || true; done
+      while [[ -n "${_ZBUILD_TEST_HOLD_IN_STOP:-}" && ! -e "$_ZBUILD_TEST_HOLD_IN_STOP" ]] && (( _h++ < 400 )); do sleep 0.05; done   # test hook
       wait 2>/dev/null || true
-      # No overall_rc here: the re-raise below ends the process, so any exit-code
-      # bookkeeping would be dead. The caller's status comes from the signal.
-      echo "total: ABORTED — interrupted" >&2
+      # The re-raise ends the process: the caller's status comes from the signal.
       trap - INT TERM
       kill -TERM $$ 2>/dev/null || exit 143
     }

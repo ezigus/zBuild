@@ -16,6 +16,9 @@
 #                whole group has ended, with the leader's status
 # [#2903/SPEC-2] such a run that outlives the limit: 124, and the whole group
 #                is gone
+# [#2910/SPEC-W1] at its limit, wait_for_exit writes out every process still
+#                running under the run: its id, what it is, what it is doing
+#                and its processor use
 # [#2918/SPEC-G1] wait_for_gone: a process the test did not start, killed, is
 #                waited for until it is gone (0); one still running is 1 at the limit
 set -uo pipefail
@@ -68,8 +71,13 @@ _p=$!
 if started "$_m"; then
     _child="$(cat "$_cf")"
     kill -TERM "$_p" 2>/dev/null
-    _rc=0; wait_for_exit "$_p" 40 0.05 || _rc=$?
+    _rc=0; wait_for_exit "$_p" 40 0.05 2> "$TEST_TEMP_DIR/ignore.report" || _rc=$?
     assert_eq "[#2639/SPEC-3] 124 comes back once the limit passes" "124" "$_rc"
+    _rep="$(cat "$TEST_TEMP_DIR/ignore.report" 2>/dev/null)"
+    assert_contains_regex "[#2910/SPEC-W1] the report names the process, what it is" "$_rep" "(^|[^0-9])${_p}[^0-9].*bash"
+    assert_contains_regex "[#2910/SPEC-W1] ...and its child, which ignored the signal too" "$_rep" "(^|[^0-9])${_child}[^0-9].*bash"
+    assert_contains "[#2910/SPEC-W1] ...with what each is doing and its processor use" "$_rep" "state"
+    assert_contains "[#2910/SPEC-W1] ..." "$_rep" "cpu"
     _gone() { kill -0 "$1" 2>/dev/null && echo alive || echo gone; }
     assert_eq "[#2639/SPEC-3] the process is gone" "gone" "$(_gone "$_p")"
     assert_eq "[#2639/SPEC-3] …and so is its child, which ignored the signal too" "gone" "$(_gone "$_child")"
