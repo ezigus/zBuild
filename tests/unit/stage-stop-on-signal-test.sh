@@ -127,22 +127,23 @@ TPL="$TEST_TEMP_DIR/tpl.yaml"
 printf 'stages:\n  - slow\nslow:\n  timeout_s: %s\n' "$_WD4" > "$TPL"
 export _TPL_SOURCE_FILE="$TPL" SLOW_SECS=30 SLOW_RC=0
 rm -f "$SLOW_PID_FILE"
+export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-s4"; mkdir -p "$_ZB_TEST_TIMER_DIR"
 (
     trap 'plugin_stop_running; exit 143' TERM
     ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1
 ) &
 _s4=$!
 for _ in $(seq 1 100); do [[ -s "$SLOW_PID_FILE" ]] && break; sleep 0.05; done
-_wd_before="$(pgrep -f "^sleep $_WD4\$" 2>/dev/null || true)"
-assert_eq "[S4] the stage is bounded: its watchdog is running" "1" "$([[ -n "$_wd_before" ]] && echo 1 || echo 0)"
+# The watchdog's limit, as its armed mark holds it: the waiter's pid, then its seconds.
+wait_for_file "$_ZB_TEST_TIMER_DIR/time-limit.armed" 100 || true
+_m4="$(cat "$_ZB_TEST_TIMER_DIR/time-limit.armed" 2>/dev/null)"
+assert_eq "[S4] the stage is bounded: its watchdog is armed with its limit" "$_WD4" "${_m4#* }"
 kill -TERM "$_s4" 2>/dev/null || true
 wait "$_s4" 2>/dev/null || true
-_wd=""
-for _ in $(seq 1 20); do _wd="$(pgrep -f "^sleep $_WD4\$" 2>/dev/null || true)"; [[ -z "$_wd" ]] && break; sleep 0.1; done
-if [[ -n "$_wd" ]]; then
-    assert_fail "[S4] no watchdog outlives the stopped stage" "sleep $_WD4 still running (pid $_wd)"
-    # Only the sleeps this run started — never a parent read from ps.
-    kill -KILL $_wd 2>/dev/null || true
+_wd="${_m4%% *}"
+if [[ -n "$_wd" ]] && ! wait_for_gone "$_wd" 40; then
+    assert_fail "[S4] no watchdog outlives the stopped stage" "its waiter is still running (pid $_wd)"
+    kill -KILL "$_wd" 2>/dev/null || true
 else
     assert_pass "[S4] no watchdog outlives the stopped stage"
 fi
@@ -153,15 +154,16 @@ _WD12=$(( _WD + 4 ))
 printf 'stages:\n  - slow\nslow:\n  timeout_s: %s\n' "$_WD12" > "$TPL"
 export _TPL_SOURCE_FILE="$TPL" SLOW_SECS=600 SLOW_RC=0
 rm -f "$SLOW_PID_FILE"
+export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-s12"; mkdir -p "$_ZB_TEST_TIMER_DIR"
 ( export ZBUILD_CALL_GRACE_S=70; trap 'plugin_stop_running; exit 143' TERM
   ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1 ) &
 _s12=$!
 for _ in $(seq 1 100); do [[ -s "$SLOW_PID_FILE" ]] && break; sleep 0.05; done
-_w12=""; for _ in $(seq 1 50); do _w12="$(pgrep -f "^sleep $(( _WD12 + 70 ))\$" 2>/dev/null || true)"; [[ -n "$_w12" ]] && break; sleep 0.1; done
-assert_eq "[S12] the stage's watchdog sleeps its limit plus the call grace" "1" "$([[ -n "$_w12" ]] && echo 1 || echo 0)"
+wait_for_file "$_ZB_TEST_TIMER_DIR/time-limit.armed" 100 || true
+_m12="$(cat "$_ZB_TEST_TIMER_DIR/time-limit.armed" 2>/dev/null)"
+assert_eq "[S12] the stage's watchdog waits its limit plus the call grace" "$(( _WD12 + 70 ))" "${_m12#* }"
 kill -TERM "$_s12" 2>/dev/null || true; wait "$_s12" 2>/dev/null || true
-for _p in $(pgrep -f "^sleep ($_WD12|$(( _WD12 + 70 )))\$" 2>/dev/null); do kill -KILL "$_p" 2>/dev/null || true; done
-unset _TPL_SOURCE_FILE
+unset _ZB_TEST_TIMER_DIR _TPL_SOURCE_FILE
 
 print_test_section "S11: a trap that stops a bounded stage ends at once, every time"
 # As the run's watchdog does: TERM to the run's whole group. The runner's trap
@@ -177,12 +179,14 @@ for _i in $(seq 1 20); do
     set -m
     (
         trap 'plugin_stop_running; exit 143' TERM
-        ( trap '' TERM; sleep 600 ) &
+        ( trap '' TERM; : > "$TEST_TEMP_DIR/s11-ign.$_i"; sleep 600 ) &
         ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1
     ) &
     _s11=$!
     set +m
     for _ in $(seq 1 100); do [[ -s "$SLOW_PID_FILE" ]] && break; sleep 0.05; done
+    # The sibling ignores TERM only once it marks so: a TERM sent before that ends it at once.
+    wait_for_file "$TEST_TEMP_DIR/s11-ign.$_i" || true
     kill -TERM -- "-$_s11" 2>/dev/null || true
     _ended=0
     for _ in $(seq 1 300); do kill -0 "$_s11" 2>/dev/null || { _ended=1; break; }; sleep 0.1; done
@@ -214,13 +218,18 @@ assert_eq "[S5] …and the watchdog pid is cleared" "" "${_ZB_LC_WATCHDOG_PID:-}
 print_test_section "S6: instant stages leave no watchdog sleep"
 printf 'stages:\n  - slow\nslow:\n  timeout_s: %s\n' "$_WD6" > "$TPL"
 export _TPL_SOURCE_FILE="$TPL" SLOW_SECS=0 SLOW_RC=0
+# Each watchdog's waiter, as its armed mark names it: the first field.
+export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-s6"; mkdir -p "$_ZB_TEST_TIMER_DIR"
+_w6=() _m6=""
 for _ in $(seq 1 40); do
+    rm -f "$_ZB_TEST_TIMER_DIR/time-limit.armed"
     ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1 || true
+    _m6="$(cat "$_ZB_TEST_TIMER_DIR/time-limit.armed" 2>/dev/null)" && _w6+=("${_m6%% *}")
 done
 unset _TPL_SOURCE_FILE
 _left=""
-for _ in $(seq 1 30); do _left="$(pgrep -f "^sleep $_WD6\$" 2>/dev/null || true)"; [[ -z "$_left" ]] && break; sleep 0.1; done
-assert_eq "[S6] 40 instant stages leave no watchdog sleep" "" "$_left"
+for _p in "${_w6[@]}"; do wait_for_gone "$_p" 40 || _left+=" $_p"; done
+assert_eq "[S6] 40 instant stages each armed a watchdog, and none is left running" "40|" "${#_w6[@]}|$_left"
 [[ -n "$_left" ]] && kill -KILL $_left 2>/dev/null
 
 print_test_section "S7: the watchdog's sleep goes even if it does not act on TERM"
@@ -228,11 +237,13 @@ BIN="$TEST_TEMP_DIR/bin"; mkdir -p "$BIN"
 printf '#!/bin/bash\ntrap "" TERM\nexec /bin/sleep "$@"\n' > "$BIN/sleep"; chmod +x "$BIN/sleep"
 printf 'stages:\n  - slow\nslow:\n  timeout_s: %s\n' "$_WD7" > "$TPL"
 export _TPL_SOURCE_FILE="$TPL" SLOW_SECS=0 SLOW_RC=0
+export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-s7"; mkdir -p "$_ZB_TEST_TIMER_DIR"
 PATH="$BIN:$PATH" ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1 || true
 unset _TPL_SOURCE_FILE
-_left=""
-for _ in $(seq 1 20); do _left="$(pgrep -f "sleep $_WD7\$" 2>/dev/null || true)"; [[ -z "$_left" ]] && break; sleep 0.1; done
-assert_eq "[S7] a stage that ended leaves no watchdog sleep, TERM-proof or not" "" "$_left"
+_m7="$(cat "$_ZB_TEST_TIMER_DIR/time-limit.armed" 2>/dev/null)"; _left=""
+[[ -n "$_m7" ]] && { wait_for_gone "${_m7%% *}" 40 || _left="${_m7%% *}"; }
+# Its folder is its own, so the mark is this stage's watchdog's.
+assert_eq "[S7] a stage that ended armed a watchdog and leaves none running, its sleep TERM-proof or not" "armed|" "${_m7:+armed}|$_left"
 [[ -n "$_left" ]] && kill -KILL $_left 2>/dev/null
 
 print_test_section "S8/S9: a stop during a dispatch's start"

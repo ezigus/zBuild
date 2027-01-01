@@ -2,6 +2,7 @@
 # tests/unit/run-tests-timeout-report-test.sh — issue #1613
 #
 # run-tests.sh must report a file killed at its per-file time bound as a TIMEOUT,
+# and runs each file clock-free, in a timer folder of its own (SPEC-7),
 # not as an ordinary assertion FAIL. Conflating the two is what made #1609
 # unsolvable: two investigations chased fabricated assertion failures that were
 # only a timeout, one of them filing a bogus durability bug against
@@ -141,6 +142,64 @@ chmod +x "$FIX_TRAP/unit/trap-sigterm-test.sh"
 _run_unit_tier 600 "$FIX_TRAP" 600
 assert_eq "RT-K: SIGTERM-ignoring file escalated to SIGKILL by the grace (rc=137 in TIMEOUT)" "1" \
     "$(printf '%s\n' "$OUT" | grep -cE 'TIMEOUT .*trap-sigterm-test\.sh \(exceeded 600s, rc=137\)$')"
+
+# ─── SPEC-7: each file runs clock-free, in a timer folder of its own ─────────
+# A limit a file never fires waits until the file's own limit ends the file:
+# it is reported TIMEOUT, never passed slowly (ADR-012 §3). Its folder is gone
+# once the run ends, so no wait it left outlives it.
+FIX_NC="$TEST_TEMP_DIR/fix-noclock"; NCF="$TEST_TEMP_DIR/nc-f" NCG="$TEST_TEMP_DIR/nc-g"
+mkdir -p "$FIX_NC/unit"
+cat > "$FIX_NC/unit/f-limit-test.sh" <<FLIM
+#!/usr/bin/env bash
+source "$REPO_ROOT/scripts/lib/timeout-cmd.sh"
+d="\${_ZB_TEST_NO_CLOCK:-}"; [[ -d "\$d" ]] && h=yes || h=no
+zb_timer_wait 1 never & w=\$!
+a=unarmed; for (( i = 0; i < 100; i++ )); do [[ -n "\$d" && -e "\$d/never.armed" ]] && { a=armed; break; }; sleep 0.05; done
+printf '%s|%s|%s' "\$d" "\$h" "\$a" > "$NCF"
+: > "$HUNG"
+wait "\$w"
+FLIM
+cat > "$FIX_NC/unit/g-ok-test.sh" <<GOK
+#!/usr/bin/env bash
+d="\${_ZB_TEST_NO_CLOCK:-}"; [[ -d "\$d" ]] && h=yes || h=no
+printf '%s|%s' "\$d" "\$h" > "$NCG"
+GOK
+chmod +x "$FIX_NC/unit"/*.sh
+_run_unit_tier 600 "$FIX_NC"
+_f7="$(cat "$NCF" 2>/dev/null)"; _g7="$(cat "$NCG" 2>/dev/null)"
+_fd="${_f7%%|*}" _gd="${_g7%%|*}"
+assert_eq "[SPEC-7] each file is given a timer folder of its own, there while it runs" "yes|yes|yes" \
+    "$([[ -n "$_fd" && -n "$_gd" && "$_fd" != "$_gd" ]] && echo yes || echo no)|$(cut -d'|' -f2 <<< "$_f7")|${_g7##*|}"
+assert_eq "[SPEC-7] a limit the file never fires is armed in it and waits: the file is reported TIMEOUT" "armed|1" \
+    "${_f7##*|}|$(printf '%s\n' "$OUT" | grep -cE '^unit: TIMEOUT .*f-limit-test\.sh \(exceeded 600s, rc=[0-9]+\)$')"
+assert_eq "[SPEC-7] ...and the folders are gone once the run ends" "gone|gone" \
+    "$([[ -n "$_fd" && ! -e "$_fd" ]] && echo gone || echo there)|$([[ -n "$_gd" && ! -e "$_gd" ]] && echo gone || echo there)"
+
+# A run stopped while a file runs leaves no folder behind either.
+FIX_NC2="$TEST_TEMP_DIR/fix-noclock2"; mkdir -p "$FIX_NC2/unit"
+cp "$FIX_NC/unit/f-limit-test.sh" "$FIX_NC2/unit/"
+export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-nc2"; mkdir -p "$_ZB_TEST_TIMER_DIR"
+rm -f "$HUNG" "$NCF"
+env ZBUILD_TESTS_DIR="$FIX_NC2" ZBUILD_PLUGINS_DIR="$EMPTY" ZBUILD_MUTATION_DIR="$EMPTY" ZBUILD_TEST_FILE_TIMEOUT=600 \
+    ZBUILD_TEST_PARALLEL_JOBS=0 bash "$RUN_TESTS" --tier unit > "$TEST_TEMP_DIR/nc2.out" 2>&1 & _p72=$!
+wait_for_file "$HUNG" && kill -TERM "$_p72" 2>/dev/null
+wait_for_exit "$_p72" 1200 >/dev/null 2>&1 || true
+_f72="$(cat "$NCF" 2>/dev/null)"; _fd2="${_f72%%|*}"
+assert_eq "[SPEC-7] a run stopped while a file runs: that file's folder is gone too" "gone" \
+    "$([[ -n "$_fd2" && ! -e "$_fd2" ]] && echo gone || echo "there (${_fd2:-none recorded})")"
+
+# With no folder to be had, the file runs on the clock, as the line says: a mode
+# the runner itself was run in (a nested run) is not handed on.
+NCH="$TEST_TEMP_DIR/nc-h"; FIX_NC3="$TEST_TEMP_DIR/fix-noclock3"; mkdir -p "$FIX_NC3/unit"
+printf '#!/usr/bin/env bash\nprintf "%%s" "${_ZB_TEST_NO_CLOCK:-none}" > "%s"\n' "$NCH" > "$FIX_NC3/unit/h-test.sh"
+# A mktemp that cannot make a file's timer folder (and makes everything else)
+# stands in for a temp folder that has run out of room.
+_nomk="$TEST_TEMP_DIR/no-mktemp"; mkdir -p "$_nomk"; _rmk="$(command -v mktemp)"
+printf '#!/bin/sh\ncase "$*" in *zbuild-noclock*|*/f.XXXXXX*) exit 1 ;; esac\nexec "%s" "$@"\n' "$_rmk" > "$_nomk/mktemp"; chmod +x "$_nomk/mktemp"
+_o73="$(env PATH="$_nomk:$PATH" _ZB_TEST_NO_CLOCK="$TEST_TEMP_DIR/outer-nc" ZBUILD_TESTS_DIR="$FIX_NC3" ZBUILD_PLUGINS_DIR="$EMPTY" \
+    ZBUILD_MUTATION_DIR="$EMPTY" ZBUILD_TEST_PARALLEL_JOBS=0 bash "$RUN_TESTS" --tier unit 2>&1)" || true
+assert_eq "[SPEC-7] no folder to be had: the file runs on the clock, and a line says so" "none|yes" \
+    "$(cat "$NCH" 2>/dev/null)|$(grep -q 'its limits run on the clock' <<< "$_o73" && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results

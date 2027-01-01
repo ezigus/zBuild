@@ -275,8 +275,7 @@ issue_acceptance_run() {
     # shown, may answer and owes is the one router's (zb_stage_msg_v: its own
     # findings, those meant for it, the requirements it sees), with every open
     # requirement and limit besides: it judges each, each run. Records
-    # draws them (ADR-067 §2); the files read are not needed here.
-    # shellcheck disable=SC2034
+    # draws them (ADR-067 §2); its check is shown the files read.
     local -a files=()
     zb_stage_msg_v msg files "" "" "$rec" "$reqs $lims" \
         || { _ia_write "$art" broken "the records shown could not be read: ${_ZB_ABOUT_WHY:-$req_f}"; return 1; }
@@ -300,6 +299,11 @@ issue_acceptance_run() {
     # never none): the issue's texts, and each changed file's change records.
     local _IA_ART="$art"
     _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ISSUE="$issue" _IA_REPO="$root"; zb_quote_where issue="$issue" repo="$root"
+    # A finding another stage answered not-required is moved only by its check (ADR-068 §4):
+    # neither the main call's status nor the mechanical close touches one.
+    local _IA_NR=""
+    _ia_nr_ids_v _IA_NR "$rec" "${files[@]}" \
+        || { _ia_write "$art" broken "the records could not be read: ${_ZB_REC_ERR:-the records view failed} — the change was not judged"; return 1; }
     local _h=""; zb_stage_hold_v _h issue-acceptance main || { _ia_write "$art" misconfigured "this stage's file names no hold for its call; the change was not judged"; return 1; }   # the hold its stage file names (ADR-054 §1)
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-acceptance\",\"prefix\":\"${_IA_PREFIX:-IA}\",\"creates\":[\"finding\"]}" \
         "$_h" "$framed" "$tier" > /dev/null 2>&1 || rc=$?
@@ -318,15 +322,15 @@ issue_acceptance_run() {
             return 1 ;;
     esac
     local _rm=""
-    if ! _rm="$(_ia_records_close "$rec" "$req_f" "${_ZB_REC_HOLD_X[0]:-}" 2>&1)"; then
+    if ! _rm="$(_ia_records_close "$rec" "$req_f" "${_ZB_REC_HOLD_X[0]:-}" "$_IA_NR" 2>&1)"; then
         _ia_write "$art" broken "the records could not be written: ${_rm:-the records write failed}"
         return 1
     fi
-    # A finding kept unchecked is judged by the check call (ADR-069 §7).
-    _ia_check "$rec" "$tier" "$change"
+    # A finding kept unchecked, or answered not-required, is judged by the check call (ADR-069 §7, ADR-068 §4).
+    _ia_check "$rec" "$tier" "$change" "$_IA_NR" "${files[@]}"
     # A check call that did not land ends the stage as every stage's does (ADR-068 §6).
     if [[ -n "$_IA_CHECK_DISP" ]]; then
-        _ia_write "$art" "$_IA_CHECK_DISP" "the check of its unchecked findings could not be used (${_ZB_REC_TAKE_WHY:-$_IA_CHECK_DISP}) — the change was not judged"
+        _ia_write "$art" "$_IA_CHECK_DISP" "the check of its findings could not be used (${_ZB_REC_TAKE_WHY:-$_IA_CHECK_DISP}) — the change was not judged"
         [[ "$_IA_CHECK_DISP" == unusable ]]; return
     fi
     _ia_finish "$art"

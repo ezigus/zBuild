@@ -138,13 +138,13 @@ sim_get() { jq -r "$1" "$SIM_DIR/state.json"; }
 # shellcheck disable=SC2034  # SIM_RC is read by the sourcing test
 sim_run() {
     SIM_RC=0
-    SIM_OUT="$(env -i SIM_DIR="$SIM_DIR" PATH=/usr/bin:/bin python3 -I "$_SIM_PY" run "$@" 2>&1)" || SIM_RC=$?
+    SIM_OUT="$(env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" SIM_DIR="$SIM_DIR" PATH=/usr/bin:/bin python3 -I "$_SIM_PY" run "$@" 2>&1)" || SIM_RC=$?
 }
 # sim_hand [release.sh flags] — sets SIM_RC and SIM_OUT.
 # shellcheck disable=SC2034
 sim_hand() {
     SIM_RC=0
-    SIM_OUT="$(env -i SIM_DIR="$SIM_DIR" PATH=/usr/bin:/bin python3 -I "$_SIM_PY" hand "$@" 2>&1)" || SIM_RC=$?
+    SIM_OUT="$(env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" SIM_DIR="$SIM_DIR" PATH=/usr/bin:/bin python3 -I "$_SIM_PY" hand "$@" 2>&1)" || SIM_RC=$?
 }
 # sim_person_releases <tag> — a person publishes a GitHub release by hand.
 sim_person_releases() {

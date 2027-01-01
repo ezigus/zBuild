@@ -6,9 +6,10 @@
 # NR1 [change] every stage's answer form offers not-required and says what it means
 # NR2 [change] a not-required answer to a review lens's finding is taken as an answer
 # NR14 [change] ...and refused on the finding of a stage whose check does not judge
-#     every open finding of its own each round: no check would ever judge the answer
+#     every not-required answer to a finding of its own: no check would ever judge the answer
 # NR15 [change] the run's makers mark the stages whose check judges every open
-#     finding each round (records: checks_every_finding): the review lenses only
+#     finding each round, or every not-required answer to one (records: checks_every_finding):
+#     the review lenses and issue-acceptance
 # NR16 [change] a finding drawn for an answer says when not-required may answer it;
 #     the kind's answer line offers it to none
 # NR6 [change] a stage's own finding answered not-required is refused: closed by
@@ -76,7 +77,8 @@ _ownf=""; zb_record_answer_form_v _ownf "requirement" "" own
 assert_eq "[NR1] ...never to a stage shown only its own findings: those are answered fixed or wrong" "no" "$([[ "$_ownf" == *"not-required"* ]] && echo yes || echo no)"
 
 # ── NR15 ─────────────────────────────────────────────────────────────────────
-_mk15=""; zb_records_makers_v _mk15 "$REPO_ROOT/plugins" test-author build lens-scope lens-red-team
+_mk15=""; zb_records_makers_v _mk15 "$REPO_ROOT/plugins" test-author build lens-scope lens-red-team issue-acceptance
+assert_eq "[NR15] issue-acceptance's check judges every not-required answer to its findings: marked" "yes" "$([[ " $_mk15 " == *" ^issue-acceptance "* ]] && echo yes || echo no)"
 assert_eq "[NR15] the lenses' check judges every open finding: marked; test-author's and build's not" "yes|yes|no|no" \
     "$([[ " $_mk15 " == *" ^lens-scope "* ]] && echo yes || echo no)|$([[ " $_mk15 " == *" ^lens-red-team "* ]] && echo yes || echo no)|$([[ " $_mk15 " == *" ^build "* ]] && echo yes || echo no)|$([[ " $_mk15 " == *" ^test-author "* ]] && echo yes || echo no)"
 # The run's makers and who sees each kind, as the engine keeps them for every stage.

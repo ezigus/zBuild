@@ -49,7 +49,7 @@ _ia_hold() {
     fi
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
     local _qu="" _qq=""; zb_quote_form_v _qu issue-acceptance finding.unmet; zb_quote_form_v _qq issue-acceptance finding.question
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg qu "$_qu" --arg qq "$_qq" --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$ZB_REQUIREMENT_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg qu "$_qu" --arg qq "$_qq" --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --arg nr " ${_IA_NR:-} " --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$ZB_REQUIREMENT_JQ"'
         input as $in | ([inputs] | about_map) as $am | $in
         | ($reqs | split(" ") | map(select(. != ""))) as $rq
         | ($lims | split(" ") | map(select(. != ""))) as $lm
@@ -98,7 +98,9 @@ _ia_hold() {
                   # is never raised again under its id (audit A2).
                   | .claims += [$n | f_claim]
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}] end
-            elif ($o.op == "move" or $o.op == "reword") and any($mine[]; .id == $o.id) then .ops += [$o]
+            # One another stage answered not-required is its check'"'"'s to move.
+            elif ($o.op == "move" or $o.op == "reword") and any($mine[]; .id == $o.id) then
+                (if ($nr | contains(" \($o.id) ")) then . else .ops += [$o] end)
             else .hard += ["line \($o.line): you answer each requirement and limit you are shown, holds or a finding about it; name the parts of the change nothing asks for; ask about words of the issue; nothing else"] end)
         | . as $st
         | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: give it one"]
@@ -122,21 +124,21 @@ _ia_hold() {
     return 0
 }
 
-# _ia_records_close <records> <requirements-records> [said] — the mechanical
+# _ia_records_close <records> <requirements-records> [said] [skip] — the mechanical
 # check after a take (<said>: what the reply the take wrote said, its hook's first field): each open finding
 # about a requirement or limit now answered holds, or one intake no longer
 # lists, is closed; each open unasked finding or question not raised again is
 # closed, and so is one about the issue itself (no requirement) not raised
-# again. Rc of the write; 0 with nothing to change.
+# again. <skip>: ids left to its check (answered not-required). Rc of the write; 0 with nothing to change.
 _ia_records_close() {
-    local rec="$1" rf="$2" said="${3:-}" ops
+    local rec="$1" rf="$2" said="${3:-}" skip="${4:-}" ops
     [[ -s "$rec" ]] || return 0
     [[ -n "$said" ]] || said='{"held":[],"about":[],"unasked":[],"questions":[],"claims":[]}'
     local -a lst=(--argjson reqs 'null')
     [[ -s "$rf" ]] && lst=(--slurpfile reqs "$rf")
-    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c "${lst[@]}" --argjson said "$said" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c "${lst[@]}" --argjson said "$said" --arg skip " $skip " "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
         (if $reqs == null then null else [$reqs[0].records[]? | select(rq_open) | .id] end) as $listed
-        | [.records[]? | select(rec_isfinding and rec_live)
+        | [.records[]? | select(rec_isfinding and rec_live and (.id as $i | $skip | contains(" \($i) ") | not))
             # The requirement or limit it is about, when it is one (not an
             # issue text); a claim about one raised again otherwise is closed.
             | (.fields.about // "") as $ab | f_claim as $k

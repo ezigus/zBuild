@@ -29,8 +29,8 @@
 # and returning immediately. The old detached backstop raced the caller's
 # exit, intermittently leaving the stub alive past the assertion window
 # (the route-fast-abort CI flake). Assertion (2) below now requires the
-# stub dead shortly after loop-return, plus an elapsed_ms floor (1b) proving
-# the handler waited rather than arming a detached backstop (#1975).
+# stub dead shortly after loop-return, plus a check (1b) that the driver still runs
+# while its grace is armed, proving the handler waited rather than arming a detached backstop (#1975).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -147,6 +147,8 @@ WATCHDOG_PID=$!
 disown $WATCHDOG_PID 2>/dev/null || true
 
 DRV_LOG="$TEST_TEMP_DIR/driver.log"
+# Its own timer folder: the abort's grace is fired, never waited out (ADR-012 §3).
+export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-rfa"; mkdir -p "$_ZB_TEST_TIMER_DIR"
 bash "$DRIVER" >"$DRV_LOG" 2>&1 &
 DRV_PID=$!
 
@@ -169,6 +171,12 @@ start_ts=$(date +%s%N)
 # it is the reference the counted pids are compared against (#2029).
 _RFA_DRV_PG="$(ps -o pgid= -p "$DRV_PID" 2>/dev/null | tr -d ' ' || echo '?')"
 kill -TERM "$DRV_PID" 2>/dev/null || true
+
+# The handler arms its grace and waits on it: the driver is still there while it
+# is armed and unfired. Then the grace is fired, and the driver must end.
+_rfa_sync=no
+wait_for_file "$_ZB_TEST_TIMER_DIR/grace.armed" && ! wait_for_gone "$DRV_PID" 20 && _rfa_sync=yes
+zb_test_timer_fire grace
 
 # Wait for driver to exit (or watchdog to kill it).
 wait "$DRV_PID" 2>/dev/null || true
@@ -208,23 +216,15 @@ fi
 #
 #      _route_loop_on_signal must not return until the child tree it signalled
 #      has actually been reaped (ADR-021). The stub ignores TERM, so `wait`
-#      cannot return until the handler's own `{ sleep 1 && kill -KILL; }`
-#      watchdog fires — a floor of ~1000ms. The pre-#905 backstop was a
-#      DISOWNED subshell: the handler armed it and returned immediately, ~0ms.
-#
-#      That gap is the regression signal, and unlike the reap window it is
-#      LOAD-MONOTONE: load can only make wall-clock larger, never smaller, so a
-#      loaded runner cannot fake a synchronous abort. The reap window could only
-#      ever be made unreliable by load, which is why #1975 kept failing on CI
-#      while finding nothing wrong.
-#
-#      800ms floor: post-#905 measures ~1000ms, pre-#905 ~0-100ms. Wide margin
-#      on both sides of a 10x separation.
-if [[ $elapsed_ms -ge 800 ]]; then
-    assert_pass "abort was SYNCHRONOUS, not a disowned backstop (actual=${elapsed_ms}ms >= 800ms)"
+#      cannot return until the handler's own grace fires and KILLs it. The
+#      pre-#905 backstop was a DISOWNED subshell: the handler armed it and
+#      returned at once. So while the grace is armed and not yet fired, the
+#      driver must still be running.
+if [[ "$_rfa_sync" == yes ]]; then
+    assert_pass "abort was SYNCHRONOUS, not a disowned backstop (still running while its grace was armed)"
 else
     assert_fail "abort was SYNCHRONOUS, not a disowned backstop" \
-        "actual=${elapsed_ms}ms — handler returned before the child was reaped; the pre-#905 disowned-backstop shape is back (#905, ADR-021)"
+        "the driver ended before its grace was fired, or the grace was never armed — the pre-#905 disowned-backstop shape is back (#905, ADR-021)"
 fi
 
 # (2) No stub-claude process from this driver is still running. #905 made the
@@ -235,7 +235,7 @@ fi
 #     the reparented zombie's PID slot.
 #     #1975: this window used to be 500ms because it was ALSO the check that a
 #     detached backstop had not fired. It no longer carries that job — assertion
-#     (1b) does, via a load-monotone elapsed_ms floor — so it can be generous
+#     (1b) does, on the armed grace — so it can be generous
 #     enough to survive a loaded runner. A genuine leak is a live 60s stub and
 #     outlives any window; a slow reap is not a leak.
 #     Millisecond-precise deadline (not integer `date +%s`, whose second-
@@ -298,8 +298,7 @@ declare -A _rfa_counted=()
 # hide one. What 2s DID catch was a stub still shutting down when a fixed
 # wall-clock bound expired — a false red, on ubuntu CI, on diffs that could not
 # reach this code. The synchronous-abort discrimination does not ride on this
-# number any more (#1975 moved it to an elapsed_ms floor, which load can only
-# push in the safe direction), so the window is free to be generous.
+# number any more (it rides on the armed grace, check 1b), so the window is free to be generous.
 reap_window_s=15
 deadline_ns=$(( $(date +%s%N) + reap_window_s * 1000000000 ))
 while [[ $(date +%s%N) -lt $deadline_ns ]]; do
@@ -342,12 +341,9 @@ while [[ $(date +%s%N) -lt $deadline_ns ]]; do
                 # opposite things — generous for load-tolerance, tight for
                 # discrimination.
                 #
-                # #1975 split them. Assertion (1b) discriminates on an
-                # elapsed_ms FLOOR: the handler cannot return before its own 1s
-                # watchdog fires, whereas the disowned backstop returned in
-                # ~0ms. Load can only push wall-clock UP, so that floor cannot
-                # be faked by a loaded runner — the property this window never
-                # had. Widening the window is now safe, and #906's regression
+                # #1975 split them. Assertion (1b) discriminates on the armed
+                # grace: the handler cannot return before its grace is fired,
+                # whereas the disowned backstop returned at once. Widening the window is now safe, and #906's regression
                 # is still caught, by (1b).
                 # `|| _st="Z"` is NOT cosmetic. Under `set -euo pipefail`, if the process
                 # exits between the `kill -0` above and this `ps`, the pipeline returns

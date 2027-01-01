@@ -176,7 +176,7 @@ zb_manifest_records_check() {
                 _k="${BASH_REMATCH[1]}"
                 if [[ "$_k" == stops_run || "$_k" == checks_every_finding ]]; then
                     # #2677 step 4: findings about its records stop the run. checks_every_finding:
-                    # its check judges every open finding of its own each round (ADR-068 §4).
+                    # its check judges every not-required answer to a finding of its own (ADR-068 §4).
                     if [[ "$_l" =~ ^[[:space:]]{2}$_k:[[:space:]]*(true|false)[[:space:]]*$ ]]; then [[ "$_k" == stops_run ]] && _stop="${BASH_REMATCH[1]}"
                     else printf '%s: records: %s is true or false\n' "$_rel" "$_k"; _bad=1; fi
                 elif [[ "$_k" == kinds || "$_k" == types ]]; then

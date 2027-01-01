@@ -122,14 +122,15 @@ fi
 # decision, and on a loaded ubuntu runner it is not reliably inside 500ms. One
 # assertion carrying both jobs could satisfy neither.
 #
-# The discriminator moved to an elapsed_ms LOWER bound, which is load-monotone:
-# the handler cannot return before its own 1s watchdog fires, and load can only
-# push wall-clock up. Guard THAT now — the window is free to be generous,
+# The discriminator moved out of the window: the handler cannot return before
+# its own grace fires. Guard THAT now — the window is free to be generous,
 # because a genuine leak is a live 60s stub that outlives any window.
-if /usr/bin/grep -q 'elapsed_ms -ge 800' "$_RFA"; then
-    assert_pass "[SPEC-3] the synchronous-abort lower bound is present"
+# The bound is now the grace itself (ADR-012 §3): the driver must still be
+# running while its grace is armed and unfired, and the grace is then fired.
+if /usr/bin/grep -q 'grace.armed" && ! wait_for_gone "$DRV_PID"' "$_RFA" && /usr/bin/grep -q 'zb_test_timer_fire grace' "$_RFA"; then
+    assert_pass "[SPEC-3] the synchronous-abort check is present (still running while its grace is armed)"
 else
-    assert_fail "[SPEC-3] the synchronous-abort lower bound is missing" \
+    assert_fail "[SPEC-3] the synchronous-abort check is missing" \
         "without it nothing separates a synchronous abort from the pre-#905 disowned backstop"
 fi
 

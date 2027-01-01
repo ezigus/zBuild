@@ -43,6 +43,17 @@
 #                 lens's is: confirmed with a quote, it stands and fails the stage
 #   IAR22 [change] ...overturned with a quote, it is dropped and the stage passes
 #   IAR23 [change] with no finding unchecked, no check call is made
+#   IAR26 [change] a finding of its own another stage answers not-required is taken,
+#                 and judged by its check that round though none is unchecked:
+#                 closed when nothing the issue asks for needs it, left to the
+#                 issue's author (ADR-068 §4, ADR-069 §7)
+#   IAR27 [change] answered fixed, none unchecked: no check call is made
+#   IAR28 [change] answered not-required, and the main call then says its requirement
+#                 holds: nothing closes it before its check judges it; confirmed, it
+#                 stands (closed by a later round's holds), never left to the issue's author
+#   IAR29 [change] ...nor when the main call gives it a status itself: only its check moves it
+#   IAR30 [guard]  a records file it cannot read for those answers ends the stage broken,
+#                 naming why, never a pass that skipped the check
 #   IAR24 [change] a confirm quoting the finding's own quote is refused
 #   IAR25 [change] a check call whose reply cannot be used ends the stage
 #                  unusable, as every stage's check does, never a judged fail
@@ -85,7 +96,7 @@ _IAR_PROMPT="$TEST_TEMP_DIR/prompt.txt"; _IAR_CALLS="$TEST_TEMP_DIR/calls"
 _IAR_ANSWER="" _IAR_ANSWER_2="" _IAR_ANSWER_3=""
 _route_call_claude() {
     printf 'x\n' >> "$_IAR_CALLS"; printf '%s' "${_ROUTE_PROMPT:-$*}" > "$_IAR_PROMPT"
-    local n; n="$(grep -c x "$_IAR_CALLS")"
+    local n; n="$(grep -c x "$_IAR_CALLS")"; cp "$_IAR_PROMPT" "$_IAR_PROMPT.$n"
     if [[ "$n" -ge 3 && -n "$_IAR_ANSWER_3" ]]; then _ROUTE_RESPONSE="$_IAR_ANSWER_3"
     elif [[ "$n" -ge 2 && -n "$_IAR_ANSWER_2" ]]; then _ROUTE_RESPONSE="$_IAR_ANSWER_2"; else _ROUTE_RESPONSE="$_IAR_ANSWER"; fi
     return 0
@@ -346,6 +357,59 @@ _IAR_ANSWER_2="" _IAR_ANSWER_3="IAPUSH-1: overturned — it should never be aske
 assert_eq "[IAR23] no finding unchecked: one call, no check, the finding stands" "1|fail|open" \
     "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
 _IAR_ANSWER_2="" _IAR_ANSWER_3=""
+
+print_test_section "IAR26-27: a finding of its own answered not-required is judged by its check"
+source "$REPO_ROOT/scripts/lib/records-seen.sh"
+_IAR_UNMET=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nRQPATH-1: holds — none'
+# _answer_by_build <state> <why>: build answers issue-acceptance's finding in its own
+# file, through the records library's take, over the run's makers as the engine keeps them.
+_answer_by_build() {
+    local _bu="$_S/inputs/artifacts/build-output.json" _f _m
+    _f="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
+    zb_records_makers_v ZBUILD_RECORDS_MAKERS "$REPO_ROOT/plugins" build issue-acceptance; export ZBUILD_RECORDS_MAKERS
+    _m="$(zb_rec_message engine build "$_f" "$_f" "$_A/issue-acceptance-output.json" "$_bu")"
+    _BU_SAY="$_f: $1 — $2"; _bu_say() { printf '%s\n' "$_BU_SAY"; }
+    _BU_RC=0; zb_rec_reply_take "$_bu" "$_m" '{"by":"build","prefix":"BU","creates":["finding","change"]}' _bu_say "p" > /dev/null 2> "$_S/build-take.err" || _BU_RC=$?
+    [[ -s "$_bu" ]] && zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_bu"
+}
+_setup s26; _IAR_ANSWER="$_IAR_UNMET"; _run
+_f26="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
+assert_eq "[IAR26] (fixture) its finding is open, the stage fails" "fail|open" "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
+_answer_by_build not-required "the issue asks for no report of an interrupted push"
+assert_eq "[IAR26] build's not-required answer to its finding is taken" "0" "$_BU_RC"
+(( _BU_RC == 0 )) || cat "$_S/build-take.err"
+: > "$_IAR_CALLS"; _IAR_ANSWER="$_IAR_UNMET" _IAR_ANSWER_2="$_f26: closed — no requirement asks for a report"; ZBUILD_STAGE_TRY=2 _run
+assert_eq "[IAR26] its check is asked though none is unchecked, and closes it: the stage passes" "2|pass|closed" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs "[.records[] | select(.id == \"$_f26\")][0].state")"
+assert_contains "[IAR26] ...the check (the second call) was shown build's answer" "$(cat "$_IAR_PROMPT.2" 2>/dev/null)" "the issue asks for no report of an interrupted push"
+_d="" _w="" _n=""; zb_rec_done_v _d _w _n "" "$ZBUILD_RECORDS_MAKERS" "$_A/issue-acceptance-output.json" "$_S/inputs/artifacts/build-output.json" 2>/dev/null
+assert_contains "[IAR26] ...left to the issue's author" "$_ZB_REC_TO_AUTHOR" " $_f26 "
+_setup s27; _IAR_ANSWER="$_IAR_UNMET"; _run
+_answer_by_build fixed "the push now reports unavailable"
+: > "$_IAR_CALLS"; _IAR_ANSWER="$_IAR_UNMET" _IAR_ANSWER_2="IAPUSH-1: closed — it should never be asked"; ZBUILD_STAGE_TRY=2 _run
+assert_eq "[IAR27] answered fixed, none unchecked: one call, no check" "0|1" "$_BU_RC|$(grep -c x "$_IAR_CALLS")"
+_setup s28; _IAR_ANSWER="$_IAR_UNMET"; _run
+_f28="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
+_answer_by_build not-required "the issue asks for no report of an interrupted push"
+: > "$_IAR_CALLS"; _IAR_ANSWER="$HOLDS_ALL" _IAR_ANSWER_2="$_f28: confirmed — RQPUSH-1 asks that an interrupted push reports unavailable"; ZBUILD_STAGE_TRY=2 _run
+_d="" _w="" _n=""; zb_rec_done_v _d _w _n "" "$ZBUILD_RECORDS_MAKERS" "$_A/issue-acceptance-output.json" "$_S/inputs/artifacts/build-output.json" 2>/dev/null
+assert_eq "[IAR28] the main call says it holds: only the check judges it, and it is never left to the author" "2|confirmed|no" \
+    "$(grep -c x "$_IAR_CALLS")|$(_recs "[.records[] | select(.id == \"$_f28\")][0].state")|$([[ "$_ZB_REC_TO_AUTHOR" == *" $_f28 "* ]] && echo yes || echo no)"
+_setup s29; _IAR_ANSWER="$_IAR_UNMET"; _run
+_f29="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
+_answer_by_build not-required "the issue asks for no report of an interrupted push"
+: > "$_IAR_CALLS"; _IAR_ANSWER="$HOLDS_ALL"$'\n'"$_f29: closed — no longer found" _IAR_ANSWER_2="$_f29: confirmed — RQPUSH-1 asks that an interrupted push reports unavailable"; ZBUILD_STAGE_TRY=2 _run
+_d="" _w="" _n=""; zb_rec_done_v _d _w _n "" "$ZBUILD_RECORDS_MAKERS" "$_A/issue-acceptance-output.json" "$_S/inputs/artifacts/build-output.json" 2>/dev/null
+assert_eq "[IAR29] the main call closes it itself: only the check moves it, and it is never left to the author" "2|confirmed|no" \
+    "$(grep -c x "$_IAR_CALLS")|$(_recs "[.records[] | select(.id == \"$_f29\")][0].state")|$([[ "$_ZB_REC_TO_AUTHOR" == *" $_f29 "* ]] && echo yes || echo no)"
+_setup s30; _IAR_ANSWER="$_IAR_UNMET"; _run
+_answer_by_build not-required "the issue asks for no report of an interrupted push"
+# The view reads only plain files: a link stands in for a file it cannot read.
+_bu30="$_S/inputs/artifacts/build-output.json"; mv "$_bu30" "$_bu30.real"; ln -s "$_bu30.real" "$_bu30"
+: > "$_IAR_CALLS"; _IAR_ANSWER="$HOLDS_ALL" _IAR_ANSWER_2=""; ZBUILD_STAGE_TRY=2 _run
+assert_eq "[IAR30] a records file it cannot read for a not-required answer: broken, never pass" "broken|yes" \
+    "$(_res .outcome)|$([[ "$(_res .reason)" == *"records"* ]] && echo yes || echo "no: $(_res .reason)")"
+_IAR_ANSWER_2=""; unset ZBUILD_RECORDS_MAKERS
 
 print_test_section "IAR18: its status on the change it sees"
 _setup s16; zb_test_change_record "$_S/inputs/artifacts" p.sh > /dev/null

@@ -39,6 +39,8 @@ personas:
 # only reads the plan's parts and the issue's text.
 records:
   creates: [finding]
+  # Its check judges every not-required answer to a finding of its own (ADR-068 §4).
+  checks_every_finding: true
   answers: [requirement, change]
   sees: [design-part, issue-text]
   # An answer of its own quotes the code that shows it (ADR-077 §9).

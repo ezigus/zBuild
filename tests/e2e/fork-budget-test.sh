@@ -46,11 +46,11 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "fork budget: external execs of a mocked full run (#2151, ADR-065)"
-# #2575: the same paths in every context. macOS's own TMPDIR ends in "/", the
-# test runner's does not; "T//fork-budget…" paths missed the trunk memo (keyed
-# by path) and cost 4 git calls more than inside the full suite.
+# #2575: the same paths in every context. macOS's TMPDIR ends in "/", the runner's does not;
+# "T//fork-budget…" paths missed the trunk memo (keyed by path): 4 git calls more than in the suite.
 export TMPDIR="${TMPDIR:-/tmp}"; TMPDIR="${TMPDIR%/}"
 setup_test_env "fork-budget"
+unset _ZB_TEST_NO_CLOCK  # determinism-ok: it counts the engine's processes (clock-free limits poll); its run reaches no limit
 
 # #2573 (ADR-065 §4 amendment 2026-11-20): each budget is its last measure plus
 # a small margin. Run to run, every figure but the start-up moves by one either

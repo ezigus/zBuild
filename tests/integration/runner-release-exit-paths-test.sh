@@ -177,13 +177,13 @@ _assert_released() {
 # ends it, and the test fires that bound once the hook has started (ADR-012
 # §3), never waits it out. A bound that never arms or is never reached by the
 # fire is 125 (zb_test_run_firing); one that never ends the run, 124.
-_run_blocking() {   # <case name> <hook switch> <marker the hook writes>
+_run_blocking() {   # <case name> <hook switch> <marker the hook writes> [limits to fire, in order]
     local _repo; _repo="$(setup_git_temp_repo "release-exit-paths-$1")"
     install_template_overlay "$_repo" resume-minimal
     _prep "$1"
     _blk_rc=0
     ( export BUILD_RC=0 "$2"=1
-      cd "$_repo" && zb_test_run_firing "$CASE_DIR/$3" stage-release bash "$RUNNER" \
+      cd "$_repo" && zb_test_run_firing "$CASE_DIR/$3" "${4:-stage-release}" bash "$RUNNER" \
           --template resume-minimal --goal "release-$1" ) >"$CASE_DIR/out" 2>&1 || _blk_rc=$?
 }
 
@@ -344,7 +344,8 @@ fi
 print_test_section "SPEC-6b: a hook child that ignores TERM does not outlive the run"
 # The time bound itself is SPEC-6's check, on the same dispatch path; this
 # case is only about what survives it.
-_run_blocking blocking-ignore-term BLOCK_CLEANUP_IGNORE_TERM hook-child.pid
+# Its grace, the wait before KILL, is fired once armed, as every limit is (ADR-012 §3).
+_run_blocking blocking-ignore-term BLOCK_CLEANUP_IGNORE_TERM hook-child.pid stage-release,grace
 _child_pid=""
 for _ in $(seq 1 50); do
     _child_pid="$(head -n 1 "$CASE_DIR/hook-child.pid" 2>/dev/null || true)"

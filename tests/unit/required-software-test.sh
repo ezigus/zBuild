@@ -89,7 +89,7 @@ if [[ -f "$LIST" ]]; then
     {
         _pw="$(_path_without "$_hide")"
         _home="$TEST_TEMP_DIR/home-${_hide//|/-}"; mkdir -p "$_home"
-        _out="$(cd "$TEST_TEMP_DIR" && env -i HOME="$_home" PATH="$_pw" "$_real_bash" "$REPO_ROOT/scripts/zbuild" pipeline start --issue 90000001 2>&1)"; _rc=$?
+        _out="$(cd "$TEST_TEMP_DIR" && env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" HOME="$_home" PATH="$_pw" "$_real_bash" "$REPO_ROOT/scripts/zbuild" pipeline start --issue 90000001 2>&1)"; _rc=$?
         _line="$(_line_of "$_hide")"
         assert_eq "[R2] without $_hide, zbuild pipeline start stops (rc 1)" "1" "$_rc"
         assert_contains "[R2] ...naming $_hide" "$_out" "$_hide"
@@ -98,15 +98,15 @@ if [[ -f "$LIST" ]]; then
         assert_file_not_exists "[R2] ...before any work: nothing written under ~/.zbuild" "$_home/.zbuild"
     }
     _pw="$(_path_without 'flock|jq')"
-    _out="$(cd "$TEST_TEMP_DIR" && env -i HOME="$TEST_TEMP_DIR/home-two" PATH="$_pw" "$_real_bash" "$REPO_ROOT/scripts/zbuild" pipeline start --issue 90000001 2>&1)"
+    _out="$(cd "$TEST_TEMP_DIR" && env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" HOME="$TEST_TEMP_DIR/home-two" PATH="$_pw" "$_real_bash" "$REPO_ROOT/scripts/zbuild" pipeline start --issue 90000001 2>&1)"
     assert_contains "[R2] every missing program is named: flock" "$_out" "flock"
     assert_contains "[R2] ...and jq" "$_out" "$(_field "$(_line_of jq)" 2)"
-    _out="$(env -i HOME="$TEST_TEMP_DIR/home-doc" PATH="$(_path_without jq)" "$_real_bash" "$REPO_ROOT/scripts/zbuild" doctor 2>&1)"; _rc=$?
+    _out="$(env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" HOME="$TEST_TEMP_DIR/home-doc" PATH="$(_path_without jq)" "$_real_bash" "$REPO_ROOT/scripts/zbuild" doctor 2>&1)"; _rc=$?
     assert_eq "[R2] zbuild doctor without jq stops too (rc 1)" "1" "$_rc"
     assert_contains "[R2] ...naming jq and how to install it" "$_out" "$(_field "$(_line_of jq)" "$_os_col")"
-    _out="$(env -i HOME="$TEST_TEMP_DIR" PATH="$(_path_without flock)" "$_real_bash" "$REPO_ROOT/scripts/zbuild" --version 2>&1)"; _rc=$?
+    _out="$(env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" HOME="$TEST_TEMP_DIR" PATH="$(_path_without flock)" "$_real_bash" "$REPO_ROOT/scripts/zbuild" --version 2>&1)"; _rc=$?
     assert_eq "[R2] --version still answers without it" "0" "$_rc"
-    _out="$(cd "$REPO_ROOT" && env -i HOME="$TEST_TEMP_DIR" PATH="$(_path_without flock)" "$_real_bash" scripts/run-tests.sh --unit 2>&1)"; _rc=$?
+    _out="$(cd "$REPO_ROOT" && env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" HOME="$TEST_TEMP_DIR" PATH="$(_path_without flock)" "$_real_bash" scripts/run-tests.sh --unit 2>&1)"; _rc=$?
     assert_eq "[R2] the test runner without flock stops too (rc 1)" "1" "$_rc"
     assert_contains "[R2] ...naming it and how to install it" "$_out" "$(_field "$(_line_of flock)" "$_os_col")"
     # The list cannot be read: the check fails, never passes on nothing.
@@ -131,11 +131,11 @@ if [[ -f "$LIST" ]]; then
     _pw="$(_path_without flock)"; _fb="$TEST_TEMP_DIR/fake-brew"; mkdir -p "$_fb"
     printf '#!/bin/sh\necho "$*" >> "%s/calls"\n' "$_fb" > "$_fb/brew"; chmod +x "$_fb/brew"
     if [[ "$OSTYPE" == darwin* ]]; then
-        env -i HOME="$TEST_TEMP_DIR" PATH="$_fb:$_pw" "$_real_bash" "$REPO_ROOT/scripts/lib/required-software.sh" --install >/dev/null 2>&1
+        env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" HOME="$TEST_TEMP_DIR" PATH="$_fb:$_pw" "$_real_bash" "$REPO_ROOT/scripts/lib/required-software.sh" --install >/dev/null 2>&1
         assert_eq "[R3b] brew is asked for the list's macOS command for flock" "${_mac_flock#brew }" \
             "$(cat "$_fb/calls" 2>/dev/null)"
     fi
-    _out="$(env -i HOME="$TEST_TEMP_DIR/home-lx" ZBUILD_HOME="$TEST_TEMP_DIR/zbh2" ZBUILD_INSTALL_DIR="$TEST_TEMP_DIR/zbbin2" PATH="$_pw" "$_real_bash" "$REPO_ROOT/install.sh" 2>&1)"
+    _out="$(env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" HOME="$TEST_TEMP_DIR/home-lx" ZBUILD_HOME="$TEST_TEMP_DIR/zbh2" ZBUILD_INSTALL_DIR="$TEST_TEMP_DIR/zbbin2" PATH="$_pw" "$_real_bash" "$REPO_ROOT/install.sh" 2>&1)"
     _n="$(grep -c 'needs software that is not installed' <<< "$_out")"
     assert_eq "[R3b] install.sh names what is missing once" "1" "$_n"
 fi
@@ -144,13 +144,13 @@ fi
 print_test_section "R3: install.sh checks the same list"
 if [[ -f "$LIST" ]]; then
     _pw="$(_path_without flock)"
-    _out="$(env -i HOME="$TEST_TEMP_DIR/home-inst" ZBUILD_HOME="$TEST_TEMP_DIR/zbh" ZBUILD_INSTALL_DIR="$TEST_TEMP_DIR/zbbin" PATH="$_pw" "$_real_bash" "$REPO_ROOT/install.sh" 2>&1)"; _rc=$?
+    _out="$(env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" HOME="$TEST_TEMP_DIR/home-inst" ZBUILD_HOME="$TEST_TEMP_DIR/zbh" ZBUILD_INSTALL_DIR="$TEST_TEMP_DIR/zbbin" PATH="$_pw" "$_real_bash" "$REPO_ROOT/install.sh" 2>&1)"; _rc=$?
     assert_eq "[R3] install.sh without flock refuses (rc 1)" "1" "$_rc"
     assert_contains "[R3] ...naming it and how to install it on this OS" "$_out" "$(_field "$(_line_of flock)" "$_os_col")"
     assert_file_not_exists "[R3] ...and installs nothing" "$TEST_TEMP_DIR/zbbin/zbuild"
     # Run by the system's bash (3.2 on a clean Mac) with Bash 5 on PATH: the list
     # is reached, and bash counts as installed.
-    _out="$(env -i HOME="$TEST_TEMP_DIR/home-inst" ZBUILD_HOME="$TEST_TEMP_DIR/zbh" ZBUILD_INSTALL_DIR="$TEST_TEMP_DIR/zbbin" PATH="$_pw" /bin/bash "$REPO_ROOT/install.sh" 2>&1)"
+    _out="$(env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" HOME="$TEST_TEMP_DIR/home-inst" ZBUILD_HOME="$TEST_TEMP_DIR/zbh" ZBUILD_INSTALL_DIR="$TEST_TEMP_DIR/zbbin" PATH="$_pw" /bin/bash "$REPO_ROOT/install.sh" 2>&1)"
     assert_contains "[R3] install.sh under the system's bash reaches the list" "$_out" "$(_field "$(_line_of flock)" "$_os_col")"
     if grep -qF -- "$(_field "$(_line_of bash)" "$_os_col")" <<< "$_out"; then
         assert_fail "[R3] ...and a Bash 5 on PATH counts as installed" "bash was named missing: $_out"
@@ -212,7 +212,7 @@ chmod +x "$_fb/bash"
 if /bin/bash -c '(( BASH_VERSINFO[0] > 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 3) ))'; then
     assert_pass "[R6] (this host's /bin/bash meets the floor itself: the PATH case runs on macOS)"
 else
-    _miss="$(env -i PATH="$_fb:/usr/bin:/bin" /bin/bash -c 'source "$1"; zb_required_software_missing; printf "%s" "$_ZB_REQSW_MISSING"' _ "$REPO_ROOT/scripts/lib/required-software.sh")"
+    _miss="$(env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" PATH="$_fb:/usr/bin:/bin" /bin/bash -c 'source "$1"; zb_required_software_missing; printf "%s" "$_ZB_REQSW_MISSING"' _ "$REPO_ROOT/scripts/lib/required-software.sh")"
     assert_contains "[R6] a Bash 5.2 on PATH, under an older shell, is named missing" "$_miss" "$(_line_of bash)"
 fi
 

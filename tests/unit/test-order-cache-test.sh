@@ -390,10 +390,10 @@ mkdir -p "$T/nobin"
 assert_eq "[Q14] the per-file note starts no process: it works with no program on PATH" "1" "$(grep -c '^file [0-9]' "$T/q14np.log" 2>/dev/null || true)"
 
 # HOME unset (env -i, a service account): the run goes on with no cache.
-env -i PATH="$PATH" TMPDIR="$T" bash "$R/scripts/run-tests.sh" --tier unit > "$T/q14h.out" 2> "$T/q14h.err"; _hrc=$?
+env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" PATH="$PATH" TMPDIR="$T" bash "$R/scripts/run-tests.sh" --tier unit > "$T/q14h.out" 2> "$T/q14h.err"; _hrc=$?
 assert_eq "[Q14] with HOME unset the run still passes" "0" "$_hrc"
 assert_contains "[Q14] …and runs its tests" "$(cat "$T/q14h.out")" "unit: 2/2 passed"
-env -i PATH="$PATH" TMPDIR="$T" bash "$R/scripts/lib/test-durations.sh" --from-cache 2> "$T/q14h2.err"; _hrc=$?
+env -i _ZB_TEST_NO_CLOCK="${_ZB_TEST_NO_CLOCK:-}" PATH="$PATH" TMPDIR="$T" bash "$R/scripts/lib/test-durations.sh" --from-cache 2> "$T/q14h2.err"; _hrc=$?
 assert_eq "[Q14] with HOME unset --from-cache fails" "1" "$_hrc"
 assert_contains "[Q14] …saying there is no cache" "$(cat "$T/q14h2.err")" "no order cache"
 
