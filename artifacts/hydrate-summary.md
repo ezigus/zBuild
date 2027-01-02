@@ -1,6 +1,6 @@
 ## hydrate — pass
 
-- restored 173 artifact(s) from prior runs (restored)
+- restored 0 artifact(s) from prior runs (code_moved)
 
 - source: remote
-- detail: restored 173 artifact(s) from zbuild/state/issue-2660
+- detail: the saved work records no commit, so the code it was taken at is unknown: earlier work not put back

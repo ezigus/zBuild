@@ -1,4 +1,0 @@
-# authored_by: test-author
-338d28c1fc7adc5714b49d9c4c7af68f51d25d70ba5201a6142ad89cb4b10c67  tests/unit/read-fence-test.sh
-237f58ae4136208b9d90118722b46784310d617985461301b03dcca21955734a  tests/unit/read-redact-test.sh
-6458e6dbbeea89780fe4ccc6a0d0c313e184d3cba0fc19ffa49adab580c44e18  tests/unit/read-stopped-test.sh

@@ -1,6 +1,6 @@
 ## hydrate — pass
 
-- restored 0 artifact(s) from prior runs (empty)
+- restored 0 artifact(s) from prior runs (code_moved)
 
-- source: none
-- detail: no prior work for issue 2660 (first run)
+- source: remote
+- detail: the saved work records no commit, so the code it was taken at is unknown: earlier work not put back
