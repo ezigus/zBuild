@@ -17,6 +17,7 @@
 _ZBUILD_INDEX_MEMO_LOADED=1
 
 declare -F zb_digest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/digest.sh"
+declare -F zb_stages_root_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/stages-root.sh"
 
 # _inputs_index_memo_v <var> <key> <state_dir> — the memo's file, and into
 # _IIM_HEAD its first line without the length: the key, the run (its outputs'

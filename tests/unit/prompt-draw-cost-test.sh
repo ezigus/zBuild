@@ -15,6 +15,8 @@
 #   M6 [guard]  ...and once the engine code that builds it changes
 #   M7 [guard]  another run is another index: an output path that holds the run
 #               id holds this run's
+#   M8 [guard]  the memo file, sourced alone, judges its freshness: what it
+#               calls is loaded by the file itself
 #   D1 [change] a fresh shell takes a stage file's records declarations as
 #               another shell read them, reading no stage file and running no
 #               program; a shell keeps them running none
@@ -99,6 +101,8 @@ assert_contains "[M6] the engine code that builds it changed: built again" "$(_E
 printf 'id: b\nruns: pim\noutputs:\n  - id: b_run\n    path: ${artifact_dir}/${run_id}/b_run.json\n    type: json\n' > "$SR/b.yaml"; _old "$SR/b.yaml"
 _index "$S" >/dev/null
 assert_contains "[M7] another run: its own paths" "$(_RUN=r2 _index "$S")" "b_run b $S/artifacts/r2/b_run.json"
+assert_eq "[M8] index-memo.sh sourced alone: a memo older than its sources is not fresh, and nothing it calls is missing" "rc 1" \
+    "$(bash -c 'source "$1/core/pipeline/index-memo.sh"; : > "$2/m8"; touch -t 202001010000 "$2/m8"; _inputs_index_memo_fresh "$2/m8" "$1/plugins"; echo "rc $?"' _ "$REPO_ROOT" "$TEST_TEMP_DIR" 2>&1)"
 
 # D1/D2: the records declarations, read in fresh shells.
 printf 'id: d\nruns: pim\nrecords:\n  kinds:\n    note:\n      description: "D1 first"\n' > "$SR/d.yaml"; _old "$SR/d.yaml"
