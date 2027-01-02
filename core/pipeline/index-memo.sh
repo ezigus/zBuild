@@ -19,11 +19,12 @@ _ZBUILD_INDEX_MEMO_LOADED=1
 declare -F zb_digest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/digest.sh"
 
 # _inputs_index_memo_v <var> <key> <state_dir> — the memo's file, and into
-# _IIM_HEAD its first line without the length. Beside plugin discovery's memo:
+# _IIM_HEAD its first line without the length: the key, the run (its outputs'
+# paths hold its id), the engine and the folder. Beside plugin discovery's memo:
 # the test runner points both at one folder.
 _inputs_index_memo_v() {
     local -n _iim="$1"; local _iim_n
-    _IIM_HEAD="$2"$'\034'"${_ZBUILD_IR_ROOT:-}"$'\034'"$PWD"
+    _IIM_HEAD="$2"$'\034'"${ZBUILD_RUN_ID:-}"$'\034'"${_ZBUILD_IR_ROOT:-}"$'\034'"$PWD"
     zb_digest_v _iim_n "$_IIM_HEAD"
     _iim="${ZBUILD_DISCOVERY_MEMO_DIR:-$3/runtime/discovery-memo}/index-$_iim_n"
 }

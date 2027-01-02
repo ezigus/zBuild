@@ -129,7 +129,7 @@ _inputs_build_producer_index() {
         flow="$_ibf"
     fi
     # The stage files are read too (ADR-054): another stages folder, another index.
-    key="${plugins_root}|${ZBUILD_STAGES_ROOT:-}|${state_dir}|${flow}|${ZBUILD_RUN_ID:-}"
+    key="${plugins_root}|${ZBUILD_STAGES_ROOT:-}|${state_dir}|${flow}"
     [[ "$key" == "$_IR_INDEX_KEY" ]] && return 0
     _IR_INDEX_KEY="$key"
     _inputs_index_memo_read "$key" "$state_dir" "$plugins_root" && return 0
