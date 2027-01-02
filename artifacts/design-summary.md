@@ -1,0 +1,53 @@
+## design — pass
+
+- 49 SPEC(s): DSABSL-2, DSTILD-2, DSDOTS-2, DSLINK-2, DSGREP-2, DSGRTI-2, DSGRDD-2, DSGRLK-2, DSGLOB-2, DSGBTI-2, DSGBDD-2, DSGBLK-2, DSGBPT-2, DSEVRY-2, DSNTGR-2, DSINSD-2, DSGRIN-2, DSGLIN-2, DSCOPY-2, DSGRCP-2, DSGLCP-2, DSTEST-2, DSGRTF-2, DSGLTF-2, DSOWNF-2, DSSCGR-2, DSSCGL-2, DSCLOS-2, DSMASK-2, DSGRPM-2, DSGLBM-2, DSFAIL-2, DSSAYS-2, DSFSAY-2, DSWHLD-2, DSKILL-2, DSKLWH-2, DSSGNL-2, DSSGWH-2, DSMPSG-2, DSMPWH-2, DSPTCH-3, DSPTCH-4, DSPTCF-2, DSADRF-1, DSADRT-2, DSDIED-1, DSOLDC-1, DSNGRP-1
+
+- DSABSL-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQPATH-2, RQWHYT-1): A Read of an absolute path outside the call's places is refused with the reason
+- DSTILD-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQPATH-2, RQWHYT-1): A Read of a path starting with ~ that lies outside the places is refused with the reason
+- DSDOTS-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQPATH-2, RQWHYT-1): A Read of a path that climbs with .. out of the places is refused with the reason
+- DSLINK-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQLINK-1, RQWHYT-1): A Read of a link that resolves outside the places is refused with the reason
+- DSGREP-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQPATH-2, RQWHYT-1): A Grep of an absolute path outside the call's places is refused with the reason
+- DSGRTI-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQPATH-2, RQWHYT-1): A Grep of a folder starting with ~ that lies outside the places is refused with the reason
+- DSGRDD-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQPATH-2, RQWHYT-1): A Grep of a folder that climbs with .. out of the places is refused with the reason
+- DSGRLK-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQLINK-1, RQWHYT-1): A Grep of a link that resolves outside the places is refused with the reason
+- DSGLOB-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQPATH-2, RQWHYT-1): A Glob of an absolute folder outside the call's places is refused with the reason
+- DSGBTI-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQPATH-2, RQWHYT-1): A Glob of a folder starting with ~ that lies outside the places is refused with the reason
+- DSGBDD-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQPATH-2, RQWHYT-1): A Glob of a folder that climbs with .. out of the places is refused with the reason
+- DSGBLK-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQLINK-1, RQWHYT-1): A Glob of a link that resolves outside the places is refused with the reason
+- DSGBPT-2 (covers RQPLAC-1, RQHOOK-1, RQOUT-1, RQPATH-2, RQWHYT-1): A Glob whose pattern reaches outside the places is refused with the reason
+- DSEVRY-2 (covers RQOUT-1, RQPLAC-1): Every call that has read-files is fenced, a single call and a loop call alike
+- DSNTGR-2 (covers RQPLAC-1, RQOUT-1): The notes file place is the call's own notes file only
+- DSINSD-2 (covers RQALLW-1): A Read inside the repository is allowed, as today
+- DSGRIN-2 (covers RQALLW-1): A Grep inside the repository is allowed, as today
+- DSGLIN-2 (covers RQALLW-1): A Glob inside the repository is allowed
+- DSCOPY-2 (covers RQALLW-2): Any read-files call of a run with an old copy may Read in it
+- DSGRCP-2 (covers RQALLW-2): Any read-files call of a run with an old copy may Grep in it
+- DSGLCP-2 (covers RQALLW-2): Any read-files call of a run with an old copy may Glob in it
+- DSTEST-2 (covers RQALLW-2): A call given the test folders may Read in them
+- DSGRTF-2 (covers RQALLW-2): A call given the test folders may Grep in them
+- DSGLTF-2 (covers RQALLW-2): A call given the test folders may Glob in them
+- DSOWNF-2 (covers RQALLW-2): A call may read its own notes file and the files of its stage scratch that are not in a token folder
+- DSSCGR-2 (covers RQALLW-2): A call whose stage scratch holds no token folder may Grep its stage scratch
+- DSSCGL-2 (covers RQALLW-2): A call may Glob in its stage scratch
+- DSCLOS-2 (covers RQSECR-2, RQRSLT-1): With no definition of a secret to load, no read runs
+- DSMASK-2 (covers RQSECR-2, RQRSLT-1): Secret values in a Read's result are redacted before the model sees it
+- DSGRPM-2 (covers RQSECR-2, RQRSLT-1): Secret values in a Grep's result are redacted
+- DSGLBM-2 (covers RQSECR-2, RQRSLT-1): Secret values in a Glob's listing are redacted
+- DSFAIL-2 (covers RQSECR-2, RQRSLT-1): A read result that cannot be checked never reaches the model
+- DSSAYS-2 (covers RQRSLT-1): The run says a read result was redacted
+- DSFSAY-2 (covers RQRSLT-1): The run says a read was redacted even when the call fails
+- DSWHLD-2 (covers RQRSLT-1): The run says a read result was withheld
+- DSKILL-2 (covers RQRSLT-1): A stage stopped by its time limit still reports a redacted read
+- DSKLWH-2 (covers RQRSLT-1): A stage stopped by its time limit still reports a withheld read
+- DSSGNL-2 (covers RQRSLT-1): A run stopped by a signal still reports a redacted read
+- DSSGWH-2 (covers RQRSLT-1): A run stopped by a signal still reports a withheld read
+- DSMPSG-2 (covers RQRSLT-1): A stopped map still reports a member's redacted read
+- DSMPWH-2 (covers RQRSLT-1): A stopped map still reports a member's withheld read
+- DSPTCH-3 (covers RQPLAC-1, RQALLW-2): A check pointed at the round's patch is pointed at a copy it may read, when no starting commit is known
+- DSPTCH-4 (covers RQPLAC-1, RQALLW-2): A check pointed at the round's patch is pointed at a copy it may read, when the starting commit is known, no change is committed since it
+- DSPTCF-2 (covers RQPLAC-1, RQALLW-2): When the patch cannot be copied, the check is told so and given the changed files
+- DSADRF-1 (covers RQADR4-2): ADR-004 tells a reader that a stage's Read, Grep and Glob stay inside the call's places (ADR-003 §4), that what a read returns is held to the secret check and each detected value redacted before the model sees it, that a result that cannot be checked, or that holds a secret under a CLI older than 2.1.319 or of unknown version, is withheld and ends the turn, that no read runs when the check cannot be loaded, and that the run says which happened, also for a stopped stage; Enforced by names its tests.
+- DSADRT-2 (covers RQADR3-1): ADR-003 §4 tells a reader that read-files reads only the call's places: the repository, the old copy (any call of a run that has one), the given test folders, its notes file and its stage scratch; that a path is resolved (~, .., links) before it is judged; and that the shell of run-commands is not fenced; Enforced by names its test.
+- DSDIED-1 (covers RQSECR-2, RQRSLT-1): A secret check that dies before it answers ends the model's turn
+- DSOLDC-1 (covers RQSECR-2, RQRSLT-1): A result holding a secret never reaches the model through a CLI that may not replace it
+- DSNGRP-1 (covers RQALLW-2): A call may Grep its own notes file
