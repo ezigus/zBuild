@@ -1,35 +1,5 @@
-## design — pass
+## design — fail
 
-- 31 SPEC(s): DSOPEN-1, DSSCHD-1, DSLIST-1, DSMENT-1, DSOWNR-1, DSNOMN-1, DSNOMF-1, DSPRNO-1, DSRRUN-1, DSPRWN-1, DSFIND-1, DSFRPT-1, DSKEEP-1, DSFAIL-1, DSPFAL-1, DSCKOU-1, DSPRIS-1, DSPUBF-1, DSLOST-1, DSDRYI-1, DSDRYF-1, DSCLOS-1, DSCLAU-1, DSHAND-1, DSNOCP-1, DSNOCH-1, DSNOCC-1, DSNOTE-1, DSEMPT-1, DSDCNT-1, DSADRD-1
+- the plan fails 4 check(s)
 
-- DSOPEN-1 (covers RQISS-1, RQRUN-1, RQRED-1): A release started by hand opens its own issue, named as its GitHub Release
-- DSSCHD-1 (covers RQISS-1, RQRUN-1): The weekly scheduled release opens its own issue
-- DSLIST-1 (covers RQLST-1): The release issue lists the work closed since the last release
-- DSMENT-1 (covers RQLST-1, RQMNT-1, RQMNA-1): The configured maintainer is mentioned and not assigned
-- DSOWNR-1 (covers RQMNT-1, RQMNA-1): With no maintainer configured the repository's owner is mentioned
-- DSNOMN-1 (covers RQNOM-1): With nobody to identify the issue is opened and says so
-- DSNOMF-1 (covers RQNOM-1): With nobody to identify a failure is still reported
-- DSPRNO-1 (covers RQNUM-1): The Release PR's description holds the issue's number
-- DSRRUN-1 (covers RQNUM-1, RQRUN-1, RQFAK-1): A rerun takes the issue the Release PR names
-- DSPRWN-1 (covers RQPRF-1): The number in the Release PR's description is the one used
-- DSFIND-1 (covers RQFND-1, RQRUN-1): A run before any Release PR reuses the open issue of the same name
-- DSFRPT-1 (covers RQFND-1, RQRUN-1): A failure before any Release PR is reported on the open issue of the same name
-- DSKEEP-1 (covers RQNUM-1): An issue opened after the Release PR is written into it
-- DSFAIL-1 (covers RQREP-1, RQRUN-1): A failed preparing job is reported on the release's issue
-- DSPFAL-1 (covers RQREP-1, RQRUN-1): A failed publish job is reported on the release's issue
-- DSCKOU-1 (covers RQREP-1): A job that fails at its first step is reported
-- DSPRIS-1 (covers RQPRE-1): A preparing failure before the issue exists opens it
-- DSPUBF-1 (covers RQPRE-1): A publishing failure before the issue exists opens it
-- DSLOST-1 (covers RQLOS-1): A run that gets no runner reports nothing
-- DSDRYI-1 (covers RQDRY-1): A dry run gets no issue
-- DSDRYF-1 (covers RQDRY-1): A failed dry run is not reported
-- DSCLOS-1 (covers RQCLS-1): The publish job closes the release's issue
-- DSCLAU-1 (covers RQCLS-1): The auto-merging run closes the release's issue
-- DSHAND-1 (covers RQCLS-1): Publishing by hand closes the release's issue
-- DSNOCP-1 (covers RQKEEP-1): An issue that cannot be opened does not change preparing
-- DSNOCH-1 (covers RQKEEP-1): A report that cannot be made does not change the job's result
-- DSNOCC-1 (covers RQKEEP-1): An issue that cannot be closed does not fail publishing
-- DSNOTE-1 (covers RQEXC-1): A release issue is not listed in release notes
-- DSEMPT-1 (covers RQEXC-1): A release issue does not keep a week from being empty
-- DSDCNT-1 (covers RQEXC-1): A release issue is not counted in the version
-- DSADRD-1 (covers RQADR-1, RQADT-1): ADR-048 tells a reader each release's own issue, its title, what it lists, that its number is kept in the Release PR's description, that an open issue of the same name is reused only when no Release PR exists, when it is closed, how failures are reported on it, and that it is not counted as work; its Enforced by section names the tests of each of these.
+The findings are the plan's open records; the next try is shown them.

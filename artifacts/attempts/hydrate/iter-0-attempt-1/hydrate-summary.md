@@ -1,6 +1,6 @@
 ## hydrate — pass
 
-- restored 0 artifact(s) from prior runs (skipped)
+- restored 0 artifact(s) from prior runs (no_resume)
 
-- source: none
-- detail: fresh start (--no-resume): prior work not restored; the saved history is kept
+- source: local
+- detail: fresh start (--no-resume): prior work not restored but its record numbering

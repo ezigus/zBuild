@@ -1,0 +1,65 @@
+## intake — pass
+
+- 25 requirement(s): RQNRP-1, RQNJB-1, RQNVR-1, RQNRF-1, RQGOL-1, RQOWN-1, RQLST-2, RQONE-1, RQCLS-2, RQFAL-1, RQFAL-2, RQDON-1, RQTMO-1, RQTMO-2, RQMNT-2, RQNMN-1, RQNMN-2, RQRUN-2, RQDRY-2, RQSELF-1, RQSELF-2, RQADR-2, RQADR-3, RQDWN-1, RQFAK-2; 4 limit(s): RQONE-2, RQSAF-1, RQGHC-1, RQMNT-3
+
+- RQNRP-1: These are not reported; the Actions run is their only trace:
+- RQNJB-1: a job that is cancelled, by hand or at its time limit, or that never starts;
+- RQNVR-1: a failure before the release has worked out its version, since its issue would have no name;
+- RQNRF-1: a run refused because an earlier release is unfinished.
+- RQGOL-1: Each weekly release has its own issue, and anything that goes wrong with that release is reported on it, so the maintainer is notified.
+- RQOWN-1: When a release is prepared, it opens its own issue, titled with the name the release gives itself (its GitHub Release title, today `zbuild v<version>`).
+- RQLST-2: The issue lists the issues closed since the last release, the same list the release's notes are made from, and mentions the maintainer.
+- RQONE-1: Every run of the release uses this one issue: publishing, and any rerun of one of its jobs, even after more issues have closed.
+- RQONE-2: A release never opens a second issue, and never takes as its own an issue it did not open, even one with the same title. (limit)
+- RQCLS-2: A Release PR closed without being merged leaves its issue open, and a later release with the same name uses it.
+- RQFAL-1: When a job of the release fails, the release's issue gets a comment naming the failed job and linking to its run.
+- RQFAL-2: A failure that comes before the issue exists opens it first.
+- RQDON-1: Once the release is published, its issue is closed with a link to the release.
+- RQSAF-1: A report that cannot be made never changes the job's own result: the job still passes or fails for its real reason, and its log says why the report was not made. (limit)
+- RQTMO-1: A report waits on GitHub no longer than a set time.
+- RQTMO-2: When GitHub does not answer in time, the log says so.
+- RQGHC-1: The release's other GitHub calls are unchanged. (limit)
+- RQMNT-2: The maintainer is the GitHub user named in the repository's `.zbuild/config.yaml`; when none is named, the repository's owner, if the owner is a user.
+- RQMNT-3: They are notified by an @mention in the issue body, never by assigning the issue. (limit)
+- RQNMN-1: When no maintainer is identified (none is named and the owner is an organization, or the named value is not a valid GitHub login), the release still opens its issue and reports on it.
+- RQNMN-2: The issue body, where the mention would be, and the job's log say "no maintainer identified".
+- RQRUN-2: A run started by hand is a release like a scheduled one.
+- RQDRY-2: A dry run is not: it publishes nothing, so it gets no issue and no failure report.
+- RQSELF-1: A release's own issues are never listed in a release's notes and never counted toward its version.
+- RQSELF-2: Issues people opened are listed and counted as today, whatever their title.
+- RQADR-2: Amend ADR-048 (releases): each release's own issue (its title, what it lists, that every run of the release uses it, when it is closed), failures reported on it, and who is notified.
+- RQADR-3: The amendment names its tests in ADR-048's Enforced by section.
+- RQDWN-1: Each requirement above has a test that fails on today's code and passes with the change.
+- RQFAK-2: The tests replace GitHub with a fake `gh` that keeps the issues, comments and pull requests written to it, since the release reads back what it wrote there; never a mock that answers with what the test's author assumed.
+- the requirements changed since the last run:
+  - added: RQNRP-1 These are not reported; the Actions run is their only trace:
+  - added: RQNJB-1 a job that is cancelled, by hand or at its time limit, or that never starts;
+  - added: RQNVR-1 a failure before the release has worked out its version, since its issue would have no name;
+  - added: RQNRF-1 a run refused because an earlier release is unfinished.
+  - added: RQGOL-1 Each weekly release has its own issue, and anything that goes wrong with that release is reported on it, so the maintainer is notified.
+  - added: RQOWN-1 When a release is prepared, it opens its own issue, titled with the name the release gives itself (its GitHub Release title, today `zbuild v<version>`).
+  - added: RQLST-2 The issue lists the issues closed since the last release, the same list the release's notes are made from, and mentions the maintainer.
+  - added: RQONE-1 Every run of the release uses this one issue: publishing, and any rerun of one of its jobs, even after more issues have closed.
+  - added: RQONE-2 A release never opens a second issue, and never takes as its own an issue it did not open, even one with the same title.
+  - added: RQCLS-2 A Release PR closed without being merged leaves its issue open, and a later release with the same name uses it.
+  - added: RQFAL-1 When a job of the release fails, the release's issue gets a comment naming the failed job and linking to its run.
+  - added: RQFAL-2 A failure that comes before the issue exists opens it first.
+  - added: RQDON-1 Once the release is published, its issue is closed with a link to the release.
+  - added: RQSAF-1 A report that cannot be made never changes the job's own result: the job still passes or fails for its real reason, and its log says why the report was not made.
+  - added: RQTMO-1 A report waits on GitHub no longer than a set time.
+  - added: RQTMO-2 When GitHub does not answer in time, the log says so.
+  - added: RQGHC-1 The release's other GitHub calls are unchanged.
+  - added: RQMNT-2 The maintainer is the GitHub user named in the repository's `.zbuild/config.yaml`; when none is named, the repository's owner, if the owner is a user.
+  - added: RQMNT-3 They are notified by an @mention in the issue body, never by assigning the issue.
+  - added: RQNMN-1 When no maintainer is identified (none is named and the owner is an organization, or the named value is not a valid GitHub login), the release still opens its issue and reports on it.
+  - added: RQNMN-2 The issue body, where the mention would be, and the job's log say "no maintainer identified".
+  - added: RQRUN-2 A run started by hand is a release like a scheduled one.
+  - added: RQDRY-2 A dry run is not: it publishes nothing, so it gets no issue and no failure report.
+  - added: RQSELF-1 A release's own issues are never listed in a release's notes and never counted toward its version.
+  - added: RQSELF-2 Issues people opened are listed and counted as today, whatever their title.
+  - added: RQADR-2 Amend ADR-048 (releases): each release's own issue (its title, what it lists, that every run of the release uses it, when it is closed), failures reported on it, and who is notified.
+  - added: RQADR-3 The amendment names its tests in ADR-048's Enforced by section.
+  - added: RQDWN-1 Each requirement above has a test that fails on today's code and passes with the change.
+  - added: RQFAK-2 The tests replace GitHub with a fake `gh` that keeps the issues, comments and pull requests written to it, since the release reads back what it wrote there; never a mock that answers with what the test's author assumed.
+- note: the repository check left out: line 1: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a "| " line carries on the one above; leave out any sentence of your own
+- note: the repository check left out: line 3: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a "| " line carries on the one above; leave out any sentence of your own

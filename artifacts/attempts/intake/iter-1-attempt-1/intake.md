@@ -16,33 +16,63 @@ These are facts of `.github/workflows/release.yml`; the change builds on them.
 
 - A release is two workflow runs. The first, scheduled or started by hand, prepares the release and opens a Release PR. The second starts when that Release PR is merged, and publishes the release.
 
+- The release's version counts the issues closed since the last release, so it cannot be worked out until they are listed.
+
 - Releases run one at a time. Both jobs share one concurrency group that never cancels a waiting job, and a release lock refuses a new release while an earlier one is unfinished.
 
-## Outcomes
+## What a release must do
 
-- **O1. One issue per release.** When a release is prepared, it opens its own issue, titled with the name the release already gives itself (its GitHub Release title, today `zbuild v<version>`). The issue lists the issues closed since the last release and mentions the maintainer. The issue's number is written in the Release PR's description; publishing and any rerun read it from there, so a release never opens a second issue. A release looks for its issue by title in one case only: a run that opened its issue and failed before its Release PR existed leaves the number in no description, so the next run of that release reuses the open issue titled with the same release name instead of opening another. Once a Release PR exists, the number in its description is the one used.
+**Its own issue**
 
-- **O2. A failure is reported on it.** When a job of the release fails at or after its first step, the release's issue gets a comment naming the failed job and linking to its run. A failure that comes before the issue exists opens it first. A run that loses its runner before any step runs is not reported: its failed Actions run is its trace.
+- When a release is prepared, it opens its own issue, titled with the name the release gives itself (its GitHub Release title, today `zbuild v<version>`).
 
-- **O3. A published release closes it.** Once the release is published, its issue is closed with a link to the release.
+- The issue lists the issues closed since the last release, the same list the release's notes are made from, and mentions the maintainer.
 
-- **O4. Reporting never makes things worse.** A report that cannot be made never changes the job's own result: the job still passes or fails for its real reason, and its log says why the report was not made.
+- Every run of the release uses this one issue: publishing, and any rerun of one of its jobs, even after more issues have closed. A release never opens a second issue, and never takes as its own an issue it did not open, even one with the same title.
 
-## Decisions
+- A Release PR closed without being merged leaves its issue open, and a later release with the same name uses it.
 
-- **D1. What a release is.** Every run of the release workflow, scheduled or started by hand, belongs to the release it names, and all the runs of one release share that release's one issue. A dry run is not a release: it publishes nothing, so it gets no issue and no failure report.
+**A failure is reported on it**
 
-- **D2. Who is notified, and how.** The maintainer is the GitHub user named in the repository's `.zbuild/config.yaml` (default: the repository's owner). They are notified by an @mention in the issue body, never by assigning the issue. When no maintainer is identified, the release still opens its issue and reports on it; the issue body, where the mention would be, and the job's log say "no maintainer identified".
+- When a job of the release fails, the release's issue gets a comment naming the failed job and linking to its run. A failure that comes before the issue exists opens it first.
 
-- **D3. Release issues are not work.** An issue titled like a release is never listed in a release's notes and never counted in the number of issues that sets the release's version.
+- These are not reported; the Actions run is their only trace:
+
+  - a job that is cancelled, by hand or at its time limit, or that never starts;
+
+  - a failure before the release has worked out its version, since its issue would have no name;
+
+  - a run refused because an earlier release is unfinished.
+
+**A published release closes it**
+
+- Once the release is published, its issue is closed with a link to the release.
+
+**Reporting never makes things worse**
+
+- A report that cannot be made never changes the job's own result: the job still passes or fails for its real reason, and its log says why the report was not made.
+
+- A report waits on GitHub no longer than a set time. When GitHub does not answer in time, the log says so. The release's other GitHub calls are unchanged.
+
+**Who is notified**
+
+- The maintainer is the GitHub user named in the repository's `.zbuild/config.yaml`; when none is named, the repository's owner, if the owner is a user. They are notified by an @mention in the issue body, never by assigning the issue.
+
+- When no maintainer is identified (none is named and the owner is an organization, or the named value is not a valid GitHub login), the release still opens its issue and reports on it. The issue body, where the mention would be, and the job's log say "no maintainer identified".
+
+**What counts as a release**
+
+- A run started by hand is a release like a scheduled one. A dry run is not: it publishes nothing, so it gets no issue and no failure report.
+
+- A release's own issues are never listed in a release's notes and never counted toward its version. Issues people opened are listed and counted as today, whatever their title.
 
 ## ADR
 
-**Amend ADR-048** (releases): each release's own issue, its title, what it lists, where its number is kept, when it is closed, and failures reported on it. The amendment names its tests in ADR-048's Enforced by section.
+**Amend ADR-048** (releases): each release's own issue (its title, what it lists, that every run of the release uses it, when it is closed), failures reported on it, and who is notified. The amendment names its tests in ADR-048's Enforced by section.
 
 ## Done when
 
-- Each outcome has a test that fails on today's code and passes with the change.
+- Each requirement above has a test that fails on today's code and passes with the change.
 
 - The tests replace GitHub with a fake `gh` that keeps the issues, comments and pull requests written to it, since the release reads back what it wrote there; never a mock that answers with what the test's author assumed.
 

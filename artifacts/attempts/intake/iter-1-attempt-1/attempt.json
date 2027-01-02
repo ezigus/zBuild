@@ -2,8 +2,8 @@
   "stage": "intake",
   "cycle_iter": 1,
   "attempt": 1,
-  "rc": "0",
-  "generated_at": "2027-01-01T06:20:16Z",
+  "rc": "1",
+  "generated_at": "2027-01-02T07:40:56Z",
   "files": 4,
   "outputs": {
     "intake-output.json": "changed",
