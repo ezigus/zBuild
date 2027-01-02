@@ -212,7 +212,8 @@ _sp_cut_between_v() {
     _scb="$2"; [[ "$2" == *"$3"* ]] || return 0
     # <begin> and <end> each made a byte the text does not hold, then split on
     # those: no pattern is matched along the text, a cost that grows with it.
-    for _scb_s in $'\x01' $'\x06' $'\x07' $'\x0e' $'\x0f' $'\x10' $'\x11'; do
+    for _scb_s in $'\x01' $'\x06' $'\x07' $'\x08' $'\x0b' $'\x0c' $'\x0e' $'\x0f' $'\x10' $'\x11' $'\x12' \
+                  $'\x13' $'\x14' $'\x15' $'\x16' $'\x17' $'\x18' $'\x19' $'\x1a' $'\x1b' $'\x1c' $'\x1d' $'\x1f'; do
         [[ "$2" == *"$_scb_s"* ]] && continue
         [[ -z "$_scb_x" ]] && _scb_x="$_scb_s" || { _scb_y="$_scb_s"; break; }
     done
