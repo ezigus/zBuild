@@ -12,6 +12,8 @@
 
 [[ -n "${_ZBUILD_REGISTRY_DISCOVERY_LOADED:-}" ]] && return 0
 _ZBUILD_REGISTRY_DISCOVERY_LOADED=1
+# shellcheck source=../../scripts/lib/digest.sh
+declare -F zb_digest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/digest.sh"
 
 # Lockfile location
 ZBUILD_LOCKFILE="${ZBUILD_LOCKFILE:-${ZBUILD_STATE_ROOT:-${HOME}/.zbuild/state}/plugins.lock}"
@@ -76,12 +78,12 @@ _discovery_memo_dir() {
         printf '%s/cache/discovery-memo' "${ZBUILD_DATA_ROOT:-${ZBUILD_STATE_ROOT:-$HOME/.zbuild}}"
     fi
 }
+# A memo's file is named by a checksum of its whole key, the engine root in it:
+# two engines never share a memo, and no length of path makes two keys share a
+# name (ADR-065 §5). The shell takes the checksum: no program runs.
 _discovery_memo_file() {   # <key>
-    local n="${1//[^A-Za-z0-9._-]/_}"
-    # The validator code is part of the answer: two engines never share a memo.
-    n+="__${_ZBUILD_ROOT//[^A-Za-z0-9._-]/_}"
-    (( ${#n} > 200 )) && n="${n: -200}"
-    printf '%s/%s' "$(_discovery_memo_dir)" "$n"
+    local n; zb_digest_v n "$1"$'\034'"${_ZBUILD_ROOT:-}"
+    printf '%s/memo-%s' "$(_discovery_memo_dir)" "$n"
 }
 _ZBUILD_DISCOVERY_MEMO_OUT=""
 _discovery_memo_read() {   # <root> <key> <shape> → _ZBUILD_DISCOVERY_MEMO_OUT
@@ -114,7 +116,7 @@ _discovery_memo_drop() {   # [root] — drop root's memos, or all of them
     # The directory can be shared by a whole test run, so a flush for one root
     # must leave the others (review on #2403). A memo's first line is its key,
     # `<root>\034<disabled list>\034<engine root>`, read by the shell; a file
-    # name may be cut to fit, so it is not what decides.
+    # name is only a checksum of it, so it is not what decides.
     local dir f k; dir="$(_discovery_memo_dir)"
     [[ -d "$dir" ]] || return 0
     for f in "$dir"/*; do

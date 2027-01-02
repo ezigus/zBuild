@@ -25,6 +25,7 @@ A change to work zBuild already does never raises what it costs, and a change th
 
 - One write per step: one jq and one move; no process per record.
 - A memo is filled once, in the parent shell, before anything reads it from a subshell.
+- Plugin discovery's memo file is named by a checksum of its whole key, taken by the shell: no length of path makes two keys share a file.
 - A reader over many files forks once, never once per file or key.
 - Path and file idioms use the shell's own forms (`${p%/*}`, `${p##*/}`, `$(<f)`), never a process.
 - A record is read NUL-separated, never tab-separated. One writer puts text into markdown, escaped where it enters it; one writer and reader handle JSON strings in the shell.
@@ -45,5 +46,5 @@ What is held by a test stays small; what is only intended grows.
 - §2 → `tests/unit/lint-record-readers-test.sh`; `tests/unit/plugin-route-source-guard-test.sh`
 - §3 → `tests/e2e/fork-budget-test.sh`; `tests/unit/fork-census-test.sh`
 - §4 → `tests/e2e/fork-budget-test.sh`
-- §5 → `tests/unit/event-bus-emit-cost-test.sh`; `tests/unit/manifest-index-test.sh`; `tests/unit/yaml-get-cache-test.sh`; `tests/unit/md-text-test.sh`; `tests/unit/lint-json-text-test.sh`; `tests/unit/return-trap-test.sh`; `tests/unit/lint-test-durations-test.sh` D2, D6; `tests/unit/test-order-cache-test.sh`
+- §5 → `tests/unit/event-bus-emit-cost-test.sh`; `tests/unit/manifest-index-test.sh`; `tests/unit/yaml-get-cache-test.sh`; `tests/unit/md-text-test.sh`; `tests/unit/lint-json-text-test.sh`; `tests/unit/return-trap-test.sh`; `tests/unit/lint-test-durations-test.sh` D2, D6; `tests/unit/test-order-cache-test.sh`; `tests/unit/discover-plugins-memo-test.sh` SPEC-12
 - §6 → `tests/unit/lint-file-size-test.sh` F10, F11, F15, F28; `tests/unit/lint-function-size-test.sh` FS1, FS3, FS5, FS13

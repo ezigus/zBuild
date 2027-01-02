@@ -169,6 +169,34 @@ _ftb="$TEST_TEMP_DIR/ftree11b"; mkdir -p "$_ftb/tool"; cp -R "$REPO_ROOT/plugins
 ) > "$TEST_TEMP_DIR/s11.out" || true
 assert_eq "[SPEC-11] flushing one root keeps the other root's memo (1 file left, and it is the other root's)" "1|1" "$(cat "$TEST_TEMP_DIR/s11.out")"
 
+# ─── SPEC-12: under a long engine path each tree keeps its own memo ──────────
+# A run's test stage runs the engine from a deep path: a memo file named by a
+# cut of its key kept only the engine path, so every tree shared one file and
+# each lookup overwrote the last (ADR-065 §5).
+_sh12="$TEST_TEMP_DIR/memo12"
+_long12="$TEST_TEMP_DIR/$(printf 'a%.0s' {1..80})/$(printf 'b%.0s' {1..80})/$(printf 'c%.0s' {1..80})"
+mkdir -p "$_long12"; ln -s "$REPO_ROOT" "$_long12/engine"
+(
+    export ZBUILD_DISCOVERY_MEMO_DIR="$_sh12"; unset ZBUILD_STATE_DIR
+    _ZBUILD_ROOT="$_long12/engine"
+    discover_plugins "$_ft10" >/dev/null 2>&1; discover_plugins "$_ftb" >/dev/null 2>&1
+    _n=0 _keys=""
+    for _f in "$_sh12"/*; do
+        [[ -f "$_f" ]] || continue
+        _n=$((_n + 1)); IFS= read -r _k < "$_f" || true; _keys+="${_k%%$'\034'*};"
+    done
+    printf '%s|%s' "$_n" "$_keys"
+) > "$TEST_TEMP_DIR/s12.out" || true
+_s12="$(cat "$TEST_TEMP_DIR/s12.out")"
+assert_eq "[SPEC-12] two plugin trees under a long engine path leave two memo files" "2" "${_s12%%|*}"
+assert_contains "[SPEC-12] ...one of them the first tree's, not overwritten by the second's" "${_s12#*|}" "$_ft10;"
+# The checksum is the shell's own: with no program to be found, each long key
+# still gets its own name.
+_s12n="$( PATH="$TEST_TEMP_DIR/no-programs"; _ZBUILD_ROOT="$_long12/engine"
+    _a="$(_discovery_memo_file "$_ft10"$'\034')"; _b="$(_discovery_memo_file "$_ftb"$'\034')"
+    [[ "${_a##*/}" =~ ^memo-[0-9a-f]{8}-[0-9]+$ && "$_a" != "$_b" ]] && printf named; true )"
+assert_eq "[SPEC-12] ...each named by the shell, with no program run" "named" "$_s12n"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
