@@ -247,20 +247,38 @@ assert_eq "[SPEC-10] the same command for every shape of line" "" "$_vcg_diff"
 # defines prints "command not found" and the test goes on: its check never runs
 # and never counts. Each test file's own definitions, plus tests/lib's.
 print_test_section "SPEC-11: no test calls an undefined assert_* function"
-_vcg_lib="$(cat "$REPO_ROOT"/tests/lib/*.sh 2>/dev/null)"
 # _vcg_undef_asserts <dir>... — "<file>: <assert_x>" for each assert_* a test
-# file under <dir> calls that neither it nor tests/lib defines.
+# file under <dir> calls that neither it nor tests/lib defines. One awk over
+# tests/lib and every test file (ADR-065 §5): a call is an assert_* name at a
+# line's start or after a space or one of ;&|(! on a line that is not a comment;
+# a definition is `name()` or `function name()` at a line's start.
 _vcg_undef_asserts() {
-    local f calls here a
-    while IFS= read -r f; do
-        calls="$(grep -v '^[[:space:]]*#' "$f" | grep -oE '(^|[[:space:];&|(!])assert_[a-z_]+' | grep -oE 'assert_[a-z_]+' | sort -u || true)"
-        [[ -n "$calls" ]] || continue
-        here="$(<"$f")"$'\n'"$_vcg_lib"
-        while IFS= read -r a; do
-            [[ -n "$a" ]] || continue
-            grep -qE "^[[:space:]]*(function[[:space:]]+)?${a}[[:space:]]*\\(\\)" <<< "$here" || printf '%s: %s\n' "${f#"$REPO_ROOT"/}" "$a"
-        done <<< "$calls"
-    done < <(find "$@" -name '*-test.sh' -type f 2>/dev/null | sort)
+    local -a files=()
+    mapfile -t files < <(find "$@" -name '*-test.sh' -type f 2>/dev/null | sort)
+    (( ${#files[@]} )) || return 0
+    awk -v root="$REPO_ROOT/" '
+        function flush(   n, k, i, j, t, out) {
+            if (cur == "") return
+            n = 0
+            for (k in calls) if (!(k in defs) && !(k in lib)) out[++n] = k
+            for (i = 2; i <= n; i++) { t = out[i]; for (j = i - 1; j > 0 && out[j] > t; j--) out[j + 1] = out[j]; out[j + 1] = t }
+            for (i = 1; i <= n; i++) { f = cur; if (index(f, root) == 1) f = substr(f, length(root) + 1); print f ": " out[i] }
+            split("", calls); split("", defs)
+        }
+        FNR == 1 && !inlib { flush(); cur = FILENAME }
+        {
+            if (match($0, /^[[:space:]]*(function[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\(\)/)) {
+                d = substr($0, RSTART, RLENGTH); sub(/^[[:space:]]*(function[[:space:]]+)?/, "", d); sub(/[[:space:]]*\(\)$/, "", d)
+                if (inlib) lib[d] = 1; else defs[d] = 1
+            }
+            if (inlib || $0 ~ /^[[:space:]]*#/) next
+            s = $0
+            while (match(s, /(^|[[:space:];&|(!])assert_[a-z_]+/)) {
+                t = substr(s, RSTART, RLENGTH); sub(/^[^a]*/, "", t); calls[t] = 1
+                s = substr(s, RSTART + RLENGTH)
+            }
+        }
+        END { flush() }' inlib=1 "$REPO_ROOT"/tests/lib/*.sh inlib=0 "${files[@]}" 2>/dev/null
 }
 _vcg_fx="$TEST_TEMP_DIR/asserts"; mkdir -p "$_vcg_fx"
 printf 'assert_eq "a" "" ""\nassert_gone_x "b" "x" "y"\nassert_own_y() { :; }\nassert_own_y "c"\n' > "$_vcg_fx/fx-test.sh"

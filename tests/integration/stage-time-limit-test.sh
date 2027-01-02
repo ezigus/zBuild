@@ -168,11 +168,15 @@ assert_eq "[S6] ...one with model calls gains the call grace" "900 " "$(_s6 with
 
 # ── S7 ───────────────────────────────────────────────────────────────────────
 : > "$ZBUILD_EVENTS_JSONL"
-_s7_log="$( BLOCK=1 ZBUILD_STAGES_ROOT="$_SR" ZBUILD_CYCLE_ID=build_test_cycle ZBUILD_CYCLE_ITER=2 ZBUILD_STAGE_TRY=1 \
-    zb_test_run_firing "$S/artifacts/child.pid" time-limit \
-    plugin_hook_call "$P" run nocalls "$S/pipeline-state.json" 2>&1 >/dev/null || true )"
+_s7_rc="$TEST_TEMP_DIR/s7.rc"
+_s7_log="$( _rc=0; BLOCK=1 ZBUILD_STAGES_ROOT="$_SR" ZBUILD_CYCLE_ID=build_test_cycle ZBUILD_CYCLE_ITER=2 ZBUILD_STAGE_TRY=1 \
+    zb_test_run_firing "$S/artifacts/child.pid" time-limit,time-limit \
+    plugin_hook_call "$P" run nocalls "$S/pipeline-state.json" 2>&1 >/dev/null || _rc=$?; printf '%s' "$_rc" > "$_s7_rc" )"
+assert_eq "[S7] the run ends by the limits the test fires (not the test's bound, 124, nor a missed fire, 125)" "yes" \
+    "$(_r="$(<"$_s7_rc")"; [[ $_r -ne 124 && $_r -ne 125 ]] && echo yes || echo "no: $_r")"
+# The stage has one retry: each try is stopped at its limit, the first named here.
 assert_eq "[S7] the event names the loop, its round and the try" "build_test_cycle 2 1" \
-    "$(jq -r 'select(.type == "stage.time_limit.reached") | "\(.data.loop) \(.data.round) \(.data.try)"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null)"
+    "$(jq -rn '[inputs | select(.type == "stage.time_limit.reached")][0] | "\(.data.loop) \(.data.round) \(.data.try)"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null)"
 assert_contains "[S7] the log says it ran out of time" "$_s7_log" "nocalls ran out of time"
 assert_contains "[S7] ...in its loop, round and try" "$_s7_log" "loop build_test_cycle, round 2, try 1"
 
