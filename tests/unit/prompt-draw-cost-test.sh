@@ -2,8 +2,8 @@
 # tests/unit/prompt-draw-cost-test.sh — drawing what a model call is shown costs
 # what the work needs (ADR-065 §5). The index of what each stage makes is built
 # once for what it is built from, and kept for every shell after it: each model
-# call runs in a fresh shell, and each built it again. A text's marked parts are
-# cut out at a cost in line with its length.
+# call runs in a fresh shell, and each built it again. (The cost of cutting a
+# text's marked parts is measured, not tested here: a test reads no clock.)
 #
 #   M1 [change] a fresh shell takes the index another shell built, reading no
 #               stage file and running no program; a shell keeps it running none
