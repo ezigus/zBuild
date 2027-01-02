@@ -1,7 +1,7 @@
-## build_test_cycle — round 2
+## build_test_cycle — round 3
 
 - design: skipped — nothing waits on it
-- test-author: pass — 3 test file(s) hold its assertions (tests/unit/read-fence-test.sh, tests/unit/read-redact-test.sh, tests/unit/read-stopped-test.sh), 1 changed this try; acceptance assertions for 47 SPEC(s) from the plan's SPECs
+- test-author: skipped — nothing waits on it
 - build: pass — build_complete
-- test: fail — 1 of 22110 tests failed
-- issue-acceptance: fail — judged the change against the issue: 1 finding(s) — RQRSLT-1 unmet
+- test: fail — 22110 of 22110 tests passed; the acceptance check failed: the acceptance check failed — config/event-schema.json (step DSSTEP-25) was put back to its old version on its own and every test still passed, so no test checks what this change does to it — add a test that fails without the change to it
+- issue-acceptance: pass — judged the change against the issue: every requirement is met
