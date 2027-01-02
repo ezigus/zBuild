@@ -5,5 +5,12 @@
     "core/router/call-tools.sh",
     "core/router/permissions.sh",
     "core/router/route.sh"
-  ]
+  ],
+  "owned_files": {
+    "test-author": [
+      "tests/unit/read-fence-test.sh",
+      "tests/unit/read-redact-test.sh",
+      "tests/unit/read-stopped-test.sh"
+    ]
+  }
 }
