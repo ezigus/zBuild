@@ -327,16 +327,18 @@ _artifact_persist_drop_run_only() {
 # the run's flow: each top-level file the records library reads as one keeps its
 # numbering. The rest goes with the tree, in one delete whatever its size.
 _artifact_persist_keep_numbering() {
-    local d="${1:?}" f c _r="${BASH_SOURCE[0]%/*}/../.."
+    local d="${1:?}" f c _w="" _r="${BASH_SOURCE[0]%/*}/../.."
     [[ -d "$d" ]] || return 0
     declare -F zb_rec_keep_numbering >/dev/null 2>&1 || source "$_r/scripts/lib/record-file.sh"
     if mkdir -p "$d.keep"; then
         for f in "$d"/*; do
             [[ -f "$f" && ! -L "$f" ]] || continue
             c=""; IFS= read -r -n1 c 2>/dev/null < "$f"
-            [[ "$c" == "{" ]] && zb_rec_keep_numbering "$f" "$d.keep/${f##*/}"
+            [[ "$c" == "{" ]] || continue
+            # Not a records file (1) goes; numbering read but not written (2) fails it.
+            zb_rec_keep_numbering "$f" "$d.keep/${f##*/}" || (( $? == 1 )) || { _w=1; break; }
         done
-        rm -rf "$d" && mv "$d.keep" "$d" && return 0
+        [[ -z "$_w" ]] && rm -rf "$d" && mv "$d.keep" "$d" && return 0
     fi
     # A trim that cannot finish leaves nothing to put back.
     rm -rf "$d" "$d.keep" 2>/dev/null

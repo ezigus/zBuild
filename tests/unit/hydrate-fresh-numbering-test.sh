@@ -23,6 +23,7 @@
 #     the saved work holds
 # FN8 [fails closed] a trim that cannot finish leaves nothing to put back
 # FN9 [says so] ...and hydrate's result says the numbering could not be kept
+# FN10 [says so] ...as when a records file's numbering cannot be written
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -209,6 +210,24 @@ _clone "$TEST_TEMP_DIR/nokeep"
 PATH="$TEST_TEMP_DIR/nokeep-bin:$PATH" _hydrate "$TEST_TEMP_DIR/nokeep" "$TEST_TEMP_DIR/nokeep-state" 0
 assert_eq "[FN9] nothing is put back, and the result says the numbering could not be kept" "no|yes" \
     "$([[ -e "$TEST_TEMP_DIR/nokeep-state/artifacts/mk-output.json" ]] && echo yes || echo no)|$(jq -r 'if (.reason | test("numbering could not be kept")) then "yes" else "no" end' "$TEST_TEMP_DIR/nokeep-state/artifacts/hydrate-output.json" 2>/dev/null)"
+
+# ─── FN10 ────────────────────────────────────────────────────────────────────
+print_test_section "FN10: hydrate when a kept file cannot be written"
+# The folder the kept files go to is made, but nothing can be written in it
+# (a full disk); every other call runs for real.
+mkdir -p "$TEST_TEMP_DIR/rokeep-bin"
+cat > "$TEST_TEMP_DIR/rokeep-bin/mkdir" <<'MK'
+#!/usr/bin/env bash
+/bin/mkdir "$@" || exit
+for a in "$@"; do [[ "$a" == *.keep ]] && chmod 555 "$a"; done
+exit 0
+MK
+chmod +x "$TEST_TEMP_DIR/rokeep-bin/mkdir"
+_clone "$TEST_TEMP_DIR/rokeep"
+PATH="$TEST_TEMP_DIR/rokeep-bin:$PATH" _hydrate "$TEST_TEMP_DIR/rokeep" "$TEST_TEMP_DIR/rokeep-state" 0
+assert_eq "[FN10] nothing is put back, and the result says the numbering could not be kept" "no|yes" \
+    "$([[ -e "$TEST_TEMP_DIR/rokeep-state/artifacts/mk-output.json" ]] && echo yes || echo no)|$(jq -r 'if (.reason | test("numbering could not be kept")) then "yes" else "no" end' "$TEST_TEMP_DIR/rokeep-state/artifacts/hydrate-output.json" 2>/dev/null)"
+chmod -R u+w "$TEST_TEMP_DIR/rokeep-state" 2>/dev/null
 
 cleanup_test_env
 print_test_results

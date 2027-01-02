@@ -484,8 +484,8 @@ zb_rec_keep_kinds() {
 # given twice (ADR-077 §4). Rc 1 when the file cannot be read or written.
 zb_rec_keep_numbering() {
     local _f="$1" _to="${2:-$1.keep.$$}" _o
-    _o="$(jq -c "$_ZB_REC_JQ_DEFS"'if (.by | type) == "string" and (.records | type) == "array" then fixnext | {output: 1, by, next, records: [], answers: []} else error("not a records file") end' "$_f" 2>/dev/null)" \
-        && [[ -n "$_o" ]] && printf '%s\n' "$_o" > "$_to" || return 1
+    _o="$(jq -c "$_ZB_REC_JQ_DEFS"'if (.by | type) == "string" and (.records | type) == "array" then fixnext | {output: 1, by, next, records: [], answers: []} else error("not a records file") end' "$_f" 2>/dev/null)" && [[ -n "$_o" ]] || return 1
+    { printf '%s\n' "$_o" > "$_to"; } 2>/dev/null || return 2   # 2: read, but not written
     [[ -n "${2:-}" ]] || mv -f "$_to" "$_f"
 }
 
