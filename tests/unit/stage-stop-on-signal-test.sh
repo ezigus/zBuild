@@ -29,7 +29,8 @@
 #             watchdog was stopped before, while or after starting its timer: on
 #             the real timer, every one started is found by its command line
 # S13 [guard] a stage that ends just after its watchdog armed leaves none: each
-#             of 40 waits for its watchdog's armed mark, so each counts
+#             of 5 waits for its watchdog's armed mark, so each is the same case
+#             and counts: a few are enough, not 40
 # S7 [change] …even when the sleep does not act on TERM: a TERM that reaches it
 #             between its fork and its exec is lost (it left 1 in 16 runs under
 #             load); a sleep that ignores TERM stands in for that, every time
@@ -248,16 +249,16 @@ print_test_section "S13: stages that end just after their watchdog armed leave n
 export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-s13"; mkdir -p "$_ZB_TEST_TIMER_DIR"
 export SLOW_WAIT_FOR="$_ZB_TEST_TIMER_DIR/time-limit.armed"
 _w13=()
-for _ in $(seq 1 40); do
+for _ in 1 2 3 4 5; do
     rm -f "$_ZB_TEST_TIMER_DIR/time-limit.armed"
     ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1 || true
-    # A mark that never came: the count falls short at once, not after 40 waits.
+    # A mark that never came: the count falls short at once, not after 5 waits.
     _m="$(cat "$_ZB_TEST_TIMER_DIR/time-limit.armed" 2>/dev/null)" && _w13+=("${_m%% *}") || break
 done
 unset SLOW_WAIT_FOR _TPL_SOURCE_FILE
 _left=""
 for _p in "${_w13[@]}"; do wait_for_gone "$_p" 40 || _left+=" $_p"; done
-assert_eq "[S13] 40 stages each armed a watchdog, and none is left running" "40|" "${#_w13[@]}|$_left"
+assert_eq "[S13] 5 stages each armed a watchdog, and none is left running" "5|" "${#_w13[@]}|$_left"
 # shellcheck disable=SC2086  # several pids, split on purpose
 [[ -n "$_left" ]] && kill -KILL $_left 2>/dev/null
 

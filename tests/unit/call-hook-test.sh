@@ -243,17 +243,11 @@ assert_eq "[G8] a hook that cannot load its library refuses even a read" "deny" 
 assert_contains "[G8] ...saying so" "$(jq -r '.hookSpecificOutput.permissionDecisionReason' <<< "$_g8n" 2>/dev/null)" "could not load"
 
 print_test_section "G9: the kill comes a grace after the limit"
-# The call's limit is armed on the engine's timer, named `call`; the stand-in
-# claude answers once the limit is armed, so the armed seconds can be read.
-mkdir -p "$TEST_TEMP_DIR/tbin"
-_g9_claude="$(command -v claude)"
-printf '#!/usr/bin/env bash
-for _i in {1..400}; do [[ -e "$_ZB_TEST_TIMER_DIR/call.armed" ]] && break; sleep 0.05; done
-exec "%s" "$@"
-' "$_g9_claude" > "$TEST_TEMP_DIR/tbin/claude"
-chmod +x "$TEST_TEMP_DIR/tbin/claude"
+# The call's limit is armed on the engine's timer, named `call`; its mark, read
+# once the call has ended, holds the seconds it was armed for (ADR-012 §3). No
+# stand-in waits for the mark: the call ends at once, and the mark stays.
 _g9() { ( _ZB_TEST_TIMER_DIR="$(mktemp -d "$TEST_TEMP_DIR/g9.XXXXXX")"; export _ZB_TEST_TIMER_DIR
-    export PATH="$TEST_TEMP_DIR/tbin:$PATH" ZBUILD_ROUTER_TIMEOUT=600 ZBUILD_PLUGIN_DIR="$_quiet" ZBUILD_CURRENT_STAGE="${_quiet##*/}"
+    export ZBUILD_ROUTER_TIMEOUT=600 ZBUILD_PLUGIN_DIR="$_quiet" ZBUILD_CURRENT_STAGE="${_quiet##*/}"
     if [[ -n "${1:-}" ]]; then export ZBUILD_CALL_GRACE_S="$1"; else unset ZBUILD_CALL_GRACE_S; fi
     route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || true
     local a; a="$(cat "$_ZB_TEST_TIMER_DIR/call.armed" 2>/dev/null)"; printf '%s\n' "${a#* }"
