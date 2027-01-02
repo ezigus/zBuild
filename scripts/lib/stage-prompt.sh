@@ -363,8 +363,7 @@ _sp_own_notes_split_v() {
 # Split once on <begin>'s last byte: a cost in line with the text (ADR-065 §5).
 _sp_cut_between_v() {
     local -n _scb="$1"; local LC_ALL=C _scb_b="$3" _scb_e="$4" _scb_p _scb_q="" _scb_i _scb_n
-    _scb="$2"
-    [[ "$2" == *"$_scb_b"* ]] || return 0
+    _scb="$2"; [[ "$2" == *"$_scb_b"* ]] || return 0
     local -a _scb_a=() _scb_w=()
     mapfile -t -d "${_scb_b: -1}" _scb_a <<< "$2"
     _scb_n=${#_scb_a[@]}; _scb_a[_scb_n-1]="${_scb_a[_scb_n-1]%$'\n'}"

@@ -407,8 +407,9 @@ zb_manifest_records_decl_v() {
 # The declarations as read, kept in a file for the shells after this one (each
 # model call runs in a fresh one; ADR-065 §5): named by a checksum of the stage
 # file's path and the engine root, its first line that key and the length of the
-# rest (a memo cut short is never taken), taken while the stage file is not
-# newer than it. Read and written by the shell, with no process. Data only.
+# rest (a memo cut short is never taken), taken while it is newer than the stage
+# file and this file's code. Read and written by the shell, with no process.
+# Data only.
 _zb_decl_memo_v() {   # <var> <stage file> — the memo's file; rc 1 when there is no memo folder
     local -n _zdm="$1"; local _zdm_d="${ZBUILD_DISCOVERY_MEMO_DIR:-${ZBUILD_STATE_DIR:+$ZBUILD_STATE_DIR/runtime/discovery-memo}}" _zdm_n
     [[ -n "$_zdm_d" ]] || return 1
@@ -418,7 +419,7 @@ _zb_decl_memo_v() {   # <var> <stage file> — the memo's file; rc 1 when there 
 }
 _zb_decl_memo_take() {   # <array> <stage file>
     local -n _zdt="$1"; local LC_ALL=C _zdt_f _zdt_b _zdt_r _zdt_k _zdt_v
-    _zb_decl_memo_v _zdt_f "$2" && [[ -s "$_zdt_f" && -f "$2" && ! "$2" -nt "$_zdt_f" ]] || return 1
+    _zb_decl_memo_v _zdt_f "$2" && [[ -s "$_zdt_f" && -f "$2" && "$_zdt_f" -nt "$2" && "$_zdt_f" -nt "${BASH_SOURCE[0]}" ]] || return 1
     IFS= read -r -d '' _zdt_b < "$_zdt_f" || true
     _zdt_r="${_zdt_b#*$'\n'}"
     [[ "${_zdt_b%%$'\n'*}" == "decl"$'\034'"$2"$'\034'"${BASH_SOURCE[0]%/*}"$'\034'"${#_zdt_r}" && "$_zdt_b" == *$'\n'* ]] || return 1

@@ -28,17 +28,17 @@ _inputs_index_memo_v() {
     _iim="${ZBUILD_DISCOVERY_MEMO_DIR:-$3/runtime/discovery-memo}/index-$_iim_n"
 }
 
-# _inputs_index_memo_fresh <file> <plugins_root> — rc 0 when nothing the index
-# is built from is newer than <file>: the stage files and their folder, each
-# plugin's folder and manifest, and the code that builds it. Tested in the
-# shell, found by the shell's own globbing: no process.
+# _inputs_index_memo_fresh <file> <plugins_root> — rc 0 when <file> is newer than
+# all the index is built from: the stage files and their folder, each plugin's
+# folder and manifest, and the code that builds it. Strictly newer: a file
+# changed in the memo's own clock tick is read again. Tested in the shell,
+# found by the shell's own globbing: no process.
 _inputs_index_memo_fresh() {
     local _sr _c _e="$_ZBUILD_IR_ROOT"
     zb_stages_root_v _sr
     for _c in "$2" "$2"/*/ "$2"/*/*/ "$2"/*/*/manifest.yaml "$_sr" "$_sr"/*.yaml \
-              "$_e/core/pipeline/input-resolve.sh" "$_e/core/pipeline/index-memo.sh" "$_e/core/pipeline/verdict.sh" \
-              "$_e/core/plugin-registry/output-paths.sh" "$_e/scripts/lib/manifest-records.sh" "$_e/scripts/lib/stages-root.sh"; do
-        [[ "$_c" -nt "$1" ]] && return 1
+              "$_e"/core/pipeline/*.sh "$_e"/core/plugin-registry/*.sh "$_e"/scripts/lib/*.sh; do
+        [[ "$1" -nt "$_c" ]] || return 1
     done
     return 0
 }

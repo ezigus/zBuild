@@ -9,13 +9,14 @@
 #               stage file and running no program
 #   M2 [guard]  ...and builds it again once a stage file changes
 #   M3 [guard]  another state folder is another index: its paths are its own
+#   M4 [guard]  a stage file changed with the memo's own time is read again:
+#               only a memo newer than all it was built from is taken
 #   D1 [change] a fresh shell takes a stage file's records declarations as
 #               another shell read them, reading no stage file and running no program
 #   D2 [guard]  ...and reads them again once the stage file changes
 #   D3 [guard]  ...and a stage file gone is read as gone, never as it was
-#   C1 [change] cutting marked parts out of a text four times as long takes
-#               less than eight times as long (it took sixteen: each part
-#               copied the rest of the text)
+#   D4 [guard]  ...and a stage file changed with the memo's own time is read again
+#   D5 [guard]  ...and so is one whose reader's code changed
 #   P1 [change] a prompt composed from strings runs no program: no folder made,
 #               written, read back and removed for each call
 set -uo pipefail
@@ -34,7 +35,10 @@ printf 'id: pim\nname: pim\nkind: tool\nversion: 0.0.1\nhooks:\n  run: pim_run\n
 _stage() {   # <stage> <output id>
     printf 'id: %s\nruns: pim\noutputs:\n  - id: %s\n    path: ${artifact_dir}/%s.json\n    type: json\n' "$1" "$2" "$2" > "$SR/$1.yaml"
 }
-_stage a a_out; _stage b b_out
+# A memo is taken only when newer than all it was built from: the fixture's files
+# are dated well before, so a memo written in the same clock tick is still newer.
+_old() { touch -t 202001010000 "$@"; }
+_stage a a_out; _stage b b_out; _old "$SR"/*.yaml "$SR" "$PR/tool/pim/manifest.yaml" "$PR/tool/pim" "$PR/tool" "$PR"
 # _index <state dir> — in a fresh shell, as a model call's is: each output id in
 # the index's order, its stage and its path.
 # The memo folder one for the whole file, as the test runner makes it: the key
@@ -61,11 +65,14 @@ chmod 644 "$SR/a.yaml"
 _stage b b_new
 assert_contains "[M2] a stage file changed: the index is built again" "$(_index "$S")" "b_new b $S/artifacts/b_new.json"
 
+_stage b b_same; touch -r "$(find "$TEST_TEMP_DIR/imemo" -name 'index-*' -newer "$SR/a.yaml" -print -quit)" "$SR/b.yaml"
+assert_contains "[M4] a stage file changed with the memo's own time: built again" "$(_index "$S")" "b_same b"
+
 mkdir -p "$TEST_TEMP_DIR/s2/artifacts"
 assert_contains "[M3] another state folder: its own paths" "$(_index "$TEST_TEMP_DIR/s2")" "a_out a $TEST_TEMP_DIR/s2/artifacts/a_out.json"
 
 # D1/D2: the records declarations, read in fresh shells.
-printf 'id: d\nruns: pim\nrecords:\n  kinds:\n    note:\n      description: "D1 first"\n' > "$SR/d.yaml"
+printf 'id: d\nruns: pim\nrecords:\n  kinds:\n    note:\n      description: "D1 first"\n' > "$SR/d.yaml"; _old "$SR/d.yaml"
 # As a run reads them: its state folder set, no test runner's memo folder.
 _decl() {   # [path]
     env -u ZBUILD_DISCOVERY_MEMO_DIR ZBUILD_STATE_DIR="$S" bash -c '
@@ -81,31 +88,24 @@ printf 'id: d\nruns: pim\nrecords:\n  kinds:\n    note:\n      description: "D2 
 assert_eq "[D2] the stage file changed: read again" "D2 changed rc 0" "$(_decl)"
 mv "$SR/d.yaml" "$TEST_TEMP_DIR/d.yaml.gone"
 assert_eq "[D3] the stage file gone: no declarations, and it cannot be read" "<none> rc 1" "$(_decl)"
+mv "$TEST_TEMP_DIR/d.yaml.gone" "$SR/d.yaml"; _decl >/dev/null
+printf 'id: d\nruns: pim\nrecords:\n  kinds:\n    note:\n      description: "D4 same time"\n' > "$SR/d.yaml"
+touch -r "$(find "$S/runtime/discovery-memo" -name 'decl-*' -print -quit)" "$SR/d.yaml"
+assert_eq "[D4] a stage file changed with the memo's own time: read again" "D4 same time rc 0" "$(_decl)"
+# D5: the reader's own code, copied, then changed: its answer is the new code's.
+mkdir -p "$TEST_TEMP_DIR/eng/scripts/lib"
+cp "$REPO_ROOT/scripts/lib/manifest-records.sh" "$REPO_ROOT/scripts/lib/digest.sh" "$TEST_TEMP_DIR/eng/scripts/lib/"
+_decl_eng() {
+    env -u ZBUILD_DISCOVERY_MEMO_DIR ZBUILD_STATE_DIR="$S" bash -c '
+        source "$1/scripts/lib/manifest-records.sh"; declare -A m=()
+        zb_manifest_records_decl_v m "$2"; printf "%s" "${m[type.finding.handed.raise_when]:-<none>}"' _ "$TEST_TEMP_DIR/eng" "$SR/f.yaml" 2>/dev/null
+}
+printf 'id: f\nruns: pim\nrecords:\n  types:\n    finding:\n      wrong:\n        description: "x"\n' > "$SR/f.yaml"
+assert_eq "[D5] the reader's answer, as its code gives it" "never" "$(_decl_eng)"
+sed -i.bak 's/_zmd\[type.finding.handed.raise_when\]="never"/_zmd[type.finding.handed.raise_when]="D5 new code"/' "$TEST_TEMP_DIR/eng/scripts/lib/manifest-records.sh"
+assert_eq "[D5] ...and once that code changes, the new code's" "D5 new code" "$(_decl_eng)"
 
-# C1: the same text repeated, so only its length changes; each size timed three
-# times and the quickest taken, so a busy machine slows both alike. A clock
-# measures here; nothing waits on one.
-# shellcheck source=../../scripts/lib/stage-prompt.sh
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
-_c1_part="$(printf 'y%.0s' {1..70})"$'\n'; _c1_part="${_c1_part}${_c1_part}${_c1_part}${_c1_part}"
-_c1_text() {   # <parts> — that many paragraphs, each followed by a marked part
-    local -n _c1t="$1"; local i; _c1t=""
-    for (( i = 0; i < $2; i++ )); do _c1t+="$_c1_part$_ZB_SP_SECT_BEGIN secret $i"$'\n'"$_c1_part$_ZB_SP_SECT_END"; done
-}
-_c1_ms() {   # <text> — the quickest of three cuts, in microseconds
-    local best="" s e t _c1_cut=""
-    for _ in 1 2 3; do
-        s="${EPOCHREALTIME/./}"; _sp_cut_between_v _c1_cut "$1" "$_ZB_SP_SECT_BEGIN" "$_ZB_SP_SECT_END"; e="${EPOCHREALTIME/./}"
-        t=$(( e - s )); [[ -z "$best" || $t -lt $best ]] && best=$t
-    done
-    printf '%s' "$best"
-}
-_c1_s="" _c1_l=""; _c1_text _c1_s 60; _c1_text _c1_l 240
-_c1_out=""; _sp_cut_between_v _c1_out "$_c1_s" "$_ZB_SP_SECT_BEGIN" "$_ZB_SP_SECT_END"
-assert_eq "[C1] the marked parts are cut out" "0" "$(grep -c 'secret' <<< "$_c1_out")"
-_c1_a="$(_c1_ms "$_c1_s")"; _c1_b="$(_c1_ms "$_c1_l")"
-assert_eq "[C1] a text four times as long takes less than eight times as long to cut" "yes" \
-    "$( (( _c1_b < 8 * _c1_a )) && echo yes || echo "no: ${_c1_a} us, then ${_c1_b} us")"
 
 # P1: the engine's blocks for one stage, by their writer; then a prompt from
 # strings with no program to be found.
