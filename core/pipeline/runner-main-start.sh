@@ -43,7 +43,7 @@ _runner_main_args() {
     # #2225: the run's resume intent reaches every stage as ZBUILD_RESUME —
     # 1 (reuse prior work) unless --no-resume, and ZBUILD_RESUME=0 in the
     # environment is the same as the flag. Each stage decides what reuse means
-    # for it; hydrate restores nothing under 0.
+    # for it; under 0, hydrate puts back only each stage's record numbering.
     ZBUILD_RESUME="$(_runner_resume_intent "$no_resume")"
     export ZBUILD_RESUME
     [[ "$ZBUILD_RESUME" == "0" ]] && no_resume=true
