@@ -25,7 +25,11 @@
 # S5 [change] …including a watchdog stopped before its own trap is set (the
 #             stop lands in its first lines): its sleep goes too, not only it
 # S6 [guard]  a stage that ends at once leaves no watchdog sleep behind either
-#             (plugin_hook_call's own stop had the same gap)
+#             (plugin_hook_call's own stop had the same gap), whether its
+#             watchdog was stopped before, while or after starting its timer: on
+#             the real timer, every one started is found by its command line
+# S13 [guard] a stage that ends just after its watchdog armed leaves none: each
+#             of 40 waits for its watchdog's armed mark, so each counts
 # S7 [change] …even when the sleep does not act on TERM: a TERM that reaches it
 #             between its fork and its exec is lost (it left 1 in 16 runs under
 #             load); a sleep that ignores TERM stands in for that, every time
@@ -70,6 +74,7 @@ PLUGIN_DIR="$TEST_TEMP_DIR/plugins/tool/slow"
 cat > "$PLUGIN_DIR/plugin.sh" <<'EOF'
 slow_run() {
     printf '%s\n' "$BASHPID" > "$SLOW_PID_FILE"
+    [[ -z "${SLOW_WAIT_FOR:-}" ]] || wait_for_file "$SLOW_WAIT_FOR" 400 || return 9
     sleep "$SLOW_SECS"
     : > "$SLOW_DONE_FILE"
     return "$SLOW_RC"
@@ -221,18 +226,39 @@ assert_eq "[S5] …and the watchdog pid is cleared" "" "${_ZB_LC_WATCHDOG_PID:-}
 print_test_section "S6: instant stages leave no watchdog sleep"
 printf 'stages:\n  - slow\nslow:\n  timeout_s: %s\n' "$_WD6" > "$TPL"
 export _TPL_SOURCE_FILE="$TPL" SLOW_SECS=0 SLOW_RC=0
+# A stage that ends at once may stop its watchdog before, while or after it
+# starts its timer. On the real timer every timer any watchdog started, armed
+# or not, is the system's `sleep <limit>`, found by its command line.
+for _ in $(seq 1 40); do
+    _ZB_TEST_TIMER_DIR="" _ZB_TEST_NO_CLOCK="" ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1 || true  # determinism-ok: the real sleep is what is looked for; its limit (days) is never reached
+done
+_left=""
+# A pgrep that cannot run finds nothing: that is a failure, not a pass.
+for _ in $(seq 1 20); do
+    _pg=0; _left="$(pgrep -f "^sleep $_WD6\$" 2>/dev/null)" || _pg=$?
+    (( _pg > 1 )) && _left="pgrep could not run (rc $_pg)"
+    [[ -z "$_left" ]] && break; sleep 0.1
+done
+assert_eq "[S6] 40 instant stages leave no watchdog timer running, armed or not" "" "$_left"
+# shellcheck disable=SC2086  # several pids, split on purpose
+[[ -n "$_left" ]] && kill -KILL $_left 2>/dev/null
+
+print_test_section "S13: stages that end just after their watchdog armed leave none"
 # Each watchdog's waiter, as its armed mark names it: the first field.
-export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-s6"; mkdir -p "$_ZB_TEST_TIMER_DIR"
-_w6=() _m6=""
+export _ZB_TEST_TIMER_DIR="$TEST_TEMP_DIR/timer-s13"; mkdir -p "$_ZB_TEST_TIMER_DIR"
+export SLOW_WAIT_FOR="$_ZB_TEST_TIMER_DIR/time-limit.armed"
+_w13=()
 for _ in $(seq 1 40); do
     rm -f "$_ZB_TEST_TIMER_DIR/time-limit.armed"
     ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1 || true
-    _m6="$(cat "$_ZB_TEST_TIMER_DIR/time-limit.armed" 2>/dev/null)" && _w6+=("${_m6%% *}")
+    # A mark that never came: the count falls short at once, not after 40 waits.
+    _m="$(cat "$_ZB_TEST_TIMER_DIR/time-limit.armed" 2>/dev/null)" && _w13+=("${_m%% *}") || break
 done
-unset _TPL_SOURCE_FILE
+unset SLOW_WAIT_FOR _TPL_SOURCE_FILE
 _left=""
-for _p in "${_w6[@]}"; do wait_for_gone "$_p" 40 || _left+=" $_p"; done
-assert_eq "[S6] 40 instant stages each armed a watchdog, and none is left running" "40|" "${#_w6[@]}|$_left"
+for _p in "${_w13[@]}"; do wait_for_gone "$_p" 40 || _left+=" $_p"; done
+assert_eq "[S13] 40 stages each armed a watchdog, and none is left running" "40|" "${#_w13[@]}|$_left"
+# shellcheck disable=SC2086  # several pids, split on purpose
 [[ -n "$_left" ]] && kill -KILL $_left 2>/dev/null
 
 print_test_section "S7: the watchdog's sleep goes even if it does not act on TERM"
