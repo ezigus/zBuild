@@ -358,19 +358,30 @@ _sp_own_notes_split_v() {
     fi
 }
 
-# _sp_cut_between_v <var> <text> <begin> <end> — <text> without what lies
-# between each <begin> and the <end> after it, the marks included.
-# Each mark found once, in bytes, and cut by length: ${x#*mark} takes time in
-# the square of a long text's length.
+# _sp_cut_between_v <var> <text> <begin> <end> — <text> without each <begin> to
+# the <end> after it (a <begin> with no <end> after it dropped, its text kept).
+# Split once on <begin>'s last byte: a cost in line with the text (ADR-065 §5).
 _sp_cut_between_v() {
-    local -n _scb="$1"; local _scb_r="$2" _scb_p LC_ALL=C
-    _scb=""
-    while [[ "$_scb_r" == *"$3"* ]]; do
-        _scb_p="${_scb_r%%"$3"*}"; _scb+="$_scb_p"; _scb_r="${_scb_r:${#_scb_p}+${#3}}"
-        [[ "$_scb_r" == *"$4"* ]] || continue
-        _scb_p="${_scb_r%%"$4"*}"; _scb_r="${_scb_r:${#_scb_p}+${#4}}"
+    local -n _scb="$1"; local LC_ALL=C _scb_b="$3" _scb_e="$4" _scb_p _scb_q="" _scb_i _scb_n
+    _scb="$2"
+    [[ "$2" == *"$_scb_b"* ]] || return 0
+    local -a _scb_a=() _scb_w=()
+    mapfile -t -d "${_scb_b: -1}" _scb_a <<< "$2"
+    _scb_n=${#_scb_a[@]}; _scb_a[_scb_n-1]="${_scb_a[_scb_n-1]%$'\n'}"
+    # A piece not ending in <begin>'s first bytes split on the text's own byte.
+    _scb_p="${_scb_a[0]}"
+    for (( _scb_i = 1; _scb_i < _scb_n; _scb_i++ )); do
+        if [[ "$_scb_p" == *"${_scb_b%?}" ]]; then _scb_w+=("${_scb_p%"${_scb_b%?}"}"); _scb_p="${_scb_a[_scb_i]}"
+        else _scb_p+="${_scb_b: -1}${_scb_a[_scb_i]}"; fi
     done
-    _scb+="$_scb_r"
+    _scb_w+=("$_scb_p"); _scb="${_scb_w[0]}"
+    for (( _scb_i = 1; _scb_i < ${#_scb_w[@]}; _scb_i++ )); do
+        _scb_p="${_scb_w[_scb_i]}"
+        if [[ "$_scb_p" == *"$_scb_e"* ]]; then
+            _scb_q="${_scb_p%%"$_scb_e"*}"; _scb+="${_scb_p:${#_scb_q}+${#_scb_e}}"; _scb_q=""
+        else _scb_q+="$_scb_p"; fi
+    done
+    _scb+="$_scb_q"
 }
 
 # ─── stage_blocks_write <stage> <state_dir> <manifest> <plugins_root> <index> <repo_root>
