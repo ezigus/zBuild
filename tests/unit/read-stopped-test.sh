@@ -104,19 +104,19 @@ _timed_out() {
 }
 # Given — a stage whose call had a read result redacted and has not returned
 _fresh; _post "$_leak"
-_timed_out "[#2660/DSKILL-1]" "time limit, redacted" _said
+_timed_out "[#2660/DSKILL-2]" "time limit, redacted" _said
 # Cleanup
 _reap
 # Given — the same, the read held no secret
 _fresh; _post plain
-_timed_out "[#2660/DSKILL-1]" "time limit, clean" _unsaid
+_timed_out "[#2660/DSKILL-2]" "time limit, clean" _unsaid
 # Cleanup
 _reap
 
 # ── DSKLWH ──────────────────────────────────────────────────────────────────
 # Given — a stage whose call had a read result withheld and has not returned
 _fresh; _bad_jq; _post "$_leak"
-_timed_out "[#2660/DSKLWH-1]" "time limit, withheld" _held
+_timed_out "[#2660/DSKLWH-2]" "time limit, withheld" _held
 # Cleanup
 _reap
 unset _TPL_SOURCE_FILE
@@ -144,8 +144,8 @@ for _case in "runner|$_runner" "cycle|$_cycle"; do
     # When — a signal stops the run while it waits for the stage
     _signal "${_case#*|}" "${_stage[@]}"
     # Then
-    assert_file_exists "[#2660/DSSGNL-1] ${_case%%|*} signal: the call had not returned when stopped" "$RF_MOCK/hung"
-    _said "[#2660/DSSGNL-1]" "${_case%%|*} signal"
+    assert_file_exists "[#2660/DSSGNL-2] ${_case%%|*} signal: the call had not returned when stopped" "$RF_MOCK/hung"
+    _said "[#2660/DSSGNL-2]" "${_case%%|*} signal"
     # Cleanup
     _reap
 done
@@ -154,8 +154,8 @@ _fresh; _post plain
 # When
 _signal "$_runner" "${_stage[@]}"
 # Then
-assert_file_exists "[#2660/DSSGNL-1] clean read: the call had not returned when stopped" "$RF_MOCK/hung"
-_unsaid "[#2660/DSSGNL-1]" "clean read"
+assert_file_exists "[#2660/DSSGNL-2] clean read: the call had not returned when stopped" "$RF_MOCK/hung"
+_unsaid "[#2660/DSSGNL-2]" "clean read"
 # Cleanup
 _reap
 
@@ -166,8 +166,8 @@ for _case in "runner|$_runner" "cycle|$_cycle"; do
     # When — a signal stops the run while it waits for the stage
     _signal "${_case#*|}" "${_stage[@]}"
     # Then
-    assert_file_exists "[#2660/DSSGWH-1] ${_case%%|*} signal: the call had not returned when stopped" "$RF_MOCK/hung"
-    _held "[#2660/DSSGWH-1]" "${_case%%|*} signal"
+    assert_file_exists "[#2660/DSSGWH-2] ${_case%%|*} signal: the call had not returned when stopped" "$RF_MOCK/hung"
+    _held "[#2660/DSSGWH-2]" "${_case%%|*} signal"
     # Cleanup
     _reap
 done
@@ -203,9 +203,9 @@ _fresh; _post "$_leak"
 # When — a signal stops the run while it waits for the map
 _signal "$_runner" "${_map[@]}"
 # Then
-assert_file_exists "[#2660/DSMPSG-1] the member's call had not returned when stopped" "$RF_MOCK/hung"
-_said "[#2660/DSMPSG-1]" "map"
-_named "[#2660/DSMPSG-1]" "map"
+assert_file_exists "[#2660/DSMPSG-2] the member's call had not returned when stopped" "$RF_MOCK/hung"
+_said "[#2660/DSMPSG-2]" "map"
+_named "[#2660/DSMPSG-2]" "map"
 # Cleanup
 _end_member
 # Given — the same, the member's read held no secret
@@ -213,8 +213,8 @@ _fresh; _post plain
 # When
 _signal "$_runner" "${_map[@]}"
 # Then
-assert_file_exists "[#2660/DSMPSG-1] clean read: the member's call had not returned when stopped" "$RF_MOCK/hung"
-_unsaid "[#2660/DSMPSG-1]" "map, clean read"
+assert_file_exists "[#2660/DSMPSG-2] clean read: the member's call had not returned when stopped" "$RF_MOCK/hung"
+_unsaid "[#2660/DSMPSG-2]" "map, clean read"
 # Cleanup
 _end_member
 
@@ -223,9 +223,9 @@ _fresh; _bad_jq; _post "$_leak"
 # When — a signal stops the run while it waits for the map
 _signal "$_runner" "${_map[@]}"
 # Then
-assert_file_exists "[#2660/DSMPWH-1] the member's call had not returned when stopped" "$RF_MOCK/hung"
-_held "[#2660/DSMPWH-1]" "map"
-_named "[#2660/DSMPWH-1]" "map"
+assert_file_exists "[#2660/DSMPWH-2] the member's call had not returned when stopped" "$RF_MOCK/hung"
+_held "[#2660/DSMPWH-2]" "map"
+_named "[#2660/DSMPWH-2]" "map"
 # Cleanup
 _end_member
 

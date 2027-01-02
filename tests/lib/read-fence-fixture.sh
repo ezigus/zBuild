@@ -18,7 +18,8 @@
 # it; the answer goes to decision-N), post.json (a PostToolUse input for the
 # settings' matching hooks; the answer goes to answer), badjq/ (put before PATH
 # for those hooks), during.sh (run after those, before the call ends), rc (the
-# call's exit code).
+# call's exit code), version and version-rc (what `claude --version` prints and
+# exits with; else a CLI that replaces a tool's result, 2.1.319).
 #
 # Sourced by tests: no set -euo pipefail.
 
@@ -57,6 +58,10 @@ zb_rf_setup() {
 m="$RF_MOCK"
 MOCK
     cat >> "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
+if [[ "${1:-}" == --version ]]; then
+    if [[ -f "$m/version" ]]; then cat "$m/version"; else echo "2.1.319 (Claude Code)"; fi
+    exit "$(cat "$m/version-rc" 2>/dev/null || echo 0)"
+fi
 n=$(( $(cat "$m/calls" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$m/calls"
 cat > "$m/prompt-$n"
 s=""; p=""
