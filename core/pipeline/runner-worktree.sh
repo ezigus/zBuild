@@ -321,6 +321,7 @@ _runner_from_stage_preflight() {
     local _fsp_stop_stage; _cycle_first_leaf_v _fsp_stop_stage "$_fsp_from_stage"
     # Verify every stage before the target has its primary artifact
     local _fsp_s _fsp_plugin_dir _fsp_manifest _fsp_prim_path _fsp_resolved
+    declare -F zb_output_holds_work >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/stage-result.sh"
     for _fsp_s in "${_fsp_stages[@]}"; do
         [[ "$_fsp_s" == "$_fsp_stop_stage" ]] && break
         _fsp_plugin_dir=""; _fsp_manifest=""; _fsp_prim_path=""; _fsp_resolved=""
@@ -333,7 +334,7 @@ _runner_from_stage_preflight() {
         # Security (#1805): reject paths outside artifact_dir to prevent manifest
         # path traversal from treating a system file as a valid artifact.
         [[ "$_fsp_resolved" == "${_fsp_artifacts_dir}"/* ]] || _fsp_resolved=""
-        if [[ ! -s "$_fsp_resolved" ]]; then
+        if ! zb_output_holds_work "$_fsp_resolved"; then
             echo "error: --from-stage '$_fsp_from_stage': stage '$_fsp_s' has no restorable primary artifact" >&2
             return 1
         fi

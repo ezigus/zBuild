@@ -24,6 +24,8 @@
 # K8 [change] a try that fails (the issue could not be fetched) keeps what the
 #             list was written from, so the next run on the unchanged issue
 #             still keeps the list with no model call
+# K11 [change] a list that holds only the numbering a fresh start kept is no
+#             last list: nothing is reported as changed since the last run
 # K6 [guard]  a comment on the issue is not read (no stage reads comments,
 #             decided with the user 2026-12-06): a new one makes no call
 set -uo pipefail
@@ -162,6 +164,14 @@ assert_eq "[K10] ...so the failed try carries no fingerprint: its records hold a
 _set_gh_mock "Make the gate quieter" "$_BODY" 0
 _intake
 assert_eq "[K10] the issue reverted: both calls are made, never the unchecked list kept" "2" "$(_calls)"
+
+# ── K11 ──────────────────────────────────────────────────────────────────────
+_fresh
+zb_rec_keep_numbering "$ARTIFACT_DIR/intake-output.json"
+_intake
+assert_eq "[K11] setup: after a fresh start the list is written again, with its calls" "2" "$(_calls)"
+assert_eq "[K11] ...and nothing is reported as changed since the last run" "null|no" \
+    "$(jq -c '.data.requirements_changed // null' "$RES" 2>/dev/null)|$([[ "$SUM" == *"since the last run"* ]] && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results

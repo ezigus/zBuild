@@ -97,3 +97,14 @@ stage_result_add() {
         printf '%s\n' "$merged" > "$path"
     fi
 }
+
+# zb_output_holds_work <file> — rc 0 when a stage's output holds earlier work: a
+# verdict or a record. A fresh start leaves one holding only its record
+# numbering, which is neither (ADR-021 §6).
+zb_output_holds_work() {
+    local c=""
+    [[ -f "$1" && -s "$1" ]] || return 1
+    # Either comes first in the file: the verdict leads, else the records part.
+    IFS= read -r -d '' -N 65536 c < "$1" || true
+    [[ "$c" == *'"outcome"'* || "$c" == *'"records":[{'* ]]
+}

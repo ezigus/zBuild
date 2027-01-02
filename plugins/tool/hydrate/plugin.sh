@@ -148,24 +148,11 @@ hydrate_run() {
     # expression here rather than inventing one keeps the two halves from
     # drifting — a boundary whose halves disagree about where something lives is
     # not a boundary (#1809).
-    # #2225: --no-resume recreates — nothing from a prior run is restored. The
-    # saved history is still fetched and adopted (below), so the next snapshot
-    # extends it rather than force-pushing a new one over it (review #2229).
-    if [[ "${ZBUILD_RESUME:-1}" == "0" ]]; then
-        if ! _hydrate_fetch "$_issue"; then
-            emit_event "hydrate.fetch.failed" "stage=$_stage_id" "issue=$_issue" 2>/dev/null || true
-        fi
-        if ! _artifact_persist_adopt_remote "$_issue"; then
-            emit_event "hydrate.adopt.failed" "stage=$_stage_id" "issue=$_issue" \
-                "reason=${_ARTIFACT_PERSIST_LAST_REASON:-unknown}" 2>/dev/null || true
-        fi
-        _hydrate_issue_or_stop "$_artifacts_dir" "$_issue" || return 1
-        _hydrate_write_result "$_artifacts_dir" "pass" \
-            "fresh start (--no-resume): prior work not restored; the saved history is kept" "skipped" 0
-        emit_event "hydrate.complete" "stage=$_stage_id" "issue=$_issue" \
-            "restored=0" "reason=no_resume" 2>/dev/null || true
-        return 0
-    fi
+    # #2225: --no-resume starts from nothing: of a prior run's work only each
+    # stage's record numbering is put back, so no id is given twice (ADR-021 §7,
+    # ADR-077 §4). The saved history is still fetched and adopted (below), so
+    # the next snapshot extends it rather than force-pushing a new one over it.
+    local _fresh=""; [[ "${ZBUILD_RESUME:-1}" == "0" ]] && _fresh=no_resume
 
     local _staging="$_state_dir/hydrate.staging"
 
@@ -177,7 +164,7 @@ hydrate_run() {
 
     rm -rf "$_staging" 2>/dev/null || true
     # #2366: pass, or fail when prior work exists but could not be put back.
-    local _verdict="pass" _reason="" _status="empty" _count=0 _source=""
+    local _verdict="pass" _reason="" _status="empty" _count=0 _source="" _kept=""
     _HYDRATE_CODE_MOVED=""
 
     if _artifact_persist_restore "$_issue" "$_staging"; then
@@ -209,16 +196,25 @@ hydrate_run() {
     # ADR-021 §7: saved work taken at other code is not put back: a plan, a
     # test's fingerprints or a stage's answers there may describe code that is
     # not the branch's.
-    if [[ "$_status" != "failed" ]] && _hydrate_code_moved "$_staging"; then
+    # Either way, a run that starts from nothing keeps each stage's numbering.
+    if [[ "$_status" != "failed" && "$_status" != "empty" && -n "$_fresh" ]]; then
+        _status="no_resume"; _reason="fresh start (--no-resume): prior work not restored but its record numbering"
+        _artifact_persist_keep_numbering "$_staging/artifacts" && _kept=1 || _reason+="; its record numbering could not be kept"
+    elif [[ "$_status" != "failed" ]] && _hydrate_code_moved "$_staging"; then
         _status="code_moved"; _reason="$_HYDRATE_CODE_MOVED"
+        _artifact_persist_keep_numbering "$_staging/artifacts" && _kept=1 || _reason+="; its record numbering could not be kept"
+    elif [[ "$_status" == "failed" && -n "$_fresh" ]]; then
+        # --no-resume is also the way past saved work that cannot be read.
+        _verdict="pass"; _status="no_resume"; _reason="fresh start (--no-resume): the saved work could not be read; nothing put back"
         rm -rf "${_staging:?}/artifacts" 2>/dev/null || true
     fi
-    [[ "$_status" != "failed" ]] && _artifact_persist_drop_run_only "$_staging/artifacts"
+    [[ "$_status" != "failed" && -z "$_kept" ]] && _artifact_persist_drop_run_only "$_staging/artifacts"
     # A records file its maker could no longer write to is started over (audit D-2).
-    [[ "$_status" != "failed" ]] && _artifact_persist_drop_outdated_records "$_staging/artifacts"
+    [[ "$_status" != "failed" && -z "$_kept" ]] && _artifact_persist_drop_outdated_records "$_staging/artifacts"
     if [[ "$_status" != "failed" && -d "$_staging/artifacts" ]] \
        && [[ -n "$(ls -A "$_staging/artifacts" 2>/dev/null)" ]]; then
-        _count="$(find "$_staging/artifacts" -type f 2>/dev/null | /usr/bin/grep -c . || true)"
+        # Numbering alone is no work restored.
+        [[ -n "$_kept" ]] || _count="$(find "$_staging/artifacts" -type f 2>/dev/null | /usr/bin/grep -c . || true)"
         if _artifact_persist_put_back "$_staging/artifacts" "$_artifacts_dir"; then
             [[ -n "$_reason" ]] || _reason="restored $_count artifact(s) from zbuild/state/issue-$_issue"
         else
@@ -247,7 +243,7 @@ hydrate_run() {
     _hydrate_write_result "$_artifacts_dir" "$_verdict" "$_reason" "$_status" "$_count" "$_source"
     emit_event "hydrate.complete" "stage=$_stage_id" "issue=$_issue" \
         "restored=$_count" "status=$_status" "source=${_source:-none}" \
-        ${_HYDRATE_CODE_MOVED:+"reason=code_moved"} 2>/dev/null || true
+        ${_HYDRATE_CODE_MOVED:+"reason=code_moved"} ${_fresh:+"reason=$_fresh"} 2>/dev/null || true
     # 0 unless the issue stopped the run (above). Prior work is an
     # optimisation: a run that cannot find any still has everything it needs.
     return 0

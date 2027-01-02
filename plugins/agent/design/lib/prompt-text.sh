@@ -186,7 +186,7 @@ DESIGN_PROMPT
 # shellcheck disable=SC2154  # the caller's locals (_design_stage_run_inner)
 _design_prompt_whole() {
     local _start _judged _triage _data=""
-    if [[ -s "$rec" ]]; then
+    if zb_output_holds_work "$rec"; then
         _start="Your plan so far is shown under YOUR PLAN, with the findings of your own checks. Refine it: check every part against the code as it is now and the issue's requirements as they are now, change what no longer holds, and fix what each finding names. Keep what still holds; do not start over. If a finding says a code SPEC's test already passes on the code from before this change, rewrite that SPEC so its test fails on the old code and passes after — or, if the code already does it, make it a done SPEC and name its evidence (evidence: <a file> | <one of its lines>, or an existing test file). The evidence is checked."
     else
         _start="There is no plan yet. Write a first version early, saving it to the file above as you go, then improve it."

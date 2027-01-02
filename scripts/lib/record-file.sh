@@ -479,6 +479,16 @@ zb_rec_keep_kinds() {
         && [[ -n "$_o" ]] && printf '%s\n' "$_o" > "$_f.keep.$$" && mv -f "$_f.keep.$$" "$_f"
 }
 
+# zb_rec_keep_numbering <file> [dest] — the file with its numbering (`next`) alone:
+# no record, answer or result, for a run that starts from nothing, so no id is
+# given twice (ADR-077 §4). Rc 1: not a records file; rc 2: read, not written.
+zb_rec_keep_numbering() {
+    local _f="$1" _to="${2:-$1.keep.$$}" _o
+    _o="$(jq -c "$_ZB_REC_JQ_DEFS"'if (.by | type) == "string" and (.records | type) == "array" then fixnext | {output: 1, by, next, records: [], answers: []} else error("not a records file") end' "$_f" 2>/dev/null)" && [[ -n "$_o" ]] || return 1
+    { printf '%s\n' "$_o" > "$_to"; } 2>/dev/null || return 2   # 2: read, but not written
+    [[ -n "${2:-}" ]] || mv -f "$_to" "$_f"
+}
+
 # The view and messages, and the checks, live beside this file (each kept under
 # 500 lines, ADR-065); they use the shapes and helpers above.
 # shellcheck source=./record-view.sh

@@ -13,7 +13,7 @@
 # R2 [change] the runner exports it before any stage runs
 # R3 [change] the pipeline workflow has a no_resume input that passes --no-resume;
 #             the daemon leaves it at the default
-# R4 [change] hydrate under ZBUILD_RESUME=0 restores nothing — and still adopts
+# R4 [change] hydrate under ZBUILD_RESUME=0 with nothing saved still fetches and adopts
 #             the saved history, so the next snapshot extends it instead of
 #             force-pushing a new one over it (review #2229)
 # R5 [change] design always makes its model call, even for a prior design that
@@ -101,9 +101,10 @@ source "$REPO_ROOT/tests/lib/gh-issue-fake.sh"; _set_gh_mock "an issue" "its bod
     _artifact_persist_adopt_remote() { echo adopt >> "$_calls"; return 0; }
     hydrate_run hydrate "$_H/state/pipeline-state.json"
 ) >/dev/null 2>&1 || true
-assert_eq "[R4] nothing is restored — the saved history is still fetched and adopted" "fetch adopt " "$(tr '\n' ' ' < "$_calls")"
+assert_eq "[R4] the saved history is still fetched and adopted" "fetch adopt " "$(/usr/bin/grep -v restore "$_calls" | tr '\n' ' ')"
+# Nothing was saved: a first run (the --no-resume reason: hydrate-fresh-numbering-test.sh FN1).
 assert_contains "[R4] ...and the result says why" \
-    "$(jq -r '.reason // empty' "$_H/state/artifacts/hydrate-output.json" 2>/dev/null)" "--no-resume"
+    "$(jq -r '.reason // empty' "$_H/state/artifacts/hydrate-output.json" 2>/dev/null)" "first run"
 
 print_test_section "R5–R11: design always runs"
 # shellcheck source=../../plugins/agent/design/plugin.sh
