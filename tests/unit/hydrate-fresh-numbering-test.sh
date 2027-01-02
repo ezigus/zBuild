@@ -21,6 +21,7 @@
 #     never that numbering was kept
 # FN7 [any size] a fresh start puts back no earlier output however many files
 #     the saved work holds
+# FN8 [fails closed] a trim that cannot finish leaves nothing to put back
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -56,6 +57,7 @@ source "$REPO_ROOT/tests/lib/gh-issue-fake.sh"; _set_gh_mock "an issue" "its bod
 export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins" ZBUILD_INPUTS_FLOW="ot mk"
 for _s in ot:OT:finding mk:MK:requirement; do
     IFS=: read -r _n _p _k <<< "$_s"; mkdir -p "$ZBUILD_PLUGINS_ROOT/$_n"
+    # shellcheck disable=SC2016  # ${artifact_dir} is the manifest's own, kept literal
     printf 'id: %s\nkind: agent\nid_prefix: %s\nrecords:\n  creates: [%s]\noutputs:\n  - id: %s_records\n    path: "${artifact_dir}/%s-output.json"\n    type: stage-output.json@1\n    primary: true\n' \
         "$_n" "$_p" "$_k" "$_n" "$_n" > "$ZBUILD_PLUGINS_ROOT/$_n/manifest.yaml"
     zb_test_stage_of "$ZBUILD_PLUGINS_ROOT/$_n/manifest.yaml"
@@ -181,6 +183,15 @@ _n=$(( $(getconf ARG_MAX) / 200 + 500 ))
 ( cd "$_deep" && printf 'f%06d\0' $(seq "$_n") | xargs -0 touch )
 _artifact_persist_keep_numbering "$_big" 2>/dev/null
 assert_eq "[FN7] only the numbering is left" "mk-output.json" "$(cd "$_big" && find . -type f | sed 's|^\./||')"
+
+# ─── FN8 ─────────────────────────────────────────────────────────────────────
+print_test_section "FN8: a trim that cannot finish"
+_fc="$TEST_TEMP_DIR/closed/artifacts"; mkdir -p "$_fc"
+cp "$TEST_TEMP_DIR/nr-state/artifacts/mk-output.json" "$_fc/"; printf 'prior plan\n' > "$_fc/plan.json"
+: > "$_fc.keep"   # where the kept files go cannot be made
+_fc_rc=0; _artifact_persist_keep_numbering "$_fc" 2>/dev/null || _fc_rc=$?
+assert_eq "[FN8] it fails, and nothing is left to put back" "yes|no" \
+    "$( (( _fc_rc != 0 )) && echo yes || echo no)|$([[ -e "$_fc" ]] && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results

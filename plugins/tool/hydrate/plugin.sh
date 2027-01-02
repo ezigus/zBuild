@@ -198,7 +198,7 @@ hydrate_run() {
     # not the branch's.
     # Either way, a run that starts from nothing keeps each stage's numbering.
     if [[ "$_status" != "failed" && "$_status" != "empty" && -n "$_fresh" ]]; then
-        _status="no_resume"; _reason="fresh start (--no-resume): prior work not restored, each stage's record numbering kept"
+        _status="no_resume"; _reason="fresh start (--no-resume): prior work not restored but its record numbering"
         _artifact_persist_keep_numbering "$_staging/artifacts"; _kept=1
     elif [[ "$_status" != "failed" ]] && _hydrate_code_moved "$_staging"; then
         _status="code_moved"; _reason="$_HYDRATE_CODE_MOVED"

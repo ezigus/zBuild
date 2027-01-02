@@ -30,6 +30,8 @@
 #              check's prompt alike; the writer's prompt has no second copy
 #              (#2802: the check asked for [doc], the parts stayed, the script
 #              refused them)
+# JR12 [change] a plan file holding only the numbering a fresh start kept is no
+#              plan: design is told there is no plan yet
 # JR5 [change] every problem the check can name a refused line by is in
 #              design's section too, so a rule added to the check alone is caught
 #              (status aside: design has its three facts, the check its form)
@@ -92,6 +94,19 @@ sed -i.bak "s#design-prompt.txt#design-prompt-retry.txt#g" "$TEST_TEMP_DIR/bin/c
 _dpr="$(_flat "$(cat "$_DP" 2>/dev/null)")"
 # #2855 (ADR-068 §4): a stage's rule holds no claim about another kind.
 assert_eq "[#2855/OK2] design's prompt on a later try claims nothing about when tests can change" "no" "$([[ "$_dpr" == *"cannot be changed later"* ]] && echo yes || echo no)"
+
+# A fresh start keeps only the plan's record numbering (hydrate).
+_DP="$TEST_TEMP_DIR/design-prompt-fresh.txt"
+sed -i.bak "s#design-prompt-retry.txt#design-prompt-fresh.txt#g" "$TEST_TEMP_DIR/bin/claude"
+cp "$AD/design-output.json" "$TEST_TEMP_DIR/plan-before-fresh.json"
+zb_rec_keep_numbering "$AD/design-output.json"
+( export ZBUILD_REPO_ROOT="$D" PATH="$TEST_TEMP_DIR/bin:$PATH" ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json" \
+      ZBUILD_RUN_ID=jr-fresh
+  _design_stage_run_inner "$ST/scope-manifest.md" "$AD" ) >/dev/null 2>&1
+_dpf="$(_flat "$(cat "$_DP" 2>/dev/null)")"
+assert_eq "[JR12] after a fresh start design is told there is no plan yet, not to refine one" "yes|no" \
+    "$([[ "$_dpf" == *"There is no plan yet"* ]] && echo yes || echo no)|$([[ "$_dpf" == *"Your plan so far"* ]] && echo yes || echo no)"
+cp "$TEST_TEMP_DIR/plan-before-fresh.json" "$AD/design-output.json"
 
 # Every rule the check judges a SPEC line by, whole and word for word as the
 # check has always said it: the four #1608's writer was not told, the three

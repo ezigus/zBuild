@@ -483,9 +483,10 @@ zb_rec_keep_kinds() {
 # record, answer or result, for a run that starts from nothing, so no id is
 # given twice (ADR-077 §4). Rc 1 when the file cannot be read or written.
 zb_rec_keep_numbering() {
-    local _f="$1" _o
+    local _f="$1" _to="${2:-$1.keep.$$}" _o
     _o="$(jq -c "$_ZB_REC_JQ_DEFS"'if (.by | type) == "string" and (.records | type) == "array" then fixnext | {output: 1, by, next, records: [], answers: []} else error("not a records file") end' "$_f" 2>/dev/null)" \
-        && [[ -n "$_o" ]] && printf '%s\n' "$_o" > "$_f.keep.$$" && mv -f "$_f.keep.$$" "$_f"
+        && [[ -n "$_o" ]] && printf '%s\n' "$_o" > "$_to" || return 1
+    [[ -n "${2:-}" ]] || mv -f "$_to" "$_f"
 }
 
 # The view and messages, and the checks, live beside this file (each kept under

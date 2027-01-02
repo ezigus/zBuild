@@ -297,7 +297,7 @@ _artifact_persist_put_back() {
     while IFS= read -r -d '' f; do
         rel="${f#"$from"/}"
         [[ "$rel" == stage-io/* || -e "$to/$rel" ]] && continue
-        mkdir -p "$(dirname "$to/$rel")" && cp -p "$f" "$to/$rel" || return 1
+        { [[ "$rel" != */* ]] || mkdir -p "$to/${rel%/*}"; } && cp -p "$f" "$to/$rel" || return 1
     done < <(find "$from" -type f -print0 2>/dev/null)
     return 0
 }
@@ -328,17 +328,19 @@ _artifact_persist_drop_run_only() {
 # numbering. The rest goes with the tree, in one delete whatever its size.
 _artifact_persist_keep_numbering() {
     local d="${1:?}" f c _r="${BASH_SOURCE[0]%/*}/../.."
-    local -a kept=()
     [[ -d "$d" ]] || return 0
     declare -F zb_rec_keep_numbering >/dev/null 2>&1 || source "$_r/scripts/lib/record-file.sh"
-    for f in "$d"/*; do
-        [[ -f "$f" && ! -L "$f" ]] || continue
-        c=""; IFS= read -r -n1 c 2>/dev/null < "$f"
-        [[ "$c" == "{" ]] && zb_rec_keep_numbering "$f" && kept+=("$f")
-    done
-    (( ${#kept[@]} == 0 )) || { mkdir -p "$d.keep" && mv -f "${kept[@]}" "$d.keep/"; } || return 1
-    rm -rf "$d" || return 1
-    (( ${#kept[@]} == 0 )) || mv "$d.keep" "$d"
+    if mkdir -p "$d.keep"; then
+        for f in "$d"/*; do
+            [[ -f "$f" && ! -L "$f" ]] || continue
+            c=""; IFS= read -r -n1 c 2>/dev/null < "$f"
+            [[ "$c" == "{" ]] && zb_rec_keep_numbering "$f" "$d.keep/${f##*/}"
+        done
+        rm -rf "$d" && mv "$d.keep" "$d" && return 0
+    fi
+    # A trim that cannot finish leaves nothing to put back.
+    rm -rf "$d" "$d.keep" 2>/dev/null
+    return 1
 }
 
 # _artifact_persist_drop_outdated_records <artifacts dir> — a restored record

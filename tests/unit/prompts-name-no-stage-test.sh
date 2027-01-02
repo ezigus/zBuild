@@ -114,7 +114,8 @@ _dw() { ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
     local rec="$1" _base_dir=/base _issue="the issue" reqv="RQONE-1: open — a requirement" \
         _terms="a term — what it means" _lims="- a limit" view="DSONE-1: proposed — a part" reply_copy=/reply
     _design_prompt_whole ) 2>/dev/null; }
-printf 'x\n' > "$TEST_TEMP_DIR/dw-rec.json"
+# A plan that holds earlier work: a verdict (the writer's own code).
+( source "$REPO_ROOT/scripts/lib/stage-result.sh"; stage_result_write "$TEST_TEMP_DIR/dw-rec.json" pass "a plan" '{}' ) >/dev/null 2>&1
 _DW1="$(_dw "$TEST_TEMP_DIR/no-records.json")"; _DW2="$(_dw "$TEST_TEMP_DIR/dw-rec.json")"
 assert_eq "[#2866/DN1] (fixture) both tries composed, every part shown" "yes|yes" \
     "$([[ "$_DW1" == *"There is no plan yet"*"Terms from the issue"*"Limits from the issue"*"What you must not do"* ]] && echo yes || echo no)|$([[ "$_DW2" == *"Your plan so far"*"/base"* ]] && echo yes || echo no)"
