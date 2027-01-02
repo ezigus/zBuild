@@ -101,9 +101,10 @@ source "$REPO_ROOT/tests/lib/gh-issue-fake.sh"; _set_gh_mock "an issue" "its bod
     _artifact_persist_adopt_remote() { echo adopt >> "$_calls"; return 0; }
     hydrate_run hydrate "$_H/state/pipeline-state.json"
 ) >/dev/null 2>&1 || true
-assert_eq "[R4] the saved history is still fetched, read for its numbering alone (hydrate-fresh-numbering-test.sh) and adopted" "fetch restore adopt " "$(tr '\n' ' ' < "$_calls")"
+assert_eq "[R4] the saved history is still fetched, restored and adopted" "fetch restore adopt " "$(tr '\n' ' ' < "$_calls")"
+# Nothing was saved: a first run (the --no-resume reason: hydrate-fresh-numbering-test.sh FN1).
 assert_contains "[R4] ...and the result says why" \
-    "$(jq -r '.reason // empty' "$_H/state/artifacts/hydrate-output.json" 2>/dev/null)" "--no-resume"
+    "$(jq -r '.reason // empty' "$_H/state/artifacts/hydrate-output.json" 2>/dev/null)" "first run"
 
 print_test_section "R5–R11: design always runs"
 # shellcheck source=../../plugins/agent/design/plugin.sh

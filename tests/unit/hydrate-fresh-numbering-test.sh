@@ -15,6 +15,12 @@
 #     passes, nothing put back, and says why
 # FN4 [every stage] a saved records file keeps its numbering whether or not its
 #     stage is in this run's flow
+# FN5 [not run] a stage whose file holds only the numbering a fresh start kept
+#     has not run: --from-stage after it is refused, as with no file
+# FN6 [first run] --no-resume where nothing was saved says it is a first run,
+#     never that numbering was kept
+# FN7 [any size] a fresh start puts back no earlier output however many files
+#     the saved work holds
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -50,7 +56,7 @@ source "$REPO_ROOT/tests/lib/gh-issue-fake.sh"; _set_gh_mock "an issue" "its bod
 export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins" ZBUILD_INPUTS_FLOW="ot mk"
 for _s in ot:OT:finding mk:MK:requirement; do
     IFS=: read -r _n _p _k <<< "$_s"; mkdir -p "$ZBUILD_PLUGINS_ROOT/$_n"
-    printf 'id: %s\nkind: agent\nid_prefix: %s\nrecords:\n  creates: [%s]\noutputs:\n  - id: %s_records\n    path: "${artifact_dir}/%s-output.json"\n    type: stage-output.json@1\n' \
+    printf 'id: %s\nkind: agent\nid_prefix: %s\nrecords:\n  creates: [%s]\noutputs:\n  - id: %s_records\n    path: "${artifact_dir}/%s-output.json"\n    type: stage-output.json@1\n    primary: true\n' \
         "$_n" "$_p" "$_k" "$_n" "$_n" > "$ZBUILD_PLUGINS_ROOT/$_n/manifest.yaml"
     zb_test_stage_of "$ZBUILD_PLUGINS_ROOT/$_n/manifest.yaml"
 done
@@ -76,6 +82,9 @@ _A="$TEST_TEMP_DIR/author-state/artifacts"; mkdir -p "$_A"
   zb_rec_answer "$_A/mk-output.json" mk "$(zb_rec_message engine mk "$_o" "$_o" "$_A/ot-output.json")" "$_o" not-mine "not mk's" '{}' "$_A/ot-output.json" >/dev/null 2>&1
   stage_result_write "$_A/mk-output.json" pass "three requirements" '{}' >/dev/null 2>&1 )
 printf 'prior plan\n' > "$_A/plan.json"
+# A stage's verdict alone, and an archived try's copy of a records file.
+stage_result_write "$_A/gt-output.json" pass "a verdict alone" '{}' >/dev/null 2>&1
+mkdir -p "$_A/attempts/mk/iter-1-attempt-1"; cp "$_A/mk-output.json" "$_A/attempts/mk/iter-1-attempt-1/mk-output.json"
 assert_eq "[SETUP] the saved file holds three records, an answer and its result" "MKREQ-1 MKREQ-2 MKREQ-3|1|pass" \
     "$(jq -r '([.records[].id] | join(" ")) + "|\(.answers | length)|" + (.outcome // "")' "$_A/mk-output.json" 2>/dev/null)"
 _seed_rc=0
@@ -90,7 +99,7 @@ _clone() {
 # _hydrate <clone> <state> [resume] — one run's hydrate, in the clone.
 _hydrate() {
     mkdir -p "$2/artifacts"; : > "$ZBUILD_EVENTS_JSONL"
-    ( cd "$1" && ZBUILD_RESUME="${3:-1}" ZBUILD_REPO_ROOT="$1" ZBUILD_ISSUE_NUMBER="$_ZB_ID" ZBUILD_STATE_DIR="$2" \
+    ( cd "$1" && ZBUILD_RESUME="${3:-1}" ZBUILD_REPO_ROOT="$1" ZBUILD_ISSUE_NUMBER="${4:-$_ZB_ID}" ZBUILD_STATE_DIR="$2" \
         ZBUILD_ARTIFACT_DIR="$2/artifacts" hydrate_run hydrate "" ) >/dev/null 2>&1 || true
 }
 # _fresh <label> <state> — what a run that starts from nothing holds.
@@ -101,6 +110,8 @@ _fresh() {
     assert_eq "[$1] ...and the result counts nothing restored" "0" \
         "$(jq -r '.data.restored' "$2/artifacts/hydrate-output.json" 2>/dev/null)"
     assert_file_not_exists "[$1] ...and no other saved output is put back" "$2/artifacts/plan.json"
+    assert_file_not_exists "[$1] ...not a stage's verdict" "$2/artifacts/gt-output.json"
+    assert_file_not_exists "[$1] ...nor an archived try" "$2/artifacts/attempts/mk/iter-1-attempt-1/mk-output.json"
     ( zb_rec_new_v id "$f" mk requirement MKREQ "a new requirement" '{}' >/dev/null 2>&1; printf '%s' "$id" ) > "$TEST_TEMP_DIR/$1.id"
     assert_eq "[$1] the next record takes the number after the highest its code had" "MKREQ-4" "$(cat "$TEST_TEMP_DIR/$1.id")"
     zb_output_records_part_v part "$(cat "$f" 2>/dev/null)"
@@ -140,6 +151,36 @@ _clone "$TEST_TEMP_DIR/flow"
 ZBUILD_INPUTS_FLOW="mk" _hydrate "$TEST_TEMP_DIR/flow" "$TEST_TEMP_DIR/flow-state" 0
 assert_eq "[FN4] ot's file keeps its numbering alone" '{"next":{"OTFND":2},"records":[]}' \
     "$(jq -c '{next, records}' "$TEST_TEMP_DIR/flow-state/artifacts/ot-output.json" 2>/dev/null)"
+
+# ─── FN5 ─────────────────────────────────────────────────────────────────────
+print_test_section "FN5: a stage that holds only kept numbering has not run"
+for _l in pipeline/dispatch.sh pipeline/verdict.sh plugin-registry/manifest-index.sh pipeline/cycle-state.sh pipeline/runner-worktree.sh; do
+    source "$REPO_ROOT/core/$_l"
+done
+_fs_stages=(ot mk)
+_fs_rc=0; _runner_from_stage_preflight "$_ZB_ID" _fs_stages mk "$TEST_TEMP_DIR/nr-state" "$ZBUILD_PLUGINS_ROOT" 2>"$TEST_TEMP_DIR/fs.err" || _fs_rc=$?
+assert_eq "[FN5] --from-stage mk after a fresh start is refused: ot has not run" "1|yes" \
+    "$_fs_rc|$(/usr/bin/grep -q "stage 'ot' has no restorable primary artifact" "$TEST_TEMP_DIR/fs.err" && echo yes || echo no)"
+stage_result_write "$TEST_TEMP_DIR/nr-state/artifacts/ot-output.json" pass "ot ran" '{}' >/dev/null 2>&1
+_fs_rc=0; _runner_from_stage_preflight "$_ZB_ID" _fs_stages mk "$TEST_TEMP_DIR/nr-state" "$ZBUILD_PLUGINS_ROOT" 2>/dev/null || _fs_rc=$?
+assert_eq "[FN5] ...and accepted once ot has written its verdict" "0" "$_fs_rc"
+
+# ─── FN6 ─────────────────────────────────────────────────────────────────────
+print_test_section "FN6: --no-resume where nothing was saved"
+_clone "$TEST_TEMP_DIR/none"
+_hydrate "$TEST_TEMP_DIR/none" "$TEST_TEMP_DIR/none-state" 0 "$(zb_test_issue)"
+assert_eq "[FN6] the result says it is a first run" "pass|yes" \
+    "$(jq -r '.outcome + "|" + (if (.reason | test("first run")) then "yes" else "no" end)' "$TEST_TEMP_DIR/none-state/artifacts/hydrate-output.json" 2>/dev/null)"
+
+# ─── FN7 ─────────────────────────────────────────────────────────────────────
+print_test_section "FN7: saved work of any size"
+_big="$TEST_TEMP_DIR/big/artifacts"; _deep="$_big/attempts/$(printf 'd%.0s' {1..180})"
+mkdir -p "$_deep"; cp "$TEST_TEMP_DIR/nr-state/artifacts/mk-output.json" "$_big/mk-output.json"
+# More names than one command line holds (getconf ARG_MAX), each over 200 bytes.
+_n=$(( $(getconf ARG_MAX) / 200 + 500 ))
+( cd "$_deep" && printf 'f%06d\0' $(seq "$_n") | xargs -0 touch )
+_artifact_persist_keep_numbering "$_big" 2>/dev/null
+assert_eq "[FN7] only the numbering is left" "mk-output.json" "$(cd "$_big" && find . -type f | sed 's|^\./||')"
 
 cleanup_test_env
 print_test_results

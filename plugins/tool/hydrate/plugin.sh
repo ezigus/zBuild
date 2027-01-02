@@ -197,13 +197,13 @@ hydrate_run() {
     # test's fingerprints or a stage's answers there may describe code that is
     # not the branch's.
     # Either way, a run that starts from nothing keeps each stage's numbering.
-    if [[ "$_status" != "failed" && -n "$_fresh" ]]; then
+    if [[ "$_status" != "failed" && "$_status" != "empty" && -n "$_fresh" ]]; then
         _status="no_resume"; _reason="fresh start (--no-resume): prior work not restored, each stage's record numbering kept"
         _artifact_persist_keep_numbering "$_staging/artifacts"; _kept=1
     elif [[ "$_status" != "failed" ]] && _hydrate_code_moved "$_staging"; then
         _status="code_moved"; _reason="$_HYDRATE_CODE_MOVED"
         _artifact_persist_keep_numbering "$_staging/artifacts"; _kept=1
-    elif [[ -n "$_fresh" ]]; then
+    elif [[ "$_status" == "failed" && -n "$_fresh" ]]; then
         # --no-resume is also the way past saved work that cannot be read.
         _verdict="pass"; _status="no_resume"; _reason="fresh start (--no-resume): the saved work could not be read; nothing put back"
         rm -rf "${_staging:?}/artifacts" 2>/dev/null || true

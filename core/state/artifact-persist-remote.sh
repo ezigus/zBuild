@@ -325,19 +325,20 @@ _artifact_persist_drop_run_only() {
 # work: no record, answer, result or other output, so no id is given twice
 # (ADR-021 §7, ADR-077 §4). A records file is found by what it holds, whatever
 # the run's flow: each top-level file the records library reads as one keeps its
-# numbering; the rest go in one delete.
+# numbering. The rest goes with the tree, in one delete whatever its size.
 _artifact_persist_keep_numbering() {
     local d="${1:?}" f c _r="${BASH_SOURCE[0]%/*}/../.."
-    local -a gone=()
+    local -a kept=()
     [[ -d "$d" ]] || return 0
     declare -F zb_rec_keep_numbering >/dev/null 2>&1 || source "$_r/scripts/lib/record-file.sh"
-    while IFS= read -r -d '' f; do
-        c=""; [[ "${f%/*}" == "$d" ]] && IFS= read -r -n1 c 2>/dev/null < "$f"
-        [[ "$c" == "{" ]] && zb_rec_keep_numbering "$f" && continue
-        gone+=("$f")
-    done < <(find "$d" -type f -print0 2>/dev/null)
-    (( ${#gone[@]} == 0 )) || rm -f "${gone[@]}"
-    return 0
+    for f in "$d"/*; do
+        [[ -f "$f" && ! -L "$f" ]] || continue
+        c=""; IFS= read -r -n1 c 2>/dev/null < "$f"
+        [[ "$c" == "{" ]] && zb_rec_keep_numbering "$f" && kept+=("$f")
+    done
+    (( ${#kept[@]} == 0 )) || { mkdir -p "$d.keep" && mv -f "${kept[@]}" "$d.keep/"; } || return 1
+    rm -rf "$d" || return 1
+    (( ${#kept[@]} == 0 )) || mv "$d.keep" "$d"
 }
 
 # _artifact_persist_drop_outdated_records <artifacts dir> — a restored record

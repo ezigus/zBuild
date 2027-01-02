@@ -103,7 +103,9 @@ _intake_requirements_take() {
         declare -F emit_event >/dev/null 2>&1 && emit_event "intake.requirements.kept" "plugin=intake" 2>/dev/null
         return 0
     fi
-    local _had=""; [[ -s "$file" ]] && _had=1
+    # A file holding only the numbering a fresh start kept is no last list.
+    local _had="" _hc=""; [[ -s "$file" ]] && { IFS= read -r -d '' _hc < "$file" || true; }
+    [[ "$_hc" == *'"kind":"requirement"'* ]] && _had=1
     local _wrc=0 _wmsg
     _wmsg="$(_ireq_rejudge_write "$file" "$_IREQ_TEXTS" 2>&1)" || _wrc=$?
     (( _wrc == 0 )) || { _ireq_broken "$_wrc" "$file" "$_wmsg"; return 1; }
