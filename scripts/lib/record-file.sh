@@ -479,9 +479,9 @@ zb_rec_keep_kinds() {
         && [[ -n "$_o" ]] && printf '%s\n' "$_o" > "$_f.keep.$$" && mv -f "$_f.keep.$$" "$_f"
 }
 
-# zb_rec_keep_numbering <file> — the file with its numbering (`next`) alone: no
-# record, answer or result, for a run that starts from nothing, so no id is
-# given twice (ADR-077 §4). Rc 1 when the file cannot be read or written.
+# zb_rec_keep_numbering <file> [dest] — the file with its numbering (`next`) alone:
+# no record, answer or result, for a run that starts from nothing, so no id is
+# given twice (ADR-077 §4). Rc 1: not a records file; rc 2: read, not written.
 zb_rec_keep_numbering() {
     local _f="$1" _to="${2:-$1.keep.$$}" _o
     _o="$(jq -c "$_ZB_REC_JQ_DEFS"'if (.by | type) == "string" and (.records | type) == "array" then fixnext | {output: 1, by, next, records: [], answers: []} else error("not a records file") end' "$_f" 2>/dev/null)" && [[ -n "$_o" ]] || return 1
