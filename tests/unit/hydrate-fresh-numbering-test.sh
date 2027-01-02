@@ -22,6 +22,7 @@
 # FN7 [any size] a fresh start puts back no earlier output however many files
 #     the saved work holds
 # FN8 [fails closed] a trim that cannot finish leaves nothing to put back
+# FN9 [says so] ...and hydrate's result says the numbering could not be kept
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -192,6 +193,22 @@ cp "$TEST_TEMP_DIR/nr-state/artifacts/mk-output.json" "$_fc/"; printf 'prior pla
 _fc_rc=0; _artifact_persist_keep_numbering "$_fc" 2>/dev/null || _fc_rc=$?
 assert_eq "[FN8] it fails, and nothing is left to put back" "yes|no" \
     "$( (( _fc_rc != 0 )) && echo yes || echo no)|$([[ -e "$_fc" ]] && echo yes || echo no)"
+
+# ─── FN9 ─────────────────────────────────────────────────────────────────────
+print_test_section "FN9: hydrate when the trim cannot finish"
+# The filesystem refuses the folder the kept files go to (mkdir stands in for a
+# full or read-only disk; every other call runs for real).
+mkdir -p "$TEST_TEMP_DIR/nokeep-bin"
+cat > "$TEST_TEMP_DIR/nokeep-bin/mkdir" <<'MK'
+#!/usr/bin/env bash
+for a in "$@"; do [[ "$a" == *.keep ]] && exit 1; done
+exec /bin/mkdir "$@"
+MK
+chmod +x "$TEST_TEMP_DIR/nokeep-bin/mkdir"
+_clone "$TEST_TEMP_DIR/nokeep"
+PATH="$TEST_TEMP_DIR/nokeep-bin:$PATH" _hydrate "$TEST_TEMP_DIR/nokeep" "$TEST_TEMP_DIR/nokeep-state" 0
+assert_eq "[FN9] nothing is put back, and the result says the numbering could not be kept" "no|yes" \
+    "$([[ -e "$TEST_TEMP_DIR/nokeep-state/artifacts/mk-output.json" ]] && echo yes || echo no)|$(jq -r 'if (.reason | test("numbering could not be kept")) then "yes" else "no" end' "$TEST_TEMP_DIR/nokeep-state/artifacts/hydrate-output.json" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

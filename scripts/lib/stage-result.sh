@@ -104,6 +104,7 @@ stage_result_add() {
 zb_output_holds_work() {
     local c=""
     [[ -f "$1" && -s "$1" ]] || return 1
-    IFS= read -r -d '' c < "$1" || true
+    # Either comes first in the file: the verdict leads, else the records part.
+    IFS= read -r -d '' -N 65536 c < "$1" || true
     [[ "$c" == *'"outcome"'* || "$c" == *'"records":[{'* ]]
 }
