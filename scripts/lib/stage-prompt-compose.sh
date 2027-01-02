@@ -202,3 +202,37 @@ stage_prompt_check() {
         n <= 5 && $0 == want[n] { n++ }
         END { exit(n == 6 ? 0 : 1) }' "$f"
 }
+
+# _sp_cut_between_v <var> <text> <begin> <end> — <text> without each <begin> to
+# the <end> after it (a <begin> with no <end> after it dropped, its text kept).
+# No part of the text is copied once per <begin>, and no pattern is matched
+# along it: either cost a long text seconds a call.
+_sp_cut_between_v() {
+    local -n _scb="$1"; local LC_ALL=C _scb_s _scb_x="" _scb_y="" _scb_p _scb_q="" _scb_i _scb_r
+    _scb="$2"; [[ "$2" == *"$3"* ]] || return 0
+    # <begin> and <end> each made a byte the text does not hold, then split on
+    # those: no pattern is matched along the text, a cost that grows with it.
+    for _scb_s in $'\x01' $'\x06' $'\x07' $'\x0e' $'\x0f' $'\x10' $'\x11'; do
+        [[ "$2" == *"$_scb_s"* ]] && continue
+        [[ -z "$_scb_x" ]] && _scb_x="$_scb_s" || { _scb_y="$_scb_s"; break; }
+    done
+    if [[ -z "$_scb_y" ]]; then   # a text holding every spare byte: part by part
+        _scb=""; _scb_r="$2"
+        while [[ "$_scb_r" == *"$3"* ]]; do
+            _scb_p="${_scb_r%%"$3"*}"; _scb+="$_scb_p"; _scb_r="${_scb_r:${#_scb_p}+${#3}}"
+            [[ "$_scb_r" == *"$4"* ]] || continue
+            _scb_p="${_scb_r%%"$4"*}"; _scb_r="${_scb_r:${#_scb_p}+${#4}}"
+        done
+        _scb+="$_scb_r"; return 0
+    fi
+    local -a _scb_w=() _scb_a=(); local IFS="$_scb_y"
+    _scb_p="${2//"$3"/$_scb_x}"
+    mapfile -t -d "$_scb_x" _scb_w <<< "${_scb_p//"$4"/$_scb_y}"; _scb_w[-1]="${_scb_w[-1]%$'\n'}"
+    _scb="${_scb_w[0]//$_scb_y/$4}"
+    for (( _scb_i = 1; _scb_i < ${#_scb_w[@]}; _scb_i++ )); do
+        mapfile -t -d "$_scb_y" _scb_a <<< "${_scb_w[_scb_i]}"; _scb_a[-1]="${_scb_a[-1]%$'\n'}"
+        if (( ${#_scb_a[@]} > 1 )); then _scb_p="${_scb_a[*]:1}"; _scb+="${_scb_p//$_scb_y/$4}"; _scb_q=""
+        else _scb_q+="${_scb_w[_scb_i]}"; fi
+    done
+    _scb+="$_scb_q"
+}
