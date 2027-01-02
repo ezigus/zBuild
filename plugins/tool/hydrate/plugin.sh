@@ -208,9 +208,9 @@ hydrate_run() {
         _verdict="pass"; _status="no_resume"; _reason="fresh start (--no-resume): the saved work could not be read; nothing put back"
         rm -rf "${_staging:?}/artifacts" 2>/dev/null || true
     fi
-    [[ "$_status" != "failed" ]] && _artifact_persist_drop_run_only "$_staging/artifacts"
+    [[ "$_status" != "failed" && -z "$_kept" ]] && _artifact_persist_drop_run_only "$_staging/artifacts"
     # A records file its maker could no longer write to is started over (audit D-2).
-    [[ "$_status" != "failed" ]] && _artifact_persist_drop_outdated_records "$_staging/artifacts"
+    [[ "$_status" != "failed" && -z "$_kept" ]] && _artifact_persist_drop_outdated_records "$_staging/artifacts"
     if [[ "$_status" != "failed" && -d "$_staging/artifacts" ]] \
        && [[ -n "$(ls -A "$_staging/artifacts" 2>/dev/null)" ]]; then
         # Numbering alone is no work restored.

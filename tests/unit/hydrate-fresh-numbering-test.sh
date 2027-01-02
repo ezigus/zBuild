@@ -13,6 +13,8 @@
 #     part found after the next record), and the result counts nothing restored.
 # FN3 [unreadable] --no-resume with saved work that cannot be read: the run still
 #     passes, nothing put back, and says why
+# FN4 [every stage] a saved records file keeps its numbering whether or not its
+#     stage is in this run's flow
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -69,7 +71,7 @@ mkdir -p "$_AUTHOR"
 # The earlier run: mk wrote three records, answered one of ot's, and wrote its
 # result; a plan was kept.
 _A="$TEST_TEMP_DIR/author-state/artifacts"; mkdir -p "$_A"
-( for _t in one two three; do zb_rec_new_v _i "$_A/mk-output.json" mk requirement MKREQ "requirement $_t" '{}' >/dev/null 2>&1; done
+( _o=""; for _t in one two three; do zb_rec_new_v _i "$_A/mk-output.json" mk requirement MKREQ "requirement $_t" '{}' >/dev/null 2>&1; done
   zb_rec_new_v _o "$_A/ot-output.json" ot finding OTFND "a finding" '{}' >/dev/null 2>&1
   zb_rec_answer "$_A/mk-output.json" mk "$(zb_rec_message engine mk "$_o" "$_o" "$_A/ot-output.json")" "$_o" not-mine "not mk's" '{}' "$_A/ot-output.json" >/dev/null 2>&1
   stage_result_write "$_A/mk-output.json" pass "three requirements" '{}' >/dev/null 2>&1 )
@@ -131,6 +133,13 @@ _hydrate "$TEST_TEMP_DIR/bad" "$TEST_TEMP_DIR/bad-state" 0
 assert_eq "[FN3] the run still passes, saying the saved work could not be read" "pass|yes" \
     "$(jq -r '.outcome + "|" + (if (.reason | test("--no-resume.*could not be read")) then "yes" else "no" end)' "$TEST_TEMP_DIR/bad-state/artifacts/hydrate-output.json" 2>/dev/null)"
 assert_file_not_exists "[FN3] ...and nothing is put back" "$TEST_TEMP_DIR/bad-state/artifacts/mk-output.json"
+
+# ─── FN4 ─────────────────────────────────────────────────────────────────────
+print_test_section "FN4: a stage outside this run's flow keeps its numbering"
+_clone "$TEST_TEMP_DIR/flow"
+ZBUILD_INPUTS_FLOW="mk" _hydrate "$TEST_TEMP_DIR/flow" "$TEST_TEMP_DIR/flow-state" 0
+assert_eq "[FN4] ot's file keeps its numbering alone" '{"next":{"OTFND":2},"records":[]}' \
+    "$(jq -c '{next, records}' "$TEST_TEMP_DIR/flow-state/artifacts/ot-output.json" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

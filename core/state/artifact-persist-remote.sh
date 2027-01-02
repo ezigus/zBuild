@@ -323,22 +323,20 @@ _artifact_persist_drop_run_only() {
 # _artifact_persist_keep_numbering <artifacts dir> — a run that starts from
 # nothing keeps each records file's numbering and nothing else of the saved
 # work: no record, answer, result or other output, so no id is given twice
-# (ADR-021 §7, ADR-077 §4). The files are the run's records outputs
-# (zb_run_records_files_v), never found by a file name; one that cannot be
-# trimmed is dropped with the rest.
+# (ADR-021 §7, ADR-077 §4). A records file is found by what it holds, whatever
+# the run's flow: each top-level file the records library reads as one keeps its
+# numbering; the rest go in one delete.
 _artifact_persist_keep_numbering() {
-    local d="${1:?}" f _r="${BASH_SOURCE[0]%/*}/../.."
-    local -a fs=()
-    local -A keep=()
+    local d="${1:?}" f c _r="${BASH_SOURCE[0]%/*}/../.."
+    local -a gone=()
     [[ -d "$d" ]] || return 0
-    declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "$_r/core/plugin-registry/manifest-index.sh"
-    declare -F zb_run_records_files_v >/dev/null 2>&1 || source "$_r/core/pipeline/loop-waits.sh"
     declare -F zb_rec_keep_numbering >/dev/null 2>&1 || source "$_r/scripts/lib/record-file.sh"
-    zb_run_records_files_v fs "${ZBUILD_PLUGINS_ROOT:-$_r/plugins}" "${d%/*}"
-    for f in ${fs[@]+"${fs[@]}"}; do zb_rec_keep_numbering "$f" && keep["$f"]=1; done
     while IFS= read -r -d '' f; do
-        [[ -n "${keep["$f"]:-}" ]] || rm -f "$f"
+        c=""; [[ "${f%/*}" == "$d" ]] && IFS= read -r -n1 c 2>/dev/null < "$f"
+        [[ "$c" == "{" ]] && zb_rec_keep_numbering "$f" && continue
+        gone+=("$f")
     done < <(find "$d" -type f -print0 2>/dev/null)
+    (( ${#gone[@]} == 0 )) || rm -f "${gone[@]}"
     return 0
 }
 
