@@ -406,15 +406,15 @@ zb_manifest_records_decl_v() {
 
 # The declarations as read, kept in a file for the shells after this one (each
 # model call runs in a fresh one; ADR-065 §5): named by a checksum of the stage
-# file's path and the engine root, its first line that key and the length of the
-# rest (a memo cut short is never taken), taken while it is newer than the stage
-# file and this file's code. Read and written by the shell, with no process.
-# Data only.
+# file's path, the engine root and the run (an install keeps each file's time),
+# its first line that key and the length of the rest (a memo cut short is never
+# taken), taken while it is newer than the stage file and this file's code.
+# Read and written by the shell, with no process. Data only.
 _zb_decl_memo_v() {   # <var> <stage file> — the memo's file; rc 1 when there is no memo folder
     local -n _zdm="$1"; local _zdm_d="${ZBUILD_DISCOVERY_MEMO_DIR:-${ZBUILD_STATE_DIR:+$ZBUILD_STATE_DIR/runtime/discovery-memo}}" _zdm_n
     [[ -n "$_zdm_d" ]] || return 1
     declare -F zb_digest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/digest.sh"
-    zb_digest_v _zdm_n "decl"$'\034'"$2"$'\034'"${BASH_SOURCE[0]%/*}"   # <stage file> is absolute here
+    zb_digest_v _zdm_n "decl"$'\034'"$2"$'\034'"${BASH_SOURCE[0]%/*}"$'\034'"${ZBUILD_RUN_ID:-}"   # <stage file> is absolute here
     _zdm="$_zdm_d/decl-$_zdm_n"
 }
 _zb_decl_memo_take() {   # <array> <stage file>
@@ -422,7 +422,7 @@ _zb_decl_memo_take() {   # <array> <stage file>
     _zb_decl_memo_v _zdt_f "$2" && [[ -s "$_zdt_f" && -f "$2" && "$_zdt_f" -nt "$2" && "$_zdt_f" -nt "${BASH_SOURCE[0]}" ]] || return 1
     IFS= read -r -d '' _zdt_b < "$_zdt_f" || true
     _zdt_r="${_zdt_b#*$'\n'}"
-    [[ "${_zdt_b%%$'\n'*}" == "decl"$'\034'"$2"$'\034'"${BASH_SOURCE[0]%/*}"$'\034'"${#_zdt_r}" && "$_zdt_b" == *$'\n'* ]] || return 1
+    [[ "${_zdt_b%%$'\n'*}" == "decl"$'\034'"$2"$'\034'"${BASH_SOURCE[0]%/*}"$'\034'"${ZBUILD_RUN_ID:-}"$'\034'"${#_zdt_r}" && "$_zdt_b" == *$'\n'* ]] || return 1
     while IFS=$'\x1f' read -r _zdt_k _zdt_v; do [[ -n "$_zdt_k" ]] && _zdt["$_zdt_k"]="$_zdt_v"; done <<< "${_zdt_b#*$'\n'}"
     return 0
 }
@@ -434,7 +434,7 @@ _zb_decl_memo_keep() {   # <array> <stage file> — a value holding a newline or
         _zdk_o+="$_zdk_k"$'\x1f'"${_zdk[$_zdk_k]}"$'\n'
     done
     [[ -d "${_zdk_f%/*}" ]] || mkdir -p "${_zdk_f%/*}" 2>/dev/null || return 0
-    { printf '%s\n%s' "decl"$'\034'"$2"$'\034'"${BASH_SOURCE[0]%/*}"$'\034'"${#_zdk_o}" "$_zdk_o" > "$_zdk_f"; } 2>/dev/null
+    { printf '%s\n%s' "decl"$'\034'"$2"$'\034'"${BASH_SOURCE[0]%/*}"$'\034'"${ZBUILD_RUN_ID:-}"$'\034'"${#_zdk_o}" "$_zdk_o" > "$_zdk_f"; } 2>/dev/null
     return 0
 }
 

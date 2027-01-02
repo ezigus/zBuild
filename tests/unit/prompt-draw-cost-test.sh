@@ -17,6 +17,8 @@
 #   D3 [guard]  ...and a stage file gone is read as gone, never as it was
 #   D4 [guard]  ...and a stage file changed with the memo's own time is read again
 #   D5 [guard]  ...and so is one whose reader's code changed
+#   D6 [guard]  ...and a later run reads them anew, though the stage file came
+#               with an older time (an install keeps each file's time)
 #   P1 [change] a prompt composed from strings runs no program: no folder made,
 #               written, read back and removed for each call
 set -uo pipefail
@@ -104,6 +106,9 @@ printf 'id: f\nruns: pim\nrecords:\n  types:\n    finding:\n      wrong:\n      
 assert_eq "[D5] the reader's answer, as its code gives it" "never" "$(_decl_eng)"
 sed -i.bak 's/_zmd\[type.finding.handed.raise_when\]="never"/_zmd[type.finding.handed.raise_when]="D5 new code"/' "$TEST_TEMP_DIR/eng/scripts/lib/manifest-records.sh"
 assert_eq "[D5] ...and once that code changes, the new code's" "D5 new code" "$(_decl_eng)"
+ZBUILD_RUN_ID=r1 _decl >/dev/null
+printf 'id: d\nruns: pim\nrecords:\n  kinds:\n    note:\n      description: "D6 installed"\n' > "$SR/d.yaml"; _old "$SR/d.yaml"
+assert_eq "[D6] a later run, the stage file installed with an older time: read anew" "D6 installed rc 0" "$(ZBUILD_RUN_ID=r2 _decl)"
 
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 
