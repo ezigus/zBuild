@@ -6,7 +6,7 @@
 # cut out at a cost in line with its length.
 #
 #   M1 [change] a fresh shell takes the index another shell built, reading no
-#               stage file and running no program
+#               stage file and running no program; a shell keeps it running none
 #   M2 [guard]  ...and builds it again once a stage file changes
 #   M3 [guard]  another state folder is another index: its paths are its own
 #   M4 [guard]  a stage file changed with the memo's own time is read again:
@@ -16,7 +16,8 @@
 #   M7 [guard]  another run is another index: an output path that holds the run
 #               id holds this run's
 #   D1 [change] a fresh shell takes a stage file's records declarations as
-#               another shell read them, reading no stage file and running no program
+#               another shell read them, reading no stage file and running no
+#               program; a shell keeps them running none
 #   D2 [guard]  ...and reads them again once the stage file changes
 #   D3 [guard]  ...and a stage file gone is read as gone, never as it was
 #   D4 [guard]  ...and a stage file changed with the memo's own time is read again
@@ -70,7 +71,10 @@ assert_eq "[M1] ...a fresh shell takes it as built, with no stage file read and 
 chmod 644 "$SR/a.yaml"
 
 _stage b b_new
-assert_contains "[M2] a stage file changed: the index is built again" "$(_index "$S")" "b_new b $S/artifacts/b_new.json"
+assert_contains "[M2] a stage file changed: the index is built again" "$(_index "$S" "$TEST_TEMP_DIR/nobin")" "b_new b $S/artifacts/b_new.json"
+chmod 000 "$SR/b.yaml"
+assert_contains "[M1] ...built and kept with no program run: a fresh shell takes it" "$(_index "$S")" "b_new b $S/artifacts/b_new.json"
+chmod 644 "$SR/b.yaml"
 
 _stage b b_same; touch -r "$(find "$TEST_TEMP_DIR/imemo" -name 'index-*' -newer "$SR/a.yaml" -print -quit)" "$SR/b.yaml"
 assert_contains "[M4] a stage file changed with the memo's own time: built again" "$(_index "$S")" "b_same b"
@@ -106,7 +110,10 @@ chmod 000 "$SR/d.yaml"
 assert_eq "[D1] ...a fresh shell takes them as read, with no stage file read and no program run" "D1 first rc 0" "$(_decl "$TEST_TEMP_DIR/nobin")"
 chmod 644 "$SR/d.yaml"
 printf 'id: d\nruns: pim\nrecords:\n  kinds:\n    note:\n      description: "D2 changed"\n' > "$SR/d.yaml"
-assert_eq "[D2] the stage file changed: read again" "D2 changed rc 0" "$(_decl)"
+assert_eq "[D2] the stage file changed: read again" "D2 changed rc 0" "$(_decl "$TEST_TEMP_DIR/nobin")"
+chmod 000 "$SR/d.yaml"
+assert_eq "[D1] ...read and kept with no program run: a fresh shell takes them" "D2 changed rc 0" "$(_decl)"
+chmod 644 "$SR/d.yaml"
 mv "$SR/d.yaml" "$TEST_TEMP_DIR/d.yaml.gone"
 assert_eq "[D3] the stage file gone: no declarations, and it cannot be read" "<none> rc 1" "$(_decl)"
 mv "$TEST_TEMP_DIR/d.yaml.gone" "$SR/d.yaml"; _decl >/dev/null
@@ -135,7 +142,6 @@ source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 # P1: the engine's blocks for one stage, by their writer; then a prompt from
 # strings with no program to be found.
 _p1sd="$TEST_TEMP_DIR/p1-state"; mkdir -p "$_p1sd/artifacts" "$TEST_TEMP_DIR/p1-repo" "$TEST_TEMP_DIR/nobin"
-printf '{"stage_statuses":{}}\n' > "$_p1sd/pipeline-state.json"
 _p1b=""; stage_blocks_write_v _p1b p1 "$_p1sd" "$TEST_TEMP_DIR/none.yaml" "$PR" "" "$TEST_TEMP_DIR/p1-repo" 2>/dev/null
 # shellcheck disable=SC2123  # PATH emptied on purpose: no program to run
 _p1="$(export ZBUILD_STAGE_BLOCKS="$_p1b"; PATH="$TEST_TEMP_DIR/nobin"

@@ -360,20 +360,21 @@ _sp_own_notes_split_v() {
 
 # _sp_cut_between_v <var> <text> <begin> <end> — <text> without each <begin> to
 # the <end> after it (a <begin> with no <end> after it dropped, its text kept).
-# Split once on <begin>'s last byte: a cost in line with the text (ADR-065 §5).
+# No part of the text is copied once per <begin>: it was, and a long text cost
+# seconds a call.
 _sp_cut_between_v() {
-    local -n _scb="$1"; local LC_ALL=C _scb_b="$3" _scb_e="$4" _scb_p _scb_q="" _scb_i _scb_n
+    local -n _scb="$1"; local LC_ALL=C _scb_b="$3" _scb_e="$4" _scb_s _scb_p _scb_q="" _scb_i _scb_t
     _scb="$2"; [[ "$2" == *"$_scb_b"* ]] || return 0
-    local -a _scb_a=() _scb_w=()
-    mapfile -t -d "${_scb_b: -1}" _scb_a <<< "$2"
-    _scb_n=${#_scb_a[@]}; _scb_a[_scb_n-1]="${_scb_a[_scb_n-1]%$'\n'}"
-    # A piece not ending in <begin>'s first bytes split on the text's own byte.
-    _scb_p="${_scb_a[0]}"
-    for (( _scb_i = 1; _scb_i < _scb_n; _scb_i++ )); do
-        if [[ "$_scb_p" == *"${_scb_b%?}" ]]; then _scb_w+=("${_scb_p%"${_scb_b%?}"}"); _scb_p="${_scb_a[_scb_i]}"
-        else _scb_p+="${_scb_b: -1}${_scb_a[_scb_i]}"; fi
-    done
-    _scb_w+=("$_scb_p"); _scb="${_scb_w[0]}"
+    # Each <begin> made one byte the text does not hold, then one split. A text
+    # holding all of them is cut part by part.
+    for _scb_s in $'\x01' $'\x06' $'\x07' $'\x0e' $'\x0f' $'\x10' $'\x11' ""; do [[ -n "$_scb_s" && "$2" != *"$_scb_s"* ]] && break; done
+    local -a _scb_w=()
+    if [[ -n "$_scb_s" ]]; then
+        mapfile -t -d "$_scb_s" _scb_w <<< "${2//"$_scb_b"/$_scb_s}"; _scb_w[-1]="${_scb_w[-1]%$'\n'}"
+    else
+        _scb_t="$2"; while [[ "$_scb_t" == *"$_scb_b"* ]]; do _scb_w+=("${_scb_t%%"$_scb_b"*}"); _scb_t="${_scb_t#*"$_scb_b"}"; done; _scb_w+=("$_scb_t")
+    fi
+    _scb="${_scb_w[0]}"
     for (( _scb_i = 1; _scb_i < ${#_scb_w[@]}; _scb_i++ )); do
         _scb_p="${_scb_w[_scb_i]}"
         if [[ "$_scb_p" == *"$_scb_e"* ]]; then
