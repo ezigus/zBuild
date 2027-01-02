@@ -149,6 +149,9 @@ stage_prompt_compose_text() {
 # of What you own. The judged material may itself hold such a heading, so a
 # part runs from the FIRST "own", to the first "judge" after it, to the LAST
 # "must not do". rc 1 when a part is missing.
+# _sp_lines_v <var> <first> <count> — that many of the caller's _pl lines, each
+# ending in a newline; none, empty.
+_sp_lines_v() { local -n _sl="$1"; _sl=""; (( $3 > 0 )) && printf -v _sl '%s\n' "${_pl[@]:$2:$3}"; return 0; }
 stage_prompt_compose_parts() {
     local -a _fr=()
     while [[ "${1:-}" == --fresh || "${1:-}" == --check || "${1:-}" == --answers ]]; do
@@ -164,11 +167,9 @@ stage_prompt_compose_parts() {
         elif [[ "${_pl[_i]}" == "$_ZB_SP_LIMITS" ]] && (( _ji )); then _li=$((_i + 1)); fi
     done
     (( _oi && _ji && _li )) || { printf 'stage_prompt_compose_parts: the stage text is missing one of its three parts\n' >&2; return 1; }
-    for (( _i = 0; _i < ${#_pl[@]}; _i++ )); do
-        if (( _i + 1 < _ji )); then (( _i + 1 != _oi )) && _sp_o+="${_pl[_i]}"$'\n'
-        elif (( _i + 1 > _ji && _i + 1 < _li )); then _sp_j+="${_pl[_i]}"$'\n'
-        elif (( _i + 1 > _li )); then _sp_l+="${_pl[_i]}"$'\n'; fi
-    done
+    # Each part one printf of its lines: an append a line copies all before it.
+    _sp_lines_v _sp_o 0 $((_oi - 1)); _sp_lines_v _sp_j "$_oi" $((_ji - _oi - 1)); _sp_o+="$_sp_j"
+    _sp_lines_v _sp_j "$_ji" $((_li - _ji - 1)); _sp_lines_v _sp_l "$_li" $((${#_pl[@]} - _li))
     case "${_fr[0]:-}" in --fresh) _v="-fresh" _rv="-fresh" ;; --check) _v="-fresh" _rv="-check" ;; esac
     _sp_compose_core - "own part" "judged part" "limits part"
 }
@@ -211,7 +212,7 @@ _sp_cut_between_v() {
     local -n _scb="$1"; local LC_ALL=C _scb_s _scb_x="" _scb_y="" _scb_p _scb_q="" _scb_i _scb_r
     _scb="$2"; [[ "$2" == *"$3"* ]] || return 0
     # <begin> and <end> each made a byte the text does not hold, then split on
-    # those: no pattern is matched along the text, a cost that grows with it.
+    # those, rather than searched for part by part along the rest of the text.
     for _scb_s in $'\x01' $'\x06' $'\x07' $'\x08' $'\x0b' $'\x0c' $'\x0e' $'\x0f' $'\x10' $'\x11' $'\x12' \
                   $'\x13' $'\x14' $'\x15' $'\x16' $'\x17' $'\x18' $'\x19' $'\x1a' $'\x1b' $'\x1c' $'\x1d' $'\x1f'; do
         [[ "$2" == *"$_scb_s"* ]] && continue

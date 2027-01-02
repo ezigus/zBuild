@@ -24,6 +24,10 @@
 #   D5 [guard]  ...and so is one whose reader's code changed
 #   D6 [guard]  ...and a later run reads them anew, though the stage file came
 #               with an older time (an install keeps each file's time)
+#   K1 [guard]  marked parts are cut as the cut states: each <begin> to the
+#               <end> after it; a <begin> with no <end> dropped, its text kept;
+#               an <end> with no <begin> kept; a text holding every spare byte
+#               cut the same
 #   P1 [change] a prompt composed from strings runs no program: no folder made,
 #               written, read back and removed for each call
 set -uo pipefail
@@ -138,6 +142,16 @@ printf 'id: d\nruns: pim\nrecords:\n  kinds:\n    note:\n      description: "D6 
 assert_eq "[D6] a later run, the stage file installed with an older time: read anew" "D6 installed rc 0" "$(ZBUILD_RUN_ID=r2 _decl)"
 
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
+
+# K1: the cut, on texts of each shape.
+_k1() { local _o=""; _sp_cut_between_v _o "$1" "$_ZB_SP_SECT_BEGIN" "$_ZB_SP_SECT_END"; printf '%s' "$_o"; }
+_kb="$_ZB_SP_SECT_BEGIN" _ke="$_ZB_SP_SECT_END"
+_kspare=$'\x01\x06\x07\x08\x0b\x0c\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1f'
+assert_eq "[K1] each <begin> to the <end> after it is cut" "a b c" "$(_k1 "a ${_kb}x${_ke}b ${_kb}y${_ke}c")"
+assert_eq "[K1] a <begin> with no <end>: dropped, its text kept" "a x" "$(_k1 "a ${_kb}x")"
+assert_eq "[K1] an <end> with no <begin> before it: kept" "a${_ke}b c" "$(_k1 "a${_ke}b ${_kb}x${_ke}c")"
+assert_eq "[K1] a second <begin> before the <end>: cut to that <end>" "a z" "$(_k1 "a ${_kb}x${_kb}y${_ke}z")"
+assert_eq "[K1] a text holding every spare byte: cut the same" "${_kspare}a b c" "$(_k1 "${_kspare}a ${_kb}x${_ke}b ${_kb}y${_ke}c")"
 
 # P1: the engine's blocks for one stage, by their writer; then a prompt from
 # strings with no program to be found.
