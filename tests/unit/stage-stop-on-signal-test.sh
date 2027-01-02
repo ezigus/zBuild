@@ -29,8 +29,8 @@
 #             watchdog was stopped before, while or after starting its timer: on
 #             the real timer, every one started is found by its command line
 # S13 [guard] a stage that ends just after its watchdog armed leaves none: each
-#             of 5 waits for its watchdog's armed mark, so each counts (no race
-#             to catch here: one would do)
+#             of 5 waits for its watchdog's armed mark, so each is the same case
+#             and counts: a few are enough, not 40
 # S7 [change] …even when the sleep does not act on TERM: a TERM that reaches it
 #             between its fork and its exec is lost (it left 1 in 16 runs under
 #             load); a sleep that ignores TERM stands in for that, every time
