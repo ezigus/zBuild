@@ -27,6 +27,8 @@ _ZBUILD_TA_REPLY_LOADED=1
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
+# shellcheck source=./judged-rules.sh
+source "${BASH_SOURCE[0]%/*}/judged-rules.sh"
 # shellcheck source=../../../../scripts/lib/check-hold.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
@@ -267,31 +269,20 @@ _tck_hold() {
     return 0
 }
 
-# _ta_check_own — the check call's own part, with the shared trace rule (ADR-069).
+# _ta_check_own — the check call's own part, with the rules it judges by, the
+# writing call's words (judged-rules.sh, ADR-067 §7).
 _ta_check_own() {
-    local _tr="" _rf=""; zb_record_form_v _rf
-    declare -F zb_trace_rule_v >/dev/null 2>&1 \
-        || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh" 2>/dev/null
-    zb_trace_rule_v _tr "a SPEC or a step's change" "a design part"
+    local _tr="" _rf=""; zb_record_form_v _rf; _ta_judged_rules_v _tr
     local _tqo=""; zb_quote_form_v _tqo test-author finding.own-check
     cat <<EOF
 Your job: judge each test record — a test file and the SPECs
-it proves. Open the file. Each assertion tagged with a SPEC must test what that
-SPEC demands: its When, and each of its Thens, a check that fails when the code
-does not do it — never one that passes whatever the code does, and never one
-that tests something else. A check with no tag must test what a SPEC or a step of
-the plan asks for (a line changed for what a step changes is asked for by that step;
-a line that only checks a tagged test's own setup happened is part of that test).
-A line in a helper that a tagged assertion calls traces to that assertion's SPEC.
-A test aimed at the right thing but narrower than the part — fewer of its
-cases, a weaker check — does not do that part: it does not correspond, and the
-finding says what it leaves out. One that checks more than its SPEC's parts
-does not correspond either, and the finding says what it checks beyond them;
-the case where its condition is false and the values at its boundaries are part of it.
+it proves. Open the file, and judge it by the rules below. A test that does
+not do what its SPEC demands does not correspond: the finding says what it
+leaves out, or what it checks beyond its SPEC's parts.
 
 Your finding about a test, one for each thing wrong, looks like this:
 TACHCK: open — <what is wrong> — ACCEPTED IF: <what must be true for it to be accepted>
-check: <corresponds for an assertion that does not test what its SPEC demands, unasked for a check no SPEC and no step asks for, sections for a test not laid out in its sections (# Given, # When, # Then), cleanup for a test that changes something outside its own sandbox and does not put it back>
+check: <the rule below it breaks: corresponds (what its SPEC demands), unasked (what no SPEC and no step asks for), sections (its layout), cleanup (putting back what it changes)>
 about: <its id>
 ${_tqo}
 

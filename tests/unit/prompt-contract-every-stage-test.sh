@@ -354,7 +354,7 @@ _m() {  # <label> <stage capture> <text>
 }
 _m "[M1] test-author: test the case where a condition is false" test-author "the case where it is false"
 _m "[M1] ...the values at each boundary" test-author "at each boundary"
-_m "[M1] ...a test that finds nothing must fail" test-author "must fail when it finds nothing"
+_m "[M1] ...a test that finds nothing must fail" test-author "fails when it finds nothing"
 _m "[M1] ...derive what a test compares against" test-author "never hard-code a value that changes"
 _m "[M2] build: no more and no less than was decided" build "no more and no less"
 _m "[M2] ...the simplest way that works" build "the simplest change"
@@ -365,7 +365,7 @@ _m "[M3] issue-acceptance: a behaviour runs when the program runs" issue-accepta
 _m "[M3] ...a new file nothing uses" issue-acceptance "a new file nothing uses"
 _m "[M3] ...a test put off is not a test" issue-acceptance "a test the change puts off"
 _m "[M3] ...behaviour made optional does not meet it" issue-acceptance "behaviour the change makes optional"
-_m "[M4] test-author's check: a narrower test does not do the part" test-author-check "narrower than the part"
+_m "[M4] test-author's check: a narrower test does not do the part" test-author-check "narrower than its SPEC"
 _m "[#2856/AS1] test-author: an assertion tests its SPEC's Given, When and Thens, and nothing more" test-author "its SPEC's Given, When and Thens, and nothing more"
 _m "[#2856/AS1] test-author's check: an assertion that checks more than its SPEC's parts does not correspond" test-author-check "checks more than its SPEC's parts"
 _m "[#2856/AS1] test-author: the false case and the boundaries of its SPEC's own condition are part of that SPEC" test-author "the case where its condition is false and the values at its boundaries are part of it"
@@ -380,7 +380,7 @@ _ta="$(cat "$RAW/test-author.txt" 2>/dev/null)"
 assert_contains "[T1] test-author is told to check the new value or file itself" \
     "$_ta" "the new value or file itself"
 assert_contains "[T1] ...not only that the step finished without an error" \
-    "$_ta" "not only that the step finished without an error"
+    "$_ta" "never only that something ran"
 
 # ─── E7: one record form, worded once ───────────────────────────────────────
 # shellcheck source=../../scripts/lib/record-reply.sh

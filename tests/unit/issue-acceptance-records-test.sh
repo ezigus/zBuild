@@ -55,6 +55,8 @@
 #   IAR30 [guard]  a records file it cannot read for those answers ends the stage broken,
 #                 naming why, never a pass that skipped the check
 #   IAR24 [change] a confirm quoting the finding's own quote is refused
+#   IAR31 [change] its main call is given the rules its check judges a finding
+#                 by, word for word the check's (ADR-067 §7)
 #   IAR25 [change] a check call whose reply cannot be used ends the stage
 #                  unusable, as every stage's check does, never a judged fail
 #   IAR18 [change] it sees the change (#2737, ADR-077 amended): shown build's change
@@ -71,6 +73,8 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+# shellcheck source=../lib/judged-section.sh
+source "$REPO_ROOT/tests/lib/judged-section.sh"
 # shellcheck source=../lib/intake-records-fixture.sh
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 
@@ -148,7 +152,7 @@ assert_contains "[IAR2] each requirement shown as intake's record" "$_p" "RQINDX
 assert_contains "[IAR2] ...the limit too" "$_p" "RQPATH-1"
 assert_contains "[IAR2] holds asked, its why saying how the change meets it (the form is the engine's, #2887)" "$_p" "holds: its why says how"
 for _t in unmet broken-limit unasked question; do assert_contains "[IAR2] ...and a finding of type $_t" "$_p" "type: $_t"; done
-assert_contains "[IAR2] the judging rule: the issue's words, not the SPECs" "$_p" "Judge against the issue's own words, not the SPECs"
+assert_contains "[IAR2] the judging rule: the issue's words, not the SPECs" "$_p" "judged against the issue's own words, not the SPECs"
 assert_eq "[IAR2] no old verdict lines asked" "0" "$(grep -cE '^(MET|UNMET|UNASKED|KEPT|BROKEN):' <<< "$_p" || true)"
 
 print_test_section "IAR3: every requirement holds"
@@ -337,6 +341,14 @@ _setup s21; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ"
 _IAR_ANSWER_3=$'IAPUSH-1: confirmed — the push is never reported\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'; _run
 assert_eq "[IAR21] confirmed with a quote by its check (the third call): it stands, checked, and the stage fails" "3|fail|confirmed|" \
     "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.state)|\(.fields.unchecked // "")"')"
+_s31="$(zb_test_judged_section "$_IAR_PROMPT.1")"
+assert_eq "[IAR31] its main call is given the rules its check judges a finding by" "yes" "$([[ -n "${_s31// }" ]] && echo yes || echo no)"
+assert_eq "[IAR31] ...word for word the check's (the third call)" "$(zb_test_judged_section "$_IAR_PROMPT.3")" "$_s31"
+assert_eq "[IAR31] neither prompt states one of those rules anywhere else" "|" \
+    "$(zb_test_judged_repeats "$_IAR_PROMPT.1")|$(zb_test_judged_repeats "$_IAR_PROMPT.3")"
+( _IA_NONE=1 _ia_prompt "THE CHANGE HERE" "pass" ) > "$TEST_TEMP_DIR/ia-none" 2>/dev/null
+assert_eq "[IAR31] ...nor does the main call with no requirement records" "yes|" \
+    "$(grep -q 'THE CHANGE HERE' "$TEST_TEMP_DIR/ia-none" && echo yes)|$(zb_test_judged_repeats "$TEST_TEMP_DIR/ia-none")"
 _setup s22; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ"
 _IAR_ANSWER_3=$'IAPUSH-1: overturned — the push is reported\nquote: p.sh | #!/usr/bin/env bash'; _run
 assert_eq "[IAR22] overturned with a quote by its check: dropped, and the stage passes" "3|pass|overturned" \

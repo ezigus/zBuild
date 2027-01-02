@@ -72,6 +72,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 # shellcheck source=../../../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../../../tests/lib/judged-section.sh
+source "$REPO_ROOT/tests/lib/judged-section.sh"
 # shellcheck source=../../../../tests/lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 setup_test_env "test-author-reply-form"
@@ -199,9 +201,11 @@ printf '# no sections\n' >> "$R/tests/unit/flag-test.sh"; _TA_SPEC_KEY="" _TA_CO
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
 _JUDGE=$'TACHCK: open — the test has no Given, When and Then sections — ACCEPTED IF: it is laid out in its sections\ncheck: sections\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | # no sections'
 _ta_check "$D" "$R" T2 "$A"
-assert_contains "[TR6] the check is told it may raise a test not in its sections" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp")" "sections for a test not laid out in its sections"
+assert_contains "[TR6] the check is told it may raise a test not in its sections" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp")" "sections (its layout)"
+assert_contains "[TR6] ...by the layout its rules give" "$(zb_test_judged_section "$TEST_TEMP_DIR/tp")" "# Then — an assertion for each of its Then lines"
 assert_eq "[TR6] ...and such a finding is taken" "validator:sections" "$(_rec '[.records[] | select(.fields.check == "validator:sections" and .state == "open")][0].fields.check')"
-assert_contains "[TR6] the check is told it may raise a test that leaves something changed" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp")" "cleanup for a test that changes something outside its own sandbox and does not put it back"
+assert_contains "[TR6] the check is told it may raise a test that leaves something changed" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp")" "cleanup (putting back what it changes)"
+assert_contains "[TR6] ...by the cleanup its rules give" "$(zb_test_judged_section "$TEST_TEMP_DIR/tp")" "# Cleanup — putting back anything the test changes outside its own sandbox"
 printf 'export ZB_ROUND=2\n' >> "$R/tests/unit/flag-test.sh"; _TA_SPEC_KEY="" _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
 _JUDGE=$'TACHCK: open — it exports ZB_ROUND and never unsets it — ACCEPTED IF: the test unsets ZB_ROUND at its end\ncheck: cleanup\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | export ZB_ROUND=2'
 _ta_check "$D" "$R" T2 "$A"

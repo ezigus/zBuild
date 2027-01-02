@@ -48,7 +48,7 @@ records:
   types:
     finding:
       unmet:
-        description: "a requirement of the issue the change does not meet in full, judged against the issue's own words"
+        description: "a requirement of the issue the change does not meet in full"
         raise_when: "never"
         fields: [about, fix, quote, unchecked?]
         quotes: [code]

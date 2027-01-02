@@ -70,13 +70,13 @@ _ia_issue_is_placeholder() {
 # record form, and what it judges against. The records are drawn in Records
 # alone (ADR-067 §2): this text names none.
 _ia_prompt() {
-    local _rf="" _trace="" _ans=""; zb_record_form_v _rf
+    local _rf="" _ij="" _ans=""; zb_record_form_v _rf
     zb_record_answer_form_v _ans finding
     local _fk="" _fl="" _fd=""; zb_run_fix_kinds_v _fk _fl _fd
-    zb_trace_rule_v _trace "a requirement of the issue" "the issue's text"
+    _ia_rules_v _ij
     local P="${_IA_PREFIX:-IA}" _none=""
     [[ -n "${_IA_NONE:-}" ]] && _none="There are no requirement records: judge
-THE CHANGE against the issue's own words, its text under Records. If it does not do what the issue asks,
+THE CHANGE against the issue, its text under Records. If it does not do what the issue asks,
 in full, that is one finding of yours about the issue itself: the unmet block
 below with no about: line. With
 nothing to raise, answer LOOP_COMPLETE alone.
@@ -88,13 +88,14 @@ You are checking whether a finished CHANGE does what an issue asked for.
 
 ## What you own
 ${_none}One judgement for every record marked answer this under Records, by its id:
-for a requirement or limit, does THE CHANGE meet it, in full — including what
-its tests must catch? A change record holds when it is the change you judged.
-Answer only with records, one block each, a blank line after each.
-
+for a requirement or limit, does THE CHANGE meet it, in full? A change record
+holds when it is the change you judged.
+Answer only with records, one block each, a blank line after each. Your check
+judges each finding of yours by these rules:
+${_ij}
 Each SPEC of the plan under Records has a tag, which says what was checked:
 - tag code: its test failed on the old code and passes now
-- tag no-code: nothing checked it mechanically; judge it yourself, and say whether its tests would catch it broken
+- tag no-code: nothing checked it mechanically; judge it yourself
 - tag done: the plan says the code already does this; check the claim: its evidence names a file and the text in it — open the file and read the code around that text
 
 A requirement the change meets, or a limit it keeps, holds: its why says how
@@ -115,14 +116,12 @@ fix names the kind that must change, by what a record of each holds:
 ${_fd}
 
 Then answer the reverse question: each part of the change that no requirement
-asks for — not the issue's text, not a requirement record, not the plan's SPECs. $_trace
+asks for — not the issue's text, not a requirement record, not the plan's SPECs.
 Each is a finding of yours, quoting the code that does it; it is taken out of
 the change:
 ${P}CODE: open — <what the change does, and why no requirement asks for it> — ACCEPTED IF: the change without it
 type: unasked
 ${_qn}
-When words of the issue could be read as asking for it, it is not one of these:
-ask about them instead.
 
 Words of the issue that could be read two ways are a question, quoting them;
 judge the requirement by the reading you assumed, and say which in the finding:
@@ -133,9 +132,8 @@ A question is never a verdict: the requirement is still judged.
 A finding raised about one of your records is answered by its id:
 ${_ans}
 
-${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}
-A requirement whose change rests on an outside assumption it does not handle is
-unmet: say which assumption in the finding. To see whether one about GitHub
+For an assumption a change does not handle, say which in the finding. To see
+whether one about GitHub
 holds — that a label, a branch or a setting exists — check it, read-only, with
 zbuild-gh-get <endpoint> [jq-filter] rather than guess it.
 
@@ -155,34 +153,19 @@ TEST VERDICT — whether the test suite passed.
 Judge every requirement record: decide whether the change meets it
 IN FULL, and raise a finding about one not met, by its id. Read the issue's text for what a
 requirement means.
-Judge against the issue's own words, not the SPECs: a SPEC that narrowed a
-requirement does not make the narrowed version enough. A requirement met only
-partly — a subset of the cases, a weaker condition, some of the files — is unmet.
-A requirement is met only when the behaviour it asks for
-runs when the program runs: code that nothing calls, or
-a new file nothing uses, does not meet it — say what should call or use it.
-A requirement with a test the change puts off ("to be tested later"), or with
-behaviour the change makes optional (off by default, or skipped when a value
-is missing), is unmet unless the issue asks for it that way.
-
-An issue contains more than requirements — context, rationale, links, history.
-Those are not requirements. Judge every requirement the issue states, including
-what its tests must catch (for example "putting the old code back turns the test
-red"). Check those yourself. For each one, ask: if the
-change were broken, would its tests catch it? If they would not, it is unmet.
+When a requirement's code is never called, say what should call or use it. Check each
+requirement's tests yourself.
 
 Some of the plan's SPECs were not run against the old code: those that need work but
 no code, the doc changes, and those the plan says are already done. Check them
 yourself. For a doc change, read the doc on the branch: no test checks
 it. For one already done, open the file its evidence names and check the claim
-against the code. If you cannot
-tell whether such a requirement is met, it is unmet: say in the finding what
-you cannot tell, and in its ACCEPTED IF what would settle it.
+against the code. For one you cannot tell is met, say in the finding what you
+cannot tell, and in its ACCEPTED IF what would settle it.
 
-A failing test you cannot trace to the change within a few reads: the
-requirement it bears on is unmet, the finding naming the test and that you
-could not tell whether the change broke it. Do not
-work out why a test fails: your answer is lost if your time runs out first.
+For a failing test you could not trace to the change, the finding names the
+test and that you could not tell whether the change broke it.
+Do not work out why a test fails: your answer is lost if your time runs out first.
 
 THE CHANGE:
 $1
@@ -191,8 +174,8 @@ TEST VERDICT: $2
 
 ## What you must not do
 - Do not change any file, and do not suggest code.
-- Do not guess whether a requirement is met: when you cannot tell, it is unmet, saying what you cannot tell.
-- Do not work out why a test fails: a failure you cannot trace to the change is unmet, saying so.
+- Do not guess whether a requirement is met.
+- Do not work out why a test fails.
 - Answer only, in the form above.
 EOF
 }

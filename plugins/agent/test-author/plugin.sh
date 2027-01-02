@@ -242,7 +242,7 @@ The commit this branch started from is a copy at ${_ta_base}. When a test needs 
     _ta_records_instructions_v _ta_rec_ask "$_ta_reply_file"
     # #2308: the stage's own text in three parts (ADR-067 §2). A tag's form,
     # with no SPEC named (#2678: its ids are design's).
-    local _spec_tag1; _spec_tag1="$(acceptance_spec_tag "<its id>")"
+    local _spec_tag1 _ta_judged=""; _spec_tag1="$(acceptance_spec_tag "<its id>")"; _ta_judged_rules_v _ta_judged
     local _ta_globs; zb_test_path_globs_v _ta_globs "$repo"
     local prompt
     prompt="$(cat <<EOF
@@ -251,24 +251,16 @@ Your job: write the acceptance assertions for the requirements below, in the lan
 ## What you own
 An assertion for every requirement below${sup_block:+, and the existing checks listed below brought up to the new behaviour}. Write the tests, and any file they need, in the repository's test folders (${_ta_globs// /, }): put each test where it belongs — in the test files the issue names for it, when it names them; otherwise beside the tests of the same code, in an existing test file or a new one. Which cases each requirement needs, and which files hold them, is yours to decide. The test folders are yours; every file you change in them is kept for you.
 
-Each assertion must be able to FAIL: if the requirement were not met, your assertion must not pass. Check the new value or file itself — the output, the field, the file's content — not only that the step finished without an error: a test that only checks that something ran passes on the old code too.
-
-For every condition the code checks, test the case where it is false as well as the one where it is true: a test of only the true case still passes when the condition is deleted. Test the values at each boundary. A test that finds, extracts or lists things must fail when it finds nothing, never pass over an empty set. Derive what a test compares against (a commit, a count, a path) from the code or the setup: never hard-code a value that changes.
+Derive what a test compares against (a commit, a count, a path) from the code or the setup: never hard-code a value that changes.
 
 A [code] requirement may be one the code from before this change already does — by any route, a fallback included. Then no test of it can fail on that code, and no test you write can change that: do not write a test for it. Say so instead, as a finding in your records (below).
 
-Write each SPEC's test in sections, marked with comments in the test's own language — in a shell test:
-# Given — the setup its Given lines name
-# When — the one action its When names
-# Then — an assertion for each of its Then lines
-# Cleanup — putting back anything the test changes outside its own sandbox: an exported variable, a file outside its own folder, global config or git state (when it changes any)
-Each assertion tests its SPEC's Given, When and Thens, and nothing more: the case where its condition is false and the values at its boundaries are part of it; a check of anything else is not that SPEC's. A test you touch that is not laid out this way — one you update, or one you add an assertion to — rewrite it into these sections, keeping everything it checks.
-
 A test that needs data another part of the code writes — a file, a record, a field, a message — makes it with that code, never by hand: hand-made data holds whatever its author assumed. Find how the existing tests and test helpers already make it, and do the same. A test never reads the real checkout, and never runs a lint over it: it runs a lint only on fixtures of its own; npm run lint runs each lint over the tree. No file you add or change in the test folders holds a secret-like value or is an environment file: a test makes a fake secret at run time from pieces, or its line carries the comment secret-scan:allow; a test makes the file it needs at run time, in its own temporary folder.
 
-Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a step of the plan changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
+A finding that asks for a test of a change no SPEC and no step asks for is answered not-mine with fix: change — no SPEC and no step asks for this change. Your own check judges each test by these rules:
+${_ta_judged}
 
-Tag each assertion in its label. Each tag names one SPEC by its id, in the form ${_spec_tag1}, and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier plan — remove the tag and keep the assertion.
+Tag each assertion that tests a SPEC in its label. Each tag names one SPEC by its id, in the form ${_spec_tag1}, and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier plan — remove the tag and keep the assertion.
 Some test files may already hold assertions from an earlier attempt at this contract — search the test folders for each SPEC's tag: keep what is right, finish what is missing, fix what is wrong.
 If every requirement below already has its test and no finding is open for you, do not rewrite them: confirm they test what their requirement demands and end with LOOP_COMPLETE.
 

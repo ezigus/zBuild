@@ -25,6 +25,9 @@
 #              check's finding carries no fix: line, as the reader refuses one
 # TR5 [change] the ask again names every refusal at once: the stage's own rules
 #              with the shared reader's (#2660 spent its one ask again on half)
+# TR6 [change] the writing call is given the rules its check judges the list
+#              by, word for word the check's, the trace rule among them; what
+#              the rules say is said nowhere else in either prompt (ADR-067 §7)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,6 +36,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$SCRIPT_DIR/../lib/test-helpers.sh"
 # shellcheck source=../lib/intake-records-fixture.sh
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+# shellcheck source=../lib/judged-section.sh
+source "$REPO_ROOT/tests/lib/judged-section.sh"
 setup_test_env "intake-told-rules"
 export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" ZBUILD_RUN_ID="intake-told-rules" ZBUILD_STAGE_TRY=1 ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
@@ -88,6 +93,17 @@ _row_c() {   # <label> <reply> <rule words> — a check row on the list BASE wri
 # A list written once, its records then carried into a later run.
 L="$TEST_TEMP_DIR/list"; W=("$BASE") C=('LOOP_COMPLETE'); _go "$L"
 _with_list() { local d="$TEST_TEMP_DIR/l$RANDOM$RANDOM"; cp -R "$L" "$d"; printf '%s' "$d"; }
+
+# ── TR6: one text of rules for both calls ────────────────────────────────────
+print_test_section "TR6: the writing call and its check are given the same rules"
+_nth "$WJ" 1 > "$TEST_TEMP_DIR/w6"; _nth "$CJ" 1 > "$TEST_TEMP_DIR/c6"
+_s6w="$(zb_test_judged_section "$TEST_TEMP_DIR/w6")"
+assert_eq "[TR6] the writing call is given the rules its check judges the list by" "yes" "$([[ -n "${_s6w// }" ]] && echo yes || echo no)"
+assert_eq "[TR6] ...word for word the check's" "$(zb_test_judged_section "$TEST_TEMP_DIR/c6")" "$_s6w"
+_t6=""; zb_trace_list_rule_v _t6 "a sentence of the issue" "the issue's text"
+assert_contains "[TR6] ...the check's trace rule among them" "$_s6w" "$_t6"
+assert_eq "[TR6] the writing call is told none of those rules anywhere else" "" "$(zb_test_judged_repeats "$TEST_TEMP_DIR/w6")"
+assert_eq "[TR6] ...nor does its check judge by one it states anywhere else" "" "$(zb_test_judged_repeats "$TEST_TEMP_DIR/c6")"
 
 # ── TR2: the writing call ────────────────────────────────────────────────────
 print_test_section "TR2: the writing call's rules"

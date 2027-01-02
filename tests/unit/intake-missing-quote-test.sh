@@ -113,7 +113,7 @@ assert_contains "[M1] ...and R6's main point is in the list" "$(_texts)" "called
 
 _pc="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-3" 2>/dev/null)"
 assert_contains "[M7] the check is told the issue's words are whole sentences" "$_pc" \
-    "in the issue's own words, never a paraphrase and never a part of a sentence"
+    "- missing — a requirement or a limit the list misses. Its quote is the issue's whole sentence or item for it, as the issue writes it."
 
 # ── M2 ───────────────────────────────────────────────────────────────────────
 _w "RQCLM: open — ${_R6_1//\`/} ${_R6_2//\`/}"$'\nsource: HYTEXT-1:4'

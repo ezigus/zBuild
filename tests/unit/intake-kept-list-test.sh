@@ -101,6 +101,11 @@ eval "$(declare -f _ireq_check_own | sed 's/Never change the list yourself/Never
 _intake
 assert_eq "[K3] a change to intake's instructions makes both calls" "2" "$(_calls)"
 eval "$(declare -f _ireq_check_own | sed 's/Never change the list:/Never change the list yourself:/')"
+_fresh
+_k3_was="$_IREQ_JUDGED"; _IREQ_JUDGED="${_IREQ_JUDGED/literally/as written}"
+_intake
+assert_eq "[K3] ...as does a change to the rules its check judges the list by" "2" "$(_calls)"
+_IREQ_JUDGED="$_k3_was"
 
 # ── K4 ───────────────────────────────────────────────────────────────────────
 _fresh

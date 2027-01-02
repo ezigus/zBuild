@@ -93,7 +93,7 @@ _p1="$(tr -s '[:space:]' ' ' <<< "$_p")"
 assert_contains "[I1] a code requirement: its test failed on the old code and passes now" "$_p1" \
     "- tag code: its test failed on the old code and passes now"
 assert_contains "[I1] a no-code requirement: nothing checked it, judge it yourself" "$_p1" \
-    "- tag no-code: nothing checked it mechanically; judge it yourself, and say whether its tests would catch it broken"
+    "- tag no-code: nothing checked it mechanically; judge it yourself"
 assert_contains "[I1] a done requirement: the plan claims it, check the claim" "$_p1" \
     "- tag done: the plan says the code already does this; check the claim"
 assert_contains "[I1] the requirement's own words reach the judge" "$_p1" "the parser already reads flags"
@@ -110,7 +110,8 @@ _IA_ANSWER="$HOLDS"; _run
 _p2="$(tr -s '[:space:]' ' ' <<< "$(cat "$_IA_PROMPT")")"
 assert_eq "[I2] the prompt offers no UNSURE (#2571)" "0" "$(grep -cF "UNSURE" <<< "$_p2" || true)"
 assert_contains "[I2] ...a requirement it cannot tell is unmet, saying what it cannot tell" "$_p2" \
-    "If you cannot tell whether such a requirement is met, it is unmet: say in the finding what you cannot tell, and in its ACCEPTED IF what would settle it."
+    "A requirement that cannot be told met is unmet"
+assert_contains "[I2] ...saying what it cannot tell" "$_p2" "say in the finding what you cannot tell, and in its ACCEPTED IF what would settle it."
 _setup i2b
 _IA_ANSWER=$'RQFLAG-1: holds — accepted\nUNSURE: the docs | WHY: cannot tell\n\nRQPARS-1: holds — reads it'; _run
 assert_eq "[I2] an UNSURE line, the form before, is refused: unusable" "unusable" "$(_res .outcome)"

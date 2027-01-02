@@ -11,17 +11,42 @@
 _IA_CHECK_LOADED=1
 # shellcheck source=../../../../scripts/lib/check-hold.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
+declare -F zb_trace_rule_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
+source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/outside-assumptions.sh"
+
+# The rules the check judges a finding by, written once: the main call and its
+# check are both given this text (ADR-067 §7). No blank line inside.
+IFS= read -r -d '' _IA_JUDGED <<'EOF2' || true
+### The rules each record is judged by
+A finding stands when it holds for the change as it is: the code it names falls short of the issue as the finding says, or does what no requirement asks.
+Code that words of the issue could be read as asking for is not unasked: those words are a question.
+A finding is judged against the code it names and the issue's own words.
+A requirement is judged against the issue's own words, not the SPECs: a SPEC that narrowed a requirement does not make the narrowed version enough. A requirement met only partly — a subset of the cases, a weaker condition, some of the files — is unmet.
+A requirement is met only when the behaviour it asks for runs when the program runs: code that nothing calls, or a new file nothing uses, does not meet it.
+A requirement with a test the change puts off ("to be tested later"), or with behaviour the change makes optional (off by default, or skipped when a value is missing), is unmet unless the issue asks for it that way.
+An issue contains more than requirements — context, rationale, links, history: those are not requirements. A requirement is judged in full, including what its tests must catch (for example "putting the old code back turns the test red"): if the change were broken and its tests would not catch it, it is unmet.
+A requirement whose change rests on an outside assumption it does not handle is unmet.
+A requirement that cannot be told met is unmet, and so is one a failing test bears on that cannot be traced to the change within a few reads.
+EOF2
+
+# _ia_rules_v <var> — the section: the rules above, the outside-assumption rule
+# and the shared trace rule, no blank line inside.
+_ia_rules_v() {
+    local -n _ijv="$1"; local _t=""
+    zb_trace_rule_v _t "one of the issue's requirements" "the issue's text"
+    _ijv="${_IA_JUDGED}${ZB_OUTSIDE_ASSUMPTIONS_RULE}"$'\n'"${_t}"$'\n'
+}
 
 # _ia_check_prompt <change> — the check's own three parts; the findings are
 # under Records, marked answer this (ADR-067 §2).
 _ia_check_prompt() {
-    local _IA_CHK_RULES=""; zb_check_rules_text_v _IA_CHK_RULES
+    local _IA_CHK_RULES="" _ij=""; zb_check_rules_text_v _IA_CHK_RULES; _ia_rules_v _ij
     cat <<PROMPT
 ## What you own
-Your job: for each finding marked answer this under Records, judge whether the
-change really falls short of the issue as it says. Read the code it names and
-the issue's words. Judge only these findings: add none of your own.
+Your job: for each finding marked answer this under Records, judge whether it
+stands, by the rules below. Judge only these findings: add none of your own.
 
+${_ij}
 ${_IA_CHK_RULES}
 
 ## What you judge against

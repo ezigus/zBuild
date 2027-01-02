@@ -14,6 +14,9 @@
 #     the real checkout, and its own check refuses a test file of its that does,
 #     naming the line: the try fails, as the suite's lint would fail it later
 # AR5 [secret] (#2875) the writer is told the secret rule its check refuses by
+# AR6 [same-rules] the writer is given the rules its check judges a test by,
+#     word for word the check's, the trace rule among them; neither prompt
+#     states one of those rules anywhere else (ADR-067 §7)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,6 +29,8 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+# shellcheck source=../lib/judged-section.sh
+source "$REPO_ROOT/tests/lib/judged-section.sh"
 print_test_header "test-author is told every rule its checks refuse it by"
 setup_test_env "test-author-told-rules"
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
@@ -83,6 +88,20 @@ _open() { jq -r --arg c "$1" '[.records[]? | select(.state == "open" and .fields
 _run one
 AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt" 2>/dev/null)"
 CP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/check-prompt-1" 2>/dev/null)"
+
+# ── AR6 ──────────────────────────────────────────────────────────────────────
+print_test_section "AR6: the writer and its check are given the same rules"
+_js_w="$(zb_test_judged_section "$TEST_TEMP_DIR/author-prompt")"
+_js_c="$(zb_test_judged_section "$TEST_TEMP_DIR/check-prompt-1")"
+assert_eq "[AR6] the writer is given the rules its check judges a test by" "yes" "$([[ -n "${_js_w// }" ]] && echo yes || echo no)"
+assert_eq "[AR6] ...word for word the check's" "$_js_c" "$_js_w"
+_js_tr=""; zb_trace_rule_v _js_tr "a SPEC or a step's change" "a design part"
+assert_contains "[AR6] ...the check's trace rule among them" "$_js_w" "$_js_tr"
+# The rules' own words, one or more for each rule: an assertion that must fail,
+# the false case and boundaries, an empty set, what a test traces to, one
+# narrower than its SPEC, its sections, the sandbox its cleanup puts back.
+assert_eq "[AR6] the writer is told none of those rules anywhere else" "" "$(zb_test_judged_repeats "$TEST_TEMP_DIR/author-prompt")"
+assert_eq "[AR6] ...nor does its check judge by one it states anywhere else" "" "$(zb_test_judged_repeats "$TEST_TEMP_DIR/check-prompt-1")"
 
 # ── AR1 ──────────────────────────────────────────────────────────────────────
 print_test_section "AR1: a [done] SPEC's test passes on the old code"

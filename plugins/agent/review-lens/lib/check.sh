@@ -17,6 +17,8 @@
 _ZBUILD_REVIEW_LENS_CHECK_LOADED=1
 # shellcheck source=../../../../scripts/lib/check-hold.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/check-hold.sh"
+# shellcheck source=judged-rules.sh
+source "${BASH_SOURCE[0]%/*}/judged-rules.sh"
 
 # _rl_check_prompt <change> — the check's own three parts; the findings are
 # under Records, marked answer this (ADR-067 §2): this text names none.
@@ -25,10 +27,10 @@ _rl_check_prompt() {
     cat <<EOF
 ## What you own
 Your job: for each finding marked answer this under Records, try to show that it cannot happen. Read the
-code each finding names, what calls it, and what feeds it its input. A finding
-can happen unless you can show it cannot on a real run — its trigger never
-occurs, or something already stops it. Judge only these findings: add none of
-your own.
+code each finding names, what calls it, and what feeds it its input, and judge
+it by the rules below. Judge only these findings: add none of your own.
+
+${_RL_JUDGED}
 
 ${_RL_CHK_RULES}
 
@@ -39,7 +41,6 @@ $1
 
 ## What you must not do
 - Do not add findings, and do not change any file.
-- Do not overturn a finding for how it is worded: judge whether it can happen.
 EOF
 }
 

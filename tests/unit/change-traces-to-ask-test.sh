@@ -10,7 +10,8 @@
 # A1 [code] build's prompt: every change traces to a design step (a failing
 #           test is fixed in a step's files, or handed to design: amended
 #           2026-12-14, ADR-069 §3); what a step that was removed built is undone
-# A2 [code] test-author's prompt: every test and assertion traces to a SPEC; a
+# A2 [code] test-author's prompt: every test and assertion traces to a SPEC or
+#           a step's change, in the rule its check holds (ADR-067 §7); a
 #           test for a change no SPEC asks for is not test-author's — it answers
 #           not mine
 # A3 [code] test-author's check is shown an untagged assertion its branch added,
@@ -146,14 +147,14 @@ _calls() { local c; c="$(cat "$TEST_TEMP_DIR/unasked-calls" 2>/dev/null)"; print
 print_test_section "A2: test-author's prompt"
 EXTRA=""; VERDICT=holds; _run
 _ap="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
-assert_contains "[A2] every test and assertion traces to a SPEC" "$_ap" \
-    "Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a step of the plan changes traces to that step."
+_a2tr=""; zb_trace_rule_v _a2tr "a SPEC or a step's change" "a design part"
+assert_contains "[A2] every test and assertion traces to a SPEC or a step's change, in its check's words" "$_ap" "$_a2tr"
 # The not-mine word as the definitions have it, naming the one kind that must
 # change — the change no SPEC asks for, taken out (audit B: a
 # not-mine re-points by kind, never names a stage; ADR-069 §3).
 _nw="$(jq -r '.answers[] | select(test("not"))' "$REPO_ROOT/config/records/finding.json")"
-assert_contains "[A2] ...a test for a change no SPEC asks for is not yours: not mine, by kind" "$_ap" \
-    "What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer $_nw with fix: change"
+assert_contains "[A2] ...a test for a change no SPEC and no step asks for is not yours: not mine, by kind" "$_ap" \
+    "A finding that asks for a test of a change no SPEC and no step asks for is answered $_nw with fix: change"
 
 print_test_section "A3: the check refuses an untagged assertion nothing asks for"
 EXTRA='assert_contains "lists the design plugin" "$(cat config/shape-change-paths.txt)" "plugins/agent/design/plugin.sh"'
