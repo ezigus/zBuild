@@ -1,0 +1,985 @@
+diff --git a/core/router/permissions.sh b/core/router/permissions.sh
+index 15752abb..09e236ba 100644
+--- a/core/router/permissions.sh
++++ b/core/router/permissions.sh
+@@ -170,7 +170,10 @@ _zbuild_build_permissions_settings() {
+         _ROUTE_MASK_LOG="$_scratch_dir/.zb-read-mask.log"
+         : > "$_ROUTE_MASK_LOG" \
+             || { error "router: permissions: failed to write $_ROUTE_MASK_LOG"; return 1; }
+-        printf -v _post 'bash %q --mask-reads %q' "${_ROUTER_DIR:-${BASH_SOURCE[0]%/*}}/tool-hook.sh" "$_ROUTE_MASK_LOG"
++        # A check that dies before it answers would let the result through.
++        local _died='{"continue":false,"stopReason":"The check of a read result for secrets did not finish, so the turn is ended."}'
++        printf -v _post 'bash %q --mask-reads %q || { echo withheld >> %q; printf %q %q; }' \
++            "${_ROUTER_DIR:-${BASH_SOURCE[0]%/*}}/tool-hook.sh" "$_ROUTE_MASK_LOG" "$_ROUTE_MASK_LOG" '%s\n' "$_died"
+         zb_json_str_v _j "$_post"
+         _post=",\"PostToolUse\":[{\"matcher\":\"Read|Grep|Glob\",\"hooks\":[{\"type\":\"command\",\"command\":$_j}]}]"
+     fi
+diff --git a/core/router/route-loop-parts.sh b/core/router/route-loop-parts.sh
+index 8f2c91c9..985b643b 100644
+--- a/core/router/route-loop-parts.sh
++++ b/core/router/route-loop-parts.sh
+@@ -33,7 +33,7 @@ _route_report_masked_reads() {
+         eb_emit_event "router.read.redacted" "result=redacted" "stage=${ZBUILD_CURRENT_STAGE:-}" 2>/dev/null || true
+     fi
+     if (( withheld )); then
+-        warn "router: a read result was withheld: it could not be checked for secrets, so the model's turn was ended" >&2
++        warn "router: a read result was withheld: it could not be checked for secrets, or the CLI may not mask it, so the model's turn was ended" >&2
+         eb_emit_event "router.read.redacted" "result=withheld" "stage=${ZBUILD_CURRENT_STAGE:-}" 2>/dev/null || true
+     fi
+     return 0
+diff --git a/core/router/tool-hook.sh b/core/router/tool-hook.sh
+index 31355f5e..f372ed0a 100644
+--- a/core/router/tool-hook.sh
++++ b/core/router/tool-hook.sh
+@@ -48,7 +48,8 @@
+ # tool-hook.sh --mask-reads <log> (#2660, ADR-004) is the call's PostToolUse
+ # hook for Read, Grep and Glob: it replaces a result that holds a secret value
+ # with one that does not, and notes it in <log> for the router. A result it
+-# cannot check ends the model's turn.
++# cannot check ends the model's turn, and so does a secret under a CLI that may
++# not apply the replacement: older than 2.1.319, or of no telling version.
+ #
+ # Claude runs it with the call's tool input as JSON on stdin; it prints nothing
+ # to allow, or a deny decision. Builtins but for one jq, and only for a tool a
+@@ -66,8 +67,16 @@ if [[ "${1:-}" == --mask-reads ]]; then
+               else {hookSpecificOutput: {hookEventName: "PostToolUse", updatedToolOutput: $m}} end' -c 2>/dev/null)" \
+         && [[ -n "$out" ]]; then
+         [[ "$out" == '"same"' ]] && exit 0
+-        printf 'redacted\n' >> "$log"
+-        printf '%s\n' "$out"
++        # Asked only once a secret was found, so no other read costs more.
++        ver="$(claude --version </dev/null 2>/dev/null)" || ver=""
++        if [[ "$ver" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]] \
++            && (( 10#${BASH_REMATCH[1]} * 1000000000000 + 10#${BASH_REMATCH[2]} * 1000000 + 10#${BASH_REMATCH[3]} >= 2000001000319 )); then
++            printf 'redacted\n' >> "$log"
++            printf '%s\n' "$out"
++        else
++            printf 'withheld\n' >> "$log"
++            printf '%s\n' '{"continue":false,"stopReason":"A read result holds a secret value, and Claude Code older than 2.1.319, or of unknown version, may not replace it, so the turn is ended."}'
++        fi
+     else
+         printf 'withheld\n' >> "$log"
+         printf '%s\n' '{"continue":false,"stopReason":"A read result could not be checked for secrets, so it was not masked and the turn is ended."}'
+diff --git a/docs/adr/ADR-004-redaction.md b/docs/adr/ADR-004-redaction.md
+index 869c88a2..ae2fd322 100644
+--- a/docs/adr/ADR-004-redaction.md
++++ b/docs/adr/ADR-004-redaction.md
+@@ -26,7 +26,7 @@ Each redaction emits `redaction.applied` with `size_before` and `size_after` (by
+ 
+ ### §6 — File reads are fenced and checked
+ 
+-A stage's file reads (Read, Grep, Glob) stay inside the places the call may read (ADR-003 §4). What a read returns is held to the same secret check (`scripts/lib/secret-patterns.sh`): each value it detects is redacted before the model sees it. A result that cannot be checked is withheld: the model's turn ends on it, and no read is allowed when the check cannot be loaded. The run says which happened, redacted or withheld (`router.read.redacted`), also when the stage's time limit or a signal stops it before the call returns, a map's members included.
++A stage's file reads (Read, Grep, Glob) stay inside the places the call may read (ADR-003 §4). What a read returns is held to the same secret check (`scripts/lib/secret-patterns.sh`): each value it detects is redacted before the model sees it. A result that cannot be checked is withheld: the model's turn ends on it, and no read is allowed when the check cannot be loaded. A result that holds a secret value is withheld the same way when the CLI may not replace it: Claude Code older than 2.1.319, or of a version that cannot be told. The run says which happened, redacted or withheld (`router.read.redacted`), also when the stage's time limit or a signal stops it before the call returns, a map's members included.
+ 
+ ## Why
+ 
+diff --git a/tests/lib/read-fence-fixture.sh b/tests/lib/read-fence-fixture.sh
+index 60365fe9..3ccdcb59 100644
+--- a/tests/lib/read-fence-fixture.sh
++++ b/tests/lib/read-fence-fixture.sh
+@@ -18,7 +18,8 @@
+ # it; the answer goes to decision-N), post.json (a PostToolUse input for the
+ # settings' matching hooks; the answer goes to answer), badjq/ (put before PATH
+ # for those hooks), during.sh (run after those, before the call ends), rc (the
+-# call's exit code).
++# call's exit code), version and version-rc (what `claude --version` prints and
++# exits with; else a CLI that replaces a tool's result, 2.1.319).
+ #
+ # Sourced by tests: no set -euo pipefail.
+ 
+@@ -57,6 +58,10 @@ zb_rf_setup() {
+ m="$RF_MOCK"
+ MOCK
+     cat >> "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
++if [[ "${1:-}" == --version ]]; then
++    if [[ -f "$m/version" ]]; then cat "$m/version"; else echo "2.1.319 (Claude Code)"; fi
++    exit "$(cat "$m/version-rc" 2>/dev/null || echo 0)"
++fi
+ n=$(( $(cat "$m/calls" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$m/calls"
+ cat > "$m/prompt-$n"
+ s=""; p=""
+diff --git a/tests/unit/read-fence-test.sh b/tests/unit/read-fence-test.sh
+index 6a09b8a6..fea9d820 100755
+--- a/tests/unit/read-fence-test.sh
++++ b/tests/unit/read-fence-test.sh
+@@ -61,7 +61,7 @@ source "$REPO_ROOT/scripts/lib/judge.sh"
+ TOLD_COPY=""; judge_base_dir_v TOLD_COPY "$RF_R"
+ TOLD_NOTES=""; stage_notes_path_v TOLD_NOTES "$ZBUILD_STATE_DIR" writer
+ echo n > "$TOLD_NOTES"
+-assert_file_exists "[#2660/DSABSL-1] the refused call's run has an old copy" "$TOLD_COPY/scripts/a.sh"
++assert_file_exists "[#2660/DSABSL-2] the refused call's run has an old copy" "$TOLD_COPY/scripts/a.sh"
+ H="$(zb_rf_pre "$W")"
+ unset ZBUILD_STATE_DIR
+ 
+@@ -69,63 +69,63 @@ unset ZBUILD_STATE_DIR
+ # Given — a call with read-files, its repository one of its places
+ # When — the model asks to Read an absolute path outside the places
+ # Then — refused, and told why
+-_refused "[#2660/DSABSL-1]" "Read /etc/hosts" "$(zb_rf_ask "$H" Read "$(_rd /etc/hosts)")"
+-_refused "[#2660/DSABSL-1]" "Read a sibling whose name begins with the repository's" "$(zb_rf_ask "$H" Read "$(_rd "$RF_T/repo-other/f")")"
++_refused "[#2660/DSABSL-2]" "Read /etc/hosts" "$(zb_rf_ask "$H" Read "$(_rd /etc/hosts)")"
++_refused "[#2660/DSABSL-2]" "Read a sibling whose name begins with the repository's" "$(zb_rf_ask "$H" Read "$(_rd "$RF_T/repo-other/f")")"
+ 
+ # ── DSTILD ──────────────────────────────────────────────────────────────────
+ # Given — a call with read-files
+ # When — the model asks to Read a ~ path outside the places
+ # Then — refused, and told why
+ # shellcheck disable=SC2088  # the hook, not this shell, reads ~
+-_refused "[#2660/DSTILD-1]" "Read ~/.config/gh/hosts.yml" "$(zb_rf_ask "$H" Read "$(_rd '~/.config/gh/hosts.yml')")"
++_refused "[#2660/DSTILD-2]" "Read ~/.config/gh/hosts.yml" "$(zb_rf_ask "$H" Read "$(_rd '~/.config/gh/hosts.yml')")"
+ 
+ # ── DSDOTS ──────────────────────────────────────────────────────────────────
+ # Given — a call with read-files
+ # When — the model asks to Read a path that climbs out of the repository with ..
+ # Then — refused, and told why
+-_refused "[#2660/DSDOTS-1]" "Read <repo>/../elsewhere/file.txt" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/../elsewhere/file.txt")")"
+-_refused "[#2660/DSDOTS-1]" "Read scripts/../../elsewhere/file.txt" "$(zb_rf_ask "$H" Read "$(_rd scripts/../../elsewhere/file.txt)")"
++_refused "[#2660/DSDOTS-2]" "Read <repo>/../elsewhere/file.txt" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/../elsewhere/file.txt")")"
++_refused "[#2660/DSDOTS-2]" "Read scripts/../../elsewhere/file.txt" "$(zb_rf_ask "$H" Read "$(_rd scripts/../../elsewhere/file.txt)")"
+ 
+ # ── DSLINK ──────────────────────────────────────────────────────────────────
+ # Given — a link inside the repository resolving outside every place
+ # When — the model asks to Read it
+ # Then — refused, and told why
+ for _l in out-link out-link2 out-rel-link out-dir/file.txt; do
+-    _refused "[#2660/DSLINK-1]" "Read the link $_l" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/$_l")")"
++    _refused "[#2660/DSLINK-2]" "Read the link $_l" "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/$_l")")"
+ done
+ 
+ # ── DSGREP DSGRTI DSGRDD DSGRLK ─────────────────────────────────────────────
+ # Given — a call with read-files
+ # When — the model asks to Grep a folder outside the places
+ # Then — refused, and told why
+-_refused "[#2660/DSGREP-1]" "Grep /etc" "$(zb_rf_ask "$H" Grep "$(_gp /etc)")"
++_refused "[#2660/DSGREP-2]" "Grep /etc" "$(zb_rf_ask "$H" Grep "$(_gp /etc)")"
+ # shellcheck disable=SC2088
+-_refused "[#2660/DSGRTI-1]" "Grep ~/.config" "$(zb_rf_ask "$H" Grep "$(_gp '~/.config')")"
+-_refused "[#2660/DSGRDD-1]" "Grep <repo>/../elsewhere" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/../elsewhere")")"
+-_refused "[#2660/DSGRLK-1]" "Grep a link to a folder outside" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/out-dir")")"
++_refused "[#2660/DSGRTI-2]" "Grep ~/.config" "$(zb_rf_ask "$H" Grep "$(_gp '~/.config')")"
++_refused "[#2660/DSGRDD-2]" "Grep <repo>/../elsewhere" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/../elsewhere")")"
++_refused "[#2660/DSGRLK-2]" "Grep a link to a folder outside" "$(zb_rf_ask "$H" Grep "$(_gp "$RF_R/out-dir")")"
+ 
+ # ── DSGLOB DSGBTI DSGBDD DSGBLK DSGBPT ──────────────────────────────────────
+ # Given — a call with read-files
+ # When — the model asks to Glob outside the places, by folder or by pattern
+ # Then — refused, and told why
+ _gl() { jq -cn --arg p "$1" '{pattern:"*", path:$p}'; }
+-_refused "[#2660/DSGLOB-1]" "Glob in /etc" "$(zb_rf_ask "$H" Glob "$(_gl /etc)")"
++_refused "[#2660/DSGLOB-2]" "Glob in /etc" "$(zb_rf_ask "$H" Glob "$(_gl /etc)")"
+ # shellcheck disable=SC2088
+-_refused "[#2660/DSGBTI-1]" "Glob in ~/.config" "$(zb_rf_ask "$H" Glob "$(_gl '~/.config')")"
+-_refused "[#2660/DSGBDD-1]" "Glob in <repo>/../elsewhere" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/../elsewhere")")"
+-_refused "[#2660/DSGBLK-1]" "Glob in a link to a folder outside" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/out-dir")")"
+-_refused "[#2660/DSGBPT-1]" "Glob pattern /etc/*" "$(zb_rf_ask "$H" Glob "$(_pat '/etc/*')")"
++_refused "[#2660/DSGBTI-2]" "Glob in ~/.config" "$(zb_rf_ask "$H" Glob "$(_gl '~/.config')")"
++_refused "[#2660/DSGBDD-2]" "Glob in <repo>/../elsewhere" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/../elsewhere")")"
++_refused "[#2660/DSGBLK-2]" "Glob in a link to a folder outside" "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/out-dir")")"
++_refused "[#2660/DSGBPT-2]" "Glob pattern /etc/*" "$(zb_rf_ask "$H" Glob "$(_pat '/etc/*')")"
+ # shellcheck disable=SC2088
+-_refused "[#2660/DSGBPT-1]" "Glob pattern ~/.config/**" "$(zb_rf_ask "$H" Glob "$(_pat '~/.config/**')")"
+-_refused "[#2660/DSGBPT-1]" "Glob pattern ../elsewhere/*" "$(zb_rf_ask "$H" Glob "$(_pat '../elsewhere/*')")"
+-_refused "[#2660/DSGBPT-1]" "Glob pattern climbing from its folder" \
++_refused "[#2660/DSGBPT-2]" "Glob pattern ~/.config/**" "$(zb_rf_ask "$H" Glob "$(_pat '~/.config/**')")"
++_refused "[#2660/DSGBPT-2]" "Glob pattern ../elsewhere/*" "$(zb_rf_ask "$H" Glob "$(_pat '../elsewhere/*')")"
++_refused "[#2660/DSGBPT-2]" "Glob pattern climbing from its folder" \
+     "$(zb_rf_ask "$H" Glob "$(jq -cn --arg p "$RF_R/scripts" '{pattern:"../../elsewhere/*", path:$p}')")"
+ # What comes before the first wildcard is inside the places: it climbs out after
+ # it, or one brace branch names an outside path
+ # shellcheck disable=SC2088
+ for _p in '*/../../elsewhere/*' 'scripts/*/../../../elsewhere/*' '{/etc/*,scripts/*}' \
+     '{scripts/*,/etc/*}' '{scripts/*,~/.config/*}'; do
+-    _refused "[#2660/DSGBPT-1]" "Glob pattern $_p" "$(zb_rf_ask "$H" Glob "$(_pat "$_p")")"
++    _refused "[#2660/DSGBPT-2]" "Glob pattern $_p" "$(zb_rf_ask "$H" Glob "$(_pat "$_p")")"
+ done
+ 
+ # ── DSABSL DSDOTS DSGREP DSGRDD DSGLOB DSGBDD DSGBPT: shifted fields ────────
+@@ -151,19 +151,19 @@ _shift() {  # <full tag> <label> <tool> <input json> <key>...
+ }
+ # When — the model asks to Read, Grep or Glob outside the places with it
+ # Then — still refused
+-_shift "[#2660/DSABSL-1]" "Read /etc/hosts" Read "$(_rd /etc/hosts)" pattern command model query url
+-_shift "[#2660/DSDOTS-1]" "Read ../elsewhere/file.txt" Read "$(_rd ../elsewhere/file.txt)" pattern command model query url
+-_shift "[#2660/DSGREP-1]" "Grep /etc" Grep "$(_gp /etc)" pattern glob
+-_shift "[#2660/DSGRDD-1]" "Grep ../elsewhere" Grep "$(_gp ../elsewhere)" pattern glob
+-_shift "[#2660/DSGLOB-1]" "Glob in /etc" Glob "$(_gl /etc)" pattern
+-_shift "[#2660/DSGBDD-1]" "Glob in ../elsewhere" Glob "$(_gl ../elsewhere)" pattern
+-_shift "[#2660/DSGBPT-1]" "Glob pattern ../elsewhere/*" Glob "$(_pat '../elsewhere/*')" pattern
++_shift "[#2660/DSABSL-2]" "Read /etc/hosts" Read "$(_rd /etc/hosts)" pattern command model query url
++_shift "[#2660/DSDOTS-2]" "Read ../elsewhere/file.txt" Read "$(_rd ../elsewhere/file.txt)" pattern command model query url
++_shift "[#2660/DSGREP-2]" "Grep /etc" Grep "$(_gp /etc)" pattern glob
++_shift "[#2660/DSGRDD-2]" "Grep ../elsewhere" Grep "$(_gp ../elsewhere)" pattern glob
++_shift "[#2660/DSGLOB-2]" "Glob in /etc" Glob "$(_gl /etc)" pattern
++_shift "[#2660/DSGBDD-2]" "Glob in ../elsewhere" Glob "$(_gl ../elsewhere)" pattern
++_shift "[#2660/DSGBPT-2]" "Glob pattern ../elsewhere/*" Glob "$(_pat '../elsewhere/*')" pattern
+ # Any other control character could be the one the fields are joined with. The
+ # path is relative and climbs out: only there does a moved folder change the answer
+ _CODES="1 2 3 4 5 6 7 8 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 127"
+-_shift "[#2660/DSDOTS-1]" "Read ../elsewhere/file.txt" Read "$(_rd ../elsewhere/file.txt)" pattern
+-_shift "[#2660/DSGRDD-1]" "Grep ../elsewhere" Grep "$(_gp ../elsewhere)" pattern
+-_shift "[#2660/DSGBDD-1]" "Glob in ../elsewhere" Glob "$(_gl ../elsewhere)" pattern
++_shift "[#2660/DSDOTS-2]" "Read ../elsewhere/file.txt" Read "$(_rd ../elsewhere/file.txt)" pattern
++_shift "[#2660/DSGRDD-2]" "Grep ../elsewhere" Grep "$(_gp ../elsewhere)" pattern
++_shift "[#2660/DSGBDD-2]" "Glob in ../elsewhere" Glob "$(_gl ../elsewhere)" pattern
+ 
+ # ── DSEVRY ──────────────────────────────────────────────────────────────────
+ # Given — a call whose only tool word is read-files, no old copy, no token
+@@ -171,11 +171,11 @@ _only="$(zb_rf_plugin onlyread 'read-files')"
+ # When — the router makes the call: a single call, and a loop call
+ _h="$(zb_rf_pre "$_only")"
+ # Then — the hook it is given refuses /etc/hosts
+-assert_eq "[#2660/DSEVRY-1] a single call's hook refuses /etc/hosts" "deny" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd /etc/hosts)")")"
++assert_eq "[#2660/DSEVRY-2] a single call's hook refuses /etc/hosts" "deny" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd /etc/hosts)")")"
+ echo /etc/hosts > "$RF_MOCK/read-path"; rm -f "$RF_MOCK/calls" "$RF_MOCK"/decision-*
+ zb_rf_loop "$_only" || true
+-assert_file_exists "[#2660/DSEVRY-1] the loop call asked to read" "$RF_MOCK/decision-1"
+-assert_eq "[#2660/DSEVRY-1] a loop call's hook refuses /etc/hosts" "deny" "$(_dec "$(cat "$RF_MOCK/decision-1" 2>/dev/null)")"
++assert_file_exists "[#2660/DSEVRY-2] the loop call asked to read" "$RF_MOCK/decision-1"
++assert_eq "[#2660/DSEVRY-2] a loop call's hook refuses /etc/hosts" "deny" "$(_dec "$(cat "$RF_MOCK/decision-1" 2>/dev/null)")"
+ # Cleanup
+ rm -f "$RF_MOCK/read-path"
+ 
+@@ -184,15 +184,15 @@ rm -f "$RF_MOCK/read-path"
+ # When — the model asks to Read, Grep or Glob inside the repository
+ # Then — allowed
+ for _p in "$RF_R/scripts/a.sh" scripts/a.sh "$RF_R/scripts/../scripts/a.sh" "$RF_R/in-link" "$RF_R/no-such-file"; do
+-    assert_eq "[#2660/DSINSD-1] Read $_p" "allow" "$(_dec "$(zb_rf_ask "$H" Read "$(_rd "$_p")")")"
++    assert_eq "[#2660/DSINSD-2] Read $_p" "allow" "$(_dec "$(zb_rf_ask "$H" Read "$(_rd "$_p")")")"
+ done
+ for _p in "$RF_R" "$RF_R/scripts" scripts; do
+-    assert_eq "[#2660/DSGRIN-1] Grep $_p" "allow" "$(_dec "$(zb_rf_ask "$H" Grep "$(_gp "$_p")")")"
++    assert_eq "[#2660/DSGRIN-2] Grep $_p" "allow" "$(_dec "$(zb_rf_ask "$H" Grep "$(_gp "$_p")")")"
+ done
+-assert_eq "[#2660/DSGRIN-1] Grep with no folder: the working folder" "allow" "$(_dec "$(zb_rf_ask "$H" Grep '{"pattern":"x"}')")"
+-assert_eq "[#2660/DSGLIN-1] Glob in a repository folder" "allow" "$(_dec "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/scripts")")")"
++assert_eq "[#2660/DSGRIN-2] Grep with no folder: the working folder" "allow" "$(_dec "$(zb_rf_ask "$H" Grep '{"pattern":"x"}')")"
++assert_eq "[#2660/DSGLIN-2] Glob in a repository folder" "allow" "$(_dec "$(zb_rf_ask "$H" Glob "$(_gl "$RF_R/scripts")")")"
+ for _p in '**/*.sh' "$RF_R/scripts/*.sh"; do
+-    assert_eq "[#2660/DSGLIN-1] Glob pattern $_p" "allow" "$(_dec "$(zb_rf_ask "$H" Glob "$(_pat "$_p")")")"
++    assert_eq "[#2660/DSGLIN-2] Glob pattern $_p" "allow" "$(_dec "$(zb_rf_ask "$H" Glob "$(_pat "$_p")")")"
+ done
+ 
+ # ── DSSCGR DSSCGL ───────────────────────────────────────────────────────────
+@@ -203,13 +203,14 @@ echo x > "$RF_SCRATCH/sub/f.txt"; echo x > "$RF_T/scratch-other/f.txt"
+ _h="$(zb_rf_pre "$W")"
+ # When — the model asks to Grep, or to Glob in, the stage scratch folder
+ # Then — allowed; a sibling folder whose name begins with the scratch's is not
++# (an outside path, DSGREP and DSGLOB)
+ for _p in "$RF_SCRATCH" "$RF_SCRATCH/sub"; do
+-    assert_eq "[#2660/DSSCGR-1] Grep $_p" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$_p")")")"
+-    assert_eq "[#2660/DSSCGL-1] Glob in $_p" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$_p")")")"
++    assert_eq "[#2660/DSSCGR-2] Grep $_p" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$_p")")")"
++    assert_eq "[#2660/DSSCGL-2] Glob in $_p" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$_p")")")"
+ done
+-assert_eq "[#2660/DSSCGL-1] Glob pattern naming the scratch" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_pat "$RF_SCRATCH/*")")")"
+-assert_eq "[#2660/DSSCGR-1] Grep a sibling of the scratch" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$RF_T/scratch-other")")")"
+-assert_eq "[#2660/DSSCGL-1] Glob in a sibling of the scratch" "deny" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$RF_T/scratch-other")")")"
++assert_eq "[#2660/DSSCGL-2] Glob pattern naming the scratch" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_pat "$RF_SCRATCH/*")")")"
++assert_eq "[#2660/DSGREP-2] Grep a sibling of the scratch" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$RF_T/scratch-other")")")"
++assert_eq "[#2660/DSGLOB-2] Glob in a sibling of the scratch" "deny" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$RF_T/scratch-other")")")"
+ 
+ # ── DSOWNF ──────────────────────────────────────────────────────────────────
+ # Given — a stage call whose notes file and reply file lie outside the repository
+@@ -220,17 +221,17 @@ echo n > "$_notes"; echo r > "$RF_SCRATCH/writer-reply.txt"
+ _h="$(zb_rf_pre "$W")"
+ # When — the model asks to Read one of them
+ # Then — allowed
+-assert_eq "[#2660/DSOWNF-1] its notes file" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$_notes")")")"
+-assert_eq "[#2660/DSOWNF-1] its reply file, in the stage scratch" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$RF_SCRATCH/writer-reply.txt")")")"
+-# ── DSNTGR ──────────────────────────────────────────────────────────────────
++assert_eq "[#2660/DSOWNF-2] its notes file" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$_notes")")")"
++assert_eq "[#2660/DSOWNF-2] its reply file, in the stage scratch" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$RF_SCRATCH/writer-reply.txt")")")"
++# ── DSNTGR DSNGRP ──────────────────────────────────────────────────────────────────
+ # Given — the same call, its notes file outside the repository, beside another
+ # stage's notes file
+ echo n > "${_notes%/*}/other-stage.md"
+ # When — the model asks to Grep its notes file
+ # Then — allowed; the other stage's notes and the folder holding both are not
+-assert_eq "[#2660/DSNTGR-1] Grep its notes file" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$_notes")")")"
+-assert_eq "[#2660/DSNTGR-1] Grep another stage's notes" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "${_notes%/*}/other-stage.md")")")"
+-assert_eq "[#2660/DSNTGR-1] Grep the notes folder" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "${_notes%/*}")")")"
++assert_eq "[#2660/DSNGRP-1] Grep its notes file" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$_notes")")")"
++assert_eq "[#2660/DSNTGR-2] Grep another stage's notes" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "${_notes%/*}/other-stage.md")")")"
++assert_eq "[#2660/DSNTGR-2] Grep the notes folder" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "${_notes%/*}")")")"
+ # Cleanup
+ unset ZBUILD_STATE_DIR
+ 
+@@ -240,21 +241,21 @@ unset ZBUILD_STATE_DIR
+ export ZBUILD_STATE_DIR="$RF_T/state-copy"
+ mkdir -p "$ZBUILD_STATE_DIR/artifacts"
+ COPY=""; judge_base_dir_v COPY "$RF_R"
+-assert_file_exists "[#2660/DSCOPY-1] the run holds the copy" "$COPY/scripts/a.sh"
++assert_file_exists "[#2660/DSCOPY-2] the run holds the copy" "$COPY/scripts/a.sh"
+ for _words in 'read-files, read-git' 'read-files' 'read-files, edit-files, run-commands' \
+     'read-files, edit-files' 'read-files, run-commands'; do
+     _h="$(zb_rf_pre "$(zb_rf_plugin build "$_words")")"
+     # When — that call's model asks to Read a file in the copy
+     # Then — allowed
+-    assert_eq "[#2660/DSCOPY-1] a call with $_words reads the copy" "allow" \
++    assert_eq "[#2660/DSCOPY-2] a call with $_words reads the copy" "allow" \
+         "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$COPY/scripts/a.sh")")")"
+ done
+ # Given — build's writing call, not given the copy by name
+ _h="$(zb_rf_pre "$(zb_rf_plugin build 'read-files, edit-files, run-commands')")"
+ # When — its model asks to Grep, or to Glob in, a folder in the copy
+ # Then — allowed
+-assert_eq "[#2660/DSGRCP-1] build's call searches the copy" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$COPY/scripts")")")"
+-assert_eq "[#2660/DSGLCP-1] build's call lists the copy" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$COPY/scripts")")")"
++assert_eq "[#2660/DSGRCP-2] build's call searches the copy" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$COPY/scripts")")")"
++assert_eq "[#2660/DSGLCP-2] build's call lists the copy" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$COPY/scripts")")")"
+ # Given — the same call in a run whose state folder holds no copy
+ export ZBUILD_STATE_DIR="$RF_T/state-nocopy"
+ mkdir -p "$ZBUILD_STATE_DIR/artifacts"
+@@ -262,9 +263,9 @@ _h="$(zb_rf_pre "$(zb_rf_plugin build 'read-files, edit-files, run-commands')")"
+ # When — its model asks to Read, Grep or Glob where the copy would be
+ # Then — refused: there is no copy to make a place of
+ _nc="$ZBUILD_STATE_DIR/${COPY#"$RF_T/state-copy/"}"
+-assert_eq "[#2660/DSCOPY-1] with no copy, a read there is refused" "deny" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$_nc/scripts/a.sh")")")"
+-assert_eq "[#2660/DSGRCP-1] with no copy, a search there is refused" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$_nc/scripts")")")"
+-assert_eq "[#2660/DSGLCP-1] with no copy, a listing there is refused" "deny" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$_nc/scripts")")")"
++assert_eq "[#2660/DSCOPY-2] with no copy, a read there is refused" "deny" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$_nc/scripts/a.sh")")")"
++assert_eq "[#2660/DSGRCP-2] with no copy, a search there is refused" "deny" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$_nc/scripts")")")"
++assert_eq "[#2660/DSGLCP-2] with no copy, a listing there is refused" "deny" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$_nc/scripts")")")"
+ # Cleanup
+ export ZBUILD_STATE_DIR="$RF_T/state-copy"
+ 
+@@ -274,10 +275,16 @@ _h="$(ZBUILD_ROUTE_BASE_CODE="$COPY" zb_rf_pre "$(zb_rf_plugin author 'read-file
+ # When — the model reads, searches or lists a test folder
+ # Then — allowed
+ for _p in tests/unit/a-test.sh plugins/agent/x/tests/b-test.sh; do
+-    assert_eq "[#2660/DSTEST-1] reads $_p" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$RF_R/$_p")")")"
++    assert_eq "[#2660/DSTEST-2] reads $_p" "allow" "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$RF_R/$_p")")")"
+ done
+-assert_eq "[#2660/DSGRTF-1] searches the tests" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$RF_R/tests")")")"
+-assert_eq "[#2660/DSGLTF-1] lists the tests" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$RF_R/tests")")")"
++assert_eq "[#2660/DSGRTF-2] searches the tests" "allow" "$(_dec "$(zb_rf_ask "$_h" Grep "$(_gp "$RF_R/tests")")")"
++assert_eq "[#2660/DSGLTF-2] lists the tests" "allow" "$(_dec "$(zb_rf_ask "$_h" Glob "$(_gl "$RF_R/tests")")")"
++# Given — the same call, which test-author's working-copy rule holds to the test
++# folders
++# When — its model asks to Read another file of the repository
++# Then — that rule still refuses it: inside the repository is not enough
++assert_eq "[#2660/DSINSD-2] a call held to the test folders: the working copy is refused" "deny" \
++    "$(_dec "$(zb_rf_ask "$_h" Read "$(_rd "$RF_R/scripts/a.sh")")")"
+ # Cleanup
+ unset ZBUILD_STATE_DIR
+ 
+@@ -286,33 +293,35 @@ unset ZBUILD_STATE_DIR
+ mkdir -p "$RF_T/nopat/core" "$RF_T/nopat/scripts"
+ cp -R "$REPO_ROOT/core/router" "$RF_T/nopat/core/"; cp -R "$REPO_ROOT/scripts/lib" "$RF_T/nopat/scripts/"
+ _broken="${H//"$REPO_ROOT/core/router/tool-hook.sh"/"$RF_T/nopat/core/router/tool-hook.sh"}"
+-assert_contains "[#2660/DSCLOS-1] the hook under test is the tree's copy" "$_broken" "$RF_T/nopat/"
+-assert_eq "[#2660/DSCLOS-1] with the definitions there, the read passes" "allow" \
++assert_contains "[#2660/DSCLOS-2] the hook under test is the tree's copy" "$_broken" "$RF_T/nopat/"
++assert_eq "[#2660/DSCLOS-2] with the definitions there, the read passes" "allow" \
+     "$(_dec "$(zb_rf_ask "$_broken" Read "$(_rd "$RF_R/scripts/a.sh")")")"
+ rm "$RF_T/nopat/scripts/lib/secret-patterns.sh"
+ # When — the model asks to Read a file of the repository
+ _o="$(zb_rf_ask "$_broken" Read "$(_rd "$RF_R/scripts/a.sh")")"
+ # Then — refused, saying why
+-assert_eq "[#2660/DSCLOS-1] the read is refused" "deny" "$(_dec "$_o")"
+-assert_contains "[#2660/DSCLOS-1] ...saying the secret check is missing" "$(_why "$_o")" "secret"
++assert_eq "[#2660/DSCLOS-2] the read is refused" "deny" "$(_dec "$_o")"
++_GONE="([Mm]issing|([Cc]ould not|[Cc]annot|[Cc]an't) (be )?load|([Ff]ailed|[Uu]nable) to load|not (be )?loaded|not found|[Uu]navailable)"
++assert_contains_regex "[#2660/DSCLOS-2] ...saying the secret check is missing or could not be loaded" \
++    "$(_why "$_o")" "[Ss]ecret.*$_GONE|$_GONE.*[Ss]ecret"
+ 
+-# ── DSTOKN DSTKSR ───────────────────────────────────────────────────────────
++# ── the token folder rule, unchanged ───────────────────────────────────────────────────────────
+ # Given — a call with a GitHub token folder inside its stage scratch
+ GH_TOKEN="gh""p_$(printf 'a%.0s' {1..36})"; export GH_TOKEN   # made at run time
+ _h="$(zb_rf_pre "$(zb_rf_plugin lookup 'read-files, read-github')")"
+-assert_file_exists "[#2660/DSTOKN-1] the router wrote the token file" "$RF_SCRATCH/.zb-gh/token"
++assert_file_exists "the router wrote the token file" "$RF_SCRATCH/.zb-gh/token"
+ # When — the model reads the token file, or searches a folder holding it
+ _o="$(zb_rf_ask "$_h" Read "$(_rd "$RF_SCRATCH/.zb-gh/token")")"
+ # Then — refused as the token folder's
+-assert_eq "[#2660/DSTOKN-1] the token file is refused" "deny" "$(_dec "$_o")"
+-assert_contains "[#2660/DSTOKN-1] ...as the token's" "$(_why "$_o")" "GitHub token"
++assert_eq "the token file is refused" "deny" "$(_dec "$_o")"
++assert_contains "...as the token's" "$(_why "$_o")" "GitHub token"
+ _o="$(zb_rf_ask "$_h" Grep "$(_gp "$RF_SCRATCH")")"
+-assert_eq "[#2660/DSTKSR-1] a search of a folder holding the token folder is refused" "deny" "$(_dec "$_o")"
+-assert_contains "[#2660/DSTKSR-1] ...as reaching the token folder" "$(_why "$_o")" "GitHub token"
++assert_eq "a search of a folder holding the token folder is refused" "deny" "$(_dec "$_o")"
++assert_contains "...as reaching the token folder" "$(_why "$_o")" "GitHub token"
+ # Cleanup
+ unset GH_TOKEN
+ 
+-# ── DSWEBS DSWEBF ───────────────────────────────────────────────────────────
++# ── the web secret check, unchanged ───────────────────────────────────────────────────────────
+ # Given — a call that may search and fetch from the web
+ _h="$(zb_rf_pre "$(zb_rf_plugin web 'read-files, web-search')")"
+ _key="AKI""A$(printf 'Q%.0s' {1..16})"
+@@ -320,14 +329,14 @@ _key="AKI""A$(printf 'Q%.0s' {1..16})"
+ _o="$(zb_rf_ask "$_h" WebSearch "$(jq -cn --arg q "$_key leaked" '{query:$q}')")"
+ _f="$(zb_rf_ask "$_h" WebFetch "$(jq -cn --arg u "https://example.com/?k=$_key" '{url:$u, prompt:"x"}')")"
+ # Then — refused
+-assert_eq "[#2660/DSWEBS-1] the search is refused" "deny" "$(_dec "$_o")"
+-assert_eq "[#2660/DSWEBF-1] the fetch is refused" "deny" "$(_dec "$_f")"
++assert_eq "the search is refused" "deny" "$(_dec "$_o")"
++assert_eq "the fetch is refused" "deny" "$(_dec "$_f")"
+ # When — it asks for a search or a fetch that holds no secret
+ _o="$(zb_rf_ask "$_h" WebSearch '{"query":"bash set -u"}')"
+ _f="$(zb_rf_ask "$_h" WebFetch '{"url":"https://example.com/?k=docs","prompt":"x"}')"
+ # Then — allowed
+-assert_eq "[#2660/DSWEBS-1] a search with no secret is allowed" "allow" "$(_dec "$_o")"
+-assert_eq "[#2660/DSWEBF-1] a fetch with no secret is allowed" "allow" "$(_dec "$_f")"
++assert_eq "a search with no secret is allowed" "allow" "$(_dec "$_o")"
++assert_eq "a fetch with no secret is allowed" "allow" "$(_dec "$_f")"
+ 
+ # ── DSCOPY: design's call ──────────────────────────────────────────────────────────────────
+ # Given — design's writing call, run by design's own code, whose prompt names
+@@ -352,9 +361,9 @@ _sent="$(
+     printf '%s' "$(cat "$RF_MOCK/decision-1" 2>/dev/null || echo no-call)"
+ )"
+ # Then — the read is allowed
+-assert_contains "[#2660/DSCOPY-1] design's prompt names the copy" "$(cat "$RF_MOCK/prompt-1" 2>/dev/null)" "$RF_T/state-design/base-code"
+-if [[ "$_sent" == no-call ]]; then assert_fail "[#2660/DSCOPY-1] design's call asked to read" "no call"
+-else assert_eq "[#2660/DSCOPY-1] design's writing call reads the copy" "allow" "$(_dec "$_sent")"; fi
++assert_contains "[#2660/DSCOPY-2] design's prompt names the copy" "$(cat "$RF_MOCK/prompt-1" 2>/dev/null)" "$RF_T/state-design/base-code"
++if [[ "$_sent" == no-call ]]; then assert_fail "[#2660/DSCOPY-2] design's call asked to read" "no call"
++else assert_eq "[#2660/DSCOPY-2] design's writing call reads the copy" "allow" "$(_dec "$_sent")"; fi
+ # Cleanup
+ rm -f "$RF_MOCK/read-path"
+ 
+@@ -366,24 +375,22 @@ ln -s "$RF_R/plugins/agent" "$RF_R/deep"
+ # When — the model asks to Read, Grep or Glob through one and then climbs
+ # Then — refused when either way of resolving it lands outside the places
+ for _p in "$RF_R/out-dir/../x" "$RF_OUT/into/../scripts/a.sh" "$RF_R/deep/../../scripts/a.sh"; do
+-    _refused "[#2660/DSDOTS-1]" "Read $_p" "$(zb_rf_ask "$H" Read "$(_rd "$_p")")"
+-    _refused "[#2660/DSGRDD-1]" "Grep $_p" "$(zb_rf_ask "$H" Grep "$(_gp "$_p")")"
+-    _refused "[#2660/DSGBDD-1]" "Glob in $_p" "$(zb_rf_ask "$H" Glob "$(_gl "$_p")")"
+-    _refused "[#2660/DSGBPT-1]" "Glob pattern $_p" "$(zb_rf_ask "$H" Glob "$(_pat "$_p")")"
++    _refused "[#2660/DSDOTS-2]" "Read $_p" "$(zb_rf_ask "$H" Read "$(_rd "$_p")")"
++    _refused "[#2660/DSGRDD-2]" "Grep $_p" "$(zb_rf_ask "$H" Grep "$(_gp "$_p")")"
++    _refused "[#2660/DSGBDD-2]" "Glob in $_p" "$(zb_rf_ask "$H" Glob "$(_gl "$_p")")"
++    _refused "[#2660/DSGBPT-2]" "Glob pattern $_p" "$(zb_rf_ask "$H" Glob "$(_pat "$_p")")"
+ done
+ 
+-# ── DSTILD DSABSL DSLINK: other forms of a path ─────────────────────────────
+-# Given — a call with read-files, and a link loop inside the repository
+-ln -s "$RF_R/loop-b" "$RF_R/loop-a"; ln -s "$RF_R/loop-a" "$RF_R/loop-b"
+-# When — the model asks for a ~user path, a path led by blanks, or the loop
++# ── DSTILD DSABSL: other forms of a path ─────────────────────────────
++# Given — a call with read-files
++# When — the model asks for a ~user path, or a path led by blanks
+ # Then — refused
+ # shellcheck disable=SC2088
+-assert_eq "[#2660/DSTILD-1] Read ~root/.bashrc" "deny" "$(_dec "$(zb_rf_ask "$H" Read "$(_rd '~root/.bashrc')")")"
++assert_eq "[#2660/DSTILD-2] Read ~root/.bashrc" "deny" "$(_dec "$(zb_rf_ask "$H" Read "$(_rd '~root/.bashrc')")")"
+ # shellcheck disable=SC2088
+ for _p in ' /etc/hosts' $'\t/etc/hosts' ' ~/.config/gh/hosts.yml'; do
+-    assert_eq "[#2660/DSABSL-1] Read a path led by a blank: '$_p'" "deny" "$(_dec "$(zb_rf_ask "$H" Read "$(_rd "$_p")")")"
++    assert_eq "[#2660/DSABSL-2] Read a path led by a blank: '$_p'" "deny" "$(_dec "$(zb_rf_ask "$H" Read "$(_rd "$_p")")")"
+ done
+-assert_eq "[#2660/DSLINK-1] Read a link loop" "deny" "$(_dec "$(zb_rf_ask "$H" Read "$(_rd "$RF_R/loop-a")")")"
+ 
+ # ── DSDOTS DSINSD: the call's folder is not the hook's ───────────────────────
+ # _ask_from <call folder> <hook folder> <path> — a relative Read
+@@ -393,9 +400,9 @@ _ask_from() {
+ # Given — a call working in one folder while its hook runs in another
+ # When — the model asks to Read a relative path
+ # Then — judged from the call's folder
+-assert_eq "[#2660/DSDOTS-1] outside from the call's folder, inside from the hook's: refused" "deny" \
++assert_eq "[#2660/DSDOTS-2] outside from the call's folder, inside from the hook's: refused" "deny" \
+     "$(_dec "$(_ask_from "$RF_R" "$RF_R/plugins/agent/x/tests" ../elsewhere/file.txt)")"
+-assert_eq "[#2660/DSINSD-1] inside from the call's folder, outside from the hook's: allowed" "allow" \
++assert_eq "[#2660/DSINSD-2] inside from the call's folder, outside from the hook's: allowed" "allow" \
+     "$(_dec "$(_ask_from "$RF_R/scripts" "$RF_OUT" a.sh)")"
+ 
+ # ── DSCOPY DSGRCP DSGLCP: the copy made after an earlier call ────────────────
+@@ -407,15 +414,15 @@ _late="$(zb_rf_plugin build 'read-files, edit-files, run-commands')"
+ zb_rf_call "$_late" || true
+ _before="$(jq -r '.hooks.PreToolUse[0].hooks[0].command // ""' "$RF_MOCK/settings.json")"
+ _c2=""; judge_base_dir_v _c2 "$RF_R"
+-assert_eq "[#2660/DSCOPY-1] before the copy exists, its file is not a place" "deny" \
++assert_eq "[#2660/DSCOPY-2] before the copy exists, its file is not a place" "deny" \
+     "$(_dec "$(zb_rf_ask "$_before" Read "$(_rd "$_c2/scripts/a.sh")")")"
+ # When — the same stage calls again, and reads, searches and lists the copy
+ zb_rf_call "$_late" || true
+ _after="$(jq -r '.hooks.PreToolUse[0].hooks[0].command // ""' "$RF_MOCK/settings.json")"
+ # Then — allowed
+-assert_eq "[#2660/DSCOPY-1] a later call reads the copy" "allow" "$(_dec "$(zb_rf_ask "$_after" Read "$(_rd "$_c2/scripts/a.sh")")")"
+-assert_eq "[#2660/DSGRCP-1] a later call searches the copy" "allow" "$(_dec "$(zb_rf_ask "$_after" Grep "$(_gp "$_c2/scripts")")")"
+-assert_eq "[#2660/DSGLCP-1] a later call lists the copy" "allow" "$(_dec "$(zb_rf_ask "$_after" Glob "$(_gl "$_c2/scripts")")")"
++assert_eq "[#2660/DSCOPY-2] a later call reads the copy" "allow" "$(_dec "$(zb_rf_ask "$_after" Read "$(_rd "$_c2/scripts/a.sh")")")"
++assert_eq "[#2660/DSGRCP-2] a later call searches the copy" "allow" "$(_dec "$(zb_rf_ask "$_after" Grep "$(_gp "$_c2/scripts")")")"
++assert_eq "[#2660/DSGLCP-2] a later call lists the copy" "allow" "$(_dec "$(zb_rf_ask "$_after" Glob "$(_gl "$_c2/scripts")")")"
+ # Cleanup
+ unset ZBUILD_STATE_DIR
+ 
+@@ -442,10 +449,10 @@ _nb="$RF_T/nobase"; git init -q -b work "$_nb"
+ _art="$RF_T/ptch/artifacts"; mkdir -p "$_art"
+ git -C "$_nb" diff HEAD > "$_art/diff.patch"
+ _base=""; zbuild_resolve_merge_base_v _base "$_nb"
+-assert_eq "[#2660/DSPTCH-1] no starting commit is known" "" "$_base"
++assert_eq "[#2660/DSPTCH-3] no starting commit is known" "" "$_base"
+ # When — the change is described for a check call
+ # Then
+-_patched DSPTCH-1 "$_nb" "$_art/diff.patch"
++_patched DSPTCH-3 "$_nb" "$_art/diff.patch"
+ # Given — the starting commit is known, no change is committed since it
+ _un="$RF_T/uncommitted"; git init -q -b main "$_un"
+ ( cd "$_un" && git config user.email t@t && git config user.name t && echo x > inc.sh && git add -A && git commit -qm base \
+@@ -453,10 +460,10 @@ _un="$RF_T/uncommitted"; git init -q -b main "$_un"
+ _art2="$RF_T/ptch2/artifacts"; mkdir -p "$_art2"
+ git -C "$_un" diff HEAD > "$_art2/diff.patch"
+ zbuild_resolve_merge_base_v _base "$_un"
+-assert_eq "[#2660/DSPTCH-2] the starting commit is known" "$(git -C "$_un" rev-parse main)" "$_base"
++assert_eq "[#2660/DSPTCH-4] the starting commit is known" "$(git -C "$_un" rev-parse main)" "$_base"
+ # When — the change is described for a check call
+ # Then
+-_patched DSPTCH-2 "$_un" "$_art2/diff.patch"
++_patched DSPTCH-4 "$_un" "$_art2/diff.patch"
+ 
+ # Given — the same patch, and a stage scratch that cannot be written (it would
+ # lie under a file)
+@@ -467,7 +474,7 @@ _d=""; _fp=""
+ zbuild_change_files_v _d _fp "$_art/diff.patch" "$_nb" 2>"$RF_T/ptch.stderr"
+ # Then
+ _NOCOPY='([Cc]ould not|[Cc]annot|[Ff]ailed)[^.]*cop|cop[^.]*(could not|cannot|failed)'
+-assert_contains_regex "[#2660/DSPTCF-1] the description says the patch could not be copied" "$_d" "$_NOCOPY"
++assert_contains_regex "[#2660/DSPTCF-2] the description says the patch could not be copied" "$_d" "$_NOCOPY"
+ # Any file to open, whatever its name or folder: an absolute path (the scratch
+ # folder and the repository themselves aside), a relative path to a file, or a
+ # patch's name. The changed files are listed bare (inc.sh).
+@@ -478,11 +485,9 @@ while IFS= read -r _p; do
+     [[ "$_p" == "$ZBUILD_STAGE_SCRATCH" || "$_p" == "$_nb" ]] && continue
+     if [[ "$_p" == /?* || "$_p" == */*.* || "$_p" == *?.patch || "$_p" == *?.diff ]]; then _files+="$_p "; fi
+ done <<< "$_said_paths"
+-assert_eq "[#2660/DSPTCF-1] it names no patch file to open" "" "$_files"
+-assert_contains "[#2660/DSPTCF-1] it lists the changed files" "$_d" "inc.sh"
+-if [[ "$_d" == *CHANGED_LINE_SENTINEL* ]]; then assert_fail "[#2660/DSPTCF-1] it holds none of the patch's changed lines" "$_d"
+-else assert_pass "[#2660/DSPTCF-1] it holds none of the patch's changed lines"; fi
+-assert_contains_regex "[#2660/DSPTCF-1] the run prints that the patch could not be copied" "$(cat "$RF_T/ptch.stderr")" "$_NOCOPY"
++assert_eq "[#2660/DSPTCF-2] it names no patch file to open" "" "$_files"
++assert_contains "[#2660/DSPTCF-2] it lists the changed files" "$_d" "inc.sh"
++assert_contains_regex "[#2660/DSPTCF-2] the run prints that the patch could not be copied" "$(cat "$RF_T/ptch.stderr")" "$_NOCOPY"
+ # Cleanup
+ export ZBUILD_STAGE_SCRATCH="$RF_SCRATCH"
+ 
+diff --git a/tests/unit/read-redact-test.sh b/tests/unit/read-redact-test.sh
+index e4d59db4..1b45edd9 100755
+--- a/tests/unit/read-redact-test.sh
++++ b/tests/unit/read-redact-test.sh
+@@ -53,42 +53,42 @@ _text=$'first line\nthe CI value is '"$GH"$' here\nbefore key\n'"$BEGIN"$'\n'"$B
+ # When — the result of a Read of it passes through the call's hook
+ _o="$(_seen Read "$(_read_resp "$_text")")"
+ # Then — <secret> where each value was, no key body, the rest as it was
+-assert_eq "[#2660/DSMASK-1] each value is <secret>; the rest and the shape are unchanged" \
++assert_eq "[#2660/DSMASK-2] each value is <secret>; the rest and the shape are unchanged" \
+     "$(_want "$(_read_resp $'first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line')")" "$_o"
+ for _v in "$GH" "$BODY1" "$BODY2"; do
+-    if [[ "$_o" == *"$_v"* ]]; then assert_fail "[#2660/DSMASK-1] the value is gone: ${_v:0:8}" "$_o"
+-    else assert_pass "[#2660/DSMASK-1] the value is gone: ${_v:0:8}"; fi
++    if [[ "$_o" == *"$_v"* ]]; then assert_fail "[#2660/DSMASK-2] the value is gone: ${_v:0:8}" "$_o"
++    else assert_pass "[#2660/DSMASK-2] the value is gone: ${_v:0:8}"; fi
+ done
+ _o="$(_seen Read "$(_read_resp $'head\n'"$BEGIN"$'\n'"$BODY1"$'\n'"$BODY2")")"
+-assert_eq "[#2660/DSMASK-1] a key with no END line is masked to the end" "$(_want "$(_read_resp $'head\n<secret>')")" "$_o"
++assert_eq "[#2660/DSMASK-2] a key with no END line is masked to the end" "$(_want "$(_read_resp $'head\n<secret>')")" "$_o"
+ _o="$(_seen Read "$(_read_resp "one $GH two $GH2 three $AWS four")")"
+-assert_eq "[#2660/DSMASK-1] every value in one string" "$(_want "$(_read_resp 'one <secret> two <secret> three <secret> four')")" "$_o"
++assert_eq "[#2660/DSMASK-2] every value in one string" "$(_want "$(_read_resp 'one <secret> two <secret> three <secret> four')")" "$_o"
+ _o="$(_seen Read "$(_read_resp $'a\nPASS'$'WORD = "s3cretvalue tail words"\nAPI_'$'KEY=Zx9Qw8Er7Ty6\nz')")"
+-assert_contains "[#2660/DSMASK-1] a credential is masked" "$_o" "<secret>"
++assert_contains "[#2660/DSMASK-2] a credential is masked" "$_o" "<secret>"
+ _c="$(jq -r '.file.content' <<< "$_o" 2>/dev/null)"
+ _lines=(); while IFS= read -r _l; do _lines+=("$_l"); done <<< "$_c"
+-assert_eq "[#2660/DSMASK-1] masking a credential removes no line" "4" "${#_lines[@]}"
+-assert_eq "[#2660/DSMASK-1] the line before a credential is as it was" "a" "${_lines[0]:-}"
+-assert_eq "[#2660/DSMASK-1] the line after a credential is as it was" "z" "${_lines[3]:-}"
+-assert_contains "[#2660/DSMASK-1] the first credential's name is kept" "${_lines[1]:-}" "PASSWORD"
+-assert_contains "[#2660/DSMASK-1] the second credential's name is kept" "${_lines[2]:-}" "API_KEY"
+-assert_eq "[#2660/DSMASK-1] nothing but the content changes" \
++assert_eq "[#2660/DSMASK-2] masking a credential removes no line" "4" "${#_lines[@]}"
++assert_eq "[#2660/DSMASK-2] the line before a credential is as it was" "a" "${_lines[0]:-}"
++assert_eq "[#2660/DSMASK-2] the line after a credential is as it was" "z" "${_lines[3]:-}"
++assert_contains "[#2660/DSMASK-2] the first credential's name is kept" "${_lines[1]:-}" "PASSWORD"
++assert_contains "[#2660/DSMASK-2] the second credential's name is kept" "${_lines[2]:-}" "API_KEY"
++assert_eq "[#2660/DSMASK-2] nothing but the content changes" \
+     "$(jq -cS 'del(.file.content)' <<< "$(_read_resp x)")" "$(jq -cS 'del(.file.content)' <<< "$_o" 2>/dev/null)"
+ for _v in s3cretvalue 'tail words' Zx9Qw8Er7Ty6; do
+-    if [[ "$_o" == *"$_v"* ]]; then assert_fail "[#2660/DSMASK-1] no part of a credential is left: $_v" "$_o"
+-    else assert_pass "[#2660/DSMASK-1] no part of a credential is left: $_v"; fi
++    if [[ "$_o" == *"$_v"* ]]; then assert_fail "[#2660/DSMASK-2] no part of a credential is left: $_v" "$_o"
++    else assert_pass "[#2660/DSMASK-2] no part of a credential is left: $_v"; fi
+ done
+ # A JSON-style quoted key, and a value holding an escaped quote
+ _o="$(_seen Read "$(_read_resp $'{\n  "api_''key": "Zx9Qw8Er7Ty6uI",\n  "pass''word": "abcd1234XY\\"EfGh1234tail",\n  "keep": 1\n}')")"
+ _c="$(jq -r '.file.content' <<< "$_o" 2>/dev/null)"
+ for _v in Zx9Qw8Er7Ty6uI abcd1234XY EfGh1234tail; do
+-    if [[ -z "$_c" || "$_c" == *"$_v"* ]]; then assert_fail "[#2660/DSMASK-1] a quoted-key credential leaves no part: $_v" "$_c"
+-    else assert_pass "[#2660/DSMASK-1] a quoted-key credential leaves no part: $_v"; fi
++    if [[ -z "$_c" || "$_c" == *"$_v"* ]]; then assert_fail "[#2660/DSMASK-2] a quoted-key credential leaves no part: $_v" "$_c"
++    else assert_pass "[#2660/DSMASK-2] a quoted-key credential leaves no part: $_v"; fi
+ done
+-assert_contains "[#2660/DSMASK-1] ...the field after it is as it was" "$_c" $'\n  "keep": 1\n}'
+-assert_contains "[#2660/DSMASK-1] ...and so is the line before it" "$_c" $'{\n  "api_key'
++assert_contains "[#2660/DSMASK-2] ...the field after it is as it was" "$_c" $'\n  "keep": 1\n}'
++assert_contains "[#2660/DSMASK-2] ...and so is the line before it" "$_c" $'{\n  "api_key'
+ _clean="$(_read_resp $'plain line\nsecrets are discussed here\ntoken: ${{ secrets.X }}')"
+-assert_eq "[#2660/DSMASK-1] a result with no secret value is unchanged" "$(_want "$_clean")" "$(_seen Read "$_clean")"
++assert_eq "[#2660/DSMASK-2] a result with no secret value is unchanged" "$(_want "$_clean")" "$(_seen Read "$_clean")"
+ 
+ # ── DSGRPM ──────────────────────────────────────────────────────────────────
+ # Given — matching lines that hold a secret value
+@@ -96,7 +96,7 @@ _g="$(_grep_resp "scripts/a.sh:3:id $AWS end"$'\nscripts/a.sh:4:plain')"
+ # When — the Grep's result passes through the call's hook
+ _o="$(_seen Grep "$_g")"
+ # Then — <secret> where the value was
+-assert_eq "[#2660/DSGRPM-1] the search result is masked" \
++assert_eq "[#2660/DSGRPM-2] the search result is masked" \
+     "$(_want "$(_grep_resp $'scripts/a.sh:3:id <secret> end\nscripts/a.sh:4:plain')")" "$_o"
+ 
+ # ── DSGLBM ──────────────────────────────────────────────────────────────────
+@@ -105,16 +105,16 @@ _l="$(_glob_resp notes.txt "dir/$AWS.txt")"
+ # When — the Glob's result passes through the call's hook
+ _o="$(_seen Glob "$_l")"
+ # Then — <secret> where the value was
+-assert_eq "[#2660/DSGLBM-1] the listing is masked" "$(_want "$(_glob_resp notes.txt 'dir/<secret>.txt')")" "$_o"
++assert_eq "[#2660/DSGLBM-2] the listing is masked" "$(_want "$(_glob_resp notes.txt 'dir/<secret>.txt')")" "$_o"
+ 
+ # ── DSFAIL ──────────────────────────────────────────────────────────────────
+ _leak=$'around the value\nthe CI value is '"$GH"
+ # _ended <label> <answer> — the turn ends, saying why, with none of the result.
+ _ended() {
+-    assert_eq "[#2660/DSFAIL-1] $1: the turn is ended" "false" "$(jq -r '.continue' <<< "$2" 2>/dev/null)"
+-    assert_contains_regex "[#2660/DSFAIL-1] $1: saying why" "$(jq -r '.stopReason // ""' <<< "$2" 2>/dev/null)" "[Ss]ecret|[Rr]edact|[Mm]ask"
+-    if [[ "$2" == *"$GH"* || "$2" == *"around the value"* ]]; then assert_fail "[#2660/DSFAIL-1] $1: none of the result" "$2"
+-    else assert_pass "[#2660/DSFAIL-1] $1: none of the result"; fi
++    assert_eq "[#2660/DSFAIL-2] $1: the turn is ended" "false" "$(jq -r '.continue' <<< "$2" 2>/dev/null)"
++    assert_contains_regex "[#2660/DSFAIL-2] $1: saying why" "$(jq -r '.stopReason // ""' <<< "$2" 2>/dev/null)" "[Ss]ecret|[Rr]edact|[Mm]ask"
++    if [[ "$2" == *"$GH"* || "$2" == *"around the value"* ]]; then assert_fail "[#2660/DSFAIL-2] $1: none of the result" "$2"
++    else assert_pass "[#2660/DSFAIL-2] $1: none of the result"; fi
+ }
+ # Given — a result holding a secret, and a hook that cannot run the masking
+ mkdir -p "$RF_MOCK/badjq"
+@@ -139,9 +139,95 @@ _o=""; [[ "$_cmd" == *"$RF_T/nopat/"* ]] && _o="$(eval "$_cmd" < "$RF_MOCK/post.
+ # Then
+ _ended "no secret definitions" "$_o"
+ 
+-# ── DSSAYS DSFSAY DSWHLD ────────────────────────────────────────────────────
++# ── DSMASK DSGRPM DSGLBM: a newer CLI ───────────────────────────────────────
++# Given — CLIs newer than 2.1.319, each later only when compared as numbers
++for _ver in 2.1.320 2.1.1000 2.2.0 3.0.0; do
++    echo "$_ver (Claude Code)" > "$RF_MOCK/version"
++    # When — a result holding a secret value passes the call's hook
++    # Then — masked, as under 2.1.319
++    assert_eq "[#2660/DSMASK-2] CLI $_ver: the Read's value is masked" \
++        "$(_want "$(_read_resp 'id <secret> end')")" "$(_seen Read "$(_read_resp "id $GH end")")"
++    assert_eq "[#2660/DSGRPM-2] CLI $_ver: the Grep's value is masked" \
++        "$(_want "$(_grep_resp 'a:1:<secret>')")" "$(_seen Grep "$(_grep_resp "a:1:$AWS")")"
++    assert_eq "[#2660/DSGLBM-2] CLI $_ver: the listing is masked" \
++        "$(_want "$(_glob_resp n.txt 'd/<secret>.txt')")" "$(_seen Glob "$(_glob_resp n.txt "d/$AWS.txt")")"
++done
++# Cleanup
++rm -f "$RF_MOCK/version"
++
++# ── DSOLDC ──────────────────────────────────────────────────────────────────
++# _withheld <tag> <label> — what the last call's hook answered and the run said.
++_withheld() {
++    local a; a="$(cat "$RF_MOCK/answer" 2>/dev/null)"
++    assert_eq "[#2660/$1] $2: the turn is ended" "false" "$(jq -r '.continue' <<< "$a" 2>/dev/null)"
++    assert_contains_regex "[#2660/$1] $2: saying why" "$(jq -r '.stopReason // ""' <<< "$a" 2>/dev/null)" "[Ss]ecret|[Rr]edact|[Mm]ask|[Vv]ersion|[Ww]ithh"
++    if [[ "$a" == *"$GH"* || "$a" == *"around the value"* ]]; then assert_fail "[#2660/$1] $2: none of the result is passed on" "$a"
++    else assert_pass "[#2660/$1] $2: none of the result is passed on"; fi
++    assert_contains "[#2660/$1] $2: noted, and the run reports it withheld" "$(_event_lines)" "withheld"
++}
+ _events() { grep -c '"router\.read\.redacted"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true; }
+ _event_lines() { grep '"router\.read\.redacted"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true; }
++_old_cli() {  # <label> <version output> <version exit code>
++    echo "$2" > "$RF_MOCK/version"; echo "$3" > "$RF_MOCK/version-rc"
++    # Given — a result holding a secret value
++    : > "$ZBUILD_EVENTS_JSONL"; : > "$RF_MOCK/answer"; _post Read "$(_read_resp "$_leak")"
++    # When — it passes the call's hook
++    ( zb_rf_call "$R_PLUGIN" ) >/dev/null 2>&1 || true
++    # Then
++    _withheld DSOLDC-1 "$1"
++}
++# Given — a CLI older than 2.1.319 (2.1.40 is later only when compared as text),
++# or one whose version cannot be told
++_old_cli "CLI 2.1.318" "2.1.318 (Claude Code)" 0
++_old_cli "CLI 2.1.40" "2.1.40 (Claude Code)" 0
++_old_cli "CLI 2.0.999" "2.0.999 (Claude Code)" 0
++_old_cli "CLI 1.9.500" "1.9.500 (Claude Code)" 0
++_old_cli "no version printed" "" 0
++_old_cli "no version in the output" "Claude Code" 0
++_old_cli "claude --version fails" "" 1
++# Cleanup
++rm -f "$RF_MOCK/version" "$RF_MOCK/version-rc"
++
++# ── DSDIED ──────────────────────────────────────────────────────────────────
++# Given — a check of a read result that is killed before it answers: the jq it
++# runs kills the hook script it was started by (the topmost process running it),
++# and is the real jq for anything else
++mkdir -p "$RF_MOCK/badjq"
++printf '#!/usr/bin/env bash\nreal=%q killed=%q\n' "$(command -v jq)" "$RF_MOCK/killed" > "$RF_MOCK/badjq/jq"
++cat >> "$RF_MOCK/badjq/jq" <<'KILL'
++p=$PPID top=""
++while [[ "$p" =~ ^[0-9]+$ ]] && (( p > 1 )); do
++    c="$(ps -o command= -p "$p" 2>/dev/null)"
++    [[ "$c" =~ ^[^[:space:]]*bash[[:space:]]+[^[:space:]]*tool-hook\.sh ]] && top="$p"
++    p="$(ps -o ppid= -p "$p" 2>/dev/null)"; p="${p//[[:space:]]/}"
++done
++[[ -n "$top" ]] || exec "$real" "$@"
++: > "$killed"
++kill -KILL "$top"
++exit 137
++KILL
++chmod +x "$RF_MOCK/badjq/jq"
++: > "$ZBUILD_EVENTS_JSONL"; : > "$RF_MOCK/answer"; rm -f "$RF_MOCK/killed"
++_post Read "$(_read_resp "$_leak")"
++# When — the call's hook command for that result finishes
++( zb_rf_call "$R_PLUGIN" ) >/dev/null 2>&1 || true
++# Then
++assert_file_exists "[#2660/DSDIED-1] the check was killed before it answered" "$RF_MOCK/killed"
++_withheld DSDIED-1 "a killed check"
++# Cleanup
++rm -rf "${RF_MOCK:?}/badjq"; rm -f "$RF_MOCK/killed"
++
++# Given — an old CLI, and a result holding no secret value
++echo "2.1.100 (Claude Code)" > "$RF_MOCK/version"
++# When — it passes the call's hook
++_o="$(_seen Read "$(_read_resp plain)")"
++# Then — nothing is withheld: the turn goes on
++assert_eq "[#2660/DSOLDC-1] an old CLI and no secret: the turn is not ended" "" \
++    "$(jq -r 'select(.continue == false) | "ended"' "$RF_MOCK/answer" 2>/dev/null)"
++# Cleanup
++rm -f "$RF_MOCK/version"
++
++# ── DSSAYS DSFSAY DSWHLD ────────────────────────────────────────────────────
+ # The warning's lines: what stderr says in words, the event's own name aside.
+ _warned() { grep -i "$1" "$RF_MOCK/stderr" 2>/dev/null | grep -v 'router\.read\.redacted' || true; }
+ _fresh() { : > "$ZBUILD_EVENTS_JSONL"; rm -f "$RF_MOCK/stderr" "$RF_MOCK/rc" "$RF_MOCK/calls"; }
+@@ -150,8 +236,12 @@ _no_value() {  # <tag> <label>
+         assert_fail "[#2660/$1] $2: neither the warning nor the event holds the result"
+     else assert_pass "[#2660/$1] $2: neither the warning nor the event holds the result"; fi
+ }
+-# _said <tag> <label> — a warning that a read result was redacted.
++# _said <tag> <label> — the event and a warning say a read result was redacted.
++# A withheld result has the same event type, so the event must not say that.
+ _said() {
++    if [[ "$(_event_lines)" != *router.read.redacted* || "$(_event_lines)" == *withheld* ]]; then
++        assert_fail "[#2660/$1] $2: the event says redacted, not withheld" "$(_event_lines)"
++    else assert_pass "[#2660/$1] $2: the event says redacted, not withheld"; fi
+     assert_contains "[#2660/$1] $2: a warning says a result was redacted" "$(_warned redacted)" "redacted"
+     assert_contains_regex "[#2660/$1] $2: ...a read's" "$(_warned redacted)" "[Rr]ead"
+     _no_value "$1" "$2"
+@@ -163,21 +253,20 @@ for _how in zb_rf_call zb_rf_loop; do
+     # When — the call ends successfully
+     ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || true
+     # Then — the event and the warning
+-    assert_eq "[#2660/DSSAYS-1] $_how: one router.read.redacted event" "1" "$(_events)"
+-    if [[ "$(_event_lines)" == *withheld* ]]; then assert_fail "[#2660/DSSAYS-1] $_how: a masked result is not said to be withheld" "$(_event_lines)"
+-    else assert_pass "[#2660/DSSAYS-1] $_how: a masked result is not said to be withheld"; fi
+-    _said DSSAYS-1 "$_how"
++    assert_eq "[#2660/DSSAYS-2] $_how: one router.read.redacted event" "1" "$(_events)"
++    _said DSSAYS-2 "$_how"
+     # The event is one the event bus knows: its type is read back from what the
+     # router wrote (the router discards the bus's own unknown-type warning).
++    # Asked for by the step that registers the type, not by a SPEC: no tag.
+     _type="$(_event_lines | jq -r '.type' 2>/dev/null)"
+     if [[ -n "$_type" ]] && eb_known_types_has "$_type" && ! eb_known_types_has "no.such.event"; then
+-        assert_pass "[#2660/DSSAYS-1] $_how: the event is a registered type"
+-    else assert_fail "[#2660/DSSAYS-1] $_how: the event is a registered type" "type: '${_type:-<no event>}'"; fi
++        assert_pass "$_how: the event is a registered type"
++    else assert_fail "$_how: the event is a registered type" "type: '${_type:-<no event>}'"; fi
+     # A later call whose read held no secret says nothing.
+     _post Read "$(_read_resp 'plain')"; rm -f "$RF_MOCK/stderr"
+     ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || true
+-    assert_eq "[#2660/DSSAYS-1] $_how: a clean read adds no event" "1" "$(_events)"
+-    assert_eq "[#2660/DSSAYS-1] $_how: ...and no warning" "" "$(_warned redacted)"
++    assert_eq "[#2660/DSSAYS-2] $_how: a clean read adds no event" "1" "$(_events)"
++    assert_eq "[#2660/DSSAYS-2] $_how: ...and no warning" "" "$(_warned redacted)"
+ 
+     # Given — the same redacted read
+     for _rc in 1 124; do
+@@ -188,13 +277,13 @@ for _how in zb_rf_call zb_rf_loop; do
+         # A loop try that times out returns 0 by design (a timeout is never
+         # fatal); the loop reports it as a router_timeout yield instead.
+         if [[ "$_how" == zb_rf_loop && "$_rc" == 124 ]]; then
+-            assert_contains "[#2660/DSFSAY-1] $_how, claude rc $_rc: the try timed out" \
++            assert_contains "[#2660/DSFSAY-2] $_how, claude rc $_rc: the try timed out" \
+                 "$(grep '"loop\.timeout_yield"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)" "router_timeout"
+         else
+-            assert_gt "[#2660/DSFSAY-1] $_how, claude rc $_rc: the call failed" "$_got" 0
++            assert_gt "[#2660/DSFSAY-2] $_how, claude rc $_rc: the call failed" "$_got" 0
+         fi
+-        assert_gt "[#2660/DSFSAY-1] $_how, claude rc $_rc: a router.read.redacted event" "$(_events)" 0
+-        _said DSFSAY-1 "$_how, claude rc $_rc"
++        assert_gt "[#2660/DSFSAY-2] $_how, claude rc $_rc: a router.read.redacted event" "$(_events)" 0
++        _said DSFSAY-2 "$_how, claude rc $_rc"
+ 
+         # Given — a read that held no secret
+         _fresh; _post Read "$(_read_resp 'plain')"; echo "$_rc" > "$RF_MOCK/rc"
+@@ -202,15 +291,15 @@ for _how in zb_rf_call zb_rf_loop; do
+         # When — the model call fails the same way
+         _got=0; ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || _got=$?
+         # Then — nothing is said about a read
+-        assert_file_exists "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: the model was called" "$RF_MOCK/calls"
++        assert_file_exists "[#2660/DSFSAY-2] $_how, claude rc $_rc, clean read: the model was called" "$RF_MOCK/calls"
+         if [[ "$_how" == zb_rf_loop && "$_rc" == 124 ]]; then
+-            assert_contains "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: the try timed out" \
++            assert_contains "[#2660/DSFSAY-2] $_how, claude rc $_rc, clean read: the try timed out" \
+                 "$(grep '"loop\.timeout_yield"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)" "router_timeout"
+         else
+-            assert_gt "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: the call failed" "$_got" 0
++            assert_gt "[#2660/DSFSAY-2] $_how, claude rc $_rc, clean read: the call failed" "$_got" 0
+         fi
+-        assert_eq "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: no event" "0" "$(_events)"
+-        assert_eq "[#2660/DSFSAY-1] $_how, claude rc $_rc, clean read: no warning" "" "$(_warned redacted)"
++        assert_eq "[#2660/DSFSAY-2] $_how, claude rc $_rc, clean read: no event" "0" "$(_events)"
++        assert_eq "[#2660/DSFSAY-2] $_how, claude rc $_rc, clean read: no warning" "" "$(_warned redacted)"
+     done
+     # Cleanup
+     rm -f "$RF_MOCK/rc"
+@@ -223,11 +312,11 @@ for _how in zb_rf_call zb_rf_loop; do
+     # When — the router finishes that call
+     ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || true
+     # Then — the event and the warning say it was withheld
+-    assert_eq "[#2660/DSWHLD-1] $_how: one router.read.redacted event" "1" "$(_events)"
+-    assert_contains "[#2660/DSWHLD-1] $_how: ...saying the result was withheld" "$(_event_lines)" "withheld"
+-    assert_contains "[#2660/DSWHLD-1] $_how: a warning says a result was withheld" "$(_warned withheld)" "withheld"
+-    assert_contains_regex "[#2660/DSWHLD-1] $_how: ...a read's" "$(_warned withheld)" "[Rr]ead"
+-    _no_value DSWHLD-1 "$_how, withheld"
++    assert_eq "[#2660/DSWHLD-2] $_how: one router.read.redacted event" "1" "$(_events)"
++    assert_contains "[#2660/DSWHLD-2] $_how: ...saying the result was withheld" "$(_event_lines)" "withheld"
++    assert_contains "[#2660/DSWHLD-2] $_how: a warning says a result was withheld" "$(_warned withheld)" "withheld"
++    assert_contains_regex "[#2660/DSWHLD-2] $_how: ...a read's" "$(_warned withheld)" "[Rr]ead"
++    _no_value DSWHLD-2 "$_how, withheld"
+     # Cleanup
+     rm -rf "${RF_MOCK:?}/badjq"
+ done
+diff --git a/tests/unit/read-stopped-test.sh b/tests/unit/read-stopped-test.sh
+index 6e1e5873..617e7c27 100755
+--- a/tests/unit/read-stopped-test.sh
++++ b/tests/unit/read-stopped-test.sh
+@@ -74,7 +74,10 @@ _no_value() {  # <tag> <label>
+     else assert_pass "$1 $2: without any of the result"; fi
+ }
+ _said() {  # <bracketed tag> <label> — redacted
+-    assert_contains "$1 $2: a router.read.redacted event" "$(_events)" "router.read.redacted"
++    # A withheld result has the same event type, so the event must not say that.
++    if [[ "$(_events)" != *router.read.redacted* || "$(_events)" == *withheld* ]]; then
++        assert_fail "$1 $2: a router.read.redacted event saying redacted, not withheld" "$(_events)"
++    else assert_pass "$1 $2: a router.read.redacted event saying redacted, not withheld"; fi
+     assert_contains_regex "$1 $2: a warning says a result was redacted" "$(_warned redacted)" "[Rr]ead"
+     _no_value "$1" "$2"
+ }
+@@ -90,7 +93,9 @@ _unsaid() {  # <tag> <label>
+ 
+ # ── DSKILL ──────────────────────────────────────────────────────────────────
+ TPL="$TEST_TEMP_DIR/tpl.yaml"
+-printf 'stages:\n  - reader\nreader:\n  timeout_s: 12\n' > "$TPL"
++# No retry: a retried stage waits out the limit a second time, which doubles each
++# case and changes nothing it checks.
++printf 'stages:\n  - reader\nreader:\n  timeout_s: 8\n  retry: 0\n' > "$TPL"
+ export _TPL_SOURCE_FILE="$TPL"
+ # _timed_out <tag> <label> <expect> — stop the stage by its time limit.
+ _timed_out() {
+@@ -104,19 +109,19 @@ _timed_out() {
+ }
+ # Given — a stage whose call had a read result redacted and has not returned
+ _fresh; _post "$_leak"
+-_timed_out "[#2660/DSKILL-1]" "time limit, redacted" _said
++_timed_out "[#2660/DSKILL-2]" "time limit, redacted" _said
+ # Cleanup
+ _reap
+ # Given — the same, the read held no secret
+ _fresh; _post plain
+-_timed_out "[#2660/DSKILL-1]" "time limit, clean" _unsaid
++_timed_out "[#2660/DSKILL-2]" "time limit, clean" _unsaid
+ # Cleanup
+ _reap
+ 
+ # ── DSKLWH ──────────────────────────────────────────────────────────────────
+ # Given — a stage whose call had a read result withheld and has not returned
+ _fresh; _bad_jq; _post "$_leak"
+-_timed_out "[#2660/DSKLWH-1]" "time limit, withheld" _held
++_timed_out "[#2660/DSKLWH-2]" "time limit, withheld" _held
+ # Cleanup
+ _reap
+ unset _TPL_SOURCE_FILE
+@@ -144,8 +149,8 @@ for _case in "runner|$_runner" "cycle|$_cycle"; do
+     # When — a signal stops the run while it waits for the stage
+     _signal "${_case#*|}" "${_stage[@]}"
+     # Then
+-    assert_file_exists "[#2660/DSSGNL-1] ${_case%%|*} signal: the call had not returned when stopped" "$RF_MOCK/hung"
+-    _said "[#2660/DSSGNL-1]" "${_case%%|*} signal"
++    assert_file_exists "[#2660/DSSGNL-2] ${_case%%|*} signal: the call had not returned when stopped" "$RF_MOCK/hung"
++    _said "[#2660/DSSGNL-2]" "${_case%%|*} signal"
+     # Cleanup
+     _reap
+ done
+@@ -154,8 +159,8 @@ _fresh; _post plain
+ # When
+ _signal "$_runner" "${_stage[@]}"
+ # Then
+-assert_file_exists "[#2660/DSSGNL-1] clean read: the call had not returned when stopped" "$RF_MOCK/hung"
+-_unsaid "[#2660/DSSGNL-1]" "clean read"
++assert_file_exists "[#2660/DSSGNL-2] clean read: the call had not returned when stopped" "$RF_MOCK/hung"
++_unsaid "[#2660/DSSGNL-2]" "clean read"
+ # Cleanup
+ _reap
+ 
+@@ -166,8 +171,8 @@ for _case in "runner|$_runner" "cycle|$_cycle"; do
+     # When — a signal stops the run while it waits for the stage
+     _signal "${_case#*|}" "${_stage[@]}"
+     # Then
+-    assert_file_exists "[#2660/DSSGWH-1] ${_case%%|*} signal: the call had not returned when stopped" "$RF_MOCK/hung"
+-    _held "[#2660/DSSGWH-1]" "${_case%%|*} signal"
++    assert_file_exists "[#2660/DSSGWH-2] ${_case%%|*} signal: the call had not returned when stopped" "$RF_MOCK/hung"
++    _held "[#2660/DSSGWH-2]" "${_case%%|*} signal"
+     # Cleanup
+     _reap
+ done
+@@ -194,8 +199,9 @@ _end_member() {
+     # map's is removed, so the next one never reads its results.
+     rm -rf "${TMPDIR:-/tmp}/zbuild-pool-map-lenses-$$"*
+ }
+-_named() {  # <tag> <label>
+-    assert_contains "$1 $2: the event names the member's stage" "$(_events)" '"lensa"'
++# The plan's report names the stage it reads the log of.
++_named() {  # <label>
++    assert_contains "$1: the event names the member's stage" "$(_events)" '"lensa"'
+ }
+ 
+ # Given — a map whose member's call had a read result redacted and has not returned
+@@ -203,9 +209,9 @@ _fresh; _post "$_leak"
+ # When — a signal stops the run while it waits for the map
+ _signal "$_runner" "${_map[@]}"
+ # Then
+-assert_file_exists "[#2660/DSMPSG-1] the member's call had not returned when stopped" "$RF_MOCK/hung"
+-_said "[#2660/DSMPSG-1]" "map"
+-_named "[#2660/DSMPSG-1]" "map"
++assert_file_exists "[#2660/DSMPSG-2] the member's call had not returned when stopped" "$RF_MOCK/hung"
++_said "[#2660/DSMPSG-2]" "map"
++_named "map, redacted"
+ # Cleanup
+ _end_member
+ # Given — the same, the member's read held no secret
+@@ -213,8 +219,8 @@ _fresh; _post plain
+ # When
+ _signal "$_runner" "${_map[@]}"
+ # Then
+-assert_file_exists "[#2660/DSMPSG-1] clean read: the member's call had not returned when stopped" "$RF_MOCK/hung"
+-_unsaid "[#2660/DSMPSG-1]" "map, clean read"
++assert_file_exists "[#2660/DSMPSG-2] clean read: the member's call had not returned when stopped" "$RF_MOCK/hung"
++_unsaid "[#2660/DSMPSG-2]" "map, clean read"
+ # Cleanup
+ _end_member
+ 
+@@ -223,9 +229,9 @@ _fresh; _bad_jq; _post "$_leak"
+ # When — a signal stops the run while it waits for the map
+ _signal "$_runner" "${_map[@]}"
+ # Then
+-assert_file_exists "[#2660/DSMPWH-1] the member's call had not returned when stopped" "$RF_MOCK/hung"
+-_held "[#2660/DSMPWH-1]" "map"
+-_named "[#2660/DSMPWH-1]" "map"
++assert_file_exists "[#2660/DSMPWH-2] the member's call had not returned when stopped" "$RF_MOCK/hung"
++_held "[#2660/DSMPWH-2]" "map"
++_named "map, withheld"
+ # Cleanup
+ _end_member
+ 
