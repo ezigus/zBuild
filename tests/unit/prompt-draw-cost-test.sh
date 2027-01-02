@@ -11,6 +11,10 @@
 #   M3 [guard]  another state folder is another index: its paths are its own
 #   M4 [guard]  a stage file changed with the memo's own time is read again:
 #               only a memo newer than all it was built from is taken
+#   M5 [guard]  ...and so is the index once a plugin's manifest changes
+#   M6 [guard]  ...and once the engine code that builds it changes
+#   M7 [guard]  another run is another index: an output path that holds the run
+#               id holds this run's
 #   D1 [change] a fresh shell takes a stage file's records declarations as
 #               another shell read them, reading no stage file and running no program
 #   D2 [guard]  ...and reads them again once the stage file changes
@@ -45,15 +49,16 @@ _stage a a_out; _stage b b_out; _old "$SR"/*.yaml "$SR" "$PR/tool/pim/manifest.y
 # the index's order, its stage and its path.
 # The memo folder one for the whole file, as the test runner makes it: the key
 # alone keeps two state folders apart. <path> given, the build runs with it as
-# PATH (an empty folder: no program to run).
+# PATH (an empty folder: no program to run). _ENG names another engine root,
+# _RUN another run.
 _index() {   # <state dir> [path]
-    env -u _TPL_STAGES ZBUILD_STAGES_ROOT="$SR" ZBUILD_INPUTS_FLOW="a b" ZBUILD_RUN_ID=r1 \
+    env -u _TPL_STAGES ZBUILD_STAGES_ROOT="$SR" ZBUILD_INPUTS_FLOW="a b" ZBUILD_RUN_ID="${_RUN:-r1}" \
         ZBUILD_DISCOVERY_MEMO_DIR="$TEST_TEMP_DIR/imemo" bash -c '
         source "$1/scripts/lib/helpers.sh"; source "$1/core/plugin-registry/registry.sh"
         source "$1/core/pipeline/input-resolve.sh"
         PATH="${4:-$PATH}" _inputs_build_producer_index "$2" "$3"
         for k in "${_IR_ORDER[@]}"; do printf "%s %s %s\n" "$k" "${_IR_PRODUCER[$k]}" "${_IR_PATHS[$k]}"; done' \
-        _ "$REPO_ROOT" "$PR" "$1" "${2:-}" 2>/dev/null
+        _ "${_ENG:-$REPO_ROOT}" "$PR" "$1" "${2:-}" 2>/dev/null
 }
 mkdir -p "$TEST_TEMP_DIR/nobin"
 
@@ -72,6 +77,20 @@ assert_contains "[M4] a stage file changed with the memo's own time: built again
 
 mkdir -p "$TEST_TEMP_DIR/s2/artifacts"
 assert_contains "[M3] another state folder: its own paths" "$(_index "$TEST_TEMP_DIR/s2")" "a_out a $TEST_TEMP_DIR/s2/artifacts/a_out.json"
+
+# M5–M6: the stage file rewritten with an old time, which alone leaves the memo
+# standing; then what else the index is built from changes.
+_index "$S" >/dev/null; _stage b b_plug; _old "$SR/b.yaml"
+assert_contains "[M5] the setup: a stage file rewritten with an old time alone leaves the memo taken" "$(_index "$S")" "b_same b"
+printf 'id: pim\nname: pim\nkind: tool\nversion: 0.0.2\nhooks:\n  run: pim_run\n' > "$PR/tool/pim/manifest.yaml"
+assert_contains "[M5] a plugin's manifest changed: built again" "$(_index "$S")" "b_plug b"
+mkdir -p "$TEST_TEMP_DIR/eng2"; cp -R "$REPO_ROOT/core" "$REPO_ROOT/scripts" "$REPO_ROOT/config" "$TEST_TEMP_DIR/eng2/"
+_ENG="$TEST_TEMP_DIR/eng2" _index "$S" >/dev/null; _stage b b_eng; _old "$SR/b.yaml"
+printf '\n' >> "$TEST_TEMP_DIR/eng2/core/pipeline/verdict.sh"
+assert_contains "[M6] the engine code that builds it changed: built again" "$(_ENG="$TEST_TEMP_DIR/eng2" _index "$S")" "b_eng b"
+printf 'id: b\nruns: pim\noutputs:\n  - id: b_run\n    path: ${artifact_dir}/${run_id}/b_run.json\n    type: json\n' > "$SR/b.yaml"; _old "$SR/b.yaml"
+_index "$S" >/dev/null
+assert_contains "[M7] another run: its own paths" "$(_RUN=r2 _index "$S")" "b_run b $S/artifacts/r2/b_run.json"
 
 # D1/D2: the records declarations, read in fresh shells.
 printf 'id: d\nruns: pim\nrecords:\n  kinds:\n    note:\n      description: "D1 first"\n' > "$SR/d.yaml"; _old "$SR/d.yaml"
@@ -103,6 +122,7 @@ _decl_eng() {
         zb_manifest_records_decl_v m "$2"; printf "%s" "${m[type.finding.handed.raise_when]:-<none>}"' _ "$TEST_TEMP_DIR/eng" "$SR/f.yaml" 2>/dev/null
 }
 printf 'id: f\nruns: pim\nrecords:\n  types:\n    finding:\n      wrong:\n        description: "x"\n' > "$SR/f.yaml"
+_old "$SR/f.yaml" "$TEST_TEMP_DIR/eng/scripts/lib/"*.sh
 assert_eq "[D5] the reader's answer, as its code gives it" "never" "$(_decl_eng)"
 sed -i.bak 's/_zmd\[type.finding.handed.raise_when\]="never"/_zmd[type.finding.handed.raise_when]="D5 new code"/' "$TEST_TEMP_DIR/eng/scripts/lib/manifest-records.sh"
 assert_eq "[D5] ...and once that code changes, the new code's" "D5 new code" "$(_decl_eng)"
