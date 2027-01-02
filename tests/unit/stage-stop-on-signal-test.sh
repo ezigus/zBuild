@@ -233,7 +233,12 @@ for _ in $(seq 1 40); do
     _ZB_TEST_TIMER_DIR="" _ZB_TEST_NO_CLOCK="" ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1 || true  # determinism-ok: the real sleep is what is looked for; its limit (days) is never reached
 done
 _left=""
-for _ in $(seq 1 20); do _left="$(pgrep -f "^sleep $_WD6\$" 2>/dev/null || true)"; [[ -z "$_left" ]] && break; sleep 0.1; done
+# A pgrep that cannot run finds nothing: that is a failure, not a pass.
+for _ in $(seq 1 20); do
+    _pg=0; _left="$(pgrep -f "^sleep $_WD6\$" 2>/dev/null)" || _pg=$?
+    (( _pg > 1 )) && _left="pgrep could not run (rc $_pg)"
+    [[ -z "$_left" ]] && break; sleep 0.1
+done
 assert_eq "[S6] 40 instant stages leave no watchdog timer running, armed or not" "" "$_left"
 # shellcheck disable=SC2086  # several pids, split on purpose
 [[ -n "$_left" ]] && kill -KILL $_left 2>/dev/null
@@ -246,7 +251,8 @@ _w13=()
 for _ in $(seq 1 40); do
     rm -f "$_ZB_TEST_TIMER_DIR/time-limit.armed"
     ZBUILD_CURRENT_STAGE=slow plugin_hook_call "$PLUGIN_DIR" run slow "$STATE_FILE" >/dev/null 2>&1 || true
-    _m="$(cat "$_ZB_TEST_TIMER_DIR/time-limit.armed" 2>/dev/null)" && _w13+=("${_m%% *}")
+    # A mark that never came: the count falls short at once, not after 40 waits.
+    _m="$(cat "$_ZB_TEST_TIMER_DIR/time-limit.armed" 2>/dev/null)" && _w13+=("${_m%% *}") || break
 done
 unset SLOW_WAIT_FOR _TPL_SOURCE_FILE
 _left=""
