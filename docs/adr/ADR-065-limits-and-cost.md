@@ -27,7 +27,7 @@ A change to work zBuild already does never raises what it costs, and a change th
 - A memo is filled once, in the parent shell, before anything reads it from a subshell.
 - Plugin discovery's memo file is named by a checksum of its whole key, taken by the shell: no length of path makes two keys share a file.
 - A reader over many files forks once, never once per file or key.
-- What stage files say is read once for each time they change, not again in every shell that asks (each model call runs in a fresh shell): the producer index and a stage file's records declarations are kept in files named by a checksum of their key, taken only while newer than everything they were built from (the engine code that builds them included), and written and read by the shell with no process.
+- The producer index and a stage file's records declarations are built once for each time what they come from changes, not again in every shell that asks (each model call runs in a fresh shell): they are kept in files named by a checksum of their key, taken only while newer than everything they were built from (the engine code that builds them included), and written and read by the shell with no process.
 - A prompt composed from strings runs no program.
 - Path and file idioms use the shell's own forms (`${p%/*}`, `${p##*/}`, `$(<f)`), never a process.
 - A record is read NUL-separated, never tab-separated. One writer puts text into markdown, escaped where it enters it; one writer and reader handle JSON strings in the shell.
