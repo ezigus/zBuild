@@ -236,8 +236,12 @@ _no_value() {  # <tag> <label>
         assert_fail "[#2660/$1] $2: neither the warning nor the event holds the result"
     else assert_pass "[#2660/$1] $2: neither the warning nor the event holds the result"; fi
 }
-# _said <tag> <label> — a warning that a read result was redacted.
+# _said <tag> <label> — the event and a warning say a read result was redacted.
+# A withheld result has the same event type, so the event must not say that.
 _said() {
+    if [[ "$(_event_lines)" != *router.read.redacted* || "$(_event_lines)" == *withheld* ]]; then
+        assert_fail "[#2660/$1] $2: the event says redacted, not withheld" "$(_event_lines)"
+    else assert_pass "[#2660/$1] $2: the event says redacted, not withheld"; fi
     assert_contains "[#2660/$1] $2: a warning says a result was redacted" "$(_warned redacted)" "redacted"
     assert_contains_regex "[#2660/$1] $2: ...a read's" "$(_warned redacted)" "[Rr]ead"
     _no_value "$1" "$2"
@@ -250,15 +254,14 @@ for _how in zb_rf_call zb_rf_loop; do
     ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || true
     # Then — the event and the warning
     assert_eq "[#2660/DSSAYS-2] $_how: one router.read.redacted event" "1" "$(_events)"
-    if [[ "$(_event_lines)" == *withheld* ]]; then assert_fail "[#2660/DSSAYS-2] $_how: a masked result is not said to be withheld" "$(_event_lines)"
-    else assert_pass "[#2660/DSSAYS-2] $_how: a masked result is not said to be withheld"; fi
     _said DSSAYS-2 "$_how"
     # The event is one the event bus knows: its type is read back from what the
     # router wrote (the router discards the bus's own unknown-type warning).
+    # Asked for by the step that registers the type, not by a SPEC: no tag.
     _type="$(_event_lines | jq -r '.type' 2>/dev/null)"
     if [[ -n "$_type" ]] && eb_known_types_has "$_type" && ! eb_known_types_has "no.such.event"; then
-        assert_pass "[#2660/DSSAYS-2] $_how: the event is a registered type"
-    else assert_fail "[#2660/DSSAYS-2] $_how: the event is a registered type" "type: '${_type:-<no event>}'"; fi
+        assert_pass "$_how: the event is a registered type"
+    else assert_fail "$_how: the event is a registered type" "type: '${_type:-<no event>}'"; fi
     # A later call whose read held no secret says nothing.
     _post Read "$(_read_resp 'plain')"; rm -f "$RF_MOCK/stderr"
     ( "$_how" "$R_PLUGIN" ) >/dev/null 2>&1 || true

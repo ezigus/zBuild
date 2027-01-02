@@ -74,7 +74,10 @@ _no_value() {  # <tag> <label>
     else assert_pass "$1 $2: without any of the result"; fi
 }
 _said() {  # <bracketed tag> <label> — redacted
-    assert_contains "$1 $2: a router.read.redacted event" "$(_events)" "router.read.redacted"
+    # A withheld result has the same event type, so the event must not say that.
+    if [[ "$(_events)" != *router.read.redacted* || "$(_events)" == *withheld* ]]; then
+        assert_fail "$1 $2: a router.read.redacted event saying redacted, not withheld" "$(_events)"
+    else assert_pass "$1 $2: a router.read.redacted event saying redacted, not withheld"; fi
     assert_contains_regex "$1 $2: a warning says a result was redacted" "$(_warned redacted)" "[Rr]ead"
     _no_value "$1" "$2"
 }
