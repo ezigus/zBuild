@@ -197,8 +197,9 @@ _end_member() {
     # map's is removed, so the next one never reads its results.
     rm -rf "${TMPDIR:-/tmp}/zbuild-pool-map-lenses-$$"*
 }
-_named() {  # <tag> <label>
-    assert_contains "$1 $2: the event names the member's stage" "$(_events)" '"lensa"'
+# The plan's report names the stage it reads the log of.
+_named() {  # <label>
+    assert_contains "$1: the event names the member's stage" "$(_events)" '"lensa"'
 }
 
 # Given — a map whose member's call had a read result redacted and has not returned
@@ -208,7 +209,7 @@ _signal "$_runner" "${_map[@]}"
 # Then
 assert_file_exists "[#2660/DSMPSG-2] the member's call had not returned when stopped" "$RF_MOCK/hung"
 _said "[#2660/DSMPSG-2]" "map"
-_named "[#2660/DSMPSG-2]" "map"
+_named "map, redacted"
 # Cleanup
 _end_member
 # Given — the same, the member's read held no secret
@@ -228,7 +229,7 @@ _signal "$_runner" "${_map[@]}"
 # Then
 assert_file_exists "[#2660/DSMPWH-2] the member's call had not returned when stopped" "$RF_MOCK/hung"
 _held "[#2660/DSMPWH-2]" "map"
-_named "[#2660/DSMPWH-2]" "map"
+_named "map, withheld"
 # Cleanup
 _end_member
 
