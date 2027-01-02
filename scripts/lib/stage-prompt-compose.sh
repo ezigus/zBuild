@@ -70,6 +70,18 @@ stage_prompt_compose() {
         else (( $# > 5 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
             local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
     done
+    local _sp_o="" _sp_j="" _sp_l=""
+    # #2470: every section read by the shell, not a cat each (ADR-065 §5).
+    [[ -s "$2" ]] && { IFS= read -r -d '' _sp_o < "$2" || true; }
+    [[ -s "$3" ]] && { IFS= read -r -d '' _sp_j < "$3" || true; }
+    [[ -s "$4" ]] && { IFS= read -r -d '' _sp_l < "$4" || true; }
+    _sp_compose_core "$@"   # it reads _v and _rv, set above
+}
+
+# _sp_compose_core <out|-> <own> <judge> <limits> — the prompt from the caller's
+# _sp_o, _sp_j, _sp_l and the engine's blocks, into <out>, or on stdout for "-";
+# the three names only say which part is empty. Runs no program for "-".
+_sp_compose_core() {
     local out="$1" own="$2" judge="$3" limits="$4" dir="${ZBUILD_STAGE_BLOCKS:-}" f
     [[ -n "$dir" ]] || { printf 'stage_prompt_compose: ZBUILD_STAGE_BLOCKS is not set — no engine blocks to compose a prompt from\n' >&2; return 1; }
     _sp_redraw_v "$dir" || { printf 'stage_prompt_compose: Records could not be written again in %s\n' "$dir" >&2; return 1; }
@@ -79,11 +91,7 @@ stage_prompt_compose() {
             return 1
         fi
     done
-    # #2470: every section read by the shell, not a cat each (ADR-065 §5).
-    local _sp_o="" _sp_j="" _sp_l="" _sp_r="" _sp_p="" _sp_u=""
-    [[ -s "$own" ]] && { IFS= read -r -d '' _sp_o < "$own" || true; }
-    [[ -s "$judge" ]] && { IFS= read -r -d '' _sp_j < "$judge" || true; }
-    [[ -s "$limits" ]] && { IFS= read -r -d '' _sp_l < "$limits" || true; }
+    local _sp_r="" _sp_p="" _sp_u=""
     # The section's heading is the composer's: an own part that opens with it shows it once.
     [[ "$_sp_o" == "$_ZB_SP_OWN"$'\n'* ]] && _sp_o="${_sp_o#"$_ZB_SP_OWN"$'\n'}"
     f=""
@@ -111,10 +119,12 @@ stage_prompt_compose() {
             _sp_u="${_pre}each model call has $_w1.$_rest"
         fi
     fi
-    printf '%s\n\n%s\n%s\n\n%s\n%s\n\n%s\n%s\n\n%s\n%s\n\n%s\n%s\n\n%s' \
+    local _sp_all
+    printf -v _sp_all '%s\n\n%s\n%s\n\n%s\n%s\n\n%s\n%s\n\n%s\n%s\n\n%s\n%s\n\n%s' \
         "$_ZB_SP_REPO" "$_sp_r" "$_ZB_SP_OWN" "$_sp_o" "$_ZB_SP_JUDGE" "$_sp_j" \
-        "$_ZB_SP_PREV" "$_sp_p" "$_ZB_SP_LIMITS" "$_sp_l" "$_ZB_SP_RULES" "$_sp_u" \
-        > "$out.tmp" 2>/dev/null && mv -f "$out.tmp" "$out" 2>/dev/null && return 0
+        "$_ZB_SP_PREV" "$_sp_p" "$_ZB_SP_LIMITS" "$_sp_l" "$_ZB_SP_RULES" "$_sp_u"
+    [[ "$out" == - ]] && { printf '%s' "$_sp_all"; return 0; }
+    printf '%s' "$_sp_all" > "$out.tmp" 2>/dev/null && mv -f "$out.tmp" "$out" 2>/dev/null && return 0
     rm -f "$out.tmp" 2>/dev/null
     return 1
 }
@@ -128,14 +138,9 @@ stage_prompt_compose_text() {
         else (( $# > 4 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
             local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
     done
-    local t; t="$(mktemp -d "${TMPDIR:-/tmp}/zb-sp.XXXXXX")" || return 1
-    printf '%s\n' "$1" > "$t/own"; printf '%s\n' "$2" > "$t/judge"; printf '%s\n' "$3" > "$t/limits"
-    local rc=0
-    stage_prompt_compose "${_fr[@]+"${_fr[@]}"}" "$t/out" "$t/own" "$t/judge" "$t/limits" || rc=$?
-    local _sp_out=""
-    [[ "$rc" -eq 0 ]] && { IFS= read -r -d '' _sp_out < "$t/out" || true; printf '%s' "$_sp_out"; }
-    rm -rf "${t:?}"
-    return "$rc"
+    local _v="" _rv="" _sp_o="$1"$'\n' _sp_j="$2"$'\n' _sp_l="$3"$'\n'
+    case "${_fr[0]:-}" in --fresh) _v="-fresh" _rv="-fresh" ;; --check) _v="-fresh" _rv="-check" ;; esac
+    _sp_compose_core - "own part" "judged part" "limits part"
 }
 
 # stage_prompt_compose_parts [--fresh] [--answers <ids>] <text> — the same, from the stage's text written
@@ -144,6 +149,9 @@ stage_prompt_compose_text() {
 # of What you own. The judged material may itself hold such a heading, so a
 # part runs from the FIRST "own", to the first "judge" after it, to the LAST
 # "must not do". rc 1 when a part is missing.
+# _sp_lines_v <var> <first> <count> — that many of the caller's _pl lines, each
+# ending in a newline; none, empty.
+_sp_lines_v() { local -n _sl="$1"; _sl=""; (( $3 > 0 )) && printf -v _sl '%s\n' "${_pl[@]:$2:$3}"; return 0; }
 stage_prompt_compose_parts() {
     local -a _fr=()
     while [[ "${1:-}" == --fresh || "${1:-}" == --check || "${1:-}" == --answers ]]; do
@@ -151,26 +159,19 @@ stage_prompt_compose_parts() {
         else (( $# > 2 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
             local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
     done
-    local text="$1" t
-    t="$(mktemp -d "${TMPDIR:-/tmp}/zb-sp.XXXXXX")" || return 1
-    printf '%s\n' "$text" | awk -v o="$_ZB_SP_OWN" -v j="$_ZB_SP_JUDGE" -v l="$_ZB_SP_LIMITS" -v d="$t" '
-        { line[NR] = $0 }
-        $0 == o && !oi { oi = NR }
-        $0 == j && oi && !ji { ji = NR }
-        $0 == l && ji { li = NR }
-        END {
-            if (!oi || !ji || !li) exit 1
-            for (i = 1; i < oi; i++) print line[i] > (d "/own")
-            for (i = oi + 1; i < ji; i++) print line[i] > (d "/own")
-            for (i = ji + 1; i < li; i++) print line[i] > (d "/judge")
-            for (i = li + 1; i <= NR; i++) print line[i] > (d "/limits")
-        }' || { rm -rf "${t:?}"; printf 'stage_prompt_compose_parts: the stage text is missing one of its three parts\n' >&2; return 1; }
-    local rc=0
-    stage_prompt_compose "${_fr[@]+"${_fr[@]}"}" "$t/out" "$t/own" "$t/judge" "$t/limits" || rc=$?
-    local _sp_out=""
-    [[ "$rc" -eq 0 ]] && { IFS= read -r -d '' _sp_out < "$t/out" || true; printf '%s' "$_sp_out"; }
-    rm -rf "${t:?}"
-    return "$rc"
+    local -a _pl=(); local _i _oi=0 _ji=0 _li=0 _v="" _rv="" _sp_o="" _sp_j="" _sp_l=""
+    mapfile -t _pl <<< "$1"
+    for (( _i = 0; _i < ${#_pl[@]}; _i++ )); do
+        if [[ "${_pl[_i]}" == "$_ZB_SP_OWN" ]] && (( ! _oi )); then _oi=$((_i + 1))
+        elif [[ "${_pl[_i]}" == "$_ZB_SP_JUDGE" ]] && (( _oi && ! _ji )); then _ji=$((_i + 1))
+        elif [[ "${_pl[_i]}" == "$_ZB_SP_LIMITS" ]] && (( _ji )); then _li=$((_i + 1)); fi
+    done
+    (( _oi && _ji && _li )) || { printf 'stage_prompt_compose_parts: the stage text is missing one of its three parts\n' >&2; return 1; }
+    # Each part one printf of its lines: an append a line copies all before it.
+    _sp_lines_v _sp_o 0 $((_oi - 1)); _sp_lines_v _sp_j "$_oi" $((_ji - _oi - 1)); _sp_o+="$_sp_j"
+    _sp_lines_v _sp_j "$_ji" $((_li - _ji - 1)); _sp_lines_v _sp_l "$_li" $((${#_pl[@]} - _li))
+    case "${_fr[0]:-}" in --fresh) _v="-fresh" _rv="-fresh" ;; --check) _v="-fresh" _rv="-check" ;; esac
+    _sp_compose_core - "own part" "judged part" "limits part"
 }
 
 # stage_prompt_reask <prompt> <what-was-wrong> <reply> — the same prompt asked
@@ -201,4 +202,39 @@ stage_prompt_check() {
         BEGIN { want[1]=h1; want[2]=h2; want[3]=h3; want[4]=h4; want[5]=h5; n=1 }
         n <= 5 && $0 == want[n] { n++ }
         END { exit(n == 6 ? 0 : 1) }' "$f"
+}
+
+# _sp_cut_between_v <var> <text> <begin> <end> — <text> without each <begin> to
+# the <end> after it (a <begin> with no <end> after it dropped, its text kept).
+# No part of the text is copied once per <begin>, and no pattern is matched
+# along it: either cost a long text seconds a call.
+_sp_cut_between_v() {
+    local -n _scb="$1"; local LC_ALL=C _scb_s _scb_x="" _scb_y="" _scb_p _scb_q="" _scb_i _scb_r
+    _scb="$2"; [[ "$2" == *"$3"* ]] || return 0
+    # <begin> and <end> each made a byte the text does not hold, then split on
+    # those, rather than searched for part by part along the rest of the text.
+    for _scb_s in $'\x01' $'\x06' $'\x07' $'\x08' $'\x0b' $'\x0c' $'\x0e' $'\x0f' $'\x10' $'\x11' $'\x12' \
+                  $'\x13' $'\x14' $'\x15' $'\x16' $'\x17' $'\x18' $'\x19' $'\x1a' $'\x1b' $'\x1c' $'\x1d' $'\x1f'; do
+        [[ "$2" == *"$_scb_s"* ]] && continue
+        [[ -z "$_scb_x" ]] && _scb_x="$_scb_s" || { _scb_y="$_scb_s"; break; }
+    done
+    if [[ -z "$_scb_y" ]]; then   # a text holding every spare byte: part by part
+        _scb=""; _scb_r="$2"
+        while [[ "$_scb_r" == *"$3"* ]]; do
+            _scb_p="${_scb_r%%"$3"*}"; _scb+="$_scb_p"; _scb_r="${_scb_r:${#_scb_p}+${#3}}"
+            [[ "$_scb_r" == *"$4"* ]] || continue
+            _scb_p="${_scb_r%%"$4"*}"; _scb_r="${_scb_r:${#_scb_p}+${#4}}"
+        done
+        _scb+="$_scb_r"; return 0
+    fi
+    local -a _scb_w=() _scb_a=(); local IFS="$_scb_y"
+    _scb_p="${2//"$3"/$_scb_x}"
+    mapfile -t -d "$_scb_x" _scb_w <<< "${_scb_p//"$4"/$_scb_y}"; _scb_w[-1]="${_scb_w[-1]%$'\n'}"
+    _scb="${_scb_w[0]//$_scb_y/$4}"
+    for (( _scb_i = 1; _scb_i < ${#_scb_w[@]}; _scb_i++ )); do
+        mapfile -t -d "$_scb_y" _scb_a <<< "${_scb_w[_scb_i]}"; _scb_a[-1]="${_scb_a[-1]%$'\n'}"
+        if (( ${#_scb_a[@]} > 1 )); then _scb_p="${_scb_a[*]:1}"; _scb+="${_scb_p//$_scb_y/$4}"; _scb_q=""
+        else _scb_q+="${_scb_w[_scb_i]}"; fi
+    done
+    _scb+="$_scb_q"
 }

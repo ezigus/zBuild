@@ -354,6 +354,8 @@ zb_manifest_records_check() {
 #           <check>: [place, place]
 zb_manifest_records_decl_v() {
     local -n _zmd="$1"; local _l _in=0 _sec="" _k="" _t="" _sub="" _key _v _hf=""; local -a _zmd_f=()
+    local _zmd_p="$2"; [[ "$_zmd_p" == /* ]] || _zmd_p="$PWD/$_zmd_p"
+    _zb_decl_memo_take "$1" "$_zmd_p" && return 0
     [[ -r "$2" ]] || return 1
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         if [[ "$_l" == "records:"* ]]; then _in=1; continue; fi
@@ -398,6 +400,41 @@ zb_manifest_records_decl_v() {
         _zmd[type.finding.handed.description]="a record you were shown that is wrong for what you make of it, and the kind that must change for it"
         _zmd[type.finding.handed.raise_when]="never" _zmd[type.finding.handed.fields]="about fix" _zmd[type.finding.handed.calls]="main"
     fi
+    _zb_decl_memo_keep "$1" "$_zmd_p"
+    return 0
+}
+
+# The declarations as read, kept in a file for the shells after this one (each
+# model call runs in a fresh one; ADR-065 §5): named by a checksum of the stage
+# file's path, the engine root and the run (an install keeps each file's time),
+# its first line that key and the length of the rest (a memo cut short is never
+# taken), taken while it is newer than the stage file and this file's code.
+# Read and written by the shell, with no process. Data only.
+_zb_decl_memo_v() {   # <var> <stage file> — the memo's file; rc 1 when there is no memo folder
+    local -n _zdm="$1"; local _zdm_d="${ZBUILD_DISCOVERY_MEMO_DIR:-${ZBUILD_STATE_DIR:+$ZBUILD_STATE_DIR/runtime/discovery-memo}}" _zdm_n
+    [[ -n "$_zdm_d" ]] || return 1
+    declare -F zb_digest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/digest.sh"
+    zb_digest_v _zdm_n "decl"$'\034'"$2"$'\034'"${BASH_SOURCE[0]%/*}"$'\034'"${ZBUILD_RUN_ID:-}"   # <stage file> is absolute here
+    _zdm="$_zdm_d/decl-$_zdm_n"
+}
+_zb_decl_memo_take() {   # <array> <stage file>
+    local -n _zdt="$1"; local LC_ALL=C _zdt_f _zdt_b _zdt_r _zdt_k _zdt_v
+    _zb_decl_memo_v _zdt_f "$2" && [[ -s "$_zdt_f" && -f "$2" && "$_zdt_f" -nt "$2" && "$_zdt_f" -nt "${BASH_SOURCE[0]}" ]] || return 1
+    IFS= read -r -d '' _zdt_b < "$_zdt_f" || true
+    _zdt_r="${_zdt_b#*$'\n'}"
+    [[ "${_zdt_b%%$'\n'*}" == "decl"$'\034'"$2"$'\034'"${BASH_SOURCE[0]%/*}"$'\034'"${ZBUILD_RUN_ID:-}"$'\034'"${#_zdt_r}" && "$_zdt_b" == *$'\n'* ]] || return 1
+    while IFS=$'\x1f' read -r _zdt_k _zdt_v; do [[ -n "$_zdt_k" ]] && _zdt["$_zdt_k"]="$_zdt_v"; done <<< "${_zdt_b#*$'\n'}"
+    return 0
+}
+_zb_decl_memo_keep() {   # <array> <stage file> — a value holding a newline or the separator is never kept
+    local -n _zdk="$1"; local LC_ALL=C _zdk_f _zdk_o="" _zdk_k
+    _zb_decl_memo_v _zdk_f "$2" || return 0
+    for _zdk_k in "${!_zdk[@]}"; do
+        [[ "$_zdk_k${_zdk[$_zdk_k]}" != *[$'\n\x1f']* ]] || return 0
+        _zdk_o+="$_zdk_k"$'\x1f'"${_zdk[$_zdk_k]}"$'\n'
+    done
+    [[ -d "${_zdk_f%/*}" ]] || mkdir -p "${_zdk_f%/*}" 2>/dev/null || return 0
+    { printf '%s\n%s' "decl"$'\034'"$2"$'\034'"${BASH_SOURCE[0]%/*}"$'\034'"${ZBUILD_RUN_ID:-}"$'\034'"${#_zdk_o}" "$_zdk_o" > "$_zdk_f"; } 2>/dev/null
     return 0
 }
 

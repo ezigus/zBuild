@@ -358,21 +358,6 @@ _sp_own_notes_split_v() {
     fi
 }
 
-# _sp_cut_between_v <var> <text> <begin> <end> — <text> without what lies
-# between each <begin> and the <end> after it, the marks included.
-# Each mark found once, in bytes, and cut by length: ${x#*mark} takes time in
-# the square of a long text's length.
-_sp_cut_between_v() {
-    local -n _scb="$1"; local _scb_r="$2" _scb_p LC_ALL=C
-    _scb=""
-    while [[ "$_scb_r" == *"$3"* ]]; do
-        _scb_p="${_scb_r%%"$3"*}"; _scb+="$_scb_p"; _scb_r="${_scb_r:${#_scb_p}+${#3}}"
-        [[ "$_scb_r" == *"$4"* ]] || continue
-        _scb_p="${_scb_r%%"$4"*}"; _scb_r="${_scb_r:${#_scb_p}+${#4}}"
-    done
-    _scb+="$_scb_r"
-}
-
 # ─── stage_blocks_write <stage> <state_dir> <manifest> <plugins_root> <index> <repo_root>
 # The engine's three blocks for one dispatch. Prints the blocks directory, or
 # nothing (rc 1) when it could not be written — a stage that calls a model is

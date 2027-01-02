@@ -34,6 +34,7 @@ declare -F _registry_output_rows_v >/dev/null 2>&1 || \
 # shellcheck source=../plugin-registry/manifest-index.sh
 declare -F manifest_index_rows >/dev/null 2>&1 || \
     source "$_ZBUILD_IR_ROOT/core/plugin-registry/manifest-index.sh"
+declare -F _inputs_index_memo_read >/dev/null 2>&1 || source "$_ZBUILD_IR_ROOT/core/pipeline/index-memo.sh"
 
 # Bounds (ADR-021). Per-iteration prompt growth caused three consecutive 900s
 # max_turns timeouts; the block is capped and LATEST-WINS per stage so it stays
@@ -92,9 +93,7 @@ declare -gA _IR_TYPE=()                     # output_id → the producer's decla
 declare -gA _IR_RECOUT=()                  # output_id → 1: a records file (the one output file of a stage that creates records, #2754)
 _IR_RECORDS=""                              # the last index's records files, a path a line (audit B: F29)
 _IR_INPUT_PATHS=""                          # the last index's inputs, a path a line (audit D2/D3)
-# Memo key. Building the index costs one `find` per stage (resolve_stage_plugin),
-# and both the resolver and the presence check need it within one dispatch —
-# without this the flag doubles that scan on every stage.
+# The in-shell memo's key; index-memo.sh keeps the index for the shells after it.
 _IR_INDEX_KEY=""
 _IR_READERS="" _IR_READERS_TSV=""      # each flow stage's reader by kind: kind=path lines, and kind<TAB>path lines
 # _inputs_template_flow <template> — its flow's stages, each then a space,
@@ -133,6 +132,7 @@ _inputs_build_producer_index() {
     key="${plugins_root}|${ZBUILD_STAGES_ROOT:-}|${state_dir}|${flow}"
     [[ "$key" == "$_IR_INDEX_KEY" ]] && return 0
     _IR_INDEX_KEY="$key"
+    _inputs_index_memo_read "$key" "$state_dir" "$plugins_root" && return 0
     _IR_PRODUCER=(); _IR_PATHS=(); _IR_ORDER=(); _IR_FORMAT=(); _IR_TYPE=(); _IR_RECOUT=(); _IR_READERS=""; _IR_READERS_TSV=""
     declare -F zb_manifest_records_reader_v >/dev/null 2>&1 || source "$_ZBUILD_IR_ROOT/scripts/lib/manifest-records.sh"
     local stage manifest out_id out_path paths _rrel _rcr _rk _rp
@@ -180,6 +180,7 @@ _inputs_build_producer_index() {
         # Nearest stage first: a reader's first match is the latest word.
         _IR_ORDER=(${_sids[@]+"${_sids[@]}"} ${_IR_ORDER[@]+"${_IR_ORDER[@]}"})
     done <<< "${flow// /$'\n'}"
+    _inputs_index_memo_write "$key" "$state_dir"
 }
 
 # ─── _inputs_resolve_stage <stage> <plugins_root> <state_dir> [manifest] ─────

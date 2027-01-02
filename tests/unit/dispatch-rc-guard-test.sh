@@ -110,6 +110,7 @@ plugins/tool/orch-mock/plugin.sh|0
 core/pipeline/dispatch-rc.sh|0
 core/pipeline/dispatch.sh|0
 core/pipeline/input-resolve.sh|0
+core/pipeline/index-memo.sh|0
 core/pipeline/loop-waits.sh|0
 core/pipeline/state_helpers.sh|0
 core/pipeline/strategies/map-summary.sh|0
