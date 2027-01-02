@@ -170,7 +170,10 @@ _zbuild_build_permissions_settings() {
         _ROUTE_MASK_LOG="$_scratch_dir/.zb-read-mask.log"
         : > "$_ROUTE_MASK_LOG" \
             || { error "router: permissions: failed to write $_ROUTE_MASK_LOG"; return 1; }
-        printf -v _post 'bash %q --mask-reads %q' "${_ROUTER_DIR:-${BASH_SOURCE[0]%/*}}/tool-hook.sh" "$_ROUTE_MASK_LOG"
+        # A check that dies before it answers would let the result through.
+        local _died='{"continue":false,"stopReason":"The check of a read result for secrets did not finish, so the turn is ended."}'
+        printf -v _post 'bash %q --mask-reads %q || { echo withheld >> %q; printf %q %q; }' \
+            "${_ROUTER_DIR:-${BASH_SOURCE[0]%/*}}/tool-hook.sh" "$_ROUTE_MASK_LOG" "$_ROUTE_MASK_LOG" '%s\n' "$_died"
         zb_json_str_v _j "$_post"
         _post=",\"PostToolUse\":[{\"matcher\":\"Read|Grep|Glob\",\"hooks\":[{\"type\":\"command\",\"command\":$_j}]}]"
     fi

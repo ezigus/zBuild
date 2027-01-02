@@ -48,7 +48,8 @@
 # tool-hook.sh --mask-reads <log> (#2660, ADR-004) is the call's PostToolUse
 # hook for Read, Grep and Glob: it replaces a result that holds a secret value
 # with one that does not, and notes it in <log> for the router. A result it
-# cannot check ends the model's turn.
+# cannot check ends the model's turn, and so does a secret under a CLI that may
+# not apply the replacement: older than 2.1.319, or of no telling version.
 #
 # Claude runs it with the call's tool input as JSON on stdin; it prints nothing
 # to allow, or a deny decision. Builtins but for one jq, and only for a tool a
@@ -66,8 +67,16 @@ if [[ "${1:-}" == --mask-reads ]]; then
               else {hookSpecificOutput: {hookEventName: "PostToolUse", updatedToolOutput: $m}} end' -c 2>/dev/null)" \
         && [[ -n "$out" ]]; then
         [[ "$out" == '"same"' ]] && exit 0
-        printf 'redacted\n' >> "$log"
-        printf '%s\n' "$out"
+        # Asked only once a secret was found, so no other read costs more.
+        ver="$(claude --version </dev/null 2>/dev/null)" || ver=""
+        if [[ "$ver" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]] \
+            && (( 10#${BASH_REMATCH[1]} * 1000000000000 + 10#${BASH_REMATCH[2]} * 1000000 + 10#${BASH_REMATCH[3]} >= 2000001000319 )); then
+            printf 'redacted\n' >> "$log"
+            printf '%s\n' "$out"
+        else
+            printf 'withheld\n' >> "$log"
+            printf '%s\n' '{"continue":false,"stopReason":"A read result holds a secret value, and Claude Code older than 2.1.319, or of unknown version, may not replace it, so the turn is ended."}'
+        fi
     else
         printf 'withheld\n' >> "$log"
         printf '%s\n' '{"continue":false,"stopReason":"A read result could not be checked for secrets, so it was not masked and the turn is ended."}'
