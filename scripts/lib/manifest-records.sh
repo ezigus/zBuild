@@ -418,7 +418,7 @@ _zb_decl_memo_v() {   # <var> <stage file> — the memo's file; rc 1 when there 
 }
 _zb_decl_memo_take() {   # <array> <stage file>
     local -n _zdt="$1"; local LC_ALL=C _zdt_f _zdt_b _zdt_r _zdt_k _zdt_v
-    _zb_decl_memo_v _zdt_f "$2" && [[ -s "$_zdt_f" && ! "$2" -nt "$_zdt_f" ]] || return 1
+    _zb_decl_memo_v _zdt_f "$2" && [[ -s "$_zdt_f" && -f "$2" && ! "$2" -nt "$_zdt_f" ]] || return 1
     IFS= read -r -d '' _zdt_b < "$_zdt_f" || true
     _zdt_r="${_zdt_b#*$'\n'}"
     [[ "${_zdt_b%%$'\n'*}" == "decl"$'\034'"$2"$'\034'"${BASH_SOURCE[0]%/*}"$'\034'"${#_zdt_r}" && "$_zdt_b" == *$'\n'* ]] || return 1
