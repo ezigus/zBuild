@@ -22,7 +22,7 @@ _ZBUILD_TIMEOUT_CMD_LOADED=1
 # soon as <dir>/<name> exists — or at the limit, if the test never fires it.
 # The armed mark holds the pid of the shell that waits on the limit and its seconds.
 # A fire is used up by the limit it reaches.
-# A fresh shell's scrub clears every _ZB_* name, this one too: a model call's own
+# A fresh shell's scrub stops exporting every _ZB_* name, this one too: a model call's own
 # commands never see it (the engine arms and waits on the call's limit outside it).
 # A limit runs on real time: `command -p` takes the system's sleep, never a
 # stand-in first on PATH (one that moves a simulated clock).
