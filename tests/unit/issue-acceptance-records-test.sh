@@ -346,6 +346,9 @@ assert_eq "[IAR31] its main call is given the rules its check judges a finding b
 assert_eq "[IAR31] ...word for word the check's (the third call)" "$(zb_test_judged_section "$_IAR_PROMPT.3")" "$_s31"
 assert_eq "[IAR31] neither prompt states one of those rules anywhere else" "|" \
     "$(zb_test_judged_repeats "$_IAR_PROMPT.1")|$(zb_test_judged_repeats "$_IAR_PROMPT.3")"
+( _IA_NONE=1 _ia_prompt "THE CHANGE HERE" "pass" ) > "$TEST_TEMP_DIR/ia-none" 2>/dev/null
+assert_eq "[IAR31] ...nor does the main call with no requirement records" "yes|" \
+    "$(grep -q 'THE CHANGE HERE' "$TEST_TEMP_DIR/ia-none" && echo yes)|$(zb_test_judged_repeats "$TEST_TEMP_DIR/ia-none")"
 _setup s22; _IAR_ANSWER="$_BADQ" _IAR_ANSWER_2="$_BADQ"
 _IAR_ANSWER_3=$'IAPUSH-1: overturned — the push is reported\nquote: p.sh | #!/usr/bin/env bash'; _run
 assert_eq "[IAR22] overturned with a quote by its check: dropped, and the stage passes" "3|pass|overturned" \

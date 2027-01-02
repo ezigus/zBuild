@@ -10,7 +10,7 @@ ZB_JUDGED_HEADING="### The rules each record is judged by"
 # blank line or the next heading, its whitespace made single spaces; empty when
 # the prompt has none.
 zb_test_judged_section() {
-    local t="" line out=""
+    local t="" line out="" LC_ALL=C
     [[ -s "$1" ]] && IFS= read -r -d '' t < "$1"
     [[ "$t" == *"$ZB_JUDGED_HEADING"* ]] || return 0
     t="${t#*"$ZB_JUDGED_HEADING"$'\n'}"
@@ -39,9 +39,7 @@ zb_test_judged_repeats() {
 
 # _zb_test_words <text> — its words lowercased, without punctuation, one space apart.
 _zb_test_words() {
-    local t="${1,,}"
-    t="${t//[^a-z0-9\']/ }"
-    tr -s ' ' <<< "$t"
+    tr -cs "a-z0-9'" ' ' <<< "${1,,}"
 }
 
 # zb_test_outside_judged <prompt file> — the prompt without that section.

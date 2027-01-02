@@ -76,7 +76,7 @@ _ia_prompt() {
     _ia_rules_v _ij
     local P="${_IA_PREFIX:-IA}" _none=""
     [[ -n "${_IA_NONE:-}" ]] && _none="There are no requirement records: judge
-THE CHANGE against the issue's own words, its text under Records. If it does not do what the issue asks,
+THE CHANGE against the issue, its text under Records. If it does not do what the issue asks,
 in full, that is one finding of yours about the issue itself: the unmet block
 below with no about: line. With
 nothing to raise, answer LOOP_COMPLETE alone.
