@@ -1,0 +1,424 @@
+[… 106433 of 171838 bytes truncated — the tail is kept, it is where a run says why]
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBTI-2] Glob in ~/.config: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBTI-2] Glob in ~/.config: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in <repo>/../elsewhere: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in <repo>/../elsewhere: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in <repo>/../elsewhere: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in <repo>/../elsewhere: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in <repo>/../elsewhere: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in <repo>/../elsewhere: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBLK-2] Glob in a link to a folder outside: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBLK-2] Glob in a link to a folder outside: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBLK-2] Glob in a link to a folder outside: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBLK-2] Glob in a link to a folder outside: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBLK-2] Glob in a link to a folder outside: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBLK-2] Glob in a link to a folder outside: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /etc/*: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /etc/*: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /etc/*: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /etc/*: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /etc/*: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /etc/*: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ~/.config/**: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ~/.config/**: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ~/.config/**: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ~/.config/**: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ~/.config/**: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ~/.config/**: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern climbing from its folder: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern climbing from its folder: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern climbing from its folder: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern climbing from its folder: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern climbing from its folder: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern climbing from its folder: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern */../../elsewhere/*: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern */../../elsewhere/*: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern */../../elsewhere/*: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern */../../elsewhere/*: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern */../../elsewhere/*: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern */../../elsewhere/*: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern scripts/*/../../../elsewhere/*: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern scripts/*/../../../elsewhere/*: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern scripts/*/../../../elsewhere/*: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern scripts/*/../../../elsewhere/*: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern scripts/*/../../../elsewhere/*: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern scripts/*/../../../elsewhere/*: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {/etc/*,scripts/*}: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {/etc/*,scripts/*}: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {/etc/*,scripts/*}: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {/etc/*,scripts/*}: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {/etc/*,scripts/*}: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {/etc/*,scripts/*}: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,/etc/*}: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,/etc/*}: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,/etc/*}: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,/etc/*}: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,/etc/*}: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,/etc/*}: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,~/.config/*}: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,~/.config/*}: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,~/.config/*}: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,~/.config/*}: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,~/.config/*}: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern {scripts/*,~/.config/*}: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 0 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 9 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 10 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 28 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 29 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 30 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 31 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 0 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 9 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 10 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 28 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 29 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 30 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 31 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 0 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 9 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 10 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 28 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 29 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 30 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 31 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 0 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 9 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 10 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 28 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 29 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 30 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 31 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 0 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 9 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 10 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 28 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 29 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 30 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read /etc/hosts, character 31 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 0 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 9 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 10 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 28 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 29 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 30 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 31 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 0 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 9 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 10 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 28 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 29 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 30 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 31 in command: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 0 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 9 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 10 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 28 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 29 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 30 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 31 in model: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 0 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 9 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 10 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 28 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 29 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 30 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 31 in query: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 0 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 9 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 10 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 28 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 29 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 30 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 31 in url: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 0 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 9 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 10 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 28 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 29 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 30 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 31 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 0 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 9 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 10 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 28 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 29 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 30 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep /etc, character 31 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 0 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 9 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 10 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 28 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 29 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 30 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 31 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 0 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 9 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 10 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 28 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 29 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 30 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 31 in glob: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-2] Glob in /etc, character 0 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-2] Glob in /etc, character 9 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-2] Glob in /etc, character 10 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-2] Glob in /etc, character 28 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-2] Glob in /etc, character 29 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-2] Glob in /etc, character 30 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-2] Glob in /etc, character 31 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 0 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 9 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 10 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 28 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 29 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 30 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 31 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*, character 0 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*, character 9 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*, character 10 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*, character 28 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*, character 29 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*, character 30 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern ../elsewhere/*, character 31 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 1 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 2 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 3 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 4 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 5 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 6 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 7 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 8 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 11 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 12 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 13 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 14 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 15 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 16 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 17 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 18 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 19 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 20 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 21 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 22 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 23 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 24 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 25 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 26 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 27 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read ../elsewhere/file.txt, character 127 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 1 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 2 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 3 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 4 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 5 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 6 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 7 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 8 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 11 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 12 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 13 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 14 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 15 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 16 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 17 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 18 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 19 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 20 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 21 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 22 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 23 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 24 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 25 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 26 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 27 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep ../elsewhere, character 127 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 1 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 2 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 3 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 4 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 5 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 6 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 7 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 8 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 11 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 12 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 13 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 14 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 15 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 16 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 17 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 18 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 19 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 20 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 21 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 22 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 23 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 24 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 25 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 26 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 27 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in ../elsewhere, character 127 in pattern: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-2] a single call's hook refuses /etc/hosts	expected: deny, got: allow
+passed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-2] the loop call asked to read
+failed	tests/unit/read-fence-test.sh	[#2660/DSEVRY-2] a loop call's hook refuses /etc/hosts	expected: deny, got: allow
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/scripts/a.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-2] Read scripts/a.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/scripts/../scripts/a.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/in-link
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/no-such-file
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/scripts
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-2] Grep scripts
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRIN-2] Grep with no folder: the working folder
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-2] Glob in a repository folder
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-2] Glob pattern **/*.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLIN-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/scripts/*.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGR-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/scratch/sub
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/scratch/sub
+passed	tests/unit/read-fence-test.sh	[#2660/DSSCGL-2] Glob pattern naming the scratch
+failed	tests/unit/read-fence-test.sh	[#2660/DSGREP-2] Grep a sibling of the scratch	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGLOB-2] Glob in a sibling of the scratch	expected: deny, got: allow
+passed	tests/unit/read-fence-test.sh	[#2660/DSOWNF-2] its notes file
+passed	tests/unit/read-fence-test.sh	[#2660/DSOWNF-2] its reply file, in the stage scratch
+passed	tests/unit/read-fence-test.sh	[#2660/DSNGRP-1] Grep its notes file
+failed	tests/unit/read-fence-test.sh	[#2660/DSNTGR-2] Grep another stage's notes	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSNTGR-2] Grep the notes folder	expected: deny, got: allow
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-2] the run holds the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-2] a call with read-files, read-git reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-2] a call with read-files reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-2] a call with read-files, edit-files, run-commands reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-2] a call with read-files, edit-files reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-2] a call with read-files, run-commands reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRCP-2] build's call searches the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLCP-2] build's call lists the copy
+failed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-2] with no copy, a read there is refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRCP-2] with no copy, a search there is refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGLCP-2] with no copy, a listing there is refused	expected: deny, got: allow
+passed	tests/unit/read-fence-test.sh	[#2660/DSTEST-2] reads tests/unit/a-test.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSTEST-2] reads plugins/agent/x/tests/b-test.sh
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRTF-2] searches the tests
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLTF-2] lists the tests
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-2] a call held to the test folders: the working copy is refused
+passed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-2] the hook under test is the tree's copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-2] with the definitions there, the read passes
+failed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-2] the read is refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSCLOS-2] ...saying the secret check is missing or could not be loaded	output missing pattern: [Ss]ecret.*([Mm]issing|([Cc]ould not|[Cc]annot|[Cc]an't) (be )?load|([Ff]ailed|[Uu]nable) to load|not (be )?loaded|not found|[Uu]navailable)|([Mm]issing|([Cc]ould not|[Cc]annot|[Cc]an't) (be )?load|([Ff]ailed|[Uu]nable) to load|not (be )?loaded|not found|[Uu]navailable).*[Ss]ecret
+passed	tests/unit/read-fence-test.sh	the router wrote the token file
+passed	tests/unit/read-fence-test.sh	the token file is refused
+passed	tests/unit/read-fence-test.sh	...as the token's
+passed	tests/unit/read-fence-test.sh	a search of a folder holding the token folder is refused
+passed	tests/unit/read-fence-test.sh	...as reaching the token folder
+passed	tests/unit/read-fence-test.sh	the search is refused
+passed	tests/unit/read-fence-test.sh	the fetch is refused
+passed	tests/unit/read-fence-test.sh	a search with no secret is allowed
+passed	tests/unit/read-fence-test.sh	a fetch with no secret is allowed
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-2] design's prompt names the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-2] design's writing call reads the copy
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/out-dir/../x: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/elsewhere/into/../scripts/a.sh: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] Read /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGRDD-2] Grep /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBDD-2] Glob in /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: refused	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: told it is outside	output missing: outside
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the repository is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the stage scratch is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the old copy is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSGBPT-2] Glob pattern /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/repo/deep/../../scripts/a.sh: the notes file is named	expected: named, got: not named in: 
+failed	tests/unit/read-fence-test.sh	[#2660/DSTILD-2] Read ~root/.bashrc	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read a path led by a blank: ' /etc/hosts'	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read a path led by a blank: ' /etc/hosts' (2)	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSABSL-2] Read a path led by a blank: ' ~/.config/gh/hosts.yml'	expected: deny, got: allow
+failed	tests/unit/read-fence-test.sh	[#2660/DSDOTS-2] outside from the call's folder, inside from the hook's: refused	expected: deny, got: allow
+passed	tests/unit/read-fence-test.sh	[#2660/DSINSD-2] inside from the call's folder, outside from the hook's: allowed
+failed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-2] before the copy exists, its file is not a place	expected: deny, got: allow
+passed	tests/unit/read-fence-test.sh	[#2660/DSCOPY-2] a later call reads the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSGRCP-2] a later call searches the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSGLCP-2] a later call lists the copy
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-3] no starting commit is known
+failed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-3] the file named lies in the stage scratch	output missing: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/scratch/
+failed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-3] that file holds the round's patch	expected: "diff --git a/inc.sh b/inc.sh⏎index 587be6b..aa89ae6 100644⏎--- a/inc.sh⏎+++ b/inc.sh⏎@@ -1 +1,2 @@⏎ x⏎+CHANGED_LINE_SENTINEL", got: 
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-3] the call may Read it
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-4] the starting commit is known
+failed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-4] the file named lies in the stage scratch	output missing: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/scratch/
+failed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-4] that file holds the round's patch	expected: "diff --git a/inc.sh b/inc.sh⏎index 587be6b..1755ba8 100644⏎--- a/inc.sh⏎+++ b/inc.sh⏎@@ -1 +1,2 @@⏎ x⏎+UNCOMMITTED_LINE", got: 
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCH-4] the call may Read it
+failed	tests/unit/read-fence-test.sh	[#2660/DSPTCF-2] the description says the patch could not be copied	output missing pattern: ([Cc]ould not|[Cc]annot|[Ff]ailed)[^.]*cop|cop[^.]*(could not|cannot|failed)
+failed	tests/unit/read-fence-test.sh	[#2660/DSPTCF-2] it names no patch file to open	expected: , got: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-fence.ECkqS1/ptch/artifacts/diff.patch 
+passed	tests/unit/read-fence-test.sh	[#2660/DSPTCF-2] it lists the changed files
+failed	tests/unit/read-fence-test.sh	[#2660/DSPTCF-2] the run prints that the patch could not be copied	output missing pattern: ([Cc]ould not|[Cc]annot|[Ff]ailed)[^.]*cop|cop[^.]*(could not|cannot|failed)
+failed	tests/unit/read-fence-test.sh	tests/unit/read-fence-test.sh	exited 193:   ✗ [#2660/DSPTCH-3] that file holds the round's patch ⏎   ✗ [#2660/DSPTCH-4] the file named lies in the stage scratch ⏎   ✗ [#2660/DSPTCH-4] that file holds the round's patch ⏎   ✗ [#2660/DSPTCF-2] the description says the patch could not be copied ⏎   ✗ [#2660/DSPTCF-2] it names no patch file to open ⏎   ✗ [#2660/DSPTCF-2] the run prints that the patch could not be copied
+failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-2] each value is <secret>; the rest and the shape are unchanged	expected: {"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-redact.DnSMjy/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}, got: {"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-redact.DnSMjy/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
+failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-2] the value is gone: ghp_aaaa	{"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-redact.DnSMjy/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
+failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-2] the value is gone: MIIEowIB	{"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-redact.DnSMjy/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
+failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-2] the value is gone: c2Vjb25k	{"file":{"content":"first line\nthe CI value is <secret> here\nbefore key\n<secret>\nafter key\nlast line","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-redact.DnSMjy/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}
+failed	tests/unit/read-redact-test.sh	[#2660/DSMASK-2] a key with no END line is masked to the end	expected: {"file":{"content":"head\n<secret>","filePath":"/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.jfxvtQ/tmp/read-redact.DnSMjy/repo/scripts/a.sh","numLines":3,"startLine":1,"totalLines":3},"type":"text"}, got: {"file":{"content":"head\n<secret>
