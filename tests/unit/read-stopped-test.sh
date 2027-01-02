@@ -93,7 +93,9 @@ _unsaid() {  # <tag> <label>
 
 # ── DSKILL ──────────────────────────────────────────────────────────────────
 TPL="$TEST_TEMP_DIR/tpl.yaml"
-printf 'stages:\n  - reader\nreader:\n  timeout_s: 12\n' > "$TPL"
+# No retry: a retried stage waits out the limit a second time, which doubles each
+# case and changes nothing it checks.
+printf 'stages:\n  - reader\nreader:\n  timeout_s: 8\n  retry: 0\n' > "$TPL"
 export _TPL_SOURCE_FILE="$TPL"
 # _timed_out <tag> <label> <expect> — stop the stage by its time limit.
 _timed_out() {
