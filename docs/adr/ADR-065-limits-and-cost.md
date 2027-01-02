@@ -48,5 +48,5 @@ What is held by a test stays small; what is only intended grows.
 - §2 → `tests/unit/lint-record-readers-test.sh`; `tests/unit/plugin-route-source-guard-test.sh`
 - §3 → `tests/e2e/fork-budget-test.sh`; `tests/unit/fork-census-test.sh`
 - §4 → `tests/e2e/fork-budget-test.sh`
-- §5 → `tests/unit/event-bus-emit-cost-test.sh`; `tests/unit/manifest-index-test.sh`; `tests/unit/yaml-get-cache-test.sh`; `tests/unit/md-text-test.sh`; `tests/unit/lint-json-text-test.sh`; `tests/unit/return-trap-test.sh`; `tests/unit/lint-test-durations-test.sh` D2, D6; `tests/unit/test-order-cache-test.sh`; `tests/unit/discover-plugins-memo-test.sh` SPEC-12; `tests/unit/prompt-draw-cost-test.sh` M1–M3, D1–D2 (read once for each change), C1, P1 (one pass; no program)
+- §5 → `tests/unit/event-bus-emit-cost-test.sh`; `tests/unit/manifest-index-test.sh`; `tests/unit/yaml-get-cache-test.sh`; `tests/unit/md-text-test.sh`; `tests/unit/lint-json-text-test.sh`; `tests/unit/return-trap-test.sh`; `tests/unit/lint-test-durations-test.sh` D2, D6; `tests/unit/test-order-cache-test.sh`; `tests/unit/discover-plugins-memo-test.sh` SPEC-12; `tests/unit/prompt-draw-cost-test.sh` M1–M3, D1–D3 (read once for each change, with no program), C1, P1 (one pass; no program)
 - §6 → `tests/unit/lint-file-size-test.sh` F10, F11, F15, F28; `tests/unit/lint-function-size-test.sh` FS1, FS3, FS5, FS13
